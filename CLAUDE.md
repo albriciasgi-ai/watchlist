@@ -55,6 +55,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 28 Noviembre 2026: Semáforo de Cuadros en la Pestaña de Semáforos
+
+**Pedido:** ver en la pestaña de semáforos los cuadros de cada capa de la estrategia, como los que la cocina pinta bajo las velas: que de verdad se vea como un semáforo, uno por estrategia y moneda.
+
+**Cambios** (`CentralView.jsx`, `central.js`):
+1. **Una fila por estrategia y moneda,** con la columna «Semáforo»: una pila de cuadros por lado (largo, corto), con los colores de las filas de la cocina:
+   - arriba, el triángulo de la señal: hacia arriba un largo y hacia abajo un corto;
+   - el contexto (azul), la zona (verde) y un cuadro por paso del gatillo (naranja);
+   - una capa que la estrategia no tiene no lleva cuadro.
+2. **Tres estados:** lleno, se cumple; claro, cerca, a medias o el paso que se espera (en la señal, «a punto»); vacío, no.
+3. **«Cómo va»:** al lado, cada lado en una línea con el texto de siempre. Al pasar el mouse, el semáforo dice cada capa.
+4. **Pruebas:** `central.test.mjs` suma 1 (11).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva.
+- Sin CSS nuevo: los cuadros llevan su estilo en la misma pieza.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales de Bybit): estrategias de uno y de dos pasos en BTC, ETH y SOL, en 1m y 15m, con «a punto» y el paso que se espera. Con el estilo Nítido; no con Oscuro ni en Electron, y sin una estrategia con zona a la vista (solo con la prueba).
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
 ### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Stop en el Swing Anterior y Estrategias Guardadas en los Semáforos
 
 **Pedido:** tras probar la central: poder poner el stop en el swing alto o bajo anterior, y una estrategia guardada que no aparecía en la pestaña de semáforos.

@@ -8,18 +8,45 @@ import React, { useCallback, useEffect, useState } from 'react';
 import TabsMenu from './TabsMenu.jsx';
 import { getJson, postJson } from './api.js';
 import { TAB } from './tabs.js';
+import { TONES } from '@app1/components/kitchen/kitchenDoc.js';
 import {
-  LIVE_TFS, TICKET_DEFAULT, actionText, armedText, contextLight, groupRows, savedWithArmed, sideText, ticketFromExit, ticketOf, ticketText,
-  triggerLight, unavailableText, zoneLight
+  LIVE_TFS, TICKET_DEFAULT, actionText, armedText, groupRows, rowSummary, savedWithArmed, semaphoreCells, sideText, ticketFromExit, ticketOf,
+  ticketText, unavailableText
 } from './central.js';
 
 const CONFIRM = 'ARMAR_SEMIAUTOMATICA';
 const COLORS = { on: '#089981', near: '#E69500', off: '#9AA0A6', none: '#D0D3D8' };
 const when = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { timeZone: 'America/Bogota', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
 
-const Light = ({ info }) => (
-  <span title={info.text}><span style={{ color: COLORS[info.light] }}>●</span> {info.text}</span>
-);
+// El semáforo de una fila: los cuadros de cada capa, uno encima de otro, con los colores de las filas que la cocina pinta
+// bajo las velas. Lleno: se cumple; claro: cerca, a medias o lo que se espera; vacío: no. Arriba, el triángulo de la señal
+const SQUARE = 16;
+function Semaphore({ row }) {
+  const cells = semaphoreCells(row);
+  if (!cells.length) return <span>—</span>;
+  const paint = (cell) => {
+    const tone = TONES[cell.tone] || TONES.block;
+    return { fill: cell.state === 'on' ? `rgb(${tone})` : cell.state === 'near' ? `rgba(${tone}, 0.35)` : 'transparent', edge: `rgba(${tone}, ${cell.state === 'off' ? 0.45 : 1})` };
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}
+      title={`${sideText(row.side)}\n${cells.map(cell => cell.text).join('\n')}`}>
+      {cells.map(cell => {
+        const { fill, edge } = paint(cell);
+        if (cell.shape === 'triangle') {
+          const down = row.side < 0;   // Como en el gráfico: hacia abajo un corto, hacia arriba un largo
+          return (
+            <svg key={cell.key} width={SQUARE} height={SQUARE - 4} viewBox="0 0 16 12" aria-label={cell.text}>
+              <polygon points={down ? '2,1 14,1 8,11' : '2,11 14,11 8,1'} fill={fill} stroke={edge} strokeWidth="1.5" strokeLinejoin="round" />
+            </svg>
+          );
+        }
+        return <div key={cell.key} aria-label={cell.text} style={{ width: SQUARE, height: SQUARE, background: fill, border: `1.5px solid ${edge}`, boxSizing: 'border-box' }} />;
+      })}
+      <div style={{ fontSize: 10, opacity: 0.75 }}>{sideText(row.side)}</div>
+    </div>
+  );
+}
 
 function TicketEditor({ group, ticket, exit, onDone, onCancel }) {
   const [form, setForm] = useState(() => ({ ...(ticket || ticketFromExit(exit)) }));
@@ -183,33 +210,38 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
             <h3>Semáforos</h3>
             {groups.length === 0 ? <div className="bot-empty">{state ? 'Nada armado: los semáforos muestran solo las estrategias armadas. Guardar una estrategia no la arma; se arma abajo, en «Estrategias guardadas», o desde la pestaña «Cocina» del gráfico.' : 'Leyendo…'}</div> : (
               <table className="bot-table">
-                <thead><tr><th>Moneda</th><th>Estrategia</th><th>Lado</th><th>Contexto</th><th>Zona</th><th>Gatillo</th><th>Nota</th><th>Ticket</th></tr></thead>
+                <thead><tr><th>Moneda</th><th>Estrategia</th><th>Semáforo</th><th>Cómo va</th><th>Nota</th><th>Ticket</th></tr></thead>
                 <tbody>
-                  {groups.map(group => group.rows.map((row, index) => {
+                  {groups.map(group => {
                     const ticket = ticketOf(auto?.tickets, group.arm, group.symbol);
-                    const pageErrors = Object.entries(row.page_errors || {}).map(([key, text]) => `${key}: ${text}`).join('; ');
-                    const liveFlow = Number.isFinite(row.flowLiveDays) ? `order flow con ${row.flowLiveDays} días en vivo` : '';
-                    const notes = [row.error, row.waiting && `esperando ${row.waiting}`, row.gap && 'falta alguna vela reciente', unavailableText(row), pageErrors, liveFlow].filter(Boolean).join(' · ');
+                    const first = group.rows[0];
+                    const pageErrors = Object.entries(first.page_errors || {}).map(([key, text]) => `${key}: ${text}`).join('; ');
+                    const liveFlow = Number.isFinite(first.flowLiveDays) ? `order flow con ${first.flowLiveDays} días en vivo` : '';
+                    const notes = [first.error, first.waiting && `esperando ${first.waiting}`, first.gap && 'falta alguna vela reciente', unavailableText(first), pageErrors, liveFlow].filter(Boolean).join(' · ');
                     return (
-                      <tr key={`${group.key}|${row.side}`}>
-                        <td>{index === 0 && <button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button>}</td>
-                        <td>{index === 0 && `${group.name} v${group.v} · ${group.tf}`}</td>
-                        <td>{row.ready ? sideText(row.side) : '—'}</td>
-                        {row.ready ? (
-                          <><td><Light info={contextLight(row)} /></td><td><Light info={zoneLight(row)} /></td><td><Light info={triggerLight(row)} /></td></>
-                        ) : <td colSpan={3}>—</td>}
-                        <td className={row.error ? 'neg' : ''}>{notes || (row.ready ? `vela de ${when(row.t)}` : '')}</td>
-                        <td>{index === 0 && (
-                          <>
-                            {ticket ? <span title={ticketText(ticket)}><span style={{ color: COLORS[ticket.on ? 'on' : 'off'] }}>●</span> {ticket.on ? 'listo' : 'apagado'} </span> : 'sin ticket '}
-                            <button type="button" className="suite-btn" onClick={() => setEditing(group)}>{ticket ? 'Editar…' : 'Ticket…'}</button>
-                            {ticket && <>{' '}<button type="button" className="suite-btn"
-                              onClick={() => act('/api/central/auto/ticket/off', { arm: group.arm, symbol: group.symbol }, `Ticket quitado: ${group.symbol}.`)}>Quitar</button></>}
-                          </>
-                        )}</td>
+                      <tr key={group.key}>
+                        <td><button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button></td>
+                        <td>{group.name} v{group.v} · {group.tf}</td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 14 }}>
+                            {group.rows.map(row => <Semaphore key={row.side ?? 'x'} row={row} />)}
+                          </div>
+                        </td>
+                        <td>
+                          {group.rows.map(row => (
+                            <div key={row.side ?? 'x'}>{row.ready ? <><b>{sideText(row.side)}</b> · {rowSummary(row)}</> : '—'}</div>
+                          ))}
+                        </td>
+                        <td className={first.error ? 'neg' : ''}>{notes || (first.ready ? `vela de ${when(first.t)}` : '')}</td>
+                        <td>
+                          {ticket ? <span title={ticketText(ticket)}><span style={{ color: COLORS[ticket.on ? 'on' : 'off'] }}>●</span> {ticket.on ? 'listo' : 'apagado'} </span> : 'sin ticket '}
+                          <button type="button" className="suite-btn" onClick={() => setEditing(group)}>{ticket ? 'Editar…' : 'Ticket…'}</button>
+                          {ticket && <>{' '}<button type="button" className="suite-btn"
+                            onClick={() => act('/api/central/auto/ticket/off', { arm: group.arm, symbol: group.symbol }, `Ticket quitado: ${group.symbol}.`)}>Quitar</button></>}
+                        </td>
                       </tr>
                     );
-                  }))}
+                  })}
                 </tbody>
               </table>
             )}
@@ -218,7 +250,8 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
                 onCancel={() => setEditing(null)} onDone={() => { setEditing(null); setNote('Ticket listo.'); read(); }} />
             )}
             <div className="bot-empty">
-              Las luces van por etapas, no con un porcentaje: verde se cumple, ámbar cerca o a medias, gris no. El servidor evalúa al cierre de cada vela, con velas cerradas.
+              Un semáforo por estrategia, moneda y lado, con los colores de las filas de la cocina: arriba la señal (triángulo), después el contexto (azul), la zona (verde) y un cuadro por paso del gatillo (naranja).
+              Lleno: se cumple. Claro: cerca, a medias, o el paso que se espera. Vacío: no. Va por etapas, no con un porcentaje; el servidor evalúa al cierre de cada vela.
             </div>
           </div>
 

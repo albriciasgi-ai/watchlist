@@ -1,7 +1,7 @@
 // Los textos y las cuentas de la central de estrategias en vivo (src/central.js). Uso: node tests/central.test.mjs
 import assert from 'node:assert/strict';
 import {
-  actionText, armedOf, armedText, closedCandles, contextLight, freshSignals, groupRows, parseSymbols, savedWithArmed, sortRows, ticketFromExit, ticketOf,
+  actionText, armedOf, armedText, closedCandles, contextLight, freshSignals, groupRows, parseSymbols, rowSummary, savedWithArmed, semaphoreCells, sortRows, ticketFromExit, ticketOf,
   ticketText, triggerLight, unavailableText, zoneLight
 } from '../src/central.js';
 
@@ -114,6 +114,27 @@ test('una estrategia guardada sin armar se ve aparte, con lo que tiene armado, y
   assert.deepEqual(savedWithArmed(null, null), []);
   // El ticket también admite el stop en el swing anterior
   assert.match(ticketText({ ...ticketFromExit({ stop: 'swing', buf: 0.2 }) }), /stop en el swing anterior \(0\.2 ATR de aire\)/);
+});
+
+test('el semáforo de cuadros: la señal arriba y un cuadro por capa, lleno, claro o vacío', () => {
+  const base = { ready: true, side: -1, context: { has: true, ok: true, bars: 11 }, zone: { has: true, ok: false, touch: false, near: false, distAtr: 1.15 },
+    steps: [{ live: false, left: null }], stepsLive: 0, stepsTotal: 1, near: false, signal: false };
+  // El caso de la pantalla del usuario: contexto cumplido, zona lejos y el gatillo sin empezar
+  assert.deepEqual(semaphoreCells(base).map(c => [c.tone, c.state]), [['signal', 'off'], ['context', 'on'], ['zone', 'off'], ['step', 'off']]);
+  assert.equal(rowSummary(base), 'contexto: se cumple hace 11 velas · zona: lejos · a 1.15 ATR · gatillo: paso 0 de 1');
+  // Dos pasos: el primero cumplido y a tiempo va lleno, y el que se espera, claro; la señal, «a punto»
+  const mid = { ...base, steps: [{ live: true, left: 4 }, { live: false, left: null }], stepsLive: 1, stepsTotal: 2, near: true,
+    zone: { has: true, ok: false, touch: false, near: true, distAtr: 0.3 } };
+  const cells = semaphoreCells(mid);
+  assert.deepEqual(cells.map(c => [c.tone, c.state]), [['signal', 'near'], ['context', 'on'], ['zone', 'near'], ['step', 'on'], ['step', 'near']]);
+  assert.match(cells[3].text, /Paso 1 de 2: cumplido · al siguiente le quedan 4 velas/);
+  assert.equal(cells[4].text, 'Paso 2 de 2: se espera');
+  // Con señal: el triángulo lleno; sin contexto ni zona, esos cuadros no van
+  const hit = { ...base, context: { has: false }, zone: { has: false }, steps: [{ live: true, left: null }], stepsLive: 1, signal: true };
+  assert.deepEqual(semaphoreCells(hit).map(c => [c.tone, c.state, c.shape || 'square']), [['signal', 'on', 'triangle'], ['step', 'on', 'square']]);
+  assert.equal(semaphoreCells(hit)[0].text, 'Señal de corto');
+  assert.deepEqual(semaphoreCells({ ready: false }), []);
+  assert.equal(rowSummary({ ready: false }), '');
 });
 
 let failed = 0;
