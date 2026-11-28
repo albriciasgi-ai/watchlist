@@ -1500,6 +1500,7 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - zona: lejos, cerca o tocando, con la distancia en ATR;
   - gatillo: «paso k de n», las velas que le quedan de plazo y «a punto»; con señal, «señal de largo».
 - La nota dice lo que no cuenta en vivo, lo que se espera y los errores. Un clic en la moneda la abre en el gráfico, en su marco.
+- **Semáforo de cuadros** (28/11, pedido del usuario): la tabla va con una fila por estrategia y moneda (`groupRows`) y, por lado, una pila de cuadros (`Semaphore`, de `semaphoreCells`): el triángulo de la señal, el contexto, la zona y un cuadro por paso, con los `TONES` de la cocina de App 1. Lleno, claro (cerca, a medias, «a punto» o el paso que se espera) o vacío. `rowSummary` da el texto de cada lado. Los estilos van en la pieza: no hay CSS nuevo.
 - **«Estrategias guardadas»** (28/11, tras la prueba del usuario: una guardada no aparecía): los semáforos muestran solo lo armado, y guardar no arma. La sección lista todas las guardadas (`savedWithArmed`), primero las que están sin armar, con «Armar» (versión, marco, y su moneda o todas las de la suite). Armada desde aquí no lleva los ajustes del gráfico: van los de fábrica, o los que ya tenía.
 - «Señales recientes» dice qué se hizo con cada una (`actionText`).
 - **Avisos de Windows** (`centralNotifications.js`): cada señal nueva, solo en la pestaña 1; lo anterior a abrir la página no avisa.

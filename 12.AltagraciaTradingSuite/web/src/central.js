@@ -148,3 +148,44 @@ export function savedWithArmed(strategies, armed) {
     .map(item => ({ item, last: item.versions[item.versions.length - 1].v, armed: armedOf(armed, item.id) }))
     .sort((a, b) => (a.armed.length ? 1 : 0) - (b.armed.length ? 1 : 0) || String(a.item.name).localeCompare(String(b.item.name)));
 }
+
+// ---------- El semáforo de cuadros ----------
+/**
+ * Los cuadros del semáforo de una fila (una estrategia, una moneda y un lado), de arriba abajo, como las filas que la
+ * cocina pinta bajo las velas: la señal, el contexto, la zona y un cuadro por paso del gatillo. Cada uno: `tone` (de
+ * qué capa es: su color), `state` ('on' lleno, 'near' claro, 'off' vacío) y `text` (lo que dice al pasar el mouse).
+ * Una capa que la estrategia no tiene no lleva cuadro.
+ */
+export function semaphoreCells(row) {
+  if (!row?.ready) return [];
+  const cells = [];
+  const state = (light) => (light === 'on' ? 'on' : light === 'near' ? 'near' : 'off');
+  cells.push({ key: 'signal', tone: 'signal', shape: 'triangle', state: row.signal ? 'on' : row.near ? 'near' : 'off',
+    text: row.signal ? `Señal de ${sideText(row.side)}` : row.near ? 'A punto: falta el último paso' : 'Sin señal' });
+  const context = contextLight(row);
+  if (context.light !== 'none') cells.push({ key: 'context', tone: 'context', state: state(context.light), text: `Contexto: ${context.text}` });
+  const zone = zoneLight(row);
+  if (zone.light !== 'none') cells.push({ key: 'zone', tone: 'zone', state: state(zone.light), text: `Zona: ${zone.text}` });
+  const total = row.stepsTotal || 0;
+  (row.steps || []).forEach((step, index) => {
+    // Un paso cumplido y a tiempo va lleno; el que sigue a uno cumplido va claro: es el que se está esperando
+    const waiting = !step.live && index > 0 && row.steps[index - 1].live;
+    const left = step.live && step.left !== null && step.left !== undefined && index < total - 1
+      ? ` · al siguiente le ${step.left === 1 ? 'queda 1 vela' : `quedan ${step.left} velas`}` : '';
+    cells.push({ key: `step${index}`, tone: 'step', state: step.live ? 'on' : waiting ? 'near' : 'off',
+      text: `Paso ${index + 1} de ${total}: ${step.live ? `cumplido${left}` : waiting ? 'se espera' : 'sin cumplir'}` });
+  });
+  return cells;
+}
+
+/** Una fila en una línea, para leerla junto a su semáforo: el lado y cada capa */
+export function rowSummary(row) {
+  if (!row?.ready) return '';
+  const parts = [];
+  const context = contextLight(row);
+  if (context.light !== 'none') parts.push(`contexto: ${context.text}`);
+  const zone = zoneLight(row);
+  if (zone.light !== 'none') parts.push(`zona: ${zone.text}`);
+  parts.push(`gatillo: ${triggerLight(row).text}`);
+  return parts.join(' · ');
+}
