@@ -803,6 +803,17 @@ test('las estrategias del navegador se unen con las del disco: el disco manda y 
   assert.deepEqual(mergeStores(local, { list: [] }).pending.length, 3);  // Sin nada en el disco, todo lo del navegador se sube
 });
 
+test('el buscador suma un bloque al paso que se eligió, no solo al último', () => {
+  let doc = addBlock(blankDoc(), 'step', protoOf('ST'), null, H);
+  doc = addStep(doc);
+  doc = addBlock(doc, { step: 0 }, protoOf('VH'), null, H);            // Desde «+ Agregar un bloque a este paso» del paso 1
+  doc = addBlock(doc, { step: 1 }, protoOf('pgrande'), null, H);
+  assert.deepEqual(doc.gat.map(step => step.blocks.map(block => block.id)), [['ST', 'VH'], ['pgrande']]);
+  assert.deepEqual(addBlock(doc, { step: 9 }, protoOf('EN'), null, H).gat.map(step => step.blocks.length), [2, 2]);   // Un paso que no existe: el último
+  const names = new Set(allBlocks().map(def => def.id));
+  for (const id of ['ST', 'VI', 'RL', 'VH', 'pgrande', 'delta', 'cvd']) assert.ok(names.has(id), id);   // Lo que el buscador ofrece para el gatillo
+});
+
 let failed = 0;
 for (const [name, run] of tests) {
   try {
