@@ -117,6 +117,7 @@ FLOW_KEEP = 80            # Bloques en memoria por moneda y marco
 FLOW_BOOKS = 12           # Monedas y marcos con bloques en memoria
 FLOW_STALE_S = 300        # Un bloque al que le faltan velas se detecta otra vez pasado este tiempo: el almacén puede estar armándose
 STORE_CHECK_S = 60        # Cada cuánto se vuelve a mirar si la moneda tiene almacén
+LIVE = False              # El order flow lee también los días en vivo (nube y PC). Solo lo enciende la suite: App 1 no
 
 # Parámetros que la cocina deja cambiar en un evento del probador. Un número: (clave de la regla, campo, de fábrica,
 # mínimo, máximo). Una opción: (clave de la regla, campo, [opciones]), con la de fábrica primero; "si" y "no" son un
@@ -508,7 +509,7 @@ class FlowBook:
         target, vol_filter, absorb = OF_FACTORY
         overrides = None if self.params == OF_FACTORY else {self.params[0]: dict(self.params[1])}
         part = oe.detect(self.symbol, self.tf, start, min(end + self.tf_ms, known) - 1, known, target, 0, vol_filter,
-                         absorb_bars=absorb, overrides=overrides)
+                         live=LIVE, absorb_bars=absorb, overrides=overrides)
         bars = {b["t"]: (b["delta"], b["vol"], b.get("cum"), b.get("maxd"), b.get("mind")) for b in part["bars"] if start <= b["t"] < end}
         events = [(e["code"], e["t"], e["known"], e["dir"]) for e in part["events"] if start <= e["t"] < end and e["known"] <= known]
         expected = max(0, (min(end, known) - start) // self.tf_ms)
@@ -1731,6 +1732,191 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
                 out["candle"] = candle
     out["ms"] = int((time.perf_counter() - began) * 1000)
     return out
+
+
+# ==================== Cómo va ahora (la central en vivo, 28/11) ====================
+
+def page_has(block, page):
+    """Si lo que el bloque lee del gráfico vino en el pedido. En vivo el servidor no tiene lo que calcula la página:
+    un bloque así no cuenta, y hay que decirlo."""
+    p = block["p"]
+    if block["id"] in PAGE_IDS:
+        return p.get("s") in (page["marks"] if block["id"] == "pmark" else page["nums"])
+    return all(str(p[key])[len(PAGE_LINE):] in page["lines"] for key in ("line", "a", "b")
+               if str(p.get(key, "")).startswith(PAGE_LINE))
+
+
+def _last_true(mask, i):
+    """La última vela, hasta la i, en que vale la serie; −1 si ninguna."""
+    found = np.flatnonzero(mask[:i + 1])
+    return int(found[-1]) if len(found) else -1
+
+
+def _run_back(mask, i):
+    """Cuántas velas seguidas, terminando en la i, vale la serie."""
+    if not mask[i]:
+        return 0
+    off = np.flatnonzero(~mask[:i + 1])
+    return i - (int(off[-1]) if len(off) else -1)
+
+
+def side_now(facts, doc, s, i):
+    """Un lado de la estrategia en la vela i, solo con lo ocurrido hasta ella: el contexto (si se cumple y desde hace
+    cuántas velas), la zona (cerca, tocándola y a cuántos ATR queda la más cercana), cada paso (si se cumplió y sigue a
+    tiempo, y las velas que le quedan de plazo), «a punto» y la señal. `s` es `Facts.side(doc, lado)`."""
+    atr = float(facts.atr[i]) if facts.atr[i] > 0 else 0.0
+    layer = s["zone"]
+    dist = None
+    if layer["has"]:
+        for chosen in layer["picks"].values():
+            for z in chosen:
+                if not z["a"] <= i <= z["b"]:
+                    continue
+                lo = float(z["lo"] if np.isscalar(z["lo"]) else z["lo"][i - z["a"]])
+                hi = float(z["hi"] if np.isscalar(z["hi"]) else z["hi"][i - z["a"]])
+                gap = max(0.0, lo - float(facts.H[i]), float(facts.L[i]) - hi)
+                if dist is None or gap < dist:
+                    dist = gap
+    zone = {"has": layer["has"], "ok": bool(layer["ok"][i]) if layer["has"] else None,
+            "touch": bool(layer["touch"][i]) if layer["has"] else None,
+            "near": bool(layer["near"][i]) if layer["has"] else None,
+            "distAtr": None if dist is None or atr <= 0 else round(dist / atr, 2)}
+    steps, live = [], 0
+    for k, step in enumerate(s["steps"]):
+        final = k == len(s["steps"]) - 1
+        reach = step["end"] if final and "end" in step else step["reach"]
+        at = _last_true(reach, i)
+        item = {"step": step["gi"], "done": bool(step["done"][i]), "reachedAgo": None if at < 0 else i - at, "live": False, "left": None}
+        if at >= 0 and not final:
+            link = doc["links"][s["steps"][k + 1]["gi"] - 1] if s["steps"][k + 1]["gi"] - 1 < len(doc["links"]) else {"type": "after", "max": 5}
+            item["left"] = link["max"] - (i - at)
+            item["live"] = item["left"] >= 0
+        elif at >= 0:
+            item["live"] = at == i
+        steps.append(item)
+    # El paso más avanzado que sigue a tiempo: de ahí sale la etapa. Un paso solo cuenta encadenado con los anteriores
+    for k, item in enumerate(steps):
+        if item["live"]:
+            live = k + 1
+    has_ctx = bool(doc["ctx"])
+    signal = i in s["signals"]
+    armed = (not has_ctx or bool(s["ctx"][i])) and (not layer["has"] or bool(layer["ok"][i]))
+    return {"side": s["sd"],
+            "context": {"has": has_ctx, "ok": bool(s["ctx"][i]) if has_ctx else None, "bars": _run_back(s["ctx"], i) if has_ctx else None},
+            "zone": zone, "steps": steps, "stepsLive": live, "stepsTotal": len(steps),
+            "armed": bool(armed and (has_ctx or layer["has"])), "near": bool(s["near"][i]), "signal": bool(signal),
+            # Para ordenar por lo más avanzado, por etapas: señal, pasos cumplidos y vigentes, y el escenario armado
+            "rank": (1000 if signal else 0) + live * 10 + (1 if armed else 0)}
+
+
+def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=FLOW_WAIT):
+    """Cómo va la estrategia en la última vela cerrada, por lado, y sus señales de las últimas `back` velas.
+
+    Es lo que usa la central en vivo de la suite. No cambia lo que da `evaluate`: lee las mismas series de
+    `Facts.side`. `unavailable`: los bloques que no cuentan, con su motivo: "page" (lo calcula el gráfico y no vino en
+    el pedido) o el estado del order flow ("loading", "none", "error"). Un bloque así nunca se cumple, así que no da
+    señales falsas; puede hacer que la estrategia no dé ninguna."""
+    tf = int(tf)
+    if tf not in (1, 5, 15, 30, 60, 240, 1440):
+        return {"success": False, "message": "Marco no válido"}
+    bars = bars_of(rows)
+    if len(bars) < 50:
+        return {"success": False, "message": "Hacen falta al menos 50 velas cerradas"}
+    doc = clean_doc(doc)
+    facts = facts_for(symbol, tf, bars)
+    n = facts.n
+    i = n - 1
+    first = max(0, n - max(1, int(back)))
+    with facts.lock:
+        facts.page = clean_page(page, n)
+        facts.session = clean_session(settings)
+        facts.want_flow(max(0, n - 1000))
+        every = doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]]
+        unavailable = []
+        for block in every:
+            if uses_page(block) and not page_has(block, facts.page):
+                unavailable.append({"uid": block["uid"], "id": block["id"], "p": block["p"], "why": "page"})
+            elif block_flow(block):
+                state = facts.flow_state(block, wait)["state"]
+                if state != "ready":
+                    unavailable.append({"uid": block["uid"], "id": block["id"], "p": block["p"], "why": state})
+        sides, signals = [], []
+        for sd in SIDES[doc["side"]]:
+            s = facts.side(doc, sd)
+            sides.append(side_now(facts, doc, s, i))
+            signals += [{"t": bars[j]["t"], "side": sd, "atr": float(facts.atr[j]) if facts.atr[j] > 0 else None,
+                         "close": float(facts.C[j]), "high": float(facts.H[j]), "low": float(facts.L[j]),
+                         "zone": facts.zone_by(s["zone"], j) if s["zone"]["has"] else None}
+                        for j in s["signals"] if j >= first]
+        signals.sort(key=lambda x: (x["t"], -x["side"]))
+    return {"success": True, "tf": tf, "bars": n, "t": bars[i]["t"], "close": float(facts.C[i]),
+            "atr": float(facts.atr[i]) if facts.atr[i] > 0 else None, "empty": not any(g["blocks"] for g in doc["gat"]),
+            "sides": sides, "signals": signals, "unavailable": unavailable,
+            "pending": any(u["why"] == "loading" for u in unavailable)}
+
+
+# ==================== La orden de una señal (la semiautomática de la suite, 28/11) ====================
+# La misma cuenta de `signalPlan` de la página (kitchenDoc.js): una prueba las compara caso por caso. Si cambia una,
+# cambia la otra.
+
+EXIT_STOPS = ("atr", "candle", "zone")
+EXIT_LIMITS = {"atr": (1.5, 0.2, 10.0), "buf": (0.1, 0.0, 2.0), "rr": (2.0, 0.2, 20.0), "amount": (10.0, 0.01, 1e9)}
+MIN_STOP_ATR = 0.25       # Un stop más cerca que esto de la entrada se lleva hasta aquí
+
+
+def clean_exit(raw):
+    """La salida de una estrategia (o el ticket de la semiautomática) dentro de rango, como `normalizeExit`."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"stop": raw.get("stop") if raw.get("stop") in EXIT_STOPS else "atr",
+           "sizeMode": "fixed" if raw.get("sizeMode") == "fixed" else "risk"}
+    for key, (default, low, high) in EXIT_LIMITS.items():
+        value = raw.get(key)
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) != float("inf")
+        out[key] = max(low, min(high, float(value))) if ok else default
+    return out
+
+
+def signal_plan(exit_raw, signal, candle, entry):
+    """Entrada, stop, objetivo y cantidad de una señal. signal: {side, atr, zone: [bajo, alto] o None}; candle: la vela
+    de la señal ({low, high}); entry: el precio al que se entraría. El stop pedido en la zona o en la vela vuelve al de
+    ATR si no hay zona o si queda del lado equivocado de la entrada, y nunca queda a menos de MIN_STOP_ATR de ella."""
+    exit_ = clean_exit(exit_raw)
+    direction = 1 if (signal or {}).get("side", 0) > 0 else -1
+    atr = (signal or {}).get("atr")
+    if not (isinstance(atr, (int, float)) and atr > 0) or not (isinstance(entry, (int, float)) and entry > 0):
+        return {"ok": False, "why": "Sin ATR en la vela de la señal: no se puede poner el stop."}
+    origin, note, stop = exit_["stop"], "", None
+    behind = lambda edge: edge - direction * exit_["buf"] * atr
+    if origin == "zone":
+        zone = signal.get("zone")
+        if isinstance(zone, (list, tuple)) and len(zone) == 2:
+            stop = behind(min(zone) if direction > 0 else max(zone))
+        else:
+            origin, note = "atr", "La señal no tiene una zona cerca: el stop va en ATR."
+    elif origin == "candle":
+        if candle and all(isinstance(candle.get(k), (int, float)) for k in ("low", "high")):
+            stop = behind(candle["low"] if direction > 0 else candle["high"])
+        else:
+            origin, note = "atr", "Sin la vela de la señal: el stop va en ATR."
+    if stop is not None and direction * (entry - stop) <= 0:
+        note = f"{'El borde de la zona' if origin == 'zone' else 'La vela de la señal'} no queda detrás de la entrada: el stop va en ATR."
+        origin, stop = "atr", None
+    if stop is None:
+        stop = entry - direction * exit_["atr"] * atr
+    if direction * (entry - stop) < MIN_STOP_ATR * atr:
+        stop = entry - direction * MIN_STOP_ATR * atr
+        note = f"El stop quedaba a menos de {MIN_STOP_ATR} ATR de la entrada: se llevó hasta ahí."
+    if not stop > 0:
+        return {"ok": False, "why": "El stop queda por debajo de cero."}
+    risk = abs(entry - stop)
+    target = entry + direction * exit_["rr"] * risk
+    if not target > 0:
+        return {"ok": False, "why": "El objetivo queda por debajo de cero: baja el objetivo en R."}
+    quantity = exit_["amount"] / risk if exit_["sizeMode"] == "risk" else exit_["amount"] / entry
+    if not quantity > 0:
+        return {"ok": False, "why": "El tamaño no da una cantidad válida."}
+    return {"ok": True, "side": "long" if direction > 0 else "short", "entry": entry, "stop": stop, "target": target, "risk": risk,
+            "riskAtr": risk / atr, "rr": exit_["rr"], "quantity": quantity, "from": origin, "note": note}
 
 
 def catalog():

@@ -6,7 +6,9 @@ Estado al 26/11/2026: concepto, cuatro prototipos y **los pasos 1.1 y 1.2 constr
 
 - del 1.3 (27/11), los avisos al reproducir, la caja TP/SL de la señal y la orden, preguntando o sola (sección 5, «El paso 1.3, construido»). Falta «Mis casos».
 
-Sigue el 1.4: el paso al backtesting global.
+- **La central en la suite, pasos 1 a 4 (28/11):** estrategias en disco, vigilante en el servidor, cocina y semáforos en la suite y semiautomática con ticket, apagada de fábrica (sección 5, «Etapa 3 adelantada»). En la rama de la sesión, sin unir a main.
+
+Sigue el 1.4: el paso al backtesting global. Después, la automática con la capa «Salida».
 
 ---
 
@@ -345,6 +347,54 @@ La central como se pidió: trades por moneda, clic al gráfico, dashboard, fases
 ### Etapa 3. En el gráfico de la suite y en vivo
 
 La estrategia como una capa del gráfico en vivo, en el principal o en una pestaña nueva. El registro en vivo de cualquier versión fijada, generalizando `rule_watch.py`. Avisos. Las alertas de confluencia pendientes entran aquí como modo «solo avisar». Nada se envía al bot.
+
+### Etapa 3 adelantada: la central en la suite (decidido el 28/11/2026)
+
+El usuario decidió adelantar el vivo: llevar la cocina a la suite antes del paso 1.4.
+
+**Lo decidido:**
+1. **El servidor evalúa y la página dibuja.** Nada que decida vive en la ventana.
+2. **Un solo motor:** `kitchen.py` de App 1, importado por la suite sin copiarlo.
+3. **Orden:** pasos 1 a 4 (hasta la semiautomática) ahora; después el paso 1.4 (pasar la estrategia al backtesting global) y, al final, la automática con la capa «Salida».
+4. **Estrategias por moneda y por lista de monedas.** Una estrategia armada apunta a una versión exacta, con su marco.
+5. **La semiautomática vale hasta que el usuario la quite:** no vence sola.
+6. **La misma visualización** de filas de colores bajo las velas que en App 1, más una pestaña de **semáforos de proximidad** (por etapas, no con un porcentaje inventado).
+7. **Nada con dinero real por ahora:** ninguna estrategia ha pasado las tres fases del probador. La semiautomática se prueba contra un bot falso.
+
+**Los pasos:**
+
+| Paso | Qué queda funcionando |
+|---|---|
+| 1 | Las estrategias en disco (carpeta común, no el navegador) y un vigilante en el servidor que evalúa al cierre de cada vela y registra las señales. No envía nada |
+| 2 | La cocina en la suite: la misma pestaña y las mismas filas, en vivo, con armar y desarmar |
+| 3 | Pestaña «Semáforos» (contexto, zona, gatillo) y avisos de Windows y del celular |
+| 4 | Semiautomática: el ticket que deja listo el usuario se envía al bot cuando llega la señal, con sus frenos |
+| 5 (después del 1.4) | Automática, con la capa «Salida» |
+
+**Reglas del vigilante:**
+- una señal tiene clave única (estrategia, versión, moneda, marco, vela y lado); un reinicio no la repite ni dispara señales viejas; lo anterior a armar no cuenta;
+- lo que en la cocina calcula el gráfico (VWAP, interés abierto, CVD, delta y Swing) lo arma el servidor con la misma cuenta y con los ajustes del gráfico al armar; si una serie no se puede armar, ese bloque no se cumple: nunca da una señal falsa;
+- el order flow lee también los días en vivo (nube y PC).
+
+**Frenos de la semiautomática:** clave única por orden, siempre con stop, una posición por moneda, tope de órdenes por día, botón para desarmar todo, origen propio en el bot (`CENTRAL`, apagado de fábrica en su filtro de orígenes) y cada señal registrada, se opere o no. Una señal tarde, con hueco de datos o con el precio alejado solo avisa.
+
+**Construido el 28/11** (detalle en `12.AltagraciaTradingSuite/CLAUDE.md`, "Central de estrategias en vivo"):
+- los cuatro pasos, cada uno con sus pruebas;
+- visto en una copia aislada con velas reales de Bybit: los semáforos de tres monedas en 1 minuto con una señal real, la cocina con sus filas bajo las velas y el ticket.
+
+**Decidido por mí, por confirmar con el usuario:**
+- una señal vale para la semiautomática solo en su vela: una vela tarde o más de 90 s tras el cierre, solo avisa;
+- el precio puede alejarse hasta 0.5 ATR del cierre de la señal;
+- tope de 5 órdenes por día, entre todas las estrategias;
+- la orden entra a mercado (el bot no tiene órdenes stop);
+- una estrategia con bloques que no cuentan en vivo no opera, aunque dé señal;
+- tras un reinicio, lo que cerró con la suite apagada no se anota.
+
+**Lo que falta:**
+- ~~calcular en el servidor lo que hoy solo calcula la página~~: hecho el mismo 28/11, a pedido del usuario (`kitchen_page.py`: VWAP, interés abierto, CVD, delta y Swing, con prueba de paridad contra la página). El delta es el estimado de las velas;
+- probar el order flow en vivo con trades reales y medir el costo con muchas monedas en marcos cortos;
+- la semiautomática contra el bot real en una cuenta Demo;
+- ver en pantalla una orden, el aviso de Windows, el celular y Electron.
 
 ### Etapa 4. Mejoras
 

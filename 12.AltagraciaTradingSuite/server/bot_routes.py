@@ -20,7 +20,7 @@ SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,20}$")
 ACCOUNT_RE = re.compile(r"^[a-f0-9]{12}$")
 ORDER_ID_RE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 TRADE_ID_RE = re.compile(r"^[A-Za-z0-9:._-]{1,160}$")
-ORIGINS = {"ANALIZADOR", "WATCHLIST", "ORDERFLOW"}
+ORIGINS = {"ANALIZADOR", "WATCHLIST", "ORDERFLOW", "CENTRAL"}   # CENTRAL: la semiautomatica de la central de estrategias
 DIRECTIONS = {"LONG", "SHORT", "BOTH", "DISABLED"}
 
 
@@ -56,6 +56,34 @@ async def _body(request: Request, word: str) -> dict:
     if not isinstance(body, dict) or body.get("confirm") != word:
         raise HTTPException(status_code=400, detail=f'se necesita "confirm": "{word}"')
     return body
+
+
+def trade_payload(b: dict) -> dict:
+    """La orden que va a /api/trade/manual del bot, validada: Market o Limit, cantidad, y stop y objetivo a cada lado de
+    la entrada. La usan el panel de trading y la semiautomatica de la central (kitchen_auto.py): un solo camino."""
+    symbol = _symbol(b.get("symbol"))
+    side = b.get("side")
+    if side not in ("Buy", "Sell"):
+        raise HTTPException(status_code=400, detail="side debe ser Buy o Sell")
+    order_type = b.get("order_type", "Market")
+    if order_type not in ("Market", "Limit"):
+        raise HTTPException(status_code=400, detail="order_type debe ser Market o Limit")
+    quantity = _number(b, "quantity")
+    stop, target = _number(b, "stop_loss"), _number(b, "take_profit")
+    ref = _number(b, "limit_price") if order_type == "Limit" else _number(b, "current_price")
+    long = side == "Buy"
+    if (long and not (stop < ref < target)) or (not long and not (target < ref < stop)):
+        raise HTTPException(status_code=400, detail="stop y objetivo deben quedar a cada lado del precio de entrada")
+    if order_type == "Limit":
+        current = _number(b, "current_price")
+        if (long and ref >= current) or (not long and ref <= current):
+            raise HTTPException(status_code=400, detail="una Limit asi cruza el precio y se llenaria a mercado")
+    payload = {"symbol": symbol, "side": side, "quantity": quantity, "stopLoss": stop, "takeProfit": target,
+               "custom_stop_loss": stop, "custom_take_profit": target, "currentPrice": _number(b, "current_price"),
+               "order_type": order_type}
+    if order_type == "Limit":
+        payload["limit_price"] = ref
+    return payload
 
 
 def make_router(bot, journal_store=None) -> APIRouter:
@@ -305,28 +333,6 @@ def make_router(bot, journal_store=None) -> APIRouter:
     @r.post("/trade")
     async def trade(request: Request):
         b = await _body(request, "ENVIAR_ORDEN_REAL")
-        symbol = _symbol(b.get("symbol"))
-        side = b.get("side")
-        if side not in ("Buy", "Sell"):
-            raise HTTPException(status_code=400, detail="side debe ser Buy o Sell")
-        order_type = b.get("order_type", "Market")
-        if order_type not in ("Market", "Limit"):
-            raise HTTPException(status_code=400, detail="order_type debe ser Market o Limit")
-        quantity = _number(b, "quantity")
-        stop, target = _number(b, "stop_loss"), _number(b, "take_profit")
-        ref = _number(b, "limit_price") if order_type == "Limit" else _number(b, "current_price")
-        long = side == "Buy"
-        if (long and not (stop < ref < target)) or (not long and not (target < ref < stop)):
-            raise HTTPException(status_code=400, detail="stop y objetivo deben quedar a cada lado del precio de entrada")
-        if order_type == "Limit":
-            current = _number(b, "current_price")
-            if (long and ref >= current) or (not long and ref <= current):
-                raise HTTPException(status_code=400, detail="una Limit asi cruza el precio y se llenaria a mercado")
-        payload = {"symbol": symbol, "side": side, "quantity": quantity, "stopLoss": stop, "takeProfit": target,
-                   "custom_stop_loss": stop, "custom_take_profit": target, "currentPrice": _number(b, "current_price"),
-                   "order_type": order_type}
-        if order_type == "Limit":
-            payload["limit_price"] = ref
-        return await bot("POST", "/api/trade/manual", json=payload)
+        return await bot("POST", "/api/trade/manual", json=trade_payload(b))
 
     return r

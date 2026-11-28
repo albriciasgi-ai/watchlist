@@ -29,6 +29,8 @@ import { Icon } from '@app1/components/uiIcons.jsx';
 import '@app1/components/drawing/DrawingToolbar.css';
 import '@app1/components/drawing/DrawingSidebar.css';
 import TradingPanel from './TradingPanel.jsx';
+import KitchenLive from './KitchenLive.jsx';
+import { TF_MS as KITCHEN_TF } from './central.js';
 import OffscreenCapture from './OffscreenCapture.jsx';
 import { openDecisionLevels } from './openDecision.js';
 import { getJson, postJson } from './api.js';
@@ -222,7 +224,7 @@ function StatusDots({ onOpenBot }) {
 }
 
 export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpenWatchlist = null, onModule = null, focusTrade = null, focusSymbol = null,
-  onBackToJournal = null }) {
+  onBackToJournal = null, onOpenLights = null }) {
   const saved = useMemo(loadSettings, []);
   const chartRefs = useRef({});
   const [symbols, setSymbols] = useState([saved.symbol || 'BTCUSDT']);
@@ -271,6 +273,27 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [showTrading, setShowTrading] = useState(saved.showTrading !== false);
+  // Central de estrategias (28/11/2026): el panel derecho muestra el panel de trading o la cocina de App 1, en vivo.
+  // La cocina pinta sus filas bajo las velas y un clic en una vela le dice cuál mirar, solo mientras está a la vista
+  const [sidePanel, setSidePanel] = useState(saved.sidePanel === 'kitchen' ? 'kitchen' : 'trading');
+  const kitchenBandsRef = useRef([]);
+  const [kitchenPick, setKitchenPick] = useState(null);
+  // La función es siempre la misma: en vivo el gráfico se redibuja con cada precio desde un dibujo ya armado, que no
+  // vería una función nueva. Con la cocina fuera de la vista no devuelve nada
+  const kitchenOnRef = useRef(false);
+  const getKitchenBands = useCallback(() => (kitchenOnRef.current ? kitchenBandsRef.current : []), []);
+  const handleKitchenBands = useCallback((bands) => {
+    kitchenBandsRef.current = bands || [];
+    chartRefs.current[activeTfRef.current]?.redraw?.();
+  }, []);
+  const handleKitchenPick = useCallback((time, price, levels = null) => setKitchenPick({
+    time, price, nonce: Date.now(),
+    levels: (levels || []).map(level => ({
+      id: level.id, kind: level.kind, source: level.source, price: level.price, low: level.low, high: level.high,
+      line: level.line, mark: !!level.mark, panel: !!level.panel, volumeBar: !!level.volumeBar
+    }))
+  }), []);
+  const getActiveChart = useCallback(() => chartRefs.current[activeTfRef.current] || null, []);
   // Un precio elegido en el ladder (pestaña Mapa) abre el panel de trading si estaba oculto (14/11/2026). Solo la
   // pestaña que muestra esa moneda; el panel prepara la Limit y la confirma como siempre
   useEffect(() => onPick((pick) => { if (pick.symbol === symbolRef.current) setShowTrading(true); }), []);
@@ -655,14 +678,14 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     try {
       const tabs = Object.fromEntries(TIMEFRAMES.map(tf => [tf, { vpConfig: tabStates[tf].vpConfig, oiMode: tabStates[tf].oiMode }]));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        symbol, timeframe: activeTimeframe, tabs, showTrading, swingVisual,
+        symbol, timeframe: activeTimeframe, tabs, showTrading, sidePanel, swingVisual,
         indicators: sharedStates, indicatorMode, coinIndicators: coinStates,
         ...(TAB > 1 ? { indicatorsCustom: ownIndicators } : {}),
       }));
     } catch {
       // Sin almacenamiento la eleccion dura hasta cerrar la pagina
     }
-  }, [symbol, activeTimeframe, tabStates, showTrading, swingVisual, sharedStates, indicatorMode, coinStates, ownIndicators]);
+  }, [symbol, activeTimeframe, tabStates, showTrading, sidePanel, swingVisual, sharedStates, indicatorMode, coinStates, ownIndicators]);
 
   // Solo en desarrollo: acceso a los graficos desde la consola para revisarlos
   useEffect(() => {
@@ -1108,6 +1131,8 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   const enabledCount = Object.values(states).filter(Boolean).length;
   const newTheme = isNewTheme();
 
+  const kitchenOn = showTrading && sidePanel === 'kitchen' && !!KITCHEN_TF[activeTimeframe];
+  kitchenOnRef.current = kitchenOn;
   return (
     <div className="backtesting-container">
       <DrawingSidebar
@@ -1324,6 +1349,8 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                   onToolChange={setCurrentTool}
                   getTradeBoundaries={noTrades}
                   getTradeBoxes={getTradeBoxes}
+                  getTradeBands={getKitchenBands}
+                  onPickCandle={kitchenOn && activeTimeframe === tf && !analysis ? handleKitchenPick : null}
                   getPositionLines={getPositionLines}
                   onPositionAction={handlePositionAction}
                   chosenStyle="numbers"
@@ -1386,8 +1413,23 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
           )}
         </div>
 
-        <div className={`backtesting-sidebar ${showTrading ? '' : 'hidden'}`} style={{ width: showTrading ? 340 : 0 }}>
-          <TradingPanel symbol={symbol} shapes={shapes} onClose={() => setShowTrading(false)} onDecision={handleDecision} />
+        <div className={`backtesting-sidebar ${showTrading ? '' : 'hidden'}`} style={{ width: showTrading ? (sidePanel === 'kitchen' ? 380 : 340) : 0 }}>
+          <div className="sidebar-tabs">
+            <button className={`tab-btn ${sidePanel === 'trading' ? 'active' : ''}`} onClick={() => setSidePanel('trading')}>Panel de trading</button>
+            <button className={`tab-btn ${sidePanel === 'kitchen' ? 'active' : ''}`} onClick={() => setSidePanel('kitchen')}
+              title="La cocina de estrategias de App 1, en vivo: armar una estrategia con clics en el gráfico, guardarla y armarla en el servidor">Cocina</button>
+          </div>
+          <div style={{ display: sidePanel === 'trading' ? 'contents' : 'none' }}>
+            <TradingPanel symbol={symbol} shapes={shapes} onClose={() => setShowTrading(false)} onDecision={handleDecision} />
+          </div>
+          {sidePanel === 'kitchen' && showTrading && (
+            <div className="sidebar-content">
+              {KITCHEN_TF[activeTimeframe]
+                ? <KitchenLive symbol={symbol} timeframe={activeTimeframe} getChart={getActiveChart} picked={kitchenPick}
+                    onBands={handleKitchenBands} shapes={shapes} onOpenLights={onOpenLights} />
+                : <div className="price-hint" style={{ margin: 10 }}>La cocina trabaja en 1m, 5m, 15m, 1h y 4h: elige uno de esos marcos.</div>}
+            </div>
+          )}
         </div>
       </div>
 

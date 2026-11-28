@@ -8,7 +8,7 @@ import {
 import {
   LEAD_BARS, MAX_PICKS, MAX_STEPS, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow, docForEngine, drawnZones, isBlank,
   kitchenBands, linkFor, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange, placeFor, profileZones, relativeDir, removeBlock,
-  removePick, removeStep, samePick, setParam, setZone, withSide, withVersion, withoutStrategy, zoneText, levelLines, levelZones, lineOfLevel,
+  removePick, removeStep, samePick, setParam, setZone, withSide, withVersion, withoutStrategy, mergeStores, zoneText, levelLines, levelZones, lineOfLevel,
   MIN_STOP_ATR, SIGNAL_LATE_MAX, blankExit, exitText, freshSignal, kitchenTag, normalizeExit, setExit, signalPlan,
   AHEAD, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose
 } from '../src/components/kitchen/kitchenDoc.js';
@@ -779,6 +779,28 @@ test('el reloj se detiene en el cierre de la vela de la próxima señal', () => 
   assert.equal(nextSignalClose(full, at(7) + 1000, H), at(12));
   assert.equal(nextSignalClose(full, at(11), H), null);
   assert.equal(nextSignalClose(null, at(2), H), null);
+});
+
+test('las estrategias del navegador se unen con las del disco: el disco manda y lo que solo está aquí se sube', () => {
+  const version = (v, tag) => ({ v, at: 1000 + v, doc: { tag } });
+  const local = { list: [
+    { id: 'a', name: 'A local', symbol: 'BTCUSDT', tf: '1h', versions: [version(1, 'local'), version(2, 'local'), version(3, 'local')] },
+    { id: 'b', name: 'Solo aquí', symbol: 'BTCUSDT', tf: '15m', versions: [version(1, 'local')] },
+    { id: 'c', name: 'Igual', symbol: 'BTCUSDT', tf: '15m', versions: [version(1, 'local')] }
+  ] };
+  const remote = { list: [
+    { id: 'a', name: 'A disco', symbol: 'BTCUSDT', tf: '1h', versions: [version(1, 'disco'), version(2, 'disco')] },
+    { id: 'c', name: 'Igual', symbol: 'BTCUSDT', tf: '15m', versions: [version(1, 'disco')] },
+    { id: 'd', name: 'Solo en el disco', symbol: 'ETHUSDT', tf: '4h', versions: [version(1, 'disco')] }
+  ] };
+  const { store, pending } = mergeStores(local, remote);
+  assert.deepEqual(store.list.map(item => item.id), ['a', 'c', 'd', 'b']);
+  const a = store.list[0];
+  assert.equal(a.name, 'A disco');
+  assert.deepEqual(a.versions.map(v => [v.v, v.doc.tag]), [[1, 'disco'], [2, 'disco'], [3, 'local']]);   // Una versión guardada no cambia
+  assert.deepEqual(pending.map(item => item.id), ['a', 'b']);            // Lo que el disco no tenía
+  assert.deepEqual(mergeStores({ list: [] }, remote), { store: remote, pending: [] });
+  assert.deepEqual(mergeStores(local, { list: [] }).pending.length, 3);  // Sin nada en el disco, todo lo del navegador se sube
 });
 
 let failed = 0;

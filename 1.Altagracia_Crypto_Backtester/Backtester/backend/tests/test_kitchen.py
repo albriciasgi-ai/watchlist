@@ -1220,3 +1220,107 @@ def test_los_detectores_calculan_con_los_ajustes_de_la_sesion():
     assert count() == base                                          # Lo de fábrica no quedó contaminado
     clean = kitchen.clean_session({"smc": {"internal": 9, "x": [1]}, "otra": {"a": 1}, "sr": {"bars": 99, "cluster": "x"}})
     assert clean["smc"] == {"internal": 9} and "otra" not in clean and clean["sr"] == {"bars": 15, "cluster": 0.3}
+
+
+# ==================== Cómo va ahora (la central en vivo de la suite, 28/11) ====================
+
+def live_doc():
+    """Contexto, dos pasos con plazo y largos y cortos: lo que mira el estado en vivo."""
+    return {"side": "both", "ctx": [{"uid": "c", "id": "side", "p": {"line": "e50"}}],
+            "gat": [{"blocks": [{"uid": "a", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}], "win": 3},
+                    {"blocks": [{"uid": "b", "id": "cross", "p": {"line": "e20"}}], "win": 3}],
+            "links": [{"type": "same", "max": 12}]}
+
+
+def test_el_estado_vela_a_vela_es_igual_al_calculo_de_una_sola_vez():
+    """Sin futuro: lo que la central dice al cierre de cada vela, con las velas de ese momento, es lo mismo que se lee
+    en esa vela con todas las velas ya conocidas. Y las señales anotadas vela a vela son las de la corrida entera."""
+    bars = walk(700, seed=11)
+    doc = kitchen.clean_doc(live_doc())
+    full = kitchen.Facts("TEST", 60, bars)
+    whole = {sd: full.side(doc, sd) for sd in (1, -1)}
+    seen, stages = set(), set()
+    for end in range(560, 701):
+        out = kitchen.status("TEST", 60, rows(bars[:end]), live_doc(), back=5)
+        assert out["success"] and out["t"] == bars[end - 1]["t"] and not out["unavailable"]
+        for now in out["sides"]:
+            assert now == kitchen.side_now(full, doc, whole[now["side"]], end - 1)
+            stages.add((now["stepsLive"], now["signal"], now["armed"]))
+        for sig in out["signals"]:
+            if sig["t"] == bars[end - 1]["t"]:
+                seen.add((sig["t"], sig["side"]))
+    expected = {(bars[i]["t"], sd) for sd in (1, -1) for i in whole[sd]["signals"] if i >= 559}
+    assert seen == expected and expected            # Cada señal sale justo al cerrar su vela, y ninguna de más
+    assert {live for live, _, _ in stages} >= {0, 1, 2}   # La prueba pasó por todas las etapas
+
+
+def test_el_estado_dice_el_paso_vigente_y_las_velas_que_le_quedan():
+    facts = stub(200, {"e1": [50], "e2": [54], "s": range(40, 60)})
+    doc = doc_of(ctx=["s"], steps=[(["e1"],), (["e2"],)], links=[{"type": "after", "max": 6}])
+    side = facts.side(doc, 1)
+    before, mid, late, hit = (kitchen.side_now(facts, doc, side, i) for i in (49, 52, 57, 54))
+    assert before["stepsLive"] == 0 and before["armed"] and before["context"] == {"has": True, "ok": True, "bars": 10}
+    assert mid["stepsLive"] == 1 and mid["steps"][0]["left"] == 4 and mid["near"] and not mid["signal"]
+    assert hit["signal"] and hit["stepsLive"] == 2 and hit["rank"] > mid["rank"] > before["rank"]
+    assert late["stepsLive"] == 0 and late["steps"][0]["left"] == -1    # El plazo del paso 1 ya venció
+    assert kitchen.side_now(facts, doc, side, 70)["context"]["ok"] is False
+
+
+def test_lo_que_calcula_la_pagina_sale_como_no_disponible_y_no_da_senales():
+    bars = walk(400, seed=3)
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "v", "id": "cross", "p": {"line": "p:vwap"}}]}]}
+    out = kitchen.status("TEST", 60, rows(bars), doc)
+    assert [u["why"] for u in out["unavailable"]] == ["page"] and out["signals"] == []
+    series = {"oi": [None] * 400}
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "o", "id": "psube", "p": {"s": "oi", "n": 5}}]}]}
+    assert kitchen.status("TEST", 60, rows(bars), doc)["unavailable"][0]["why"] == "page"
+    assert kitchen.status("TEST", 60, rows(bars), doc, page={"nums": series})["unavailable"] == []
+    # El volumen y las EMA los tiene el motor: no dependen de la página
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}]}]}
+    assert kitchen.status("TEST", 60, rows(bars), doc)["unavailable"] == []
+
+
+def test_el_order_flow_en_vivo_solo_lo_enciende_quien_lo_pide(monkeypatch):
+    calls = []
+
+    def fake(symbol, tf, start, end, known, target, band, vol, live=False, absorb_bars=0, overrides=None):
+        calls.append(live)
+        return {"bars": [], "events": []}
+
+    monkeypatch.setattr(kitchen.oe, "detect", fake)
+    book = kitchen.FlowBook("TEST", 60)
+    book._detect(0, 10 * MS)
+    monkeypatch.setattr(kitchen, "LIVE", True)
+    book._detect(0, 10 * MS)
+    assert calls == [False, True]     # App 1 lee solo los días oficiales; la suite, también la nube y el PC
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="sin node")
+def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
+    """La semiautomática de la suite arma la orden en el servidor (kitchen.signal_plan) con la cuenta que la cocina hace
+    en la página (signalPlan): entrada, stop, objetivo y cantidad, y de dónde salió el stop."""
+    rnd = random.Random(21)
+    cases = []
+    for _ in range(300):
+        entry = rnd.choice([0.0123, 1.7, 98.4, 65000.0]) * (1 + rnd.random())
+        atr = entry * rnd.choice([0.002, 0.01, 0.05])
+        side = rnd.choice([1, -1])
+        zone = None if rnd.random() < 0.3 else sorted(entry + side * atr * rnd.uniform(-4, 2) + atr * x for x in (0, rnd.random()))
+        candle = None if rnd.random() < 0.1 else {"low": entry - atr * rnd.uniform(-0.5, 2), "high": entry + atr * rnd.uniform(-0.5, 2)}
+        exit_ = {"stop": rnd.choice(["atr", "candle", "zone", "otro"]), "atr": rnd.choice([0.1, 1.5, 3, 40]), "buf": rnd.choice([0, 0.1, 5]),
+                 "rr": rnd.choice([0.1, 2, 3.5, 60]), "sizeMode": rnd.choice(["risk", "fixed"]), "amount": rnd.choice([0, 10, 250.5])}
+        cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone}, "candle": candle, "entry": entry})
+    run = subprocess.run(["node", str(HERE / "kitchen_plan.mjs")], input=json.dumps(cases), capture_output=True, text=True, timeout=60, encoding="utf-8")
+    assert run.returncode == 0, run.stderr[-600:]
+    page = json.loads(run.stdout)
+    kinds = set()
+    for case, want in zip(cases, page):
+        got = kitchen.signal_plan(case["exit"], case["signal"], case["candle"], case["entry"])
+        assert got["ok"] == want["ok"], (case, got, want)
+        if not got["ok"]:
+            continue
+        kinds.add((got["from"], bool(got["note"])))
+        assert got["side"] == want["side"] and got["from"] == want["from"] and bool(got["note"]) == bool(want["note"]), (case, got, want)
+        for key in ("entry", "stop", "target", "risk", "riskAtr", "rr", "quantity"):
+            assert got[key] == pytest.approx(want[key], rel=1e-12), (key, case, got, want)
+    assert {kind for kind, _ in kinds} == {"atr", "candle", "zone"} and (("atr", True) in kinds)   # Pasó por cada camino del stop

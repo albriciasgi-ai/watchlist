@@ -1201,6 +1201,43 @@ Pedido del usuario: cada variable editable junto a su bloque, también en estas 
 
 Con el z-score mínimo del patrón de vela y el patrón de rechazo en el borde de caja (sumados después, el mismo día), todos los campos de estas familias en `clean_rule` están en la cocina, salvo la salida propia del canal gaussiano.
 
+### En disco y en vivo (28/11)
+
+Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»). Lo que cambió en App 1; lo de la suite está en `12.AltagraciaTradingSuite/CLAUDE.md`, "Central de estrategias en vivo (28/11)".
+
+- **Estrategias en disco** (`backend/kitchen_store.py`):
+  - `OrderFlowData/strategies/strategies.json` (`ORDERFLOW_STRATEGIES` cambia la carpeta), con escritura atómica y la forma del navegador: `{list: [{id, name, symbol, tf, versions: [{v, at, doc}]}]}`;
+  - el documento se guarda como lo arma la página, con su capa «Salida»; el motor lo acota al evaluarlo;
+  - una versión guardada no cambia: guardar otra vez la estrategia suma las versiones nuevas (`upsert`). La suite arma una versión exacta;
+  - un archivo ilegible responde error y no se pisa;
+  - rutas: `GET /api/kitchen/strategies`, `PUT` y `DELETE /api/kitchen/strategies/{id}` y `POST /api/kitchen/strategies/import`. `make_router()` las monta en App 1 y en la suite.
+- **La pestaña** (`KitchenPanel.jsx`, `kitchenApi.js`):
+  - al abrir, sube lo que había en el navegador (`import`) y une los dos (`mergeStores`): el disco manda, y lo que solo está en el navegador se sube;
+  - el navegador queda como copia (`kitchen_strategies_v1`). Si el backend no responde, se muestran y se guardan ahí, y la pestaña lo dice; al volver a abrirla se suben;
+  - borrar va primero al disco: si no responde, no se borra;
+  - props nuevas para la suite, que App 1 no pasa: `live` (sin aviso ni órdenes: la señal la da el servidor), `savedExtra` (lo que se suma a cada estrategia guardada), `onSaved` y `footNote`.
+- **Motor** (`kitchen.py`), sin cambiar lo que da `evaluate`:
+  - `status(symbol, tf, rows, doc, page, settings, back)`: por lado, `side_now()` en la última vela cerrada, y las señales de las últimas `back` velas con su ATR, su vela y su zona;
+  - `side_now(facts, doc, s, i)`: `context` (`ok`, `bars`: velas seguidas en que se cumple), `zone` (`ok`, `touch`, `near`, `distAtr`), `steps` (por paso: `done`, `reachedAgo`, `live` y `left`, las velas que le quedan de plazo), `stepsLive`, `armed`, `near`, `signal` y `rank` (señal, pasos vigentes y escenario armado: para ordenar por etapas);
+  - `unavailable`: los bloques que no cuentan, con su motivo: `page` (lo calcula el gráfico y no vino en el pedido; `page_has`) o el estado del order flow. Un bloque así no se cumple;
+  - `LIVE`: con él, `FlowBook._detect` pide `of_elements.detect(..., live=True)`. Solo lo enciende la suite;
+  - `signal_plan(exit, signal, candle, entry)` y `clean_exit`: la cuenta de `signalPlan` y `normalizeExit` de la página.
+- **`MiniChart`** suma `getCandles()` a lo que expone: las velas cargadas.
+- **`IndicatorManager.getKitchenLiveSettings()`:** los ajustes del gráfico que la suite guarda al armar (tipo de VWAP y sus bandas, suavizado del flow del interés abierto, reinicio del CVD, y `session`: los de `getKitchenSettings`). Con ellos el servidor de la suite arma las mismas series (`kitchen_page.py`).
+- **Si cambia `getKitchenSeries`** (una serie nueva, o la cuenta de una), cambia también `kitchen_page.py` de la suite: `kitchen_page_checks.py` compara las dos.
+- **Pruebas:** `test_kitchen.py` suma 5 (60):
+  - el estado vela a vela es igual al cálculo de una sola vez, y las señales salen justo al cerrar su vela;
+  - el paso vigente y las velas que le quedan;
+  - lo que calcula la página sale como no disponible y no da señales;
+  - el order flow en vivo solo con `LIVE`;
+  - `signal_plan` contra `signalPlan` en 300 casos al azar (`tests/kitchen_plan.mjs`).
+
+  `test_kitchen_store.py` (6) y una más en `kitchen.test.mjs` (40).
+
+**Sin ver en pantalla en App 1:** la pestaña con el guardado en disco. Se vio en la suite, que usa la misma pestaña.
+
+**Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
+
 ### Flujo
 
 ```

@@ -836,6 +836,28 @@ export function withVersion(store, { id, name, symbol, tf }, doc, now = Date.now
   return { store: { list: found ? list.map(item => (item.id === id ? next : item)) : [...list, next] }, id: next.id, version: entry.v, saved: true };
 }
 
+/**
+ * El almacén del disco con lo del navegador que el disco no tenga: una estrategia que solo está aquí (se guardó con el
+ * backend apagado) y las versiones de más de una que está en los dos. Lo del disco manda: una versión guardada no cambia.
+ * `pending`: las estrategias que hay que subir.
+ */
+export function mergeStores(local, remote) {
+  const mine = new Map((local?.list || []).map(item => [item.id, item]));
+  const pending = [];
+  const list = (remote?.list || []).map(item => {
+    const own = mine.get(item.id);
+    mine.delete(item.id);
+    const have = new Set((item.versions || []).map(version => version.v));
+    const more = (own?.versions || []).filter(version => !have.has(version.v));
+    if (!more.length) return item;
+    const merged = { ...item, versions: [...item.versions, ...more].sort((a, b) => a.v - b.v).slice(-MAX_VERSIONS) };
+    pending.push(merged);
+    return merged;
+  });
+  for (const item of mine.values()) { list.push(item); pending.push(item); }
+  return { store: { list }, pending };
+}
+
 export const withoutStrategy = (store, id) => ({ list: (store.list || []).filter(item => item.id !== id) });
 
 /** El borrador en curso de una moneda: sigue ahí al cambiar de pestaña o recargar */

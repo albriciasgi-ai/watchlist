@@ -403,6 +403,8 @@ const MiniChart = forwardRef(({
     getPositionTargets: () => positionTargetsRef.current,
     // Velas cargadas: la suite espera a tenerlas antes de tomar una imagen con un gráfico armado fuera de la pantalla
     candleCount: () => candlesRef.current?.length ?? 0,
+    // Las velas cargadas (en vivo, la última puede estar en curso): la cocina de la suite manda las cerradas al motor
+    getCandles: () => candlesRef.current || [],
     // Velas dibujadas en el último cuadro: el entrenador (/entrenar) lee lo que el usuario está mirando
     getVisibleCandles: () => visibleCandlesRef.current,
     // 🎯 NUEVO: Obtener el IndicatorManager (para acceso directo desde BacktestingApp)
