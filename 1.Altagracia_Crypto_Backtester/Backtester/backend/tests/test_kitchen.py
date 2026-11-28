@@ -1324,3 +1324,26 @@ def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
         for key in ("entry", "stop", "target", "risk", "riskAtr", "rr", "quantity"):
             assert got[key] == pytest.approx(want[key], rel=1e-12), (key, case, got, want)
     assert {kind for kind, _ in kinds} == {"atr", "candle", "zone"} and (("atr", True) in kinds)   # Pasó por cada camino del stop
+
+
+def test_con_el_vivo_encendido_una_moneda_sin_almacen_oficial_usa_sus_dias_en_vivo(monkeypatch):
+    """En la suite (LIVE) una moneda que solo tiene trades grabados en vivo sirve para los bloques de order flow, y se
+    dice con cuántos días se calibra. En App 1 (sin LIVE) sigue la condición del probador."""
+    days = {"VIVA": 17, "POCA": 2, "NADA": 0}
+    monkeypatch.setattr(kitchen.rt, "has_store", lambda symbol: symbol == "OFICIAL")
+    monkeypatch.setattr(kitchen, "live_days", lambda symbol: days.get(symbol, 0))
+    monkeypatch.setattr(kitchen, "_stores", {})
+    assert [kitchen.has_store(s) for s in ("OFICIAL", "VIVA", "POCA", "NADA")] == [True, False, False, False]   # App 1
+    monkeypatch.setattr(kitchen, "_stores", {})
+    monkeypatch.setattr(kitchen, "LIVE", True)
+    assert kitchen.store_info("OFICIAL") == (True, None)        # Con almacén oficial nada cambia
+    assert kitchen.store_info("VIVA") == (True, 17)
+    assert kitchen.store_info("POCA") == (False, 2)             # Menos de LIVE_MIN_DAYS: todavía no
+    assert kitchen.store_info("NADA") == (False, 0)
+    # Y el estado en vivo lo dice cuando la estrategia tiene un bloque de order flow
+    monkeypatch.setattr(kitchen.oe, "detect", lambda *a, **k: {"bars": [], "events": []})
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "s", "id": "ST", "p": {}}]}]}
+    out = kitchen.status("VIVA", 60, rows(walk(300, seed=4)), doc, wait=2.0)
+    assert out["flowLiveDays"] == 17
+    plain = {"side": "long", "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}]}]}
+    assert kitchen.status("VIVA", 60, rows(walk(300, seed=4)), plain)["flowLiveDays"] is None

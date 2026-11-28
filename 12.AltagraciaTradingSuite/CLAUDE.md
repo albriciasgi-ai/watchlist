@@ -1427,6 +1427,10 @@ Pedido del usuario (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»):
 
 - Las estrategias se guardan en `OrderFlowData/strategies/strategies.json` con `kitchen_store.py` de App 1 (importado sin copiarlo). `main.py` fija `ORDERFLOW_STRATEGIES` desde `orderflow_data`.
 - El motor es `kitchen.py` de App 1. La suite enciende `kitchen.LIVE` (el order flow lee también los días de la nube y el PC) y baja `kitchen.FLOW_STALE_S` a 20 s.
+- **Monedas con solo días en vivo** (28/11, pedido del usuario): con `LIVE`, una moneda sin almacén oficial (AVAX, BNB, INJ, KAS, LPT, ALGO, SHIB y MUBARAK, grabadas desde el 12/11) sirve para los bloques de order flow con `LIVE_MIN_DAYS` (3) días o más (`kitchen.store_info`).
+  - Sus umbrales relativos salen de los días que haya, hasta 30, y piden 100 velas anteriores (`of_elements`): en 4h no marcan hasta tener unos 17 días completos.
+  - La pestaña «Cocina» lo dice («el order flow sale de sus N días grabados en vivo») y los semáforos, en la nota de la fila («order flow con N días en vivo»).
+  - Medido el 28/11 con los trades reales, solo leyendo, en 3 días: en 15m y 1h, AVAX, BNB e INJ marcan con los elementos relativos una parte de las velas parecida a la de BTC (mediana de 2.8 a 4.5 %; BTC, 4.2 y 2.8 %); en 4h, nada todavía.
 - Detalle del motor: `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)".
 
 ### Vigilante (`server/kitchen_watch.py`, paso 1)
@@ -1527,7 +1531,7 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - la pestaña «Cocina» con sus fichas, la estrategia guardada abierta desde el disco (51 señales en BTC 15m), las filas bajo las velas con sus EMA y la vela elegida con un clic;
   - el editor del ticket y «Encender…», con sus confirmaciones, y el ticket «listo» en su fila.
 - **Hallado al verlo y corregido:** las filas no se dibujaban en vivo (el gráfico seguía con la función del primer dibujo).
-- **Sin ver en pantalla:** «Armar» desde la pestaña (se armó por la ruta), una orden de la semiautomática (no había bot), el aviso de Windows, el celular, los estilos oscuros y Electron. El order flow en vivo no se probó con trades reales.
+- **Sin ver en pantalla:** «Armar» desde la pestaña (se armó por la ruta), una orden de la semiautomática (no había bot), el aviso de Windows, el celular, los estilos oscuros y Electron. Tampoco una estrategia de order flow evaluada por el vigilante con el almacén real: la copia aislada no lo tenía (el order flow en vivo se midió aparte, leyendo el almacén).
 
 ## Escritorio (Electron)
 

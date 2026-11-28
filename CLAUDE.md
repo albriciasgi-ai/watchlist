@@ -91,7 +91,10 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
   - Una prueba corre la función de la página en node y compara serie por serie.
   - El delta es siempre el estimado de las velas: la página usa el real cuando todas las velas a la vista tienen su footprint. Para el delta real están los bloques «Delta de la vela» y «CVD de N velas».
   - Si una serie no se puede armar (Bybit no da el interés abierto), ese bloque no se cumple y los semáforos dicen por qué.
-- **Order flow en vivo:** la suite enciende `kitchen.LIVE` y el motor lee también los días de la nube y el PC. El vigilante espera hasta 170 s a que el almacén tenga la vela. No se probó con trades reales.
+- **Order flow en vivo:** la suite enciende `kitchen.LIVE` y el motor lee también los días de la nube y el PC. El vigilante espera hasta 170 s a que el almacén tenga la vela.
+- **Monedas con solo días en vivo** (pedido después: «usa los días en vivo para las monedas que lo tengan»): en la suite, una moneda sin almacén oficial sirve para los bloques de order flow con 3 días grabados o más. Sus umbrales se calibran con los días que haya (lo normal son 30), y la cocina y los semáforos lo dicen. App 1 no cambia.
+  - Medido con los trades reales, solo leyendo (3 días, AVAX, BNB e INJ, con 17 días en vivo): en 15m y 1h los elementos relativos marcan una parte de las velas parecida a la de BTC (mediana de 2.8 a 4.5 %, contra 4.2 y 2.8 % de BTC).
+  - En 4h todavía no marcan: hacen falta 100 velas anteriores, unos 17 días completos.
 - **Gatillo con todos los bloques** (después, tras la primera prueba del usuario): cada paso del gatillo tiene «+ Agregar un bloque a este paso», que abre el buscador con todos los bloques (order flow, volumen alto, velas, VPA…). Antes solo se ofrecía lo ocurrido en la vela del clic, y el buscador estaba al final de la pestaña. Vale en App 1 y en la suite.
 - **Llega al usuario al unir esta rama a main.** Hay que reiniciar el backend de App 1 (9000), la suite y el bot.
 - **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales de Bybit, a 1366×768):

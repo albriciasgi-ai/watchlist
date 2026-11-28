@@ -178,7 +178,8 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
                   {groups.map(group => group.rows.map((row, index) => {
                     const ticket = ticketOf(auto?.tickets, group.arm, group.symbol);
                     const pageErrors = Object.entries(row.page_errors || {}).map(([key, text]) => `${key}: ${text}`).join('; ');
-                    const notes = [row.error, row.waiting && `esperando ${row.waiting}`, row.gap && 'falta alguna vela reciente', unavailableText(row), pageErrors].filter(Boolean).join(' · ');
+                    const liveFlow = Number.isFinite(row.flowLiveDays) ? `order flow con ${row.flowLiveDays} días en vivo` : '';
+                    const notes = [row.error, row.waiting && `esperando ${row.waiting}`, row.gap && 'falta alguna vela reciente', unavailableText(row), pageErrors, liveFlow].filter(Boolean).join(' · ');
                     return (
                       <tr key={`${group.key}|${row.side}`}>
                         <td>{index === 0 && <button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button>}</td>

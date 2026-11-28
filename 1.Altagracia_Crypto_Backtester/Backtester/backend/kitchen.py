@@ -118,6 +118,7 @@ FLOW_BOOKS = 12           # Monedas y marcos con bloques en memoria
 FLOW_STALE_S = 300        # Un bloque al que le faltan velas se detecta otra vez pasado este tiempo: el almacén puede estar armándose
 STORE_CHECK_S = 60        # Cada cuánto se vuelve a mirar si la moneda tiene almacén
 LIVE = False              # El order flow lee también los días en vivo (nube y PC). Solo lo enciende la suite: App 1 no
+LIVE_MIN_DAYS = 3         # Con LIVE, una moneda sin almacén oficial sirve con estos días grabados en vivo
 
 # Parámetros que la cocina deja cambiar en un evento del probador. Un número: (clave de la regla, campo, de fábrica,
 # mínimo, máximo). Una opción: (clave de la regla, campo, [opciones]), con la de fábrica primero; "si" y "no" son un
@@ -461,17 +462,37 @@ def uses_flow(doc):
 
 # ==================== Order flow en segundo plano ====================
 
+def live_days(symbol):
+    """Cuántos días de trades grabados en vivo (nube y PC) tiene la moneda."""
+    try:
+        return sum(1 for _ in (rt.fs.LIVE_DIR / symbol).glob("*/*.npz"))
+    except OSError:
+        return 0
+
+
 def has_store(symbol):
-    """Si la moneda tiene almacén de trades (la misma condición del probador). Se mira a lo sumo cada STORE_CHECK_S."""
+    """Si la moneda tiene almacén de trades: la condición del probador (60 días oficiales) o, con LIVE (la suite), al
+    menos LIVE_MIN_DAYS días grabados en vivo. Se mira a lo sumo cada STORE_CHECK_S."""
+    return store_info(symbol)[0]
+
+
+def store_info(symbol):
+    """(tiene almacén, días en vivo con que se calibra). Lo segundo es None con almacén oficial: ahí los umbrales salen
+    de los 30 días anteriores, como siempre. Con solo días en vivo salen de los que haya (of_elements usa hasta 30 y
+    pide 100 velas): con pocos, los elementos relativos marcan con un umbral menos firme, o no marcan todavía."""
     now = time.time()
     with _lock:
         found = _stores.get(symbol)
         if found is not None and now - found[0] < STORE_CHECK_S:
             return found[1]
     try:
-        answer = bool(rt.has_store(symbol))
+        official = bool(rt.has_store(symbol))
     except OSError:
-        answer = False
+        official = False
+    answer = (True, None) if official else (False, None)
+    if not official and LIVE:
+        days = live_days(symbol)
+        answer = (days >= LIVE_MIN_DAYS, days)
     with _lock:
         _stores[symbol] = (now, answer)
     return answer
@@ -1694,6 +1715,9 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
         flow_out = None
         if flow is not None:
             flow_out = {key: flow[key] for key in ("state", "done", "total", "cover", "message") if key in flow}
+            # Una moneda sin almacén oficial (solo en la suite): con cuántos días en vivo se calibran sus umbrales
+            if store_info(symbol)[1] is not None:
+                flow_out["liveDays"] = store_info(symbol)[1]
         out = {"success": True, "tf": tf, "bars": n, "seen": seen, "times": [b["t"] for b in bars[start:]],
                "doc": doc, "blocks": blocks, "flow": flow_out,
                "pending": bool(flow_out and flow_out["state"] == "loading") or any(s["state"] == "loading" for s in states.values()),
@@ -1850,6 +1874,7 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
                         for j in s["signals"] if j >= first]
         signals.sort(key=lambda x: (x["t"], -x["side"]))
     return {"success": True, "tf": tf, "bars": n, "t": bars[i]["t"], "close": float(facts.C[i]),
+            "flowLiveDays": store_info(symbol)[1] if uses_flow(doc) else None,
             "atr": float(facts.atr[i]) if facts.atr[i] > 0 else None, "empty": not any(g["blocks"] for g in doc["gat"]),
             "sides": sides, "signals": signals, "unavailable": unavailable,
             "pending": any(u["why"] == "loading" for u in unavailable)}
