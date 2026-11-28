@@ -107,6 +107,46 @@ export function viewIncluding({ length, perScreen, offset }, first, last, room =
 }
 
 /** Líneas verticales de los trades. Salen de las órdenes para que la sesión las recupere sola */
+/**
+ * La caja TP/SL de cada orden, con sus propios datos: entrada, stop, objetivo, desde su ejecución (una pendiente, desde
+ * que se creó) hasta su salida. Las canceladas y las que no tienen stop ni objetivo no llevan caja.
+ */
+export function orderBoxes(orders = []) {
+  return orders
+    .filter(order => order.status !== 'cancelled' && (order.stopLoss || order.takeProfit))
+    .map(order => ({
+      id: order.id, boxId: order.tpslBoxId ?? null,
+      side: order.side,
+      entry: order.executedPrice ?? order.entryPrice,
+      stop: order.stopLoss, target: order.takeProfit,
+      start: order.executedAt ?? order.entryTime,
+      end: order.exitTime ?? null
+    }));
+}
+
+/**
+ * Las cajas que el gráfico tiene que dibujar por su cuenta: las de las órdenes cuyo dibujo ya no está entre los del
+ * gráfico. Pasa al cargar una sesión guardada: las órdenes vuelven, pero los dibujos del gráfico son los de ahora, y
+ * la caja de cada trade pudo borrarse o no haberse guardado nunca. Una orden con su caja dibujada no se repite.
+ * `now`: la hora simulada. Una caja no se muestra antes de empezar, ni más allá de esa hora.
+ * `only`: solo estas órdenes (las que volvieron con la sesión). `seen`: los dibujos de caja ya vistos en el gráfico
+ * (se va llenando aquí): una caja que estuvo dibujada y ya no está la borró el usuario, y no vuelve.
+ */
+export function missingOrderBoxes(orders = [], shapes = [], now = null, { only = null, seen = null } = {}) {
+  const drawn = new Set((shapes || []).filter(shape => shape?.type === 'tpsl').map(shape => shape.id));
+  if (seen) drawn.forEach(id => seen.add(id));
+  const out = [];
+  for (const box of orderBoxes(orders)) {
+    if (only && !only.has(box.id)) continue;
+    if (box.boxId && (drawn.has(box.boxId) || seen?.has(box.boxId))) continue;
+    if (!Number.isFinite(box.entry) || !Number.isFinite(box.start)) continue;
+    if (Number.isFinite(now) && box.start > now) continue;
+    const end = Number.isFinite(now) && (box.end === null || box.end > now) ? now : box.end;
+    out.push({ ...box, end });
+  }
+  return out;
+}
+
 export function tradeBoundaries(orders = []) {
   return orders
     .filter(order => order.status === 'open' || order.status === 'closed')

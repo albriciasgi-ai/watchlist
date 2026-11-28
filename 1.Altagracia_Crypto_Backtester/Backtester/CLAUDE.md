@@ -4051,6 +4051,17 @@ Observador: TradeImages muestra las miniaturas y abre ScreenshotModal con las me
 
 ---
 
+### Cajas al cargar una sesión (28/11)
+
+El usuario vio que, al cargar una sesión guardada, volvían las líneas verticales de cada trade pero no sus cajas TP/SL.
+
+- **Por qué:** las líneas salen de las órdenes (`tradeBoundaries`). La caja es un dibujo del gráfico (`order.tpslBoxId`), y al cargar la sesión los dibujos son los que tiene el gráfico en ese momento.
+- **Ahora:** `missingOrderBoxes(órdenes, dibujos, hora, { only, seen })` da las cajas de las órdenes cuyo dibujo no está, y `getRegistryBoxes` de `BacktestingApp` las suma a lo que dibuja `MiniChart` por `getTradeBoxes`. `orderBoxes(órdenes)` es la misma lista que ya recibía el 2.º gráfico.
+- **`only`:** las órdenes que volvieron con la sesión (`restoredOrdersRef`, puesto al cargar y vaciado al empezar una simulación nueva). Las de la corrida en curso no entran.
+- **`seen`:** los dibujos de caja vistos en el gráfico. Una caja que estuvo dibujada y ya no está la borró el usuario: no vuelve.
+- **Sin futuro:** con la hora simulada retrocedida, la caja no aparece antes de empezar y termina en esa hora.
+- Una caja recuperada no es un dibujo: no se mueve ni se borra.
+
 ## DASHBOARD DE TRADING, COMPARTIDO CON LA SUITE (13/11/2026)
 
 Los widgets de `components/backtesting/dashboard/` también los usa el journal de la suite (`12.AltagraciaTradingSuite/web/src/JournalDashboard.jsx`), con trades reales. Para eso tienen opciones nuevas; App 1 no las pasa y se ve como siempre:

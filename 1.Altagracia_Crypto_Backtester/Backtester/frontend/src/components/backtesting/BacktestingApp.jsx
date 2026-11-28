@@ -49,7 +49,7 @@ import { HEARTBEAT_MS, SECONDARY_GONE_MS, openReplayChannel, secondaryChartUrl, 
 import { ruleTesterUrl } from './ruleTester.js';
 import { fetchBlindStart, rangesInUse, recordCancel, recordClose, recordFill, recordImage, recordOrder, registryChartView } from './observer.js';
 import { blindAnchor, blindScale, isBlind, maskDate, priceText, pricesHidden, scaleFromCandles, setBlindAnchor, setBlindScale } from './blindClock.js';
-import { CaptureHold, exitCaptureTime, exitCapturesDue, tradeBoundaries } from './tradeJournal.js';
+import { CaptureHold, exitCaptureTime, exitCapturesDue, missingOrderBoxes, orderBoxes, tradeBoundaries } from './tradeJournal.js';
 import { autoOrderType, boxesFollowOrders, latestFreeBox, orderQuantity } from './orderPlan.js';
 import { installCoach } from './coachState.js';
 import { drawingsForOrder } from './tradeContext.js';
@@ -67,15 +67,7 @@ const SCREEN_UPDATE_MS = 100; // Cada cuánto llega la hora simulada a la pantal
 function tradesForSecondary(orders = []) {
   return {
     trades: tradeBoundaries(orders),
-    boxes: orders
-      .filter(order => order.status !== 'cancelled' && (order.stopLoss || order.takeProfit))
-      .map(order => ({
-        side: order.side,
-        entry: order.executedPrice ?? order.entryPrice,
-        stop: order.stopLoss, target: order.takeProfit,
-        start: order.executedAt ?? order.entryTime,
-        end: order.exitTime ?? null
-      }))
+    boxes: orderBoxes(orders)
   };
 }
 
@@ -1195,6 +1187,7 @@ const BacktestingApp = () => {
       // Crear OrderManager
       if (!orderManagerRef.current) {
         orderManagerRef.current = new OrderManager(10000); // Balance inicial $10,000
+        restoredOrdersRef.current = { only: new Set(), seen: new Set() }; // Simulación nueva: ninguna orden viene de una sesión
 
         // 🎯 NUEVO: Conectar callback para cuando una orden pendiente se ejecuta
         orderManagerRef.current.onOrderExecuted = (executedOrder) => {
@@ -1554,10 +1547,19 @@ const BacktestingApp = () => {
     const now = timeControllerRef.current?.currentTime;
     return view?.line && Number.isFinite(now) && view.time <= now ? [view.line] : [];
   };
+  const restoredOrdersRef = useRef({ only: new Set(), seen: new Set() });
   const getRegistryBoxes = useCallback(() => {
     const view = registryViewRef.current;
     const now = timeControllerRef.current?.currentTime;
-    return view?.box && Number.isFinite(now) && view.time <= now ? [view.box] : [];
+    const registry = view?.box && Number.isFinite(now) && view.time <= now ? [view.box] : [];
+    // Las cajas TP/SL de los trades cuyo dibujo ya no está en el gráfico (28/11): al cargar una sesión guardada volvían
+    // las órdenes y sus líneas verticales, pero no sus cajas. Salen de las órdenes, como las líneas
+    // Solo las órdenes que volvieron con la sesión: las de esta corrida tienen su caja como dibujo, y si se borra no vuelve
+    const restored = restoredOrdersRef.current;
+    if (!restored.only.size) return registry;
+    const shapes = miniChartRefs.current[activeTimeframeRef.current]?.getDrawings?.() || [];
+    const missing = missingOrderBoxes(orderManagerRef.current?.orders, shapes, now, restored);
+    return missing.length ? [...registry, ...missing] : registry;
   }, []);
 
   // Cocina de estrategias (26/11/2026): la pestaña pinta en el gráfico dónde se cumple cada capa, y un clic en una vela
@@ -2388,6 +2390,8 @@ const BacktestingApp = () => {
       // Restaurar órdenes (global)
       if (orderManagerRef.current && session.orderManagerState) {
         orderManagerRef.current.importFromJSON(session.orderManagerState);
+        // Sus cajas TP/SL se dibujan desde las órdenes si su dibujo ya no está en el gráfico (getRegistryBoxes)
+        restoredOrdersRef.current = { only: new Set(orderManagerRef.current.orders.map(order => order.id)), seen: new Set() };
         console.log('[BacktestingApp] Órdenes restauradas:', {
           open: orderManagerRef.current.openOrders.length,
           closed: orderManagerRef.current.closedOrders.length,

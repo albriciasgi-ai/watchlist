@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import OrderManager, { numberTrades } from '../src/components/backtesting/OrderManager.js';
 import SessionManager from '../src/components/backtesting/SessionManager.js';
 import {
-  CaptureHold, EXIT_CAPTURE_CANDLES, candlesToFrame, contextBarWidth, exitCaptureTime, exitCapturesDue, tradeBoundaries, tradeStats, viewIncluding
+  CaptureHold, EXIT_CAPTURE_CANDLES, candlesToFrame, contextBarWidth, exitCaptureTime, exitCapturesDue, tradeBoundaries, tradeStats, viewIncluding, missingOrderBoxes, orderBoxes
 } from '../src/components/backtesting/tradeJournal.js';
 
 console.log = ((log) => (...args) => {
@@ -439,6 +439,34 @@ test('retención: espera a que se dibuje antes de tomar la imagen', async () => 
   assert.equal(taken, false);
   await new Promise(resolve => setTimeout(resolve, 60));
   assert.equal(taken, true);
+});
+
+test('al cargar una sesión, la caja TP/SL de cada trade se dibuja desde su orden si su dibujo ya no está', () => {
+  const orders = [
+    { id: 1, status: 'closed', side: 'long', entryPrice: 100, executedPrice: 101, stopLoss: 95, takeProfit: 110, entryTime: START, executedAt: START + MINUTE, exitTime: START + 30 * MINUTE, tpslBoxId: 'tpsl_a' },
+    { id: 2, status: 'open', side: 'short', entryPrice: 200, executedPrice: 200, stopLoss: 210, takeProfit: null, entryTime: START + 40 * MINUTE, executedAt: START + 40 * MINUTE, exitTime: null, tpslBoxId: 'tpsl_b' },
+    { id: 3, status: 'cancelled', side: 'long', entryPrice: 90, stopLoss: 85, takeProfit: 99, entryTime: START, tpslBoxId: null },
+    { id: 4, status: 'closed', side: 'long', entryPrice: 50, executedPrice: 50, stopLoss: null, takeProfit: null, entryTime: START, executedAt: START, exitTime: START + MINUTE },
+    { id: 5, status: 'pending', side: 'long', entryPrice: 80, stopLoss: 75, takeProfit: 90, entryTime: START + 50 * MINUTE, tpslBoxId: null }
+  ];
+  const now = START + 60 * MINUTE;
+  // Las cajas salen de las órdenes: sin las canceladas ni las que no tienen stop ni objetivo
+  assert.deepEqual(orderBoxes(orders).map(box => box.id), [1, 2, 5]);
+  assert.deepEqual(orderBoxes(orders)[0], { id: 1, boxId: 'tpsl_a', side: 'long', entry: 101, stop: 95, target: 110, start: START + MINUTE, end: START + 30 * MINUTE });
+  // Sin ningún dibujo en el gráfico (sesión cargada): se dibujan todas; la abierta y la pendiente, hasta la hora simulada
+  const all = missingOrderBoxes(orders, [], now);
+  assert.deepEqual(all.map(box => [box.id, box.end]), [[1, START + 30 * MINUTE], [2, now], [5, now]]);
+  // Con su dibujo en el gráfico no se repite; otro tipo de dibujo con ese id no cuenta
+  const shapes = [{ id: 'tpsl_a', type: 'tpsl' }, { id: 'tpsl_b', type: 'rectangle' }];
+  assert.deepEqual(missingOrderBoxes(orders, shapes, now).map(box => box.id), [2, 5]);
+  // Sin futuro: retrocediendo la hora, una caja no aparece antes de empezar ni pasa de esa hora
+  assert.deepEqual(missingOrderBoxes(orders, [], START + 10 * MINUTE).map(box => [box.id, box.end]), [[1, START + 10 * MINUTE]]);
+  assert.deepEqual(missingOrderBoxes(orders, [], START), []);
+  // Solo las órdenes que volvieron con la sesión, y una caja que el usuario borró después no vuelve
+  const state = { only: new Set([1, 2]), seen: new Set() };
+  assert.deepEqual(missingOrderBoxes(orders, [{ id: 'tpsl_a', type: 'tpsl' }], now, state).map(box => box.id), [2]);
+  assert.deepEqual(missingOrderBoxes(orders, [], now, state).map(box => box.id), [2]);   // La 1 estuvo dibujada: se borró a mano
+  assert.deepEqual(missingOrderBoxes(orders, [], now, { only: new Set() }), []);
 });
 
 let failed = 0;

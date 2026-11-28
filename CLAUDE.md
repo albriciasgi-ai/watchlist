@@ -55,6 +55,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 28 Noviembre 2026: Las Cajas TP/SL Vuelven al Cargar una Sesión Guardada
+
+**Problema:** en la simulación manual, al cargar una sesión guardada volvían el registro, el historial y el dashboard, y en el gráfico las dos líneas verticales de cada trade, pero no sus cajas TP/SL.
+
+**Causa:** las líneas verticales salen de las órdenes. La caja de cada trade es un dibujo del gráfico, y al cargar la sesión los dibujos del gráfico son los de ahora: la caja pudo borrarse o no estar entre ellos.
+
+**Cambios:**
+1. **Las cajas salen de las órdenes** cuando su dibujo no está (`missingOrderBoxes` en `tradeJournal.js`): entrada, stop, objetivo, desde la ejecución hasta la salida. Las dibuja el gráfico por `getTradeBoxes`, como las del 2.º gráfico.
+2. **Sin repetir:** una orden cuya caja sigue dibujada no se dibuja dos veces.
+3. **Solo las órdenes que volvieron con la sesión.** Las de la corrida en curso siguen con su caja como dibujo; si se borra, no vuelve.
+4. **Sin futuro:** si la simulación retrocede, una caja no aparece antes de empezar ni pasa de la hora simulada.
+5. **Pruebas:** `journal.test.mjs` suma 1 (46).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: no cambió el backend.
+- Una caja recuperada así no es un dibujo: no se puede mover ni borrar, como las del 2.º gráfico.
+- **Sin ver en pantalla:** la prueba pasa y el archivo compila.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "JOURNAL DE TRADES", "Cajas al cargar una sesión (28/11)"
+
+---
+
 ### Altagracia Trading Suite + App 1 + TradingBot - 28 Noviembre 2026: Central de Estrategias en Vivo (pasos 1 a 4)
 
 **Pedido:** adelantar el vivo: llevar la cocina de App 1 a la suite antes del paso 1.4. Decidido por el usuario:
