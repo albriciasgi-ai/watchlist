@@ -55,6 +55,29 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Stop en el Swing Anterior y Estrategias Guardadas en los Semáforos
+
+**Pedido:** tras probar la central: poder poner el stop en el swing alto o bajo anterior, y una estrategia guardada que no aparecía en la pestaña de semáforos.
+
+**Cambios:**
+1. **Stop «en el swing anterior»** en la capa 4 · Salida de la cocina (App 1 y la suite) y en el ticket de la semiautomática:
+   - en un largo, bajo el último swing bajo ya confirmado que queda por debajo del cierre de la vela de la señal; en un corto, sobre el último swing alto por encima;
+   - un swing pide 5 velas a cada lado, ya cerradas: nada posterior a la señal. Se busca en las últimas 300 velas;
+   - con el aire en ATR de siempre. Sin un swing de ese lado, el stop vuelve al de ATR y el aviso lo dice.
+2. **Motor:** cada señal trae `swing` ([mínimo, máximo], `Facts.swing_before`), en `evaluate` y en `status`. `signal_plan` (servidor) y `signalPlan` (página) hacen la misma cuenta.
+3. **Semáforos, «Estrategias guardadas»:** la pestaña muestra solo lo armado, y guardar una estrategia no la arma: por eso no aparecía. Ahora lista todas las guardadas, dice cuáles están sin armar y deja armarlas ahí (versión, marco, y su moneda o todas las de la suite).
+4. **Pruebas:** `test_kitchen.py` (62), `kitchen.test.mjs` (42), `kitchen_auto_checks.py` (48) y `central.test.mjs` (10).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página y reiniciar la suite.
+- Una estrategia guardada antes se abre igual: su stop sigue como estaba.
+- **Armada desde los semáforos,** una estrategia usa los ajustes de fábrica del VWAP, del interés abierto y del CVD (o los que ya tenía). Para que tome los del gráfico, o para una lista de monedas, se arma desde la pestaña «Cocina».
+- **Sin ver en pantalla:** nada de esta entrada. Las pruebas pasan y los archivos compilan.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)", y `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
 ### App 1 - 28 Noviembre 2026: Las Cajas TP/SL Vuelven al Cargar una Sesión Guardada
 
 **Problema:** en la simulación manual, al cargar una sesión guardada volvían el registro, el historial y el dashboard, y en el gráfico las dos líneas verticales de cada trade, pero no sus cajas TP/SL.

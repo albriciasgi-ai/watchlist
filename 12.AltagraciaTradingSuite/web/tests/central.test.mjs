@@ -1,7 +1,7 @@
 // Los textos y las cuentas de la central de estrategias en vivo (src/central.js). Uso: node tests/central.test.mjs
 import assert from 'node:assert/strict';
 import {
-  actionText, armedOf, armedText, closedCandles, contextLight, freshSignals, groupRows, parseSymbols, sortRows, ticketFromExit, ticketOf,
+  actionText, armedOf, armedText, closedCandles, contextLight, freshSignals, groupRows, parseSymbols, savedWithArmed, sortRows, ticketFromExit, ticketOf,
   ticketText, triggerLight, unavailableText, zoneLight
 } from '../src/central.js';
 
@@ -98,6 +98,22 @@ test('el ticket parte de la salida de la estrategia y se lee en una línea', () 
   const tickets = [{ arm: 'a', symbol: 'BTCUSDT', on: true }];
   assert.equal(ticketOf(tickets, 'a', 'BTCUSDT').on, true);
   assert.equal(ticketOf(tickets, 'a', 'ETHUSDT'), null);
+});
+
+test('una estrategia guardada sin armar se ve aparte, con lo que tiene armado, y va primero', () => {
+  const version = (v) => ({ v, at: v, doc: {} });
+  const strategies = [
+    { id: 'a', name: 'Zeta', symbol: 'BTCUSDT', tf: '15m', versions: [version(1), version(2)] },
+    { id: 'b', name: 'Alfa', symbol: 'ETHUSDT', tf: '1h', versions: [version(1)] },
+    { id: 'c', name: 'Beta', symbol: 'SOLUSDT', tf: '4h', versions: [version(3)] },
+    { id: 'roto', name: 'Sin versiones', symbol: 'XRPUSDT', tf: '1h', versions: [] }
+  ];
+  const armed = [{ id: 'b-v1-1h', strategy: 'b', v: 1, tf: '1h', symbols: ['ETHUSDT'] }];
+  const out = savedWithArmed(strategies, armed);
+  assert.deepEqual(out.map(entry => [entry.item.id, entry.last, entry.armed.length]), [['c', 3, 0], ['a', 2, 0], ['b', 1, 1]]);
+  assert.deepEqual(savedWithArmed(null, null), []);
+  // El ticket también admite el stop en el swing anterior
+  assert.match(ticketText({ ...ticketFromExit({ stop: 'swing', buf: 0.2 }) }), /stop en el swing anterior \(0\.2 ATR de aire\)/);
 });
 
 let failed = 0;

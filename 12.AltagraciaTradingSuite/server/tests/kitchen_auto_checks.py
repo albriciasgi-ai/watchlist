@@ -167,6 +167,12 @@ try:
     o = bot.trades()[-1]
     check("un corto con monto fijo y el stop detras de la vela", o["side"] == "Sell" and o["quantity"] == 5.0
           and abs(o["stopLoss"] - 101.2) < 1e-9 and abs(o["takeProfit"] - (100 - 3 * 1.2)) < 1e-9 and out["stop_from"] == "candle")
+    auto.set_ticket({**TICKET, "stop": "swing", "buf": 0.5})
+    run(auto.on_signal(signal(20, swing=[96.0, 104.0])))
+    o = bot.trades()[-1]
+    check("el stop en el swing anterior: bajo el ultimo minimo en un largo, con su aire", abs(o["stopLoss"] - 95.0) < 1e-9 and abs(o["takeProfit"] - 110.0) < 1e-9)
+    out = run(auto.on_signal(signal(21, swing=[None, 104.0])))
+    check("sin un swing de ese lado el stop vuelve al de ATR, y se anota", out["stop_from"] == "atr" and bot.trades()[-1]["stopLoss"] == 97.0)
     auto.set_ticket(TICKET)
 
     # --- los frenos ---

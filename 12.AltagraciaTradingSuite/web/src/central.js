@@ -103,7 +103,7 @@ export function freshSignals(signals, lastSeen) {
 
 // ---------- El ticket de la semiautomática ----------
 export const TICKET_DEFAULT = { sides: 'both', sizeMode: 'risk', amount: 10, stop: 'atr', atr: 1.5, buf: 0.1, rr: 2 };
-const STOP_TEXT = { atr: (t) => `stop a ${t.atr} ATR de la entrada`, candle: (t) => `stop detrás de la vela de la señal (${t.buf} ATR de aire)`, zone: (t) => `stop en el borde lejano de la zona (${t.buf} ATR de aire)` };
+const STOP_TEXT = { swing: (t) => `stop en el swing anterior (${t.buf} ATR de aire)`, atr: (t) => `stop a ${t.atr} ATR de la entrada`, candle: (t) => `stop detrás de la vela de la señal (${t.buf} ATR de aire)`, zone: (t) => `stop en el borde lejano de la zona (${t.buf} ATR de aire)` };
 
 /** El ticket en una línea: qué opera, cuánto y con qué salida */
 export function ticketText(ticket) {
@@ -119,7 +119,7 @@ export const ticketOf = (tickets, arm, symbol) => (tickets || []).find(ticket =>
 export function ticketFromExit(exit) {
   const out = { ...TICKET_DEFAULT };
   if (!exit || typeof exit !== 'object') return out;
-  if (['atr', 'candle', 'zone'].includes(exit.stop)) out.stop = exit.stop;
+  if (['atr', 'candle', 'zone', 'swing'].includes(exit.stop)) out.stop = exit.stop;
   if (exit.sizeMode === 'fixed' || exit.sizeMode === 'risk') out.sizeMode = exit.sizeMode;
   for (const key of ['atr', 'buf', 'rr', 'amount']) if (Number.isFinite(exit[key]) && exit[key] > 0) out[key] = exit[key];
   if (exit.buf === 0) out.buf = 0;
@@ -135,4 +135,16 @@ export function groupRows(rows) {
     groups.get(key).rows.push(row);
   }
   return [...groups.values()];
+}
+
+// ---------- Guardadas y armadas ----------
+/**
+ * Las estrategias guardadas con lo que tienen armado: los semáforos solo muestran lo armado, así que una guardada sin
+ * armar tiene que verse en algún lado, con cómo armarla. Las que no tienen nada armado van primero.
+ */
+export function savedWithArmed(strategies, armed) {
+  return (strategies || [])
+    .filter(item => Array.isArray(item.versions) && item.versions.length)
+    .map(item => ({ item, last: item.versions[item.versions.length - 1].v, armed: armedOf(armed, item.id) }))
+    .sort((a, b) => (a.armed.length ? 1 : 0) - (b.armed.length ? 1 : 0) || String(a.item.name).localeCompare(String(b.item.name)));
 }

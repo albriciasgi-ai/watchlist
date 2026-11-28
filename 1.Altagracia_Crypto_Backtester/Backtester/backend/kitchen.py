@@ -105,6 +105,7 @@ SR_CLUSTER_PCT = 0.3      # Un swing a esta distancia del primer toque de un niv
 FVG_MIN_ATR = 0.3         # Hueco mínimo de un FVG: el del bloque «FVG nuevo» de la cocina
 LIQ_BARS = 1300           # Velas, desde la última, con zonas de liquidaciones: cada vela pide las que había al abrir
 ZONE_NEAR = (0.5, 0.1, 3.0)   # «Cerca de la zona», en ATR: de fábrica, mínimo y máximo
+SWING_BACK = 300          # Velas hacia atrás en que se busca el swing anterior a una señal (el stop «en el swing anterior»)
 MAX_BANDS = 300           # Zonas de una elección que se devuelven para dibujarlas
 CANDLE_ZONES = 8          # Zonas que se listan en la vela elegida
 CANDLE_ZONE_ATR = 3.0     # Hasta esta distancia de la vela o del clic
@@ -1456,6 +1457,22 @@ class Facts:
                 near = (last_reach >= index - link["max"]) & (last_signal < last_reach) & ~is_signal
         return {"sd": sd, "ctx": ctx, "steps": steps, "signals": signals, "near": near, "shown": shown, "zone": layer}
 
+    def swing_before(self, i, bars_each=SR_BARS, back=SWING_BACK):
+        """El swing anterior a la vela i, para el stop de una señal: [mínimo, máximo]. El mínimo es el swing bajo más
+        reciente ya confirmado (con `bars_each` velas a cada lado, la última de ellas cerrada en i o antes) que queda
+        por debajo del cierre de la vela i; el máximo, el swing alto más reciente por encima. None si no hay ninguno
+        en las últimas `back` velas. Solo mira velas hasta la i."""
+        n = max(1, int(bars_each))
+        close, low, high = float(self.C[i]), None, None
+        for j in range(i - n, max(n, i - back) - 1, -1):
+            if low is None and self.L[j] < close and self.L[j] < self.L[j - n:j].min() and self.L[j] < self.L[j + 1:j + n + 1].min():
+                low = float(self.L[j])
+            if high is None and self.H[j] > close and self.H[j] > self.H[j - n:j].max() and self.H[j] > self.H[j + 1:j + n + 1].max():
+                high = float(self.H[j])
+            if low is not None and high is not None:
+                break
+        return [low, high]
+
     # ---------- Lo que hay en una vela
     def candidates(self, i):
         """Estados que se cumplen en la vela i y eventos de esa vela, con el lado que se ve (1 alcista, −1 bajista, 0 sin
@@ -1709,7 +1726,7 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
                 step_reach[k] |= step["reach"]
             # Cada señal lleva el ATR de su vela y, con capa de zona, la zona que le toca: de ahí sale su stop (paso 1.3)
             signals += [{"i": i - start, "side": s["sd"], "atr": float(facts.atr[i]) if facts.atr[i] > 0 else None,
-                         "zone": facts.zone_by(s["zone"], i) if s["zone"]["has"] else None}
+                         "zone": facts.zone_by(s["zone"], i) if s["zone"]["has"] else None, "swing": facts.swing_before(i)}
                         for i in s["signals"] if i >= start]
         signals.sort(key=lambda x: (x["i"], -x["side"]))
         flow_out = None
@@ -1870,7 +1887,7 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
             sides.append(side_now(facts, doc, s, i))
             signals += [{"t": bars[j]["t"], "side": sd, "atr": float(facts.atr[j]) if facts.atr[j] > 0 else None,
                          "close": float(facts.C[j]), "high": float(facts.H[j]), "low": float(facts.L[j]),
-                         "zone": facts.zone_by(s["zone"], j) if s["zone"]["has"] else None}
+                         "zone": facts.zone_by(s["zone"], j) if s["zone"]["has"] else None, "swing": facts.swing_before(j)}
                         for j in s["signals"] if j >= first]
         signals.sort(key=lambda x: (x["t"], -x["side"]))
     return {"success": True, "tf": tf, "bars": n, "t": bars[i]["t"], "close": float(facts.C[i]),
@@ -1884,7 +1901,7 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
 # La misma cuenta de `signalPlan` de la página (kitchenDoc.js): una prueba las compara caso por caso. Si cambia una,
 # cambia la otra.
 
-EXIT_STOPS = ("atr", "candle", "zone")
+EXIT_STOPS = ("atr", "candle", "zone", "swing")
 EXIT_LIMITS = {"atr": (1.5, 0.2, 10.0), "buf": (0.1, 0.0, 2.0), "rr": (2.0, 0.2, 20.0), "amount": (10.0, 0.01, 1e9)}
 MIN_STOP_ATR = 0.25       # Un stop más cerca que esto de la entrada se lleva hasta aquí
 
@@ -1923,8 +1940,17 @@ def signal_plan(exit_raw, signal, candle, entry):
             stop = behind(candle["low"] if direction > 0 else candle["high"])
         else:
             origin, note = "atr", "Sin la vela de la señal: el stop va en ATR."
+    elif origin == "swing":
+        # El swing anterior: el mínimo en un largo, el máximo en un corto (signal["swing"] = [mínimo, máximo])
+        swing = signal.get("swing")
+        level = swing[0 if direction > 0 else 1] if isinstance(swing, (list, tuple)) and len(swing) == 2 else None
+        if isinstance(level, (int, float)) and not isinstance(level, bool):
+            stop = behind(level)
+        else:
+            origin, note = "atr", "La señal no tiene un swing anterior de ese lado: el stop va en ATR."
     if stop is not None and direction * (entry - stop) <= 0:
-        note = f"{'El borde de la zona' if origin == 'zone' else 'La vela de la señal'} no queda detrás de la entrada: el stop va en ATR."
+        what = {"zone": "El borde de la zona", "swing": "El swing anterior"}.get(origin, "La vela de la señal")
+        note = f"{what} no queda detrás de la entrada: el stop va en ATR."
         origin, stop = "atr", None
     if stop is None:
         stop = entry - direction * exit_["atr"] * atr

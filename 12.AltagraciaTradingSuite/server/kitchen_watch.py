@@ -433,6 +433,7 @@ class KitchenWatch:
                   "symbol": symbol, "tf": entry["tf"], "side": sig["side"], "t": sig["t"], "known_at": known,
                   "detected_at": now, "delay_ms": now - known, "late": late, "gap": bool(gap), "flow_late": bool(flow_late),
                   "close": sig["close"], "high": sig["high"], "low": sig["low"], "atr": sig["atr"], "zone": sig["zone"],
+                  "swing": sig.get("swing"),
                   "unavailable": len(out["unavailable"]),
                   "text": f"Señal de {SIDE_NAME[sig['side']]} · {entry['name']} v{entry['v']} · {symbol} {entry['tf']}"}
         path = self._day_file(known)

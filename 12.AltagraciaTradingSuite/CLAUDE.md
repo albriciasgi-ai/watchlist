@@ -1500,13 +1500,14 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - zona: lejos, cerca o tocando, con la distancia en ATR;
   - gatillo: «paso k de n», las velas que le quedan de plazo y «a punto»; con señal, «señal de largo».
 - La nota dice lo que no cuenta en vivo, lo que se espera y los errores. Un clic en la moneda la abre en el gráfico, en su marco.
+- **«Estrategias guardadas»** (28/11, tras la prueba del usuario: una guardada no aparecía): los semáforos muestran solo lo armado, y guardar no arma. La sección lista todas las guardadas (`savedWithArmed`), primero las que están sin armar, con «Armar» (versión, marco, y su moneda o todas las de la suite). Armada desde aquí no lleva los ajustes del gráfico: van los de fábrica, o los que ya tenía.
 - «Señales recientes» dice qué se hizo con cada una (`actionText`).
 - **Avisos de Windows** (`centralNotifications.js`): cada señal nueva, solo en la pestaña 1; lo anterior a abrir la página no avisa.
 - **Celular:** con la puerta móvil encendida, cada señal va por `MOBILE_EVENTS.notify` (evento `signal`).
 
 ### Semiautomática (`server/kitchen_auto.py`, paso 4)
 
-- **Ticket:** uno por estrategia armada y moneda, en `data/kitchen/auto.json`: lados (los dos, solo largos o solo cortos), tamaño (por riesgo o monto fijo) y salida (stop en ATR, detrás de la vela o en la zona; aire en ATR; objetivo en R), con los rangos de la capa «Salida» de la cocina. Un ticket nuevo parte de la salida de la estrategia guardada. **No vence:** vale hasta que se quita.
+- **Ticket:** uno por estrategia armada y moneda, en `data/kitchen/auto.json`: lados (los dos, solo largos o solo cortos), tamaño (por riesgo o monto fijo) y salida (stop en ATR, detrás de la vela, en la zona o, desde el 28/11, en el swing anterior; aire en ATR; objetivo en R), con los rangos de la capa «Salida» de la cocina. Un ticket nuevo parte de la salida de la estrategia guardada. **No vence:** vale hasta que se quita.
 - **La orden:** a mercado, con el precio del momento, por `bot_routes.trade_payload` (la misma validación del panel) y `/api/trade/manual` del bot. Lleva `origin: "CENTRAL"`, `pattern` (la estrategia y su versión) y `client_key` (la clave de la señal). La cuenta es `kitchen.signal_plan` de App 1.
 - **Frenos:** el interruptor general y el del ticket; el lado; la señal tarde (una vela o más, o más de 90 s tras el cierre), con hueco, con el order flow atrasado o con bloques que no cuentan; el precio a más de 0.5 ATR del cierre; una posición o una orden en la moneda; el bot en pausa o sin responder; el tope de órdenes por día (5; cuentan las enviadas y las de resultado desconocido).
 - **Lo que queda anotado** (`kind: "auto"`): `sent` con la orden de Bybit, `skipped` con el motivo, `failed` (el bot dijo que no) o `unknown` (sin respuesta: no se reintenta).
