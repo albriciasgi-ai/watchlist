@@ -373,7 +373,7 @@ El usuario decidió adelantar el vivo: llevar la cocina a la suite antes del pas
 
 **Reglas del vigilante:**
 - una señal tiene clave única (estrategia, versión, moneda, marco, vela y lado); un reinicio no la repite ni dispara señales viejas; lo anterior a armar no cuenta;
-- lo que solo calcula la página (VWAP, interés abierto, CVD, delta del gráfico, Swing) sale como «no disponible en vivo» hasta que el servidor lo calcule; nunca da una señal falsa;
+- lo que en la cocina calcula el gráfico (VWAP, interés abierto, CVD, delta y Swing) lo arma el servidor con la misma cuenta y con los ajustes del gráfico al armar; si una serie no se puede armar, ese bloque no se cumple: nunca da una señal falsa;
 - el order flow lee también los días en vivo (nube y PC).
 
 **Frenos de la semiautomática:** clave única por orden, siempre con stop, una posición por moneda, tope de órdenes por día, botón para desarmar todo, origen propio en el bot (`CENTRAL`, apagado de fábrica en su filtro de orígenes) y cada señal registrada, se opere o no. Una señal tarde, con hueco de datos o con el precio alejado solo avisa.
@@ -391,7 +391,7 @@ El usuario decidió adelantar el vivo: llevar la cocina a la suite antes del pas
 - tras un reinicio, lo que cerró con la suite apagada no se anota.
 
 **Lo que falta:**
-- calcular en el servidor lo que hoy solo calcula la página (el Swing y el interés abierto primero; después el VWAP, el CVD y el delta);
+- ~~calcular en el servidor lo que hoy solo calcula la página~~: hecho el mismo 28/11, a pedido del usuario (`kitchen_page.py`: VWAP, interés abierto, CVD, delta y Swing, con prueba de paridad contra la página). El delta es el estimado de las velas;
 - probar el order flow en vivo con trades reales y medir el costo con muchas monedas en marcos cortos;
 - la semiautomática contra el bot real en una cuenta Demo;
 - ver en pantalla una orden, el aviso de Windows, el celular y Electron.

@@ -77,6 +77,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── wise_smc_measures.py   Medidas de Williams y SMC de cada trade del journal (grupo "Williams y SMC")
 │   ├── dx_watch.py        DX en vivo: la regla del probador de App 1 sobre el almacén en vivo; anota en data/dx y nunca envía
 │   ├── kitchen_watch.py   Central de estrategias (28/11): evalúa lo armado al cierre de cada vela con kitchen.py de App 1; anota en data/kitchen y nunca envía
+│   ├── kitchen_page.py    Lo que en la cocina calcula el gráfico (VWAP, interés abierto, CVD, delta y Swing), armado en el servidor
 │   ├── kitchen_auto.py    La semiautomática de la central: el ticket listo va al bot cuando llega la señal, con sus frenos; apagada de fábrica
 │   ├── rule_watch.py      Reglas en vivo (24/11): Impulso, FVG nuevo y B1 del probador de App 1 en 4h; anota en data/rules y nunca envía
 │   ├── scanner.py         Scanner de monedas (22/11): todos los perpetuos USDT de Bybit, listas y estado del mercado; anota en data/scanner y nunca envía
@@ -90,7 +91,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (54), run_checks.py (46), bot_checks.py (59), journal_checks.py (89), swing_checks.py (102), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45) y kitchen_auto_checks.py (46), sin conexión
+│   └── tests/             alpaca_checks.py (54), run_checks.py (46), bot_checks.py (59), journal_checks.py (89), swing_checks.py (102), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45), kitchen_auto_checks.py (46) y kitchen_page_checks.py (33), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -1445,7 +1446,7 @@ Con la forma de `wise_smc_watch.py`. Solo registra.
 - **Esperas** (vuelve a mirar cada 4 s, sin anotar nada):
   - Bybit todavía no da la vela recién cerrada (hasta 60 s);
   - con bloques de order flow, el almacén en vivo no tiene la vela (`market_routes._store_until`). Pasados 170 s evalúa igual y marca `flow_late`.
-- **Lo que solo calcula la página** (VWAP, interés abierto, CVD y delta del gráfico, Swing): el servidor no lo tiene. El estado lo dice (`unavailable` con `why: "page"`) y ese bloque no se cumple. El servidor no calcula ninguno todavía: el Swing y el interés abierto serían los más directos.
+- **Lo que en la cocina calcula el gráfico** (VWAP, interés abierto, CVD, delta y Swing): lo arma el servidor (abajo, «Las series del gráfico, en el servidor»). Si una serie no se pudo armar, el estado lo dice (`unavailable` con `why: "page"` y `page_errors`) y ese bloque no se cumple.
 - **Quien escucha** (`listeners`): la señal se anota primero y después se llama a cada uno. Lo que devuelve queda en `data/kitchen/actions/AAAA-MM-DD.jsonl` y sale junto a la señal. Si uno falla, queda su error y la señal no se repite.
 - Un solo proceso vigila por carpeta (`detector.lock`). `SUITE_KITCHEN=0` lo apaga; sin esa variable vale `SUITE_SWING`.
 - **Costo:** cada evaluación tarda de 0.3 a 1.5 s de un hilo. Con muchas monedas en 1 minuto no alcanza: va bien para marcos de 15m en adelante, o pocas monedas en 1m.
@@ -1459,13 +1460,32 @@ Con la forma de `wise_smc_watch.py`. Solo registra.
 | `GET /api/kitchen/strategies` y demás | Las rutas de `kitchen_store` de App 1 |
 | `GET /api/kitchen/catalog`, `POST /api/kitchen/evaluate/{symbol}` | El motor, para la pestaña «Cocina» |
 
+### Las series del gráfico, en el servidor (`server/kitchen_page.py`)
+
+Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abierto, el CVD, el delta y el Swing «se usan en las estrategias» y tienen que estar.
+
+- **Qué arma,** con las claves que la página manda al motor (`IndicatorManager.getKitchenSeries` de App 1):
+  - `lines`: `vwap` y sus bandas `vwap_u1`…`vwap_l3`, con `vwap_calculator` de App 1, como `/api/vwap`;
+  - `nums`: `oi_hist` (cambio por vela), `oi` (su suma) y `oi_flow` (OI menos su EMA 13, suavizado), con la cuenta de `OpenInterestIndicator` sobre el interés abierto de `/api/open-interest` (local + Bybit); `delta` (el volumen con el signo de la vela) y `cvd` (su suma, reiniciada cada `resetPeriod` velas);
+  - `marks`: `swing`, las señales del Swing del servidor con las reglas de la moneda, en la vela con que se conocen.
+- **Sobre qué velas:** las últimas 1,000 cerradas, lo recorrido de la cocina. El interés abierto, el flow y el CVD dependen de dónde empieza esa ventana, en la página y aquí.
+- **Solo lo que la estrategia lee** (`needs`): una que no lee el interés abierto no lo pide a Bybit.
+- **Ajustes:** al armar desde la pestaña «Cocina», la página manda los del gráfico (`getKitchenLiveSettings` de App 1): tipo de VWAP, hora de reinicio, periodo móvil, bandas y ancla; suavizado del flow; reinicio del CVD; y los del modal de SMC, Williams, VPA, Volumen de Respuesta y S&R. Quedan en lo armado (`page` y `settings`); cambiarlos en el gráfico después no cambia lo armado: se arma otra vez. Sin ellos van los de fábrica.
+- **Cada fuente va aparte:** si una falla, su serie no va, el bloque sale como no disponible con el motivo en `page_errors`, y las demás siguen.
+- **Diferencias con la página, a sabiendas:**
+  - el delta es siempre el estimado de las velas. La página usa el real cuando todas las velas a la vista tienen su footprint; para el delta real están los bloques «Delta de la vela» y «CVD de N velas» de la cocina;
+  - el Swing usa las reglas del servidor para la moneda, las mismas que dibuja el gráfico de la suite.
+- **Costo:** un pedido a Bybit por moneda y vuelta para el interés abierto (queda en memoria 60 s) y, con el filtro VWAP del Swing encendido, las velas del VWAP.
+- **Pruebas:** `server/tests/kitchen_page_checks.py` (33). `kitchen_page_parity.mjs` corre en node la función de la página con los indicadores de App 1 y compara el delta, el CVD, los tres modos del interés abierto, el VWAP y las marcas del Swing en tres casos (el interés abierto completo, tarde y con huecos, y anterior a la ventana). Con el vigilante, vela a vela: dos estrategias que leen esas series dan las señales del motor, y sin la fuente o con ella caída no dan ninguna.
+- **Probado en vivo** el 28/11, en la copia aislada con Bybit real: una estrategia que lee las cinco series, armada en BTC y ETH en 1m y 15m, quedó sin bloques por contar y sin errores.
+
 ### Cocina en el gráfico (paso 2)
 
 - El panel derecho del gráfico tiene dos pestañas: «Panel de trading» y «Cocina» (`sidePanel` en `suite_chart_<n>`). El panel de trading sigue montado.
 - `KitchenLive.jsx` monta `KitchenPanel` de App 1 con `live`: le da las velas cerradas del marco a la vista (`MiniChart.getCandles` y `closedCandles`), la hora y lo que calculan los indicadores encendidos. En 1D, 1W y 1M dice que la cocina trabaja de 1m a 4h.
 - Las filas bajo las velas salen por `getTradeBands`, como en App 1. La función que recibe el gráfico es siempre la misma (`getKitchenBands` con `kitchenOnRef`): en vivo el gráfico se redibuja con cada precio desde un dibujo ya armado, y una función nueva no la vería.
 - Un clic en una vela la elige (`onPickCandle`), solo con la cocina a la vista y sin un análisis post-trade abierto.
-- **Lo que pinta la cocina es el borrador,** con lo que calcula la página. La señal la da el servidor con la versión guardada: si el borrador usa algo del gráfico, las filas pueden mostrar lo que el servidor no ve. Los semáforos lo dicen.
+- **Lo que pinta la cocina es el borrador,** con lo que calcula la página y solo con los indicadores encendidos. La señal la da el servidor con la versión guardada y sus propias series: pueden diferir si los ajustes del gráfico cambiaron después de armar, o si el gráfico usa el delta real.
 - **Armar:** bajo cada estrategia guardada: versión, marco y monedas («solo esta», «todas las de la suite» o «una lista…»), con «Armar» y «Desarmar».
 
 ### Semáforos y avisos (paso 3)

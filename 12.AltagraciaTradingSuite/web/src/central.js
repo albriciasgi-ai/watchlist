@@ -75,7 +75,7 @@ export function unavailableText(row) {
   const page = list.filter(item => item.why === 'page').length;
   const flow = list.length - page;
   const parts = [];
-  if (page) parts.push(`${page === 1 ? '1 bloque lee' : `${page} bloques leen`} algo que solo calcula el gráfico (no disponible en vivo)`);
+  if (page) parts.push(`${page === 1 ? '1 bloque lee' : `${page} bloques leen`} una serie del gráfico que el servidor no pudo armar`);
   if (flow) parts.push(`${flow === 1 ? '1 bloque' : `${flow} bloques`} de order flow sin datos`);
   return `${parts.join(' y ')}: no ${list.length === 1 ? 'cuenta' : 'cuentan'}.`;
 }

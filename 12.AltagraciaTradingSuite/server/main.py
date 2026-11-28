@@ -63,6 +63,7 @@ import ladder  # noqa: E402  price ladder de la pestana "Mapa", del libro en mem
 import swing_watch  # noqa: E402  Swing del servidor: detecta y anota, nunca envia
 import wise_smc_watch  # noqa: E402  Sabios de Williams y estructura SMC del servidor: detecta y anota, nunca envia
 import kitchen  # noqa: E402  App 1: el motor de la cocina de estrategias
+import kitchen_page  # noqa: E402  Lo que en la cocina calcula el grafico (VWAP, OI, CVD, delta, Swing), armado en el servidor
 import kitchen_auto  # noqa: E402  La semiautomatica de la central: el ticket listo va al bot cuando llega la senal
 import kitchen_watch  # noqa: E402  La central de estrategias en vivo: evalua lo armado al cierre de cada vela y lo anota
 import rule_watch  # noqa: E402  Reglas en vivo (Impulso, FVG nuevo y B1 del probador de App 1): registra y nunca envia
@@ -108,9 +109,25 @@ book_defense.ZONE_SOURCES.append(DX.zones)   # las limit de DX en la defensa de 
 # vivo del order flow, y un bloque al que le falta la ultima vela se vuelve a detectar pronto (el almacen va 1-2 min atras)
 kitchen.LIVE = True
 kitchen.FLOW_STALE_S = 20
+async def _central_oi(symbol: str, minutes: int, start: int, end: int) -> list:
+    """El interes abierto que lee el indicador del grafico (/api/open-interest: local + Bybit), para esas velas."""
+    data = await market_routes.open_interest(symbol, str(minutes), start_timestamp_ms=start, end_timestamp_ms=end)
+    if not data.get("success"):
+        raise RuntimeError(data.get("error") or "sin interes abierto")
+    return data["data"]
+
+
+async def _central_swing(symbol: str, minutes: int, rows: list):
+    """Las senales del Swing del servidor sobre esas velas cerradas, con las reglas de la moneda."""
+    rules = SWING.rules_for(symbol)
+    signals, _ = await SWING._detect(symbol, str(minutes), [{**r, "in_progress": False} for r in rows], rules)
+    return signals, rules["swingBars"]
+
+
 CENTRAL = kitchen_watch.KitchenWatch(
     Path(CONFIG["data_dir"]) / "kitchen", symbols_source=lambda: SYMBOLS.load(),
-    flow_until=lambda symbol: market_routes._store_until(symbol, int(time.time() * 1000)))
+    flow_until=lambda symbol: market_routes._store_until(symbol, int(time.time() * 1000)),
+    page_source=kitchen_page.PageSeries(market_routes.vwap_calculator.calculate_vwap_with_bands, _central_oi, _central_swing))
 app.include_router(kitchen_watch.make_router(CENTRAL))
 RULES = rule_watch.RuleWatch(Path(CONFIG["data_dir"]) / "rules")   # docs/PLAN_REGLAS_EN_VIVO.md
 app.include_router(rule_watch.make_router(RULES))

@@ -22,8 +22,9 @@
 #   - una senal se sabe al cerrar su vela. Su clave es estrategia, version, moneda, marco, vela y lado: no se repite;
 #   - lo anterior a armar no cuenta, y tras un reinicio solo cuenta lo que cierra desde que arranco: nunca se dispara
 #     una senal vieja;
-#   - lo que solo calcula la pagina (VWAP, interes abierto, CVD y delta del grafico, Swing) no esta en el servidor: el
-#     estado lo dice ("no disponible en vivo") y ese bloque no se cumple, asi que no hay senales falsas;
+#   - lo que en la cocina calcula el grafico (VWAP, interes abierto, CVD y delta, Swing) lo arma el servidor con la
+#     misma cuenta (kitchen_page.py) y con los ajustes del grafico al armar. Si una serie no se pudo armar, el estado
+#     lo dice y ese bloque no se cumple, asi que no hay senales falsas;
 #   - con bloques de order flow se espera a que el almacen en vivo tenga la vela (va 1 a 2 minutos atras).
 import asyncio
 import json
@@ -41,6 +42,7 @@ from fastapi.concurrency import run_in_threadpool
 import kitchen         # App 1 (su backend esta en sys.path)
 import kitchen_store   # App 1: las estrategias en disco
 import candles
+import kitchen_page
 import swing_watch
 
 logger = logging.getLogger("suite.kitchen")
@@ -84,12 +86,13 @@ def has_gap(rows: list, step: int, last: int = GAP_BARS) -> bool:
 
 class KitchenWatch:
     def __init__(self, folder: Path, symbols_source=None, fetch_full=None, fetch_recent=None, now=None, flow_until=None,
-                 store=kitchen_store):
+                 store=kitchen_store, page_source=None):
         self.folder = Path(folder)
         self._symbols_source = symbols_source or (lambda: [])
         self._fetch_full = fetch_full or candles.klines
         self._fetch_recent = fetch_recent or swing_watch.bybit_recent
         self._flow_until = flow_until          # (moneda) -> hasta que hora tiene trades el almacen en vivo, o None
+        self._page = page_source               # kitchen_page.PageSeries: lo que en la cocina calcula el grafico
         self._now = now or _now_ms
         self.store = store
         self.started_ms = self._now()
@@ -180,6 +183,15 @@ class KitchenWatch:
             armed_at = found["armed_at"] if found else now
         entry = {"id": aid, "strategy": sid, "v": v, "name": strategy.get("name") or "Estrategia", "tf": tf,
                  "symbols": symbols, "armed_at": armed_at, "since": since, "side": doc["side"]}
+        # Los ajustes del grafico al armar: los de sus indicadores (VWAP, flow del interes abierto, CVD) y los del modal
+        # de SMC, Williams, VPA, Volumen de Respuesta y S&R. Armar otra vez sin mandarlos conserva los que habia
+        entry["page"] = kitchen_page.clean_settings(body["page"]) if "page" in body else (found or {}).get("page") or kitchen_page.clean_settings(None)
+        if "settings" in body:
+            session = kitchen.clean_session(body["settings"])
+            entry["settings"] = {k: v for k, v in session.items() if k != "stamp"}
+        else:
+            entry["settings"] = (found or {}).get("settings") or {}
+        entry["reads"] = sorted(kitchen_page.needs(doc))
         self.armed = [a for a in self.armed if a["id"] != aid] + [entry]
         self._save_armed()
         keep = set(self.symbols_of(entry))
@@ -334,7 +346,7 @@ class KitchenWatch:
         if st is None:
             # Una moneda que aparece (recien armada, o agregada a la suite) cuenta desde ahora: nada anterior se anota tarde
             st = {"cut": max(self._since(entry, symbol), now), "checks": 0, "signals": 0, "errors": 0, "error": None, "last_check": None,
-                  "now": None, "waiting": None, "wait_from": None, "gap": False, "flow_late": False}
+                  "now": None, "waiting": None, "wait_from": None, "gap": False, "flow_late": False, "page_errors": {}}
             self._state[key] = st
         newest_close = (now - CHECK_DELAY_MS) // step * step
         if newest_close <= st["cut"] and st["now"] is not None:
@@ -363,9 +375,14 @@ class KitchenWatch:
                         st["waiting"] = "el order flow de la vela"
                         return True
                     flow_late = True
+            # Lo que en la cocina calcula el grafico: aqui lo arma el servidor, solo lo que la estrategia lee
+            page, page_errors = None, {}
+            wanted = kitchen_page.needs(doc)
+            if wanted and self._page is not None:
+                page, page_errors = await self._page.build(symbol, TFS[tf][1], rows, wanted, entry.get("page"))
             out = await run_in_threadpool(kitchen.status, symbol, TFS[tf][1],
                                           [[r["timestamp"], r["open"], r["high"], r["low"], r["close"], r["volume"]] for r in rows],
-                                          version["doc"], None, None, BACK)
+                                          version["doc"], page, entry.get("settings") or None, BACK)
             if not out.get("success"):
                 raise RuntimeError(out.get("message") or "el motor no pudo evaluar")
             if out["pending"] and now - closed < FLOW_WAIT_MS:
@@ -379,7 +396,7 @@ class KitchenWatch:
                     if st["cut"] < known <= closed and known > since:
                         await self._record(entry, symbol, sig, known, closed, step, gap, flow_late, out, st)
                 st["cut"] = closed
-            st.update(now=out, waiting=None, wait_from=None, gap=gap, flow_late=flow_late, last_check=now, error=None)
+            st.update(now=out, waiting=None, wait_from=None, gap=gap, flow_late=flow_late, last_check=now, error=None, page_errors=page_errors)
             st["checks"] += 1
             return False
         except Exception as e:
@@ -509,7 +526,8 @@ class KitchenWatch:
                 for side in now["sides"]:
                     out.append({**base, **side, "ready": True, "t": now["t"], "close": now["close"], "atr": now["atr"],
                                 "unavailable": now["unavailable"], "checked": st["last_check"], "error": st["error"],
-                                "waiting": st["waiting"], "gap": st["gap"], "flow_late": st["flow_late"], "signals": st["signals"]})
+                                "waiting": st["waiting"], "gap": st["gap"], "flow_late": st["flow_late"], "signals": st["signals"],
+                                "page_errors": st.get("page_errors") or {}})
         out.sort(key=lambda x: (-x["rank"], x["symbol"], x["name"]))
         return out
 

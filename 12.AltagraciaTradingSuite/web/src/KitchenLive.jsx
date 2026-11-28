@@ -9,7 +9,7 @@ import KitchenPanel from '@app1/components/kitchen/KitchenPanel.jsx';
 import { getJson, postJson } from './api.js';
 import { LIVE_TFS, armedOf, armedText, closedCandles, parseSymbols } from './central.js';
 
-const FOOT = 'En vivo: la cocina pinta dónde se cumple el borrador con las velas ya cerradas. La señal la da el servidor con la versión guardada que armes, al cierre de cada vela, y queda en «Semáforos». Ninguna estrategia ha pasado todavía las tres fases del backtesting global.';
+const FOOT = 'En vivo: la cocina pinta dónde se cumple el borrador con las velas ya cerradas. La señal la da el servidor con la versión guardada que armes, al cierre de cada vela, y queda en «Semáforos». El VWAP, el interés abierto, el CVD, el delta y el Swing los calcula el servidor, con los ajustes que tenga el gráfico al armar. Ninguna estrategia ha pasado todavía las tres fases del backtesting global.';
 
 export default function KitchenLive({ symbol, timeframe, getChart, picked, onBands, shapes, onOpenLights }) {
   const [now, setNow] = useState(() => Date.now());
@@ -52,7 +52,9 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
       symbols = parsed.symbols;
     }
     try {
-      const out = await postJson('/api/central/arm', { strategy: item.id, v: Number(form.v), tf: form.tf, symbols });
+      // Con los ajustes del gráfico de ahora: el servidor arma con ellos el VWAP, el interés abierto y el CVD
+      const live = getChart()?.getIndicatorManager?.()?.getKitchenLiveSettings?.() || {};
+      const out = await postJson('/api/central/arm', { strategy: item.id, v: Number(form.v), tf: form.tf, symbols, page: live.page || {}, settings: live.session || {} });
       setNote(`Armada «${item.name}»: ${armedText(out.armed)}. Cuenta desde la próxima vela que cierre.`);
       readArmed();
     } catch (problem) {

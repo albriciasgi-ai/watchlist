@@ -1223,6 +1223,8 @@ Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTR
   - `LIVE`: con él, `FlowBook._detect` pide `of_elements.detect(..., live=True)`. Solo lo enciende la suite;
   - `signal_plan(exit, signal, candle, entry)` y `clean_exit`: la cuenta de `signalPlan` y `normalizeExit` de la página.
 - **`MiniChart`** suma `getCandles()` a lo que expone: las velas cargadas.
+- **`IndicatorManager.getKitchenLiveSettings()`:** los ajustes del gráfico que la suite guarda al armar (tipo de VWAP y sus bandas, suavizado del flow del interés abierto, reinicio del CVD, y `session`: los de `getKitchenSettings`). Con ellos el servidor de la suite arma las mismas series (`kitchen_page.py`).
+- **Si cambia `getKitchenSeries`** (una serie nueva, o la cuenta de una), cambia también `kitchen_page.py` de la suite: `kitchen_page_checks.py` compara las dos.
 - **Pruebas:** `test_kitchen.py` suma 5 (60):
   - el estado vela a vela es igual al cálculo de una sola vez, y las señales salen justo al cerrar su vela;
   - el paso vigente y las velas que le quedan;

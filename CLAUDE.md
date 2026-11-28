@@ -73,7 +73,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 7. **Bot:** `/api/trade/manual` acepta `origin`, `pattern` y `client_key`. El origen `CENTRAL` viene bloqueado y se permite en «Orígenes de alertas».
 8. **Pruebas:**
    - App 1: `test_kitchen.py` (60), `test_kitchen_store.py` (6) y `kitchen.test.mjs` (40);
-   - suite: `kitchen_checks.py` (45), `kitchen_auto_checks.py` (46) y `central.test.mjs` (9);
+   - suite: `kitchen_checks.py` (45), `kitchen_auto_checks.py` (46), `kitchen_page_checks.py` (33) y `central.test.mjs` (9);
    - bot: `central_checks.py` (10).
 
 **IMPORTANTE:**
@@ -86,13 +86,18 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
   - se llegó al tope de órdenes del día (5 de fábrica).
 - **Sin futuro:** una prueba compara el estado vela a vela con el cálculo de una sola vez, y otra, las señales anotadas vela a vela con las del motor.
 - **Lo anterior a armar no cuenta,** y tras un reinicio solo cuenta lo que cierra desde que arrancó: no se repite ni se dispara una señal vieja.
-- **Lo que solo calcula la página no está en el servidor:** un bloque que lee el VWAP, el interés abierto, el CVD o el delta del gráfico, o el Swing, sale como «no disponible en vivo» y no se cumple. El servidor no calcula ninguno todavía.
+- **Lo que en la cocina calcula el gráfico, lo arma el servidor** (pedido después, el mismo día: «se usan en las estrategias»): el VWAP y sus bandas, el interés abierto en sus tres modos, el CVD, el delta de volumen y el Swing (`kitchen_page.py`).
+  - Con la cuenta de cada indicador, sobre las últimas 1,000 velas cerradas, y con los ajustes del gráfico al armar (tipo de VWAP, suavizado del flow, reinicio del CVD), que quedan guardados con lo armado.
+  - Una prueba corre la función de la página en node y compara serie por serie.
+  - El delta es siempre el estimado de las velas: la página usa el real cuando todas las velas a la vista tienen su footprint. Para el delta real están los bloques «Delta de la vela» y «CVD de N velas».
+  - Si una serie no se puede armar (Bybit no da el interés abierto), ese bloque no se cumple y los semáforos dicen por qué.
 - **Order flow en vivo:** la suite enciende `kitchen.LIVE` y el motor lee también los días de la nube y el PC. El vigilante espera hasta 170 s a que el almacén tenga la vela. No se probó con trades reales.
 - **Llega al usuario al unir esta rama a main.** Hay que reiniciar el backend de App 1 (9000), la suite y el bot.
 - **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales de Bybit, a 1366×768):
   - los semáforos de BTC, ETH y SOL en 1 minuto, y una señal real de ETH anotada 5 s después del cierre de su vela;
   - la pestaña Cocina con sus fichas, una estrategia guardada abierta desde el disco (51 señales en BTC 15m), las filas bajo las velas y la vela elegida con un clic;
-  - el editor del ticket y «Encender…», con sus confirmaciones.
+  - el editor del ticket y «Encender…», con sus confirmaciones;
+  - una estrategia que lee las cinco series del gráfico, armada en BTC y ETH en 1m y 15m: ningún bloque sin contar y ningún error, con el interés abierto real de Bybit.
 - **Sin ver en pantalla:** armar desde la pestaña Cocina (se armó por la ruta), una orden de la semiautomática, el aviso de Windows, el celular, los estilos oscuros, Electron y la pestaña Cocina de App 1 con el guardado en disco.
 
 **Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)", `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)", y `docs/PLAN_CENTRAL_ESTRATEGIAS.md`

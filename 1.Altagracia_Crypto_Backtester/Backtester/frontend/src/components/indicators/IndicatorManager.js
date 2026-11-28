@@ -1474,6 +1474,27 @@ class IndicatorManager {
    * la última vela) y el CVD (sale de las velas) dan valor en las adelantadas. El delta también, cuando es el estimado
    * de las velas; si es el real de los footprints ya vistos, solo en las ocurridas. El Swing, solo en las ocurridas.
    */
+  /**
+   * Los ajustes del gráfico que la suite guarda al armar una estrategia en vivo (28/11): con ellos el servidor arma el
+   * VWAP, el flow del interés abierto y el CVD como los dibuja el gráfico. `session`: los del modal (getKitchenSettings).
+   */
+  getKitchenLiveSettings() {
+    const page = {};
+    const find = (name) => this.indicators.find(indicator => indicator.name === name);
+    const attempt = (fn) => { try { fn(); } catch { /* Un indicador que no está deja sus ajustes de fábrica */ } };
+    attempt(() => {
+      const vwap = find('VWAP');
+      if (!vwap) return;
+      page.vwap = {
+        type: vwap.vwapType, resetHour: vwap.resetHour, rollingPeriod: vwap.rollingPeriod, bandMultipliers: [...(vwap.bandMultipliers || [])],
+        anchorTimestamp: vwap.anchorTimestamp ?? null, applyCryptoAdjustment: vwap.applyCryptoAdjustment !== false
+      };
+    });
+    attempt(() => { const oi = find('Open Interest'); if (oi) page.oi = { smoothing: oi.smoothing }; });
+    attempt(() => { const cvd = find('CVD'); if (cvd) page.cvd = { resetPeriod: cvd.resetPeriod }; });
+    return { page, session: this.getKitchenSettings() };
+  }
+
   getKitchenSeries(candles, known = candles?.length) {
     const out = { lines: {}, nums: {}, marks: {}, settings: this.getKitchenSettings() };
     if (!Array.isArray(candles) || !candles.length) return out;

@@ -65,7 +65,7 @@ test('lo más avanzado va primero y los lados de una moneda van juntos', () => {
 
 test('lo que no cuenta en vivo se dice', () => {
   assert.equal(unavailableText(row()), '');
-  assert.match(unavailableText(row({ unavailable: [{ why: 'page' }] })), /1 bloque lee algo que solo calcula el gráfico \(no disponible en vivo\): no cuenta\./);
+  assert.match(unavailableText(row({ unavailable: [{ why: 'page' }] })), /1 bloque lee una serie del gráfico que el servidor no pudo armar: no cuenta\./);
   assert.match(unavailableText(row({ unavailable: [{ why: 'page' }, { why: 'none' }, { why: 'loading' }] })), /2 bloques de order flow sin datos: no cuentan\./);
 });
 
