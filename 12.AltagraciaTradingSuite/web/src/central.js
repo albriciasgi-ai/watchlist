@@ -1,0 +1,138 @@
+// Textos y cuentas de la central de estrategias en vivo (sin React, para probarlos con node): lo armado, los semáforos
+// y las señales. El servidor evalúa (kitchen_watch.py) y la página solo muestra.
+
+export const TF_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000 };
+export const LIVE_TFS = Object.keys(TF_MS);
+const SYMBOL_RE = /^[A-Z0-9]{2,20}USDT$/;
+
+export const sideText = (side) => (side > 0 ? 'largo' : side < 0 ? 'corto' : '');
+const bars = (n) => (n === 1 ? '1 vela' : `${n} velas`);
+
+/** Las velas cerradas de un marco a esa hora: la que está en curso no va al motor */
+export function closedCandles(candles, tf, now = Date.now()) {
+  const step = TF_MS[tf];
+  if (!Array.isArray(candles) || !step) return [];
+  let end = candles.length;
+  while (end > 0 && candles[end - 1].timestamp + step > now) end -= 1;
+  return end === candles.length ? candles : candles.slice(0, end);
+}
+
+/** Una lista escrita a mano ("btc, ETHUSDT sol") como monedas de Bybit: { symbols, bad } */
+export function parseSymbols(text) {
+  const symbols = [];
+  const bad = [];
+  for (const raw of String(text || '').toUpperCase().split(/[\s,;]+/).filter(Boolean)) {
+    const symbol = raw.endsWith('USDT') ? raw : `${raw}USDT`;
+    if (!SYMBOL_RE.test(symbol)) bad.push(raw);
+    else if (!symbols.includes(symbol)) symbols.push(symbol);
+  }
+  return { symbols, bad };
+}
+
+/** Lo armado de una estrategia guardada */
+export const armedOf = (armed, strategyId) => (armed || []).filter(item => item.strategy === strategyId);
+
+export function armedText(item) {
+  const coins = item.symbols === 'all' ? 'todas las monedas de la suite'
+    : item.symbols.length <= 4 ? item.symbols.join(', ') : `${item.symbols.slice(0, 3).join(', ')} y ${item.symbols.length - 3} más`;
+  return `versión ${item.v} · ${item.tf} · ${coins}`;
+}
+
+// ---------- Semáforos: por etapas, no con un porcentaje ----------
+// Cada luz: 'on' (se cumple), 'near' (cerca o a medias), 'off' (no) o 'none' (la estrategia no tiene esa capa)
+
+export function contextLight(row) {
+  const c = row.context;
+  if (!c?.has) return { light: 'none', text: 'sin contexto' };
+  return c.ok ? { light: 'on', text: `se cumple hace ${bars(c.bars)}` } : { light: 'off', text: 'no se cumple' };
+}
+
+export function zoneLight(row) {
+  const z = row.zone;
+  if (!z?.has) return { light: 'none', text: 'sin zona' };
+  const far = z.distAtr === null || z.distAtr === undefined ? 'sin zona vigente' : `a ${z.distAtr} ATR`;
+  if (z.touch) return { light: 'on', text: 'tocando la zona' };
+  if (z.near) return { light: z.ok ? 'on' : 'near', text: `cerca · ${far}` };
+  return { light: 'off', text: `lejos · ${far}` };
+}
+
+export function triggerLight(row) {
+  const total = row.stepsTotal || 0;
+  if (!total) return { light: 'none', text: 'sin gatillo' };
+  if (row.signal) return { light: 'on', text: `señal de ${sideText(row.side)}` };
+  const live = row.stepsLive || 0;
+  if (!live) return { light: 'off', text: `paso 0 de ${total}` };
+  const step = row.steps?.[live - 1];
+  const left = step?.left;
+  const plazo = left === null || left === undefined ? '' : ` · le ${left === 1 ? 'queda 1 vela' : `quedan ${left} velas`}`;
+  return { light: 'near', text: `paso ${live} de ${total}${plazo}${row.near ? ' · a punto' : ''}` };
+}
+
+/** Lo que el servidor no pudo contar en una fila, en palabras */
+export function unavailableText(row) {
+  const list = row.unavailable || [];
+  if (!list.length) return '';
+  const page = list.filter(item => item.why === 'page').length;
+  const flow = list.length - page;
+  const parts = [];
+  if (page) parts.push(`${page === 1 ? '1 bloque lee' : `${page} bloques leen`} algo que solo calcula el gráfico (no disponible en vivo)`);
+  if (flow) parts.push(`${flow === 1 ? '1 bloque' : `${flow} bloques`} de order flow sin datos`);
+  return `${parts.join(' y ')}: no ${list.length === 1 ? 'cuenta' : 'cuentan'}.`;
+}
+
+/** Lo más avanzado primero: la señal, después los pasos cumplidos y vigentes, después el escenario armado */
+export const sortRows = (rows) => [...(rows || [])].sort((a, b) => (b.rank ?? -1) - (a.rank ?? -1)
+  || String(a.symbol).localeCompare(String(b.symbol)) || String(a.name).localeCompare(String(b.name)) || (b.side || 0) - (a.side || 0));
+
+/** Lo que se hizo con una señal, en palabras (la semiautomática del paso 4; sin ella, solo se registró) */
+export function actionText(signal) {
+  const action = (signal.actions || []).find(item => item.kind === 'auto') || null;
+  if (!action) return 'solo se registró';
+  if (action.status === 'sent') return `orden enviada al bot${action.order_id ? ` (${action.order_id})` : ''}`;
+  if (action.status === 'unknown') return `orden sin confirmar: revisa Bybit antes de reintentar (${action.why || 'sin respuesta'})`;
+  if (action.status === 'failed') return `el bot no la aceptó: ${action.why || 'sin motivo'}`;
+  return `solo avisó: ${action.why || 'sin ticket'}`;
+}
+
+/** Las señales que todavía no se avisaron: posteriores a la última vista. La primera lectura no avisa nada */
+export function freshSignals(signals, lastSeen) {
+  const newest = (signals || []).reduce((m, s) => Math.max(m, s.detected_at || 0), 0);
+  if (lastSeen === null || lastSeen === undefined) return { fresh: [], lastSeen: newest };
+  return { fresh: (signals || []).filter(s => (s.detected_at || 0) > lastSeen).reverse(), lastSeen: Math.max(lastSeen, newest) };
+}
+
+// ---------- El ticket de la semiautomática ----------
+export const TICKET_DEFAULT = { sides: 'both', sizeMode: 'risk', amount: 10, stop: 'atr', atr: 1.5, buf: 0.1, rr: 2 };
+const STOP_TEXT = { atr: (t) => `stop a ${t.atr} ATR de la entrada`, candle: (t) => `stop detrás de la vela de la señal (${t.buf} ATR de aire)`, zone: (t) => `stop en el borde lejano de la zona (${t.buf} ATR de aire)` };
+
+/** El ticket en una línea: qué opera, cuánto y con qué salida */
+export function ticketText(ticket) {
+  const sides = ticket.sides === 'long' ? 'solo largos' : ticket.sides === 'short' ? 'solo cortos' : 'largos y cortos';
+  const size = ticket.sizeMode === 'risk' ? `arriesga ${ticket.amount} USDT` : `${ticket.amount} USDT de posición`;
+  return `${sides} · ${size} · ${(STOP_TEXT[ticket.stop] || STOP_TEXT.atr)(ticket)} · objetivo ${ticket.rr}R`;
+}
+
+/** El ticket de una estrategia armada en una moneda, si lo hay */
+export const ticketOf = (tickets, arm, symbol) => (tickets || []).find(ticket => ticket.arm === arm && ticket.symbol === symbol) || null;
+
+/** Un ticket nuevo parte de la capa «Salida» de la estrategia guardada, si la trae */
+export function ticketFromExit(exit) {
+  const out = { ...TICKET_DEFAULT };
+  if (!exit || typeof exit !== 'object') return out;
+  if (['atr', 'candle', 'zone'].includes(exit.stop)) out.stop = exit.stop;
+  if (exit.sizeMode === 'fixed' || exit.sizeMode === 'risk') out.sizeMode = exit.sizeMode;
+  for (const key of ['atr', 'buf', 'rr', 'amount']) if (Number.isFinite(exit[key]) && exit[key] > 0) out[key] = exit[key];
+  if (exit.buf === 0) out.buf = 0;
+  return out;
+}
+
+/** Una fila por estrategia armada y moneda (los lados van juntos): para poner el ticket una sola vez */
+export function groupRows(rows) {
+  const groups = new Map();
+  for (const row of sortRows(rows)) {
+    const key = `${row.arm}|${row.symbol}`;
+    if (!groups.has(key)) groups.set(key, { key, arm: row.arm, symbol: row.symbol, name: row.name, v: row.v, tf: row.tf, strategy: row.strategy, rows: [] });
+    groups.get(key).rows.push(row);
+  }
+  return [...groups.values()];
+}

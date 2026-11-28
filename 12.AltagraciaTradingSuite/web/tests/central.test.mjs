@@ -1,0 +1,114 @@
+// Los textos y las cuentas de la central de estrategias en vivo (src/central.js). Uso: node tests/central.test.mjs
+import assert from 'node:assert/strict';
+import {
+  actionText, armedOf, armedText, closedCandles, contextLight, freshSignals, groupRows, parseSymbols, sortRows, ticketFromExit, ticketOf,
+  ticketText, triggerLight, unavailableText, zoneLight
+} from '../src/central.js';
+
+const tests = [];
+const test = (name, run) => tests.push([name, run]);
+const M15 = 900000;
+
+test('a la cocina van solo las velas cerradas: la que está en curso no', () => {
+  const candles = [0, 1, 2, 3].map(i => ({ timestamp: i * M15 }));
+  assert.equal(closedCandles(candles, '15m', 3 * M15 + 5000).length, 3);
+  assert.equal(closedCandles(candles, '15m', 4 * M15), candles);          // Todas cerradas: la misma lista, sin copiar
+  assert.deepEqual(closedCandles(candles, '1D', 0), []);                  // Un marco que la cocina no tiene
+  assert.deepEqual(closedCandles(null, '15m'), []);
+});
+
+test('una lista de monedas escrita a mano', () => {
+  assert.deepEqual(parseSymbols('btc, ETHUSDT sol;btc'), { symbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'], bad: [] });
+  assert.deepEqual(parseSymbols('btc, x/y').bad, ['X/Y']);
+  assert.deepEqual(parseSymbols(''), { symbols: [], bad: [] });
+});
+
+test('lo armado se dice en una línea', () => {
+  const armed = [{ id: 'a-v2-15m', strategy: 'a', v: 2, tf: '15m', symbols: 'all' }, { id: 'b-v1-1h', strategy: 'b', v: 1, tf: '1h', symbols: ['BTCUSDT', 'ETHUSDT'] }];
+  assert.equal(armedOf(armed, 'a').length, 1);
+  assert.equal(armedText(armed[0]), 'versión 2 · 15m · todas las monedas de la suite');
+  assert.equal(armedText(armed[1]), 'versión 1 · 1h · BTCUSDT, ETHUSDT');
+  assert.match(armedText({ v: 1, tf: '4h', symbols: ['A', 'B', 'C', 'D', 'E', 'F'] }), /A, B, C y 3 más/);
+});
+
+const row = (more) => ({ side: 1, context: { has: true, ok: true, bars: 4 }, zone: { has: true, ok: false, touch: false, near: false, distAtr: 2.3 },
+  steps: [{ step: 0, live: false, left: null }, { step: 1, live: false, left: null }], stepsLive: 0, stepsTotal: 2, near: false, signal: false, rank: 1, ...more });
+
+test('los semáforos van por etapas: contexto, zona (lejos, cerca, tocando) y gatillo (paso k de n y su plazo)', () => {
+  assert.deepEqual(contextLight(row()), { light: 'on', text: 'se cumple hace 4 velas' });
+  assert.equal(contextLight(row({ context: { has: true, ok: false, bars: 0 } })).light, 'off');
+  assert.equal(contextLight(row({ context: { has: false } })).light, 'none');
+  assert.deepEqual(zoneLight(row()), { light: 'off', text: 'lejos · a 2.3 ATR' });
+  assert.deepEqual(zoneLight(row({ zone: { has: true, ok: true, touch: false, near: true, distAtr: 0.3 } })), { light: 'on', text: 'cerca · a 0.3 ATR' });
+  // La capa pide tocarla y solo está cerca: a medias
+  assert.equal(zoneLight(row({ zone: { has: true, ok: false, touch: false, near: true, distAtr: 0.3 } })).light, 'near');
+  assert.deepEqual(zoneLight(row({ zone: { has: true, ok: true, touch: true, near: true, distAtr: 0 } })), { light: 'on', text: 'tocando la zona' });
+  assert.equal(zoneLight(row({ zone: { has: true, ok: false, touch: false, near: false, distAtr: null } })).text, 'lejos · sin zona vigente');
+  assert.deepEqual(triggerLight(row()), { light: 'off', text: 'paso 0 de 2' });
+  const mid = row({ stepsLive: 1, near: true, steps: [{ step: 0, live: true, left: 3 }, { step: 1, live: false, left: null }] });
+  assert.deepEqual(triggerLight(mid), { light: 'near', text: 'paso 1 de 2 · le quedan 3 velas · a punto' });
+  assert.match(triggerLight({ ...mid, steps: [{ live: true, left: 1 }] }).text, /le queda 1 vela/);
+  assert.deepEqual(triggerLight(row({ signal: true, side: -1 })), { light: 'on', text: 'señal de corto' });
+  assert.equal(triggerLight(row({ stepsTotal: 0 })).light, 'none');
+});
+
+test('lo más avanzado va primero y los lados de una moneda van juntos', () => {
+  const rows = [
+    { arm: 'a', symbol: 'ETHUSDT', name: 'A', side: 1, rank: 1 }, { arm: 'a', symbol: 'BTCUSDT', name: 'A', side: -1, rank: 11 },
+    { arm: 'a', symbol: 'BTCUSDT', name: 'A', side: 1, rank: 0 }, { arm: 'b', symbol: 'SOLUSDT', name: 'B', side: 1, rank: 1010 }
+  ];
+  assert.deepEqual(sortRows(rows).map(r => r.rank), [1010, 11, 1, 0]);
+  const groups = groupRows(rows);
+  assert.deepEqual(groups.map(g => g.key), ['b|SOLUSDT', 'a|BTCUSDT', 'a|ETHUSDT']);
+  assert.deepEqual(groups[1].rows.map(r => r.side), [-1, 1]);
+});
+
+test('lo que no cuenta en vivo se dice', () => {
+  assert.equal(unavailableText(row()), '');
+  assert.match(unavailableText(row({ unavailable: [{ why: 'page' }] })), /1 bloque lee algo que solo calcula el gráfico \(no disponible en vivo\): no cuenta\./);
+  assert.match(unavailableText(row({ unavailable: [{ why: 'page' }, { why: 'none' }, { why: 'loading' }] })), /2 bloques de order flow sin datos: no cuentan\./);
+});
+
+test('lo que se hizo con una señal', () => {
+  assert.equal(actionText({ actions: [] }), 'solo se registró');
+  assert.equal(actionText({ actions: [{ kind: 'mobile', status: 'pushed' }] }), 'solo se registró');
+  assert.equal(actionText({ actions: [{ kind: 'auto', status: 'sent', order_id: 'o1' }] }), 'orden enviada al bot (o1)');
+  assert.match(actionText({ actions: [{ kind: 'auto', status: 'skipped', why: 'la senal llego tarde' }] }), /solo avisó: la senal llego tarde/);
+  assert.match(actionText({ actions: [{ kind: 'auto', status: 'unknown', why: '504' }] }), /revisa Bybit antes de reintentar/);
+  assert.match(actionText({ actions: [{ kind: 'auto', status: 'failed', why: '403: bloqueado' }] }), /el bot no la aceptó: 403/);
+});
+
+test('los avisos: la primera lectura no avisa nada y después solo lo nuevo, en orden', () => {
+  const log = [{ key: 'c', detected_at: 30 }, { key: 'b', detected_at: 20 }, { key: 'a', detected_at: 10 }];   // Las más nuevas primero
+  const first = freshSignals(log, null);
+  assert.deepEqual(first, { fresh: [], lastSeen: 30 });
+  assert.deepEqual(freshSignals(log, 30).fresh, []);
+  const next = freshSignals([{ key: 'e', detected_at: 50 }, { key: 'd', detected_at: 40 }, ...log], 30);
+  assert.deepEqual(next.fresh.map(s => s.key), ['d', 'e']);
+  assert.equal(next.lastSeen, 50);
+  assert.deepEqual(freshSignals([], null), { fresh: [], lastSeen: 0 });
+});
+
+test('el ticket parte de la salida de la estrategia y se lee en una línea', () => {
+  assert.deepEqual(ticketFromExit(null), { sides: 'both', sizeMode: 'risk', amount: 10, stop: 'atr', atr: 1.5, buf: 0.1, rr: 2 });
+  const ticket = ticketFromExit({ stop: 'zone', atr: 2, buf: 0, rr: 3, sizeMode: 'fixed', amount: 500 });
+  assert.deepEqual(ticket, { sides: 'both', sizeMode: 'fixed', amount: 500, stop: 'zone', atr: 2, buf: 0, rr: 3 });
+  assert.equal(ticketText(ticket), 'largos y cortos · 500 USDT de posición · stop en el borde lejano de la zona (0 ATR de aire) · objetivo 3R');
+  assert.equal(ticketText({ ...ticketFromExit(null), sides: 'short' }), 'solo cortos · arriesga 10 USDT · stop a 1.5 ATR de la entrada · objetivo 2R');
+  const tickets = [{ arm: 'a', symbol: 'BTCUSDT', on: true }];
+  assert.equal(ticketOf(tickets, 'a', 'BTCUSDT').on, true);
+  assert.equal(ticketOf(tickets, 'a', 'ETHUSDT'), null);
+});
+
+let failed = 0;
+for (const [name, run] of tests) {
+  try {
+    run();
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`FALLA ${name}\n      ${error.message}`);
+  }
+}
+console.log(`\n${tests.length - failed} de ${tests.length} correctas`);
+process.exit(failed ? 1 : 0);

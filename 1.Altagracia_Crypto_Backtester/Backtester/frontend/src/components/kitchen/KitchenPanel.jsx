@@ -234,7 +234,8 @@ const Offer = ({ item, doc, side, at, tfMs, onAdd, used }) => {
 export default function KitchenPanel({
   symbol, timeframe, getCandles, currentTime, isPlaying, picked, onBands, shapes, getShapes, getProfiles, getPage,
   currentPrice, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit,
-  onSaved = null, savedExtra = null, footNote = null   // La suite: avisar un guardado, lo que suma a cada estrategia guardada (armar) y su nota final
+  onSaved = null, savedExtra = null, footNote = null,   // La suite: avisar un guardado, lo que suma a cada estrategia guardada (armar) y su nota final
+  live = false   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
 }) {
   const draft = useMemo(() => loadDraft(symbol), [symbol]);
   const [doc, setDoc] = useState(draft.doc);
@@ -262,7 +263,8 @@ export default function KitchenPanel({
   const [profilesKey, setProfilesKey] = useState('[]');   // Los VP fijos del gráfico, con sus niveles de ahora
   const candleRef = useRef(null);
   const requestRef = useRef({ controller: null, timer: null, lastAt: 0, serial: 0 });
-  const [run, setRun] = useState(loadRun);
+  const [runPrefs, setRun] = useState(loadRun);
+  const run = useMemo(() => (live ? { ...runPrefs, on: false } : runPrefs), [runPrefs, live]);
   const [alert, setAlert] = useState(null);       // La última señal avisada: su orden propuesta o abierta, o por qué no
   const [confirm, setConfirm] = useState(null);   // La orden recién abierta a mano: su confirmación, como en el panel
   const alertRef = useRef(null);
@@ -1107,6 +1109,8 @@ export default function KitchenPanel({
             onChange={e => { const value = Number(e.target.value); if (e.target.value !== '' && value > 0) change(setExit(doc, { amount: value })); }} />
           <span>{exit.sizeMode === 'risk' ? 'USDT que se pierden si toca el stop' : 'USDT de posición'}</span>
         </div>
+        {live && <div className="kt-note">En vivo la señal la da el servidor, al cierre de cada vela: se arma abajo, en «Estrategias guardadas», con la versión guardada.</div>}
+        {!live && (<>
         <div className="kt-sub">Cuando cierra una vela con señal</div>
         <div className="kt-row small">
           <label><input type="checkbox" checked={run.on} onChange={e => setRun(value => ({ ...value, on: e.target.checked }))} /> Avisar y armar la caja TP/SL</label>
@@ -1124,6 +1128,7 @@ export default function KitchenPanel({
               : 'Preguntar: la caja queda propuesta en el gráfico y tú decides si abrir la orden. Puedes moverla antes.'}
           {' '}Va una posición a la vez, cuenta desde la próxima vela que cierre y solo con esta pestaña abierta.
         </div>
+        </>)}
       </div>
 
       {fresh && !isBlank(doc) && (

@@ -1,0 +1,252 @@
+/**
+ * Central de estrategias en vivo (28/11/2026): los semáforos de lo armado, sus señales y la semiautomática.
+ * El servidor evalúa (kitchen_watch.py) y aquí solo se muestra. Cada fila es una estrategia armada en una moneda y un
+ * lado, con tres luces por etapas: contexto, zona (lejos, cerca, tocando) y gatillo (paso k de n y su plazo). Lo más
+ * avanzado va primero. El ticket de la semiautomática se deja listo aquí y vale hasta que se quita.
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import TabsMenu from './TabsMenu.jsx';
+import { getJson, postJson } from './api.js';
+import { TAB } from './tabs.js';
+import {
+  TICKET_DEFAULT, actionText, armedText, contextLight, groupRows, sideText, ticketFromExit, ticketOf, ticketText, triggerLight,
+  unavailableText, zoneLight
+} from './central.js';
+
+const CONFIRM = 'ARMAR_SEMIAUTOMATICA';
+const COLORS = { on: '#089981', near: '#E69500', off: '#9AA0A6', none: '#D0D3D8' };
+const when = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { timeZone: 'America/Bogota', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
+
+const Light = ({ info }) => (
+  <span title={info.text}><span style={{ color: COLORS[info.light] }}>●</span> {info.text}</span>
+);
+
+function TicketEditor({ group, ticket, exit, onDone, onCancel }) {
+  const [form, setForm] = useState(() => ({ ...(ticket || ticketFromExit(exit)) }));
+  const [error, setError] = useState(null);
+  const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
+  const number = (key, step = 0.1) => (
+    <input type="number" className="suite-input" style={{ width: 70 }} step={step} value={form[key]}
+      onChange={e => set(key, e.target.value === '' ? '' : Number(e.target.value))} />
+  );
+  const save = async () => {
+    const body = { ...TICKET_DEFAULT, ...form, arm: group.arm, symbol: group.symbol };
+    const text = `Ticket de «${group.name}» v${group.v} en ${group.symbol} ${group.tf}:\n${ticketText(body)}.\n\n`
+      + 'Con la semiautomática encendida, cada señal que pase los frenos envía SOLA una orden a mercado al bot, en la cuenta activa, con este stop y este objetivo. '
+      + 'Vale hasta que quites el ticket. Ninguna estrategia ha pasado las tres fases del backtesting global.\n\n¿Dejar listo el ticket?';
+    if (!window.confirm(text)) return;
+    try {
+      await postJson('/api/central/auto/ticket', { ...body, confirm: CONFIRM });
+      onDone();
+    } catch (problem) {
+      setError(problem.message);
+    }
+  };
+  return (
+    <div className="bot-section">
+      <div className="suite-add-coin" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <b>Ticket · {group.name} v{group.v} · {group.symbol} {group.tf}</b>
+        <label>Opera{' '}
+          <select className="suite-input" value={form.sides} onChange={e => set('sides', e.target.value)}>
+            <option value="both">largos y cortos</option><option value="long">solo largos</option><option value="short">solo cortos</option>
+          </select>
+        </label>
+        <label>Tamaño{' '}
+          <select className="suite-input" value={form.sizeMode} onChange={e => set('sizeMode', e.target.value)}>
+            <option value="risk">por riesgo (USDT que se pierden en el stop)</option><option value="fixed">monto fijo (USDT de posición)</option>
+          </select>{' '}{number('amount', 1)}
+        </label>
+        <label>Stop{' '}
+          <select className="suite-input" value={form.stop} onChange={e => set('stop', e.target.value)}>
+            <option value="atr">a N ATR de la entrada</option><option value="candle">detrás de la vela de la señal</option><option value="zone">en el borde lejano de la zona</option>
+          </select>
+        </label>
+        <label>ATR del stop {number('atr')}</label>
+        <label>Aire (ATR) {number('buf', 0.05)}</label>
+        <label>Objetivo (R) {number('rr')}</label>
+        <button type="button" className="suite-btn" onClick={save}>Guardar y dejar listo…</button>
+        <button type="button" className="suite-btn" onClick={onCancel}>Cancelar</button>
+      </div>
+      <div className="bot-empty">
+        El stop en la zona o detrás de la vela vuelve al de ATR si no hay zona o si queda del lado equivocado, y nunca queda a menos de 0.25 ATR de la entrada.
+        La entrada es a mercado, al precio del momento.
+      </div>
+      {error && <div className="bot-warning">{error}</div>}
+    </div>
+  );
+}
+
+export default function CentralView({ active = true, onBack, onWatchlist, onOpenTheme, onModule, onOpenChart }) {
+  const [state, setState] = useState(null);
+  const [signals, setSignals] = useState([]);
+  const [armed, setArmed] = useState([]);
+  const [auto, setAuto] = useState(null);
+  const [strategies, setStrategies] = useState([]);
+  const [error, setError] = useState(null);
+  const [note, setNote] = useState(null);
+  const [editing, setEditing] = useState(null);   // La estrategia armada y la moneda cuyo ticket se edita
+
+  const read = useCallback(async () => {
+    try {
+      const [st, log, arm, au] = await Promise.all([
+        getJson('/api/central/state'), getJson('/api/central/log?limit=60'), getJson('/api/central/armed'), getJson('/api/central/auto')
+      ]);
+      setState(st); setSignals(log.signals || []); setArmed(arm.armed || []); setAuto(au); setError(arm.error || au.error || null);
+    } catch (problem) {
+      setError(`El servidor no respondió: ${problem.message}`);
+    }
+  }, []);
+  useEffect(() => {
+    if (!active) return undefined;
+    read();
+    getJson('/api/kitchen/strategies').then(d => setStrategies(d.list || [])).catch(() => {});
+    const timer = setInterval(read, 5000);
+    return () => clearInterval(timer);
+  }, [active, read]);
+
+  const act = async (path, body, done) => {
+    try {
+      await postJson(path, body);
+      setNote(done);
+      read();
+    } catch (problem) {
+      setNote(`No se pudo: ${problem.message}`);
+    }
+  };
+  const turnOn = () => {
+    if (!window.confirm('Encender la semiautomática: cada señal con ticket listo que pase los frenos enviará sola una orden al bot, en la cuenta activa. '
+      + 'El origen CENTRAL tiene que estar permitido en Bot > Configuración y riesgo. ¿Encender?')) return;
+    act('/api/central/auto/config', { enabled: true, confirm: CONFIRM }, 'Semiautomática encendida.');
+  };
+  const exitOf = (group) => {
+    const item = strategies.find(s => s.id === group.strategy);
+    return item?.versions?.find(v => v.v === group.v)?.doc?.exit || null;
+  };
+
+  const groups = groupRows(state?.rows || []);
+  const status = state?.status;
+  const cfg = auto?.config;
+
+  return (
+    <div className="suite-root">
+      <div className="suite-bar">
+        <button type="button" className="suite-btn" onClick={onBack}>← Gráfico</button>
+        <button type="button" className="suite-btn" onClick={onWatchlist}>Watchlist</button>
+        <span className="suite-title">Central de estrategias · semáforos{TAB > 1 ? ` · pestaña ${TAB}` : ''}</span>
+        <div className="suite-spacer" />
+        <TabsMenu onModule={onModule} />
+        <button type="button" className="suite-btn" onClick={onOpenTheme}>Estilo</button>
+      </div>
+      <div className="suite-main">
+        <div className="bot-view">
+          {error && <div className="bot-warning">{error}</div>}
+          {note && <div className="bot-empty" onClick={() => setNote(null)}>{note}</div>}
+          <div className="bot-cards">
+            <div className="bot-card"><div className="label">Vigilante</div>
+              <div className="value">{!status ? '—' : status.other_process ? 'otro proceso' : status.watching ? 'vigilando' : status.armed ? 'detenido' : 'nada armado'}</div></div>
+            <div className="bot-card"><div className="label">Armadas · monedas</div><div className="value">{status ? `${status.armed} · ${status.pairs}` : '—'}</div></div>
+            <div className="bot-card"><div className="label">Señales de hoy (UTC)</div><div className="value">{status?.today ?? '—'}</div></div>
+            <div className="bot-card"><div className="label">Semiautomática</div>
+              <div className="value">{!cfg ? '—' : cfg.enabled ? `encendida · ${auto.sent_today} de ${cfg.max_per_day} hoy` : 'apagada'}</div></div>
+          </div>
+
+          <div className="bot-section">
+            <h3>Semiautomática</h3>
+            <div className="suite-add-coin" style={{ flexWrap: 'wrap', gap: 8 }}>
+              {cfg?.enabled
+                ? <button type="button" className="suite-btn" onClick={() => act('/api/central/auto/config', { enabled: false }, 'Semiautomática apagada: las señales solo avisan.')}>Apagar</button>
+                : <button type="button" className="suite-btn" onClick={turnOn}>Encender…</button>}
+              <label>Tope de órdenes por día{' '}
+                <input type="number" className="suite-input" style={{ width: 60 }} min={1} max={50} value={cfg?.max_per_day ?? ''}
+                  onChange={e => { const value = Number(e.target.value); if (value >= 1 && value <= 50) act('/api/central/auto/config', { max_per_day: Math.round(value) }, `Tope: ${Math.round(value)} órdenes por día.`); }} />
+              </label>
+              <button type="button" className="suite-btn" onClick={() => act('/api/central/auto/off', {}, 'Todo apagado: el interruptor general y cada ticket.')}
+                title="Apaga el interruptor general y cada ticket. Los tickets quedan escritos, apagados">Desarmar todo</button>
+            </div>
+            <div className="bot-empty">
+              Solo con ticket listo y la semiautomática encendida. Una señal tarde, con un hueco en las velas, con el precio a más de {cfg?.max_move_atr ?? 0.5} ATR
+              del cierre, con una posición u orden ya en la moneda, o pasado el tope del día, solo avisa. Siempre con stop y objetivo. Vale hasta que la quites.
+            </div>
+          </div>
+
+          <div className="bot-section">
+            <h3>Semáforos</h3>
+            {groups.length === 0 ? <div className="bot-empty">{state ? 'Nada armado. Se arma desde la pestaña «Cocina» del gráfico, en «Estrategias guardadas».' : 'Leyendo…'}</div> : (
+              <table className="bot-table">
+                <thead><tr><th>Moneda</th><th>Estrategia</th><th>Lado</th><th>Contexto</th><th>Zona</th><th>Gatillo</th><th>Nota</th><th>Ticket</th></tr></thead>
+                <tbody>
+                  {groups.map(group => group.rows.map((row, index) => {
+                    const ticket = ticketOf(auto?.tickets, group.arm, group.symbol);
+                    const notes = [row.error, row.waiting && `esperando ${row.waiting}`, row.gap && 'falta alguna vela reciente', unavailableText(row)].filter(Boolean).join(' · ');
+                    return (
+                      <tr key={`${group.key}|${row.side}`}>
+                        <td>{index === 0 && <button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button>}</td>
+                        <td>{index === 0 && `${group.name} v${group.v} · ${group.tf}`}</td>
+                        <td>{row.ready ? sideText(row.side) : '—'}</td>
+                        {row.ready ? (
+                          <><td><Light info={contextLight(row)} /></td><td><Light info={zoneLight(row)} /></td><td><Light info={triggerLight(row)} /></td></>
+                        ) : <td colSpan={3}>—</td>}
+                        <td className={row.error ? 'neg' : ''}>{notes || (row.ready ? `vela de ${when(row.t)}` : '')}</td>
+                        <td>{index === 0 && (
+                          <>
+                            {ticket ? <span title={ticketText(ticket)}><span style={{ color: COLORS[ticket.on ? 'on' : 'off'] }}>●</span> {ticket.on ? 'listo' : 'apagado'} </span> : 'sin ticket '}
+                            <button type="button" className="suite-btn" onClick={() => setEditing(group)}>{ticket ? 'Editar…' : 'Ticket…'}</button>
+                            {ticket && <>{' '}<button type="button" className="suite-btn"
+                              onClick={() => act('/api/central/auto/ticket/off', { arm: group.arm, symbol: group.symbol }, `Ticket quitado: ${group.symbol}.`)}>Quitar</button></>}
+                          </>
+                        )}</td>
+                      </tr>
+                    );
+                  }))}
+                </tbody>
+              </table>
+            )}
+            {editing && (
+              <TicketEditor key={editing.key} group={editing} ticket={ticketOf(auto?.tickets, editing.arm, editing.symbol)} exit={exitOf(editing)}
+                onCancel={() => setEditing(null)} onDone={() => { setEditing(null); setNote('Ticket listo.'); read(); }} />
+            )}
+            <div className="bot-empty">
+              Las luces van por etapas, no con un porcentaje: verde se cumple, ámbar cerca o a medias, gris no. El servidor evalúa al cierre de cada vela, con velas cerradas.
+            </div>
+          </div>
+
+          <div className="bot-section">
+            <h3>Señales recientes</h3>
+            {signals.length === 0 ? <div className="bot-empty">Ninguna todavía.</div> : (
+              <table className="bot-table">
+                <thead><tr><th>Se supo</th><th>Moneda</th><th>Estrategia</th><th>Lado</th><th>Cierre</th><th>Notas</th><th>Qué se hizo</th></tr></thead>
+                <tbody>
+                  {signals.map(s => (
+                    <tr key={s.key} onClick={() => onOpenChart?.(s.symbol, s.tf)} style={{ cursor: 'pointer' }}>
+                      <td>{when(s.known_at)}</td><td>{s.symbol}</td><td>{s.name} v{s.v} · {s.tf}</td><td>{sideText(s.side)}</td><td>{s.close}</td>
+                      <td>{[s.late > 0 && `${s.late} vela(s) tarde`, s.gap && 'hueco', s.flow_late && 'order flow atrasado', s.unavailable > 0 && 'bloques sin contar'].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>{actionText(s)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <div className="bot-section">
+            <h3>Armadas</h3>
+            {armed.length === 0 ? <div className="bot-empty">Ninguna.</div> : (
+              <table className="bot-table">
+                <thead><tr><th>Estrategia</th><th>Qué</th><th>Desde</th><th></th></tr></thead>
+                <tbody>
+                  {armed.map(entry => (
+                    <tr key={entry.id}>
+                      <td>{entry.name}</td><td>{armedText(entry)}</td><td>{when(entry.armed_at)}</td>
+                      <td><button type="button" className="suite-btn" onClick={() => act('/api/central/disarm', { id: entry.id }, `Desarmada: ${entry.name}.`)}>Desarmar</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="bot-empty">Carpeta de las estrategias: se guardan desde la pestaña «Cocina», en App 1 o aquí.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

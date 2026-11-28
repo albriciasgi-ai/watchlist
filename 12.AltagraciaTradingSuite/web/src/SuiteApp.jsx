@@ -10,8 +10,10 @@ import TabsMenu from './TabsMenu.jsx';
 import LiquidityMapView from './LiquidityMapView.jsx';
 import CoinsView from './CoinsView.jsx';
 import FollowView from './FollowView.jsx';
+import CentralView from './CentralView.jsx';
 import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
 import { useBotNotifications } from './botNotifications.js';
+import { useCentralNotifications } from './centralNotifications.js';
 
 const MODULE_KEY = `suite_module_${TAB}`;
 const loadModule = () => {
@@ -41,6 +43,7 @@ const START_FOCUS = MODULE_PARAM === 'chart' && URL_SYMBOL ? { symbol: URL_SYMBO
 export default function SuiteApp() {
   useUiTheme();
   useBotNotifications();
+  useCentralNotifications();
   const [module, setModule] = useState(START.module);
   const [botSection, setBotSection] = useState(START.botSection);
   const [showTheme, setShowTheme] = useState(false);
@@ -94,6 +97,7 @@ export default function SuiteApp() {
           focusTrade={focusTrade}
           focusSymbol={focusSymbol}
           onBackToJournal={(t) => { setJournalFocus({ trade: t }); setBotSection('journal'); choose('bot'); }}
+          onOpenLights={() => choose('central')}
         />
       </div>
       {watchlistOn && (
@@ -137,6 +141,16 @@ export default function SuiteApp() {
           onWatchlist={() => choose('watchlist')}
           onOpenTheme={() => setShowTheme(true)}
           onModule={openModule}
+        />
+      )}
+      {module === 'central' && (
+        <CentralView
+          active
+          onBack={() => choose('chart')}
+          onWatchlist={() => choose('watchlist')}
+          onOpenTheme={() => setShowTheme(true)}
+          onModule={openModule}
+          onOpenChart={openChart}
         />
       )}
       {module === 'bot' && (
