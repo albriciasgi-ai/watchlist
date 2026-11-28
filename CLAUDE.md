@@ -55,6 +55,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Una Estrategia Nueva sobre la Misma Moneda se Guarda Aparte
+
+**Problema:** en la cocina, con una estrategia ya guardada (y armada) en una moneda, no se podía guardar otra estrategia nueva sobre esa moneda.
+
+**Causa:** la cocina recuerda, por moneda, de qué estrategia guardada viene su borrador. «Guardar versión» guardaba siempre sobre esa: la estrategia nueva quedaba como una versión más de la anterior, con el nombre cambiado, o decía «sin cambios».
+
+**Cambios** (`KitchenPanel.jsx`, `kitchenDoc.js`; la pestaña es la misma en App 1 y en la suite):
+1. **Con otro nombre, es una estrategia nueva** (`saveTarget`): la que estaba abierta queda como está, y el aviso dice «Guardada como estrategia nueva».
+2. **Botón «Guardar como nueva»,** junto a «Guardar versión», cuando hay una estrategia abierta: guarda aparte aunque el nombre sea el mismo.
+3. **Con el mismo nombre,** «Guardar versión» sigue sumando una versión a la abierta.
+4. **Pruebas:** `kitchen.test.mjs` suma 1 (43).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1; la suite se reinicia sola al abrirla.
+- **Cambiar el nombre ya no renombra** una estrategia guardada: crea otra. La anterior se borra con su botón.
+- Lo armado no cambia: apunta a una versión exacta de su estrategia.
+- **Sin ver en pantalla:** la prueba pasa y el archivo compila. El botón usa la clase de los demás.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)"
+
+---
+
 ### Altagracia Trading Suite - 28 Noviembre 2026: Semáforo de Cuadros en la Pestaña de Semáforos
 
 **Pedido:** ver en la pestaña de semáforos los cuadros de cada capa de la estrategia, como los que la cocina pinta bajo las velas: que de verdad se vea como un semáforo, uno por estrategia y moneda.

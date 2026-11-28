@@ -1237,6 +1237,8 @@ Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTR
 
 - **«+ Agregar un bloque a este paso»** (28/11, tras la duda del usuario: el gatillo «no me da casi opciones»): un clic en una vela ofrece solo los eventos que ocurrieron en ella; los demás bloques (los de order flow, el volumen alto) estaban en «Buscar un bloque», al final de la pestaña, y sumaban siempre al último paso. Ahora cada paso tiene su botón, que abre el buscador para ese paso (`openPalette`, `paletteStep`), y la tarjeta de la vela lo dice.
 
+- **Guardar otra estrategia sobre la misma moneda** (28/11, fallo que halló el usuario): el borrador de cada moneda recuerda de qué estrategia viene (`savedAs.id`), y «Guardar versión» guardaba siempre sobre ella. Ahora `saveTarget(store, id, nombre)` da esa estrategia solo si conserva su nombre; con otro nombre, o con «Guardar como nueva», se crea otra y la abierta no se toca. Cambiar el nombre ya no renombra.
+
 - **Stop «en el swing anterior»** (28/11, pedido del usuario): `exit.stop` suma `swing` (`EXIT_STOPS` en la página y en el motor).
   - `Facts.swing_before(i)` da [mínimo, máximo]: el swing bajo confirmado más reciente bajo el cierre de la vela i y el swing alto más reciente sobre él. Un swing pide `SR_BARS` (5) velas a cada lado, la última cerrada en i o antes; se busca en `SWING_BACK` (300) velas.
   - Cada señal de `evaluate` y de `status` trae `swing`. `signalPlan` y `signal_plan` usan el mínimo en un largo y el máximo en un corto, con el aire `buf`; sin swing de ese lado, o si queda del lado equivocado, vuelven al de ATR con su nota.
