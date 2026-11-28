@@ -6,6 +6,10 @@ Sistema profesional de backtesting para criptomonedas con análisis avanzado de 
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Noviembre 2026: Las Estrategias de la Cocina en Disco y el Motor para el Vivo
+
+Las estrategias guardadas pasan del navegador a una carpeta común (`kitchen_store.py`, `OrderFlowData/strategies`), para que la suite las vigile en vivo. El motor suma `status()` («cómo va ahora» en la última vela cerrada), `signal_plan()` (la orden de una señal, con la cuenta de la página) y el interruptor `LIVE` del order flow, sin cambiar `evaluate()`. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)".
+
 ### Noviembre 2026: La Señal de la Cocina Avisa, Dibuja la Caja y Abre el Trade
 
 Paso 1.3 de la central. La cocina suma la capa «Salida» (stop en ATR, detrás de la vela de la señal o en el borde lejano de la zona; objetivo en R; tamaño por riesgo o monto). Cuando cierra una vela con señal lo avisa, pausa si se elige, dibuja la caja TP/SL y abre la orden, preguntando o sola, por el camino de las órdenes manuales, marcada con el nombre y la versión de la estrategia. Una posición a la vez, sin futuro y solo con la pestaña abierta. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Salida, aviso y orden de una señal (paso 1.3, 27/11)".

@@ -55,6 +55,50 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 + TradingBot - 28 Noviembre 2026: Central de Estrategias en Vivo (pasos 1 a 4)
+
+**Pedido:** adelantar el vivo: llevar la cocina de App 1 a la suite antes del paso 1.4. Decidido por el usuario:
+- el servidor evalúa y la página dibuja, con un solo motor;
+- estrategias por moneda y por lista de monedas;
+- la semiautomática vale hasta que él la quite;
+- las mismas filas de colores de App 1 y una pestaña de semáforos de proximidad.
+
+**Cambios:**
+1. **Estrategias en disco** (`kitchen_store.py`, App 1): pasan del navegador a `OrderFlowData/strategies/strategies.json`, con la misma forma. La pestaña Cocina sube lo que había en el navegador y lo deja como copia. Las leen App 1 y la suite.
+2. **Vigilante en el servidor de la suite** (`kitchen_watch.py`): una estrategia se arma apuntando a una versión exacta y a un marco, para unas monedas o para todas las de la suite. Al cierre de cada vela la evalúa con `kitchen.py` de App 1 y anota sus señales en `data/kitchen`. Solo registra.
+3. **«Cómo va ahora»** (`kitchen.status`, App 1): en la última vela cerrada, por lado: contexto (se cumple, hace cuántas velas), zona (cerca, tocando, distancia en ATR), el paso cumplido y vigente con las velas que le quedan, «a punto» y señal. No cambia lo que da `evaluate`.
+4. **Cocina en la suite:** pestaña «Cocina» junto al panel de trading, con la pestaña de App 1 importada sin copiarla y las mismas filas bajo las velas, en vivo. Cada estrategia guardada trae «Armar» y «Desarmar».
+5. **Módulo «Semáforos»:** una fila por estrategia, moneda y lado con tres luces por etapas (contexto; zona: lejos, cerca, tocando; gatillo: paso k de n y su plazo), lo más avanzado primero. Abajo, las señales con lo que se hizo con cada una. Aviso de Windows por señal y, con la puerta móvil encendida, al celular.
+6. **Semiautomática** (`kitchen_auto.py`): un ticket por estrategia armada y moneda (lados, tamaño por riesgo o fijo, stop y objetivo). Con la señal, la orden va sola al bot por el camino del panel, con origen `CENTRAL`. Apagada de fábrica.
+7. **Bot:** `/api/trade/manual` acepta `origin`, `pattern` y `client_key`. El origen `CENTRAL` viene bloqueado y se permite en «Orígenes de alertas».
+8. **Pruebas:**
+   - App 1: `test_kitchen.py` (60), `test_kitchen_store.py` (6) y `kitchen.test.mjs` (40);
+   - suite: `kitchen_checks.py` (45), `kitchen_auto_checks.py` (46) y `central.test.mjs` (9);
+   - bot: `central_checks.py` (10).
+
+**IMPORTANTE:**
+- **Ninguna estrategia ha pasado las tres fases del probador:** la semiautomática no se probó con dinero real ni contra Bybit, solo contra un bot falso.
+- **Para que opere hacen falta cuatro cosas a la vez:** el origen `CENTRAL` permitido en el bot, la semiautomática encendida, un ticket listo y una señal que pase los frenos. Encender y dejar un ticket piden confirmación en la página y la palabra `ARMAR_SEMIAUTOMATICA` en el servidor.
+- **Frenos** (cualquiera deja la señal en «solo avisó»):
+  - la señal llegó tarde, con una vela faltante, con el order flow atrasado o con bloques que no cuentan en vivo;
+  - el precio se alejó más de 0.5 ATR del cierre de la vela;
+  - ya hay una posición o una orden en la moneda, el bot está en pausa o no responde;
+  - se llegó al tope de órdenes del día (5 de fábrica).
+- **Sin futuro:** una prueba compara el estado vela a vela con el cálculo de una sola vez, y otra, las señales anotadas vela a vela con las del motor.
+- **Lo anterior a armar no cuenta,** y tras un reinicio solo cuenta lo que cierra desde que arrancó: no se repite ni se dispara una señal vieja.
+- **Lo que solo calcula la página no está en el servidor:** un bloque que lee el VWAP, el interés abierto, el CVD o el delta del gráfico, o el Swing, sale como «no disponible en vivo» y no se cumple. El servidor no calcula ninguno todavía.
+- **Order flow en vivo:** la suite enciende `kitchen.LIVE` y el motor lee también los días de la nube y el PC. El vigilante espera hasta 170 s a que el almacén tenga la vela. No se probó con trades reales.
+- **Llega al usuario al unir esta rama a main.** Hay que reiniciar el backend de App 1 (9000), la suite y el bot.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales de Bybit, a 1366×768):
+  - los semáforos de BTC, ETH y SOL en 1 minuto, y una señal real de ETH anotada 5 s después del cierre de su vela;
+  - la pestaña Cocina con sus fichas, una estrategia guardada abierta desde el disco (51 señales en BTC 15m), las filas bajo las velas y la vela elegida con un clic;
+  - el editor del ticket y «Encender…», con sus confirmaciones.
+- **Sin ver en pantalla:** armar desde la pestaña Cocina (se armó por la ruta), una orden de la semiautomática, el aviso de Windows, el celular, los estilos oscuros, Electron y la pestaña Cocina de App 1 con el guardado en disco.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)", `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)", y `docs/PLAN_CENTRAL_ESTRATEGIAS.md`
+
+---
+
 ### App 1 - 28 Noviembre 2026: Variables en los Demás Bloques de la Cocina y Umbral Propio por Elemento OF
 
 **Pedido:** lo que había quedado fuera al dar variables a los bloques: los patrones de vela, el cambio de carácter, las cajas, el Volumen de Respuesta y el canal gaussiano, y un umbral propio por Elemento OF, que pedía cambiar el motor de order flow.

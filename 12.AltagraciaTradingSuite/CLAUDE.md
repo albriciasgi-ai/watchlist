@@ -31,6 +31,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 - **Scanner (22/11):** mira todos los perpetuos USDT de Bybit y arma listas para la Watchlist (En juego, Tendencia con fuerza, Rápidos y Mis monedas), con el costo de operar en R y el estado del mercado. Solo mira: no envía nada ni graba esas monedas. Ver "Scanner".
 - **Reglas en vivo (24/11):** Impulso, FVG nuevo y B1 del probador de App 1, registradas en 4 horas en las 50 monedas del probador, sin enviar nada. Ver "Reglas en vivo".
 - **Seguimiento del scanner (24/11):** cada hallazgo del scanner se mide a las 24 h con la historia de Bybit: cuándo y hacia dónde fue el movimiento importante, y qué variables y elementos del probador de App 1 se estaban encendiendo, contra un control. Módulo "Seguimiento". Ver "Seguimiento del scanner".
+- **Central de estrategias en vivo (28/11):** las estrategias de la cocina de App 1, armadas aquí, se evalúan en el servidor al cierre de cada vela. Pestaña «Cocina» en el gráfico, módulo «Semáforos» y semiautomática con ticket, apagada de fábrica. Ver "Central de estrategias en vivo".
 - **Falta:**
   - la app Android (fases 2 a 4 de "Puerta móvil");
   - las alertas del Swing quedan para la central de alertas de confluencia;
@@ -75,6 +76,8 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── wise_smc_watch.py  Sabios de Williams y estructura SMC del servidor (williams.py y smc.py de App 1): anota en data/wsmc; nunca envía
 │   ├── wise_smc_measures.py   Medidas de Williams y SMC de cada trade del journal (grupo "Williams y SMC")
 │   ├── dx_watch.py        DX en vivo: la regla del probador de App 1 sobre el almacén en vivo; anota en data/dx y nunca envía
+│   ├── kitchen_watch.py   Central de estrategias (28/11): evalúa lo armado al cierre de cada vela con kitchen.py de App 1; anota en data/kitchen y nunca envía
+│   ├── kitchen_auto.py    La semiautomática de la central: el ticket listo va al bot cuando llega la señal, con sus frenos; apagada de fábrica
 │   ├── rule_watch.py      Reglas en vivo (24/11): Impulso, FVG nuevo y B1 del probador de App 1 en 4h; anota en data/rules y nunca envía
 │   ├── scanner.py         Scanner de monedas (22/11): todos los perpetuos USDT de Bybit, listas y estado del mercado; anota en data/scanner y nunca envía
 │   ├── scan_follow.py     Seguimiento de los hallazgos del scanner (24/11): los mide a las 24 h con la historia de Bybit (data/scanner/follow); nunca envía
@@ -87,7 +90,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (54), run_checks.py (46), bot_checks.py (59), journal_checks.py (89), swing_checks.py (102), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94) y follow_checks.py (98), sin conexión
+│   └── tests/             alpaca_checks.py (54), run_checks.py (46), bot_checks.py (59), journal_checks.py (89), swing_checks.py (102), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45) y kitchen_auto_checks.py (46), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -114,8 +117,12 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── CoinsView.jsx  El módulo "Monedas" (23/11): qué se guarda de cada moneda, su almacén y las descargas
         ├── coinsView.js   Los textos del módulo "Monedas" (sin React, para probarlo con node)
         ├── FollowView.jsx El módulo "Seguimiento" (24/11): los hallazgos del scanner, su detalle con sus 48 h y el informe
-        └── followView.js  Los textos y las cuentas del gráfico del módulo "Seguimiento" (sin React, para probarlo con node)
-    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9) y follow.test.mjs (11), con node
+        ├── followView.js  Los textos y las cuentas del gráfico del módulo "Seguimiento" (sin React, para probarlo con node)
+        ├── KitchenLive.jsx    La pestaña «Cocina» de App 1 en vivo, con armar y desarmar (28/11)
+        ├── CentralView.jsx    El módulo «Semáforos»: lo armado, sus señales y la semiautomática
+        ├── central.js     Los textos y las cuentas de la central (sin React, para probarlo con node)
+        └── centralNotifications.js   Avisos de Windows de las señales (solo la pestaña 1)
+    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11) y central.test.mjs (9), con node
 ```
 
 ## Puertos
@@ -1408,6 +1415,99 @@ Paso 1 del plan `docs/PLAN_SCANNER.md` (raíz del repositorio), pedido por el us
   - el order flow del día siguiente para los hallazgos (hay que decidir el disco);
   - la historia del scanner de 2023 a 2026;
   - el procedimiento de compra.
+
+## Central de estrategias en vivo (28/11)
+
+Pedido del usuario (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»): llevar la cocina de App 1 a la suite, con el servidor evaluando y la página dibujando, un solo motor, estrategias por moneda y por lista, las mismas filas de colores, una pestaña de semáforos y una semiautomática que vale hasta que él la quite. Pasos 1 a 4; la automática con la capa «Salida» va después del paso 1.4.
+
+**Ninguna estrategia ha pasado las tres fases del probador de App 1.** La semiautomática viene apagada, el origen `CENTRAL` viene bloqueado en el bot y nada se probó con dinero real ni contra Bybit.
+
+### Estrategias y motor
+
+- Las estrategias se guardan en `OrderFlowData/strategies/strategies.json` con `kitchen_store.py` de App 1 (importado sin copiarlo). `main.py` fija `ORDERFLOW_STRATEGIES` desde `orderflow_data`.
+- El motor es `kitchen.py` de App 1. La suite enciende `kitchen.LIVE` (el order flow lee también los días de la nube y el PC) y baja `kitchen.FLOW_STALE_S` a 20 s.
+- Detalle del motor: `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)".
+
+### Vigilante (`server/kitchen_watch.py`, paso 1)
+
+Con la forma de `wise_smc_watch.py`. Solo registra.
+
+- **Armar:** una versión exacta de una estrategia guardada, en un marco (1m a 4h), para una lista de monedas o para todas las de la suite (`"all"`: una moneda agregada entra sola). El id es `<estrategia>-v<versión>-<marco>`. Armar otra vez la misma cambia sus monedas: las que ya estaban conservan su fecha. Queda en `data/kitchen/armed.json`.
+- **Cada vuelta:** 4 s después del cierre de la vela del marco más corto armado. Por cada estrategia y moneda cuya vela cerró:
+  - pide las velas a Bybit: completas la primera vez y cada 6 horas (3 días en 1m, 10 en 5m, 30 en 15m, 60 en 1h y 200 en 4h); entre medio, las últimas 200. La vela en curso nunca se guarda;
+  - corre `kitchen.status` en un hilo, a lo sumo 3 a la vez;
+  - anota las señales de las velas que cerraron desde la revisión anterior.
+- **Una señal:** clave `estrategia|versión|moneda|marco|vela|lado`. Va a `data/kitchen/signals/AAAA-MM-DD.jsonl` (día UTC en que se supo) con el cierre, el máximo, el mínimo y el ATR de su vela, su zona, `delay_ms`, `late` (velas de atraso), `gap` (falta alguna de las últimas 60 velas), `flow_late` y cuántos bloques no contaban.
+- **Lo que no cuenta:**
+  - lo anterior a armar;
+  - tras un reinicio, lo que cerró con la suite apagada: una moneda empieza a contar cuando el proceso la ve;
+  - una pausa corta del PC sí se recupera, hasta 12 velas, con `late` mayor que 0.
+- **Esperas** (vuelve a mirar cada 4 s, sin anotar nada):
+  - Bybit todavía no da la vela recién cerrada (hasta 60 s);
+  - con bloques de order flow, el almacén en vivo no tiene la vela (`market_routes._store_until`). Pasados 170 s evalúa igual y marca `flow_late`.
+- **Lo que solo calcula la página** (VWAP, interés abierto, CVD y delta del gráfico, Swing): el servidor no lo tiene. El estado lo dice (`unavailable` con `why: "page"`) y ese bloque no se cumple. El servidor no calcula ninguno todavía: el Swing y el interés abierto serían los más directos.
+- **Quien escucha** (`listeners`): la señal se anota primero y después se llama a cada uno. Lo que devuelve queda en `data/kitchen/actions/AAAA-MM-DD.jsonl` y sale junto a la señal. Si uno falla, queda su error y la señal no se repite.
+- Un solo proceso vigila por carpeta (`detector.lock`). `SUITE_KITCHEN=0` lo apaga; sin esa variable vale `SUITE_SWING`.
+- **Costo:** cada evaluación tarda de 0.3 a 1.5 s de un hilo. Con muchas monedas en 1 minuto no alcanza: va bien para marcos de 15m en adelante, o pocas monedas en 1m.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/central/status` | Si vigila, lo armado, la última vuelta, las señales de hoy y la carpeta de las estrategias. `sends: false` |
+| `GET /api/central/armed`, `POST /api/central/arm`, `POST /api/central/disarm` | Lo armado; armar `{strategy, v, tf, symbols}`; desarmar `{id}` o `{all: true}` |
+| `GET /api/central/state` | Los semáforos: una fila por estrategia, moneda y lado, lo más avanzado primero |
+| `GET /api/central/log?symbol&limit&day` | Las señales, las más nuevas primero, cada una con sus `actions` |
+| `GET /api/kitchen/strategies` y demás | Las rutas de `kitchen_store` de App 1 |
+| `GET /api/kitchen/catalog`, `POST /api/kitchen/evaluate/{symbol}` | El motor, para la pestaña «Cocina» |
+
+### Cocina en el gráfico (paso 2)
+
+- El panel derecho del gráfico tiene dos pestañas: «Panel de trading» y «Cocina» (`sidePanel` en `suite_chart_<n>`). El panel de trading sigue montado.
+- `KitchenLive.jsx` monta `KitchenPanel` de App 1 con `live`: le da las velas cerradas del marco a la vista (`MiniChart.getCandles` y `closedCandles`), la hora y lo que calculan los indicadores encendidos. En 1D, 1W y 1M dice que la cocina trabaja de 1m a 4h.
+- Las filas bajo las velas salen por `getTradeBands`, como en App 1. La función que recibe el gráfico es siempre la misma (`getKitchenBands` con `kitchenOnRef`): en vivo el gráfico se redibuja con cada precio desde un dibujo ya armado, y una función nueva no la vería.
+- Un clic en una vela la elige (`onPickCandle`), solo con la cocina a la vista y sin un análisis post-trade abierto.
+- **Lo que pinta la cocina es el borrador,** con lo que calcula la página. La señal la da el servidor con la versión guardada: si el borrador usa algo del gráfico, las filas pueden mostrar lo que el servidor no ve. Los semáforos lo dicen.
+- **Armar:** bajo cada estrategia guardada: versión, marco y monedas («solo esta», «todas las de la suite» o «una lista…»), con «Armar» y «Desarmar».
+
+### Semáforos y avisos (paso 3)
+
+- Módulo «Semáforos» (`CentralView.jsx`): desde el menú «Pestañas» o «Ver semáforos» de la cocina. Lee el servidor cada 5 s.
+- Tres luces por fila, por etapas y sin porcentajes (`central.js`):
+  - contexto: se cumple (hace cuántas velas) o no;
+  - zona: lejos, cerca o tocando, con la distancia en ATR;
+  - gatillo: «paso k de n», las velas que le quedan de plazo y «a punto»; con señal, «señal de largo».
+- La nota dice lo que no cuenta en vivo, lo que se espera y los errores. Un clic en la moneda la abre en el gráfico, en su marco.
+- «Señales recientes» dice qué se hizo con cada una (`actionText`).
+- **Avisos de Windows** (`centralNotifications.js`): cada señal nueva, solo en la pestaña 1; lo anterior a abrir la página no avisa.
+- **Celular:** con la puerta móvil encendida, cada señal va por `MOBILE_EVENTS.notify` (evento `signal`).
+
+### Semiautomática (`server/kitchen_auto.py`, paso 4)
+
+- **Ticket:** uno por estrategia armada y moneda, en `data/kitchen/auto.json`: lados (los dos, solo largos o solo cortos), tamaño (por riesgo o monto fijo) y salida (stop en ATR, detrás de la vela o en la zona; aire en ATR; objetivo en R), con los rangos de la capa «Salida» de la cocina. Un ticket nuevo parte de la salida de la estrategia guardada. **No vence:** vale hasta que se quita.
+- **La orden:** a mercado, con el precio del momento, por `bot_routes.trade_payload` (la misma validación del panel) y `/api/trade/manual` del bot. Lleva `origin: "CENTRAL"`, `pattern` (la estrategia y su versión) y `client_key` (la clave de la señal). La cuenta es `kitchen.signal_plan` de App 1.
+- **Frenos:** el interruptor general y el del ticket; el lado; la señal tarde (una vela o más, o más de 90 s tras el cierre), con hueco, con el order flow atrasado o con bloques que no cuentan; el precio a más de 0.5 ATR del cierre; una posición o una orden en la moneda; el bot en pausa o sin responder; el tope de órdenes por día (5; cuentan las enviadas y las de resultado desconocido).
+- **Lo que queda anotado** (`kind: "auto"`): `sent` con la orden de Bybit, `skipped` con el motivo, `failed` (el bot dijo que no) o `unknown` (sin respuesta: no se reintenta).
+- **Palabra:** encender y dejar un ticket listo piden `"confirm": "ARMAR_SEMIAUTOMATICA"`. Apagar, quitar un ticket y «Desarmar todo» no.
+- **En el bot:** el origen `CENTRAL` viene bloqueado (403) y se permite en Bot > «Configuración y riesgo» > orígenes. Exige stop y objetivo, no ejecuta dos veces la misma `client_key` y no entra con una posición abierta en la moneda. El trade queda en el journal con origen `CENTRAL · ESTRATEGIA` y la estrategia con su versión. Ver `10.TradingBotDesktop/CLAUDE.md`, "Origen CENTRAL".
+- Un `auto.json` ilegible deja todo apagado.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/central/auto` | Configuración, tickets y órdenes de hoy |
+| `POST /api/central/auto/config` | `enabled`, `max_per_day` (1 a 50), `late_s` (10 a 600) y `max_move_atr` (0.05 a 3) |
+| `POST /api/central/auto/ticket`, `/ticket/off` | Deja listo o quita un ticket |
+| `POST /api/central/auto/off` | Apaga el interruptor general y cada ticket |
+
+### Pruebas y lo visto
+
+- `server/tests/kitchen_checks.py` (45): armar; vela a vela anota las señales que el motor da de una sola vez; cada señal una vez; nada anterior a armar; el reinicio; la pausa corta; Bybit sin la vela; `"all"` y la moneda que llega; lo de la página y el order flow; quien escucha; el archivo dañado; el candado y las rutas.
+- `server/tests/kitchen_auto_checks.py` (46), contra un bot falso: de fábrica apagado, la orden con su stop y su objetivo, cada freno, lo que contesta el bot, de punta a punta con el vigilante (nunca dos veces la misma señal, el tope del día), el ticket que no vence y las rutas.
+- `web/tests/central.test.mjs` (9).
+- **Visto en pantalla** el 28/11, en una copia aislada (servidor 13400, página 13401, carpetas temporales, sin grabar ni bot), con velas reales de Bybit, a 1366×768:
+  - los semáforos de BTC, ETH y SOL en 1 minuto, cambiando con cada vela, y una señal real de ETH anotada 5.0 s después del cierre;
+  - la pestaña «Cocina» con sus fichas, la estrategia guardada abierta desde el disco (51 señales en BTC 15m), las filas bajo las velas con sus EMA y la vela elegida con un clic;
+  - el editor del ticket y «Encender…», con sus confirmaciones, y el ticket «listo» en su fila.
+- **Hallado al verlo y corregido:** las filas no se dibujaban en vivo (el gráfico seguía con la función del primer dibujo).
+- **Sin ver en pantalla:** «Armar» desde la pestaña (se armó por la ruta), una orden de la semiautomática (no había bot), el aviso de Windows, el celular, los estilos oscuros y Electron. El order flow en vivo no se probó con trades reales.
 
 ## Escritorio (Electron)
 
