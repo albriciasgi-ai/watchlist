@@ -1855,6 +1855,70 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
             "pending": any(u["why"] == "loading" for u in unavailable)}
 
 
+# ==================== La orden de una señal (la semiautomática de la suite, 28/11) ====================
+# La misma cuenta de `signalPlan` de la página (kitchenDoc.js): una prueba las compara caso por caso. Si cambia una,
+# cambia la otra.
+
+EXIT_STOPS = ("atr", "candle", "zone")
+EXIT_LIMITS = {"atr": (1.5, 0.2, 10.0), "buf": (0.1, 0.0, 2.0), "rr": (2.0, 0.2, 20.0), "amount": (10.0, 0.01, 1e9)}
+MIN_STOP_ATR = 0.25       # Un stop más cerca que esto de la entrada se lleva hasta aquí
+
+
+def clean_exit(raw):
+    """La salida de una estrategia (o el ticket de la semiautomática) dentro de rango, como `normalizeExit`."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"stop": raw.get("stop") if raw.get("stop") in EXIT_STOPS else "atr",
+           "sizeMode": "fixed" if raw.get("sizeMode") == "fixed" else "risk"}
+    for key, (default, low, high) in EXIT_LIMITS.items():
+        value = raw.get(key)
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) != float("inf")
+        out[key] = max(low, min(high, float(value))) if ok else default
+    return out
+
+
+def signal_plan(exit_raw, signal, candle, entry):
+    """Entrada, stop, objetivo y cantidad de una señal. signal: {side, atr, zone: [bajo, alto] o None}; candle: la vela
+    de la señal ({low, high}); entry: el precio al que se entraría. El stop pedido en la zona o en la vela vuelve al de
+    ATR si no hay zona o si queda del lado equivocado de la entrada, y nunca queda a menos de MIN_STOP_ATR de ella."""
+    exit_ = clean_exit(exit_raw)
+    direction = 1 if (signal or {}).get("side", 0) > 0 else -1
+    atr = (signal or {}).get("atr")
+    if not (isinstance(atr, (int, float)) and atr > 0) or not (isinstance(entry, (int, float)) and entry > 0):
+        return {"ok": False, "why": "Sin ATR en la vela de la señal: no se puede poner el stop."}
+    origin, note, stop = exit_["stop"], "", None
+    behind = lambda edge: edge - direction * exit_["buf"] * atr
+    if origin == "zone":
+        zone = signal.get("zone")
+        if isinstance(zone, (list, tuple)) and len(zone) == 2:
+            stop = behind(min(zone) if direction > 0 else max(zone))
+        else:
+            origin, note = "atr", "La señal no tiene una zona cerca: el stop va en ATR."
+    elif origin == "candle":
+        if candle and all(isinstance(candle.get(k), (int, float)) for k in ("low", "high")):
+            stop = behind(candle["low"] if direction > 0 else candle["high"])
+        else:
+            origin, note = "atr", "Sin la vela de la señal: el stop va en ATR."
+    if stop is not None and direction * (entry - stop) <= 0:
+        note = f"{'El borde de la zona' if origin == 'zone' else 'La vela de la señal'} no queda detrás de la entrada: el stop va en ATR."
+        origin, stop = "atr", None
+    if stop is None:
+        stop = entry - direction * exit_["atr"] * atr
+    if direction * (entry - stop) < MIN_STOP_ATR * atr:
+        stop = entry - direction * MIN_STOP_ATR * atr
+        note = f"El stop quedaba a menos de {MIN_STOP_ATR} ATR de la entrada: se llevó hasta ahí."
+    if not stop > 0:
+        return {"ok": False, "why": "El stop queda por debajo de cero."}
+    risk = abs(entry - stop)
+    target = entry + direction * exit_["rr"] * risk
+    if not target > 0:
+        return {"ok": False, "why": "El objetivo queda por debajo de cero: baja el objetivo en R."}
+    quantity = exit_["amount"] / risk if exit_["sizeMode"] == "risk" else exit_["amount"] / entry
+    if not quantity > 0:
+        return {"ok": False, "why": "El tamaño no da una cantidad válida."}
+    return {"ok": True, "side": "long" if direction > 0 else "short", "entry": entry, "stop": stop, "target": target, "risk": risk,
+            "riskAtr": risk / atr, "rr": exit_["rr"], "quantity": quantity, "from": origin, "note": note}
+
+
 def catalog():
     """Los bloques que conoce el motor y los rangos de sus parámetros. Los nombres y los textos están en la página."""
     def fields(bid):

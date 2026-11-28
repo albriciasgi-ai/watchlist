@@ -63,6 +63,7 @@ import ladder  # noqa: E402  price ladder de la pestana "Mapa", del libro en mem
 import swing_watch  # noqa: E402  Swing del servidor: detecta y anota, nunca envia
 import wise_smc_watch  # noqa: E402  Sabios de Williams y estructura SMC del servidor: detecta y anota, nunca envia
 import kitchen  # noqa: E402  App 1: el motor de la cocina de estrategias
+import kitchen_auto  # noqa: E402  La semiautomatica de la central: el ticket listo va al bot cuando llega la senal
 import kitchen_watch  # noqa: E402  La central de estrategias en vivo: evalua lo armado al cierre de cada vela y lo anota
 import rule_watch  # noqa: E402  Reglas en vivo (Impulso, FVG nuevo y B1 del probador de App 1): registra y nunca envia
 import dx_watch  # noqa: E402  DX en vivo: la regla del probador de App 1 sobre el almacen en vivo, registra y nunca envia
@@ -451,6 +452,26 @@ MOBILE_GATE = mobile_gate.Gate(
     mobile_gate.make_app(MOBILE_DEVICES, MOBILE_EVENTS, lambda *a, **kw: _bot(*a, **kw), JOURNAL, app.version),
     CONFIG["mobile_host"], CONFIG["mobile_port"])
 app.include_router(mobile_gate.make_local_router(MOBILE_DEVICES, MOBILE_GATE, MOBILE_EVENTS))
+
+
+# ---------- central de estrategias: la semiautomatica y el aviso al celular (28/11) ----------
+async def _last_price(symbol: str) -> float:
+    return (await ticker(symbol))["price"]
+
+
+AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price)
+app.include_router(kitchen_auto.make_router(AUTO))
+
+
+async def _central_to_mobile(signal: dict):
+    """Cada senal de la central, tambien al celular, si la puerta movil esta encendida. No decide nada."""
+    if not MOBILE_GATE.host or os.environ.get("SUITE_MOBILE", "1") == "0":
+        return None
+    await MOBILE_EVENTS.notify("signal", signal["text"], f"Cierre {signal['close']} · vela de {signal['tf']}", symbol=signal["symbol"])
+    return {"kind": "mobile", "status": "pushed"}
+
+
+CENTRAL.listeners.append(_central_to_mobile)
 
 
 # ---------- monedas y precio ----------

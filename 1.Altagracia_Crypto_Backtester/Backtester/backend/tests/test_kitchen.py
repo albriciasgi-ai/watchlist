@@ -1293,3 +1293,34 @@ def test_el_order_flow_en_vivo_solo_lo_enciende_quien_lo_pide(monkeypatch):
     monkeypatch.setattr(kitchen, "LIVE", True)
     book._detect(0, 10 * MS)
     assert calls == [False, True]     # App 1 lee solo los días oficiales; la suite, también la nube y el PC
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="sin node")
+def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
+    """La semiautomática de la suite arma la orden en el servidor (kitchen.signal_plan) con la cuenta que la cocina hace
+    en la página (signalPlan): entrada, stop, objetivo y cantidad, y de dónde salió el stop."""
+    rnd = random.Random(21)
+    cases = []
+    for _ in range(300):
+        entry = rnd.choice([0.0123, 1.7, 98.4, 65000.0]) * (1 + rnd.random())
+        atr = entry * rnd.choice([0.002, 0.01, 0.05])
+        side = rnd.choice([1, -1])
+        zone = None if rnd.random() < 0.3 else sorted(entry + side * atr * rnd.uniform(-4, 2) + atr * x for x in (0, rnd.random()))
+        candle = None if rnd.random() < 0.1 else {"low": entry - atr * rnd.uniform(-0.5, 2), "high": entry + atr * rnd.uniform(-0.5, 2)}
+        exit_ = {"stop": rnd.choice(["atr", "candle", "zone", "otro"]), "atr": rnd.choice([0.1, 1.5, 3, 40]), "buf": rnd.choice([0, 0.1, 5]),
+                 "rr": rnd.choice([0.1, 2, 3.5, 60]), "sizeMode": rnd.choice(["risk", "fixed"]), "amount": rnd.choice([0, 10, 250.5])}
+        cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone}, "candle": candle, "entry": entry})
+    run = subprocess.run(["node", str(HERE / "kitchen_plan.mjs")], input=json.dumps(cases), capture_output=True, text=True, timeout=60, encoding="utf-8")
+    assert run.returncode == 0, run.stderr[-600:]
+    page = json.loads(run.stdout)
+    kinds = set()
+    for case, want in zip(cases, page):
+        got = kitchen.signal_plan(case["exit"], case["signal"], case["candle"], case["entry"])
+        assert got["ok"] == want["ok"], (case, got, want)
+        if not got["ok"]:
+            continue
+        kinds.add((got["from"], bool(got["note"])))
+        assert got["side"] == want["side"] and got["from"] == want["from"] and bool(got["note"]) == bool(want["note"]), (case, got, want)
+        for key in ("entry", "stop", "target", "risk", "riskAtr", "rr", "quantity"):
+            assert got[key] == pytest.approx(want[key], rel=1e-12), (key, case, got, want)
+    assert {kind for kind, _ in kinds} == {"atr", "candle", "zone"} and (("atr", True) in kinds)   # Pasó por cada camino del stop
