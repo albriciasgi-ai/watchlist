@@ -1221,6 +1221,7 @@ Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTR
   - `side_now(facts, doc, s, i)`: `context` (`ok`, `bars`: velas seguidas en que se cumple), `zone` (`ok`, `touch`, `near`, `distAtr`), `steps` (por paso: `done`, `reachedAgo`, `live` y `left`, las velas que le quedan de plazo), `stepsLive`, `armed`, `near`, `signal` y `rank` (señal, pasos vigentes y escenario armado: para ordenar por etapas);
   - `unavailable`: los bloques que no cuentan, con su motivo: `page` (lo calcula el gráfico y no vino en el pedido; `page_has`) o el estado del order flow. Un bloque así no se cumple;
   - `LIVE`: con él, `FlowBook._detect` pide `of_elements.detect(..., live=True)`. Solo lo enciende la suite;
+  - `store_info(símbolo)`: (tiene almacén, días en vivo con que se calibra). Con `LIVE`, una moneda sin almacén oficial sirve con `LIVE_MIN_DAYS` (3) días grabados en vivo; la respuesta de `evaluate` lo dice en `flow.liveDays` y la de `status`, en `flowLiveDays`. Sin `LIVE` (App 1) vale la condición del probador, como siempre;
   - `signal_plan(exit, signal, candle, entry)` y `clean_exit`: la cuenta de `signalPlan` y `normalizeExit` de la página.
 - **`MiniChart`** suma `getCandles()` a lo que expone: las velas cargadas.
 - **`IndicatorManager.getKitchenLiveSettings()`:** los ajustes del gráfico que la suite guarda al armar (tipo de VWAP y sus bandas, suavizado del flow del interés abierto, reinicio del CVD, y `session`: los de `getKitchenSettings`). Con ellos el servidor de la suite arma las mismas series (`kitchen_page.py`).

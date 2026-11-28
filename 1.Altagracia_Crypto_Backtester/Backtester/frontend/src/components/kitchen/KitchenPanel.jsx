@@ -799,6 +799,9 @@ export default function KitchenPanel({
       {flowInfo?.state === 'none' && allBlocksOf(doc).some(block => blockDef(block.id)?.flow) && (
         <div className="kt-note">{symbol} no tiene almacén de trades, o este marco no lo usa: los bloques de order flow de la estrategia no cuentan aquí.</div>
       )}
+      {flowInfo?.state === 'ready' && Number.isFinite(flowInfo.liveDays) && allBlocksOf(doc).some(block => blockDef(block.id)?.flow) && (
+        <div className="kt-note">{symbol} no tiene almacén oficial de trades: el order flow sale de sus {flowInfo.liveDays} días grabados en vivo. Los umbrales de los elementos relativos se calibran con esos días (lo normal son 30): con pocos son menos firmes, o no marcan todavía.</div>
+      )}
       {flowInfo?.state === 'ready' && flowInfo.cover < 0.98 && (
         <div className="kt-note">El almacén de trades cubre el {Math.round(flowInfo.cover * 100)} % de estas velas: en el resto, los bloques de order flow no cuentan.</div>
       )}

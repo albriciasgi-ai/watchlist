@@ -527,7 +527,7 @@ class KitchenWatch:
                     out.append({**base, **side, "ready": True, "t": now["t"], "close": now["close"], "atr": now["atr"],
                                 "unavailable": now["unavailable"], "checked": st["last_check"], "error": st["error"],
                                 "waiting": st["waiting"], "gap": st["gap"], "flow_late": st["flow_late"], "signals": st["signals"],
-                                "page_errors": st.get("page_errors") or {}})
+                                "page_errors": st.get("page_errors") or {}, "flowLiveDays": now.get("flowLiveDays")})
         out.sort(key=lambda x: (-x["rank"], x["symbol"], x["name"]))
         return out
 
