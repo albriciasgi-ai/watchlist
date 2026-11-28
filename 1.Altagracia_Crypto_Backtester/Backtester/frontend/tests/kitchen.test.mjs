@@ -814,6 +814,23 @@ test('el buscador suma un bloque al paso que se eligió, no solo al último', ()
   for (const id of ['ST', 'VI', 'RL', 'VH', 'pgrande', 'delta', 'cvd']) assert.ok(names.has(id), id);   // Lo que el buscador ofrece para el gatillo
 });
 
+test('el stop en el swing anterior: el mínimo en un largo, el máximo en un corto, y sin swing vuelve al de ATR', () => {
+  const signal = { side: 1, atr: 2, zone: null, swing: [95, 108] };
+  const long = signalPlan({ stop: 'swing', buf: 0.1, rr: 2, sizeMode: 'risk', amount: 10 }, { signal, candle: null, entry: 100 });
+  assert.equal(long.from, 'swing');
+  assert.ok(Math.abs(long.stop - 94.8) < 1e-9 && Math.abs(long.target - 110.4) < 1e-9);
+  const short = signalPlan({ stop: 'swing', buf: 0 }, { signal: { ...signal, side: -1 }, candle: null, entry: 100 });
+  assert.equal(short.stop, 108);
+  const none = signalPlan({ stop: 'swing' }, { signal: { ...signal, swing: [null, 108] }, candle: null, entry: 100 });
+  assert.equal(none.from, 'atr');
+  assert.match(none.note, /swing anterior/);
+  const wrong = signalPlan({ stop: 'swing' }, { signal: { ...signal, swing: [101, 108] }, candle: null, entry: 100 });
+  assert.equal(wrong.from, 'atr');
+  assert.match(wrong.note, /El swing anterior no queda detrás/);
+  assert.match(exitText({ exit: { stop: 'swing', buf: 0.1, rr: 2 } }), /stop en el swing anterior, con 0\.1 ATR de aire/);
+  assert.equal(normalizeExit({ stop: 'swing' }).stop, 'swing');
+});
+
 let failed = 0;
 for (const [name, run] of tests) {
   try {

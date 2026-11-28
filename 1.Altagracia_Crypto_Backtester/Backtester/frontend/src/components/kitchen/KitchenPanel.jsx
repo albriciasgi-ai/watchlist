@@ -33,7 +33,7 @@ const PROFILES_GAP_MS = 1000;  // Cada cuánto se miran los VP fijos del gráfic
 const HELP_KEY = 'kitchen_help_v1';
 const RUN_KEY = 'kitchen_run_v1';   // Qué hace la cocina al dar señal: avisar, pausar y cómo abre la orden
 const BOX_CANDLES = 8;              // Ancho de la caja propuesta, en velas
-const STOP_FROM = { atr: 'en ATR desde la entrada', candle: 'detrás de la vela de la señal', zone: 'en el borde lejano de la zona' };
+const STOP_FROM = { atr: 'en ATR desde la entrada', candle: 'detrás de la vela de la señal', zone: 'en el borde lejano de la zona', swing: 'en el swing anterior' };
 
 function loadRun() {
   const base = { on: true, pause: true, mode: 'ask' };
@@ -1087,6 +1087,7 @@ export default function KitchenPanel({
             <option value="atr">a una distancia de la entrada</option>
             <option value="candle">detrás de la vela de la señal</option>
             <option value="zone">en el borde lejano de la zona</option>
+            <option value="swing">en el swing anterior (mínimo o máximo)</option>
           </select>
           {exit.stop === 'atr' ? (
             <>

@@ -1307,9 +1307,10 @@ def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
         side = rnd.choice([1, -1])
         zone = None if rnd.random() < 0.3 else sorted(entry + side * atr * rnd.uniform(-4, 2) + atr * x for x in (0, rnd.random()))
         candle = None if rnd.random() < 0.1 else {"low": entry - atr * rnd.uniform(-0.5, 2), "high": entry + atr * rnd.uniform(-0.5, 2)}
-        exit_ = {"stop": rnd.choice(["atr", "candle", "zone", "otro"]), "atr": rnd.choice([0.1, 1.5, 3, 40]), "buf": rnd.choice([0, 0.1, 5]),
+        swing = rnd.choice([None, [entry - atr * rnd.uniform(0.2, 6), entry + atr * rnd.uniform(0.2, 6)], [None, entry + atr], [entry + atr, None]])
+        exit_ = {"stop": rnd.choice(["atr", "candle", "zone", "swing", "otro"]), "atr": rnd.choice([0.1, 1.5, 3, 40]), "buf": rnd.choice([0, 0.1, 5]),
                  "rr": rnd.choice([0.1, 2, 3.5, 60]), "sizeMode": rnd.choice(["risk", "fixed"]), "amount": rnd.choice([0, 10, 250.5])}
-        cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone}, "candle": candle, "entry": entry})
+        cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone, "swing": swing}, "candle": candle, "entry": entry})
     run = subprocess.run(["node", str(HERE / "kitchen_plan.mjs")], input=json.dumps(cases), capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert run.returncode == 0, run.stderr[-600:]
     page = json.loads(run.stdout)
@@ -1323,7 +1324,7 @@ def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
         assert got["side"] == want["side"] and got["from"] == want["from"] and bool(got["note"]) == bool(want["note"]), (case, got, want)
         for key in ("entry", "stop", "target", "risk", "riskAtr", "rr", "quantity"):
             assert got[key] == pytest.approx(want[key], rel=1e-12), (key, case, got, want)
-    assert {kind for kind, _ in kinds} == {"atr", "candle", "zone"} and (("atr", True) in kinds)   # Pasó por cada camino del stop
+    assert {kind for kind, _ in kinds} == {"atr", "candle", "zone", "swing"} and (("atr", True) in kinds)   # Pasó por cada camino del stop
 
 
 def test_con_el_vivo_encendido_una_moneda_sin_almacen_oficial_usa_sus_dias_en_vivo(monkeypatch):
@@ -1347,3 +1348,39 @@ def test_con_el_vivo_encendido_una_moneda_sin_almacen_oficial_usa_sus_dias_en_vi
     assert out["flowLiveDays"] == 17
     plain = {"side": "long", "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}]}]}
     assert kitchen.status("VIVA", 60, rows(walk(300, seed=4)), plain)["flowLiveDays"] is None
+
+
+def test_el_swing_anterior_de_una_senal_es_el_ultimo_confirmado_de_cada_lado_y_no_mira_despues():
+    """El stop «en el swing anterior»: el mínimo confirmado más reciente bajo el cierre de la vela de la señal y el
+    máximo confirmado más reciente sobre él. Un swing pide 5 velas a cada lado ya cerradas: nada posterior a la señal."""
+    price = [100.0] * 60
+    for k, value in ((10, 90.0), (20, 112.0), (30, 95.0), (40, 108.0), (48, 93.0)):
+        price[k] = value
+    bars = [candle(i, 100.0, max(100.5, price[i]), min(99.5, price[i]), 100.0) for i in range(60)]
+    facts = kitchen.Facts("TEST", 60, bars)
+    assert facts.swing_before(59) == [93.0, 108.0]
+    assert facts.swing_before(53) == [93.0, 108.0]            # El mínimo de la vela 48 se confirma al cerrar la 53
+    assert facts.swing_before(52) == [95.0, 108.0]            # Antes de eso, todavía es el de la vela 30
+    assert facts.swing_before(44) == [95.0, 112.0]            # Y el máximo de la 40 aún no se conoce
+    assert facts.swing_before(12) == [None, None]
+    # Con más velas después, lo de cada vela no cambia
+    more = kitchen.Facts("TEST", 60, bars + [candle(60 + i, 100.0, 130.0, 70.0, 100.0) for i in range(30)])
+    assert all(more.swing_before(i) == facts.swing_before(i) for i in range(60))
+    # Un swing del lado equivocado del cierre no sirve de stop: se busca el siguiente hacia atrás
+    bars[55] = candle(55, 100.0, 100.5, 94.0, 94.0)
+    assert kitchen.Facts("TEST", 60, bars).swing_before(55)[0] == 93.0
+    # Y cada señal lo trae, en el estado en vivo y en la cocina
+    walk_bars = walk(400, seed=9)
+    doc = {"side": "both", "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}]}]}
+    out = kitchen.status("TEST", 60, rows(walk_bars), doc, back=200)
+    ev = kitchen.evaluate("TEST", 60, rows(walk_bars), doc, view=200)
+    assert out["signals"] and all(len(s["swing"]) == 2 for s in out["signals"] + ev["signals"])
+    lows = [s["swing"][0] for s in out["signals"] if s["swing"][0] is not None]
+    assert lows and all(low < s["close"] for s in out["signals"] for low in [s["swing"][0]] if low is not None)
+    plan = kitchen.signal_plan({"stop": "swing", "buf": 0.1, "rr": 2, "sizeMode": "risk", "amount": 10},
+                               {"side": 1, "atr": 2.0, "swing": [95.0, 108.0]}, None, 100.0)
+    assert plan["from"] == "swing" and plan["stop"] == pytest.approx(94.8) and plan["target"] == pytest.approx(110.4)
+    short = kitchen.signal_plan({"stop": "swing", "buf": 0.0}, {"side": -1, "atr": 2.0, "swing": [95.0, 108.0]}, None, 100.0)
+    assert short["from"] == "swing" and short["stop"] == 108.0
+    none = kitchen.signal_plan({"stop": "swing"}, {"side": 1, "atr": 2.0, "swing": [None, 108.0]}, None, 100.0)
+    assert none["from"] == "atr" and "swing" in none["note"] and none["stop"] == pytest.approx(97.0)

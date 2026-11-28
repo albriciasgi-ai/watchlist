@@ -15,7 +15,7 @@ export const LEAD_BARS = { '1m': 8000, '5m': 8000, '15m': 3360, '1h': 840, '4h':
 export const TF_MINUTES = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240 };
 export const SIDE_NAMES = { short: 'Solo cortos', long: 'Solo largos', both: 'Largos y cortos' };
 // La salida (paso 1.3): de dónde sale el stop de una señal, el objetivo en R y el tamaño de la orden
-export const EXIT_STOPS = ['atr', 'candle', 'zone'];
+export const EXIT_STOPS = ['atr', 'candle', 'zone', 'swing'];
 export const EXIT_LIMITS = { atr: [1.5, 0.2, 10], buf: [0.1, 0, 2], rr: [2, 0.2, 20], amount: [10, 0.01, 1e9] };
 export const MIN_STOP_ATR = 0.25;              // Un stop más cerca que esto de la entrada se lleva hasta aquí
 export const SIGNAL_LATE_MAX = 3;              // Una señal vale hasta estas velas después de la suya
@@ -447,7 +447,8 @@ export function exitText(doc) {
   const beyond = exit.buf > 0 ? `, con ${plain(exit.buf)} ATR de aire` : '';
   const stop = exit.stop === 'zone' ? `stop en el borde lejano de la zona${beyond}`
     : exit.stop === 'candle' ? `stop detrás de la vela de la señal${beyond}`
-      : `stop a ${plain(exit.atr)} ATR de la entrada`;
+      : exit.stop === 'swing' ? `stop en el swing anterior${beyond}`
+        : `stop a ${plain(exit.atr)} ATR de la entrada`;
   const size = exit.sizeMode === 'risk' ? `arriesgando ${plain(exit.amount)} USDT` : `con ${plain(exit.amount)} USDT`;
   return `Salida: ${stop}, objetivo a ${plain(exit.rr)}R, ${size}.`;
 }
@@ -475,9 +476,14 @@ export function signalPlan(exitRaw, { signal, candle, entry }) {
   } else if (from === 'candle') {
     if (candle && Number.isFinite(candle.low) && Number.isFinite(candle.high)) stop = behind(dir > 0 ? candle.low : candle.high);
     else { from = 'atr'; note = 'Sin la vela de la señal: el stop va en ATR.'; }
+  } else if (from === 'swing') {
+    // El swing anterior (28/11): el mínimo en un largo, el máximo en un corto. signal.swing = [mínimo, máximo]
+    const level = Array.isArray(signal.swing) && signal.swing.length === 2 ? signal.swing[dir > 0 ? 0 : 1] : null;
+    if (typeof level === 'number' && Number.isFinite(level)) stop = behind(level);
+    else { from = 'atr'; note = 'La señal no tiene un swing anterior de ese lado: el stop va en ATR.'; }
   }
   if (stop !== null && dir * (entry - stop) <= 0) {
-    note = `${from === 'zone' ? 'El borde de la zona' : 'La vela de la señal'} no queda detrás de la entrada: el stop va en ATR.`;
+    note = `${from === 'zone' ? 'El borde de la zona' : from === 'swing' ? 'El swing anterior' : 'La vela de la señal'} no queda detrás de la entrada: el stop va en ATR.`;
     from = 'atr';
     stop = null;
   }

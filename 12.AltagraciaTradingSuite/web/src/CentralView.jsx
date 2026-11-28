@@ -9,8 +9,8 @@ import TabsMenu from './TabsMenu.jsx';
 import { getJson, postJson } from './api.js';
 import { TAB } from './tabs.js';
 import {
-  TICKET_DEFAULT, actionText, armedText, contextLight, groupRows, sideText, ticketFromExit, ticketOf, ticketText, triggerLight,
-  unavailableText, zoneLight
+  LIVE_TFS, TICKET_DEFAULT, actionText, armedText, contextLight, groupRows, savedWithArmed, sideText, ticketFromExit, ticketOf, ticketText,
+  triggerLight, unavailableText, zoneLight
 } from './central.js';
 
 const CONFIRM = 'ARMAR_SEMIAUTOMATICA';
@@ -58,7 +58,7 @@ function TicketEditor({ group, ticket, exit, onDone, onCancel }) {
         </label>
         <label>Stop{' '}
           <select className="suite-input" value={form.stop} onChange={e => set('stop', e.target.value)}>
-            <option value="atr">a N ATR de la entrada</option><option value="candle">detrás de la vela de la señal</option><option value="zone">en el borde lejano de la zona</option>
+            <option value="atr">a N ATR de la entrada</option><option value="candle">detrás de la vela de la señal</option><option value="zone">en el borde lejano de la zona</option><option value="swing">en el swing anterior (mínimo o máximo)</option>
           </select>
         </label>
         <label>ATR del stop {number('atr')}</label>
@@ -68,7 +68,7 @@ function TicketEditor({ group, ticket, exit, onDone, onCancel }) {
         <button type="button" className="suite-btn" onClick={onCancel}>Cancelar</button>
       </div>
       <div className="bot-empty">
-        El stop en la zona o detrás de la vela vuelve al de ATR si no hay zona o si queda del lado equivocado, y nunca queda a menos de 0.25 ATR de la entrada.
+        El stop en la zona, en el swing anterior o detrás de la vela vuelve al de ATR si no hay zona o swing, o si queda del lado equivocado, y nunca queda a menos de 0.25 ATR de la entrada.
         La entrada es a mercado, al precio del momento.
       </div>
       {error && <div className="bot-warning">{error}</div>}
@@ -85,6 +85,7 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
   const [editing, setEditing] = useState(null);   // La estrategia armada y la moneda cuyo ticket se edita
+  const [armForms, setArmForms] = useState({});   // Por estrategia guardada: versión, marco y monedas con que se arma desde aquí
 
   const read = useCallback(async () => {
     try {
@@ -92,6 +93,8 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
         getJson('/api/central/state'), getJson('/api/central/log?limit=60'), getJson('/api/central/armed'), getJson('/api/central/auto')
       ]);
       setState(st); setSignals(log.signals || []); setArmed(arm.armed || []); setAuto(au); setError(arm.error || au.error || null);
+      // Las guardadas, también en cada lectura: una recién guardada en la cocina aparece aquí sin recargar
+      getJson('/api/kitchen/strategies').then(d => setStrategies(d.list || [])).catch(() => {});
     } catch (problem) {
       setError(`El servidor no respondió: ${problem.message}`);
     }
@@ -99,7 +102,6 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
   useEffect(() => {
     if (!active) return undefined;
     read();
-    getJson('/api/kitchen/strategies').then(d => setStrategies(d.list || [])).catch(() => {});
     const timer = setInterval(read, 5000);
     return () => clearInterval(timer);
   }, [active, read]);
@@ -123,6 +125,14 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
     return item?.versions?.find(v => v.v === group.v)?.doc?.exit || null;
   };
 
+  const saved = savedWithArmed(strategies, armed);
+  const armFormOf = (entry) => ({ v: entry.last, tf: LIVE_TFS.includes(entry.item.tf) ? entry.item.tf : '15m', scope: 'one', ...(armForms[entry.item.id] || {}) });
+  const setArmForm = (entry, patch) => setArmForms(current => ({ ...current, [entry.item.id]: { ...armFormOf(entry), ...patch } }));
+  const armSaved = (entry) => {
+    const form = armFormOf(entry);
+    act('/api/central/arm', { strategy: entry.item.id, v: Number(form.v), tf: form.tf, symbols: form.scope === 'all' ? 'all' : [entry.item.symbol] },
+      `Armada «${entry.item.name}» versión ${form.v} en ${form.tf}. Cuenta desde la próxima vela que cierre.`);
+  };
   const groups = groupRows(state?.rows || []);
   const status = state?.status;
   const cfg = auto?.config;
@@ -171,7 +181,7 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
 
           <div className="bot-section">
             <h3>Semáforos</h3>
-            {groups.length === 0 ? <div className="bot-empty">{state ? 'Nada armado. Se arma desde la pestaña «Cocina» del gráfico, en «Estrategias guardadas».' : 'Leyendo…'}</div> : (
+            {groups.length === 0 ? <div className="bot-empty">{state ? 'Nada armado: los semáforos muestran solo las estrategias armadas. Guardar una estrategia no la arma; se arma abajo, en «Estrategias guardadas», o desde la pestaña «Cocina» del gráfico.' : 'Leyendo…'}</div> : (
               <table className="bot-table">
                 <thead><tr><th>Moneda</th><th>Estrategia</th><th>Lado</th><th>Contexto</th><th>Zona</th><th>Gatillo</th><th>Nota</th><th>Ticket</th></tr></thead>
                 <tbody>
@@ -209,6 +219,45 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
             )}
             <div className="bot-empty">
               Las luces van por etapas, no con un porcentaje: verde se cumple, ámbar cerca o a medias, gris no. El servidor evalúa al cierre de cada vela, con velas cerradas.
+            </div>
+          </div>
+
+          <div className="bot-section">
+            <h3>Estrategias guardadas</h3>
+            {saved.length === 0 ? <div className="bot-empty">Ninguna guardada. Se guardan desde la pestaña «Cocina», en App 1 o aquí.</div> : (
+              <table className="bot-table">
+                <thead><tr><th>Estrategia</th><th>Guardada para</th><th>En vivo</th><th>Armar</th></tr></thead>
+                <tbody>
+                  {saved.map(entry => {
+                    const form = armFormOf(entry);
+                    return (
+                      <tr key={entry.item.id}>
+                        <td>{entry.item.name}</td>
+                        <td>{entry.item.symbol} · {entry.item.tf} · {entry.item.versions.length === 1 ? '1 versión' : `${entry.item.versions.length} versiones`}</td>
+                        <td>{entry.armed.length ? entry.armed.map(a => <div key={a.id}><span style={{ color: COLORS.on }}>●</span> {armedText(a)}</div>) : <span><span style={{ color: COLORS.off }}>●</span> sin armar: no se vigila</span>}</td>
+                        <td>
+                          <select className="suite-input" value={form.v} onChange={e => setArmForm(entry, { v: Number(e.target.value) })} aria-label="Versión que se arma">
+                            {[...entry.item.versions].reverse().map(version => <option key={version.v} value={version.v}>versión {version.v}</option>)}
+                          </select>{' '}
+                          <select className="suite-input" value={form.tf} onChange={e => setArmForm(entry, { tf: e.target.value })} aria-label="Marco en que se vigila">
+                            {LIVE_TFS.map(tf => <option key={tf} value={tf}>{tf}</option>)}
+                          </select>{' '}
+                          <select className="suite-input" value={form.scope} onChange={e => setArmForm(entry, { scope: e.target.value })} aria-label="Monedas en que se vigila">
+                            <option value="one">solo {entry.item.symbol}</option>
+                            <option value="all">todas las de la suite</option>
+                          </select>{' '}
+                          <button type="button" className="suite-btn" onClick={() => armSaved(entry)}
+                            title="El servidor evalúa esa versión al cierre de cada vela y anota sus señales. No envía órdenes">Armar</button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            <div className="bot-empty">
+              Armada desde aquí, una estrategia usa los ajustes de fábrica del VWAP, del interés abierto y del CVD (o los que ya tenía, si se armó antes).
+              Para que tome los del gráfico, o para una lista de monedas, ármala desde la pestaña «Cocina».
             </div>
           </div>
 

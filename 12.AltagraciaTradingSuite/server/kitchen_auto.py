@@ -62,7 +62,7 @@ def clean_ticket(body: dict) -> dict:
     if sides not in SIDES:
         raise ValueError("sides es both, long o short")
     if body.get("stop") not in kitchen.EXIT_STOPS:
-        raise ValueError("stop es atr, candle o zone")
+        raise ValueError("stop es atr, candle, zone o swing")
     if body.get("sizeMode") not in ("risk", "fixed"):
         raise ValueError("sizeMode es risk o fixed")
     out = {"sides": sides, "stop": body["stop"], "sizeMode": body["sizeMode"]}
@@ -193,7 +193,7 @@ class KitchenAuto:
             return self._skip("la senal no trae ATR: no se puede poner el stop")
         if abs(price - signal["close"]) > self.config["max_move_atr"] * atr:
             return self._skip(f"el precio se alejo mas de {self.config['max_move_atr']} ATR del cierre de la senal", price=price)
-        plan = kitchen.signal_plan(ticket, {"side": signal["side"], "atr": atr, "zone": signal.get("zone")},
+        plan = kitchen.signal_plan(ticket, {"side": signal["side"], "atr": atr, "zone": signal.get("zone"), "swing": signal.get("swing")},
                                    {"low": signal.get("low"), "high": signal.get("high")}, price)
         if not plan["ok"]:
             return self._skip(plan["why"], price=price)
