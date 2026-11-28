@@ -20,7 +20,7 @@ import {
   freshSignal, kitchenTag, normalizeExit, setExit, signalPlan, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose,
   docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mergeStores, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
-  withSide, withVersion, withoutStrategy
+  saveTarget, withSide, withVersion, withoutStrategy
 } from './kitchenDoc.js';
 import { deleteStrategy, evaluateKitchen, fetchStrategies, importStrategies, putStrategy } from './kitchenApi.js';
 import { HelpCard, HelpToggle } from './KitchenHelp.jsx';
@@ -683,13 +683,15 @@ export default function KitchenPanel({
   }, []);
   useEffect(() => { syncStore(); }, [syncStore]);
 
-  const save = () => {
-    const out = withVersion(store, { id: savedAs.id, name, symbol, tf: timeframe }, doc);
-    if (!out.saved) { setNotice(`Sin cambios: ya está guardada como la versión ${out.version}.`); return; }
+  // Con otro nombre que la estrategia abierta, o con «Guardar como nueva», es una estrategia nueva: la abierta queda igual
+  const save = (asNew = false) => {
+    const target = asNew === true ? null : saveTarget(store, savedAs.id, name);
+    const out = withVersion(store, { id: target, name, symbol, tf: timeframe }, doc);
+    if (!out.saved) { setNotice(`Sin cambios: ya está guardada como la versión ${out.version}. Para guardarla aparte, cámbiale el nombre o usa «Guardar como nueva».`); return; }
     if (!saveStore(out.store)) { setNotice('No se pudo guardar: el navegador no tiene espacio.'); return; }
     setStore(out.store);
     setSavedAs({ id: out.id, version: out.version });
-    setNotice(`Guardada como la versión ${out.version}.`);
+    setNotice(target ? `Guardada como la versión ${out.version}.` : `Guardada como estrategia nueva: «${out.store.list.find(item => item.id === out.id).name}», versión ${out.version}.`);
     putStrategy(out.store.list.find(item => item.id === out.id))
       .then(() => { setStoreNote(null); onSaved?.(); })
       .catch(problem => setStoreNote(`La versión ${out.version} quedó solo en este navegador: el disco no respondió (${problem.message}). Se sube sola al volver a abrir la cocina.`));
@@ -1205,7 +1207,9 @@ export default function KitchenPanel({
         <div className="kt-layer-head"><strong>Guardar <span>· cada guardado suma una versión</span></strong></div>
         <div className="kt-row">
           <input className="kt-name" type="text" maxLength={60} placeholder="Nombre de la estrategia" value={name} onChange={e => setName(e.target.value)} />
-          <button type="button" className="btn-quick kt-main" disabled={isBlank(doc)} onClick={save}>Guardar versión</button>
+          <button type="button" className="btn-quick kt-main" disabled={isBlank(doc)} onClick={() => save()}>Guardar versión</button>
+          {savedAs.id && <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => save(true)}
+            title="Guarda lo que hay en la cocina como otra estrategia. La que estaba abierta queda como está">Guardar como nueva</button>}
         </div>
         <div className="kt-row">
           <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => change(mirrored(doc))} title="Cada bloque pasa a decir lo contrario: lo alcista, bajista">Espejar los bloques</button>

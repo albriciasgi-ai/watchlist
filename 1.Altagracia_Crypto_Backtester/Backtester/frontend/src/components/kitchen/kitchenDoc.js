@@ -829,6 +829,18 @@ export function saveStore(store, storage = globalThis.localStorage) {
 // La salida no va al motor, pero es parte de la estrategia: cambiarla es otra versión
 const core = (doc) => { const clean = normalizeDoc(doc); return JSON.stringify([docForEngine(clean), clean.exit]); };
 
+/**
+ * A qué estrategia guardada va un guardado: a la que está abierta en la cocina si conserva su nombre; con otro nombre,
+ * o sin ninguna abierta, es una estrategia nueva (null). La cocina recuerda por moneda de cuál viene su borrador: sin
+ * esto, otra estrategia armada sobre la misma moneda se guardaba como una versión más de la anterior.
+ */
+export function saveTarget(store, id, name) {
+  const found = (store?.list || []).find(item => item.id === id);
+  if (!found) return null;
+  const title = String(name || '').trim().slice(0, 60) || 'Estrategia sin nombre';
+  return found.name === title ? found.id : null;
+}
+
 /** El almacén con una versión nueva de esa estrategia, con la fecha real en que se guardó. No repite una igual a la vigente */
 export function withVersion(store, { id, name, symbol, tf }, doc, now = Date.now()) {
   const list = store.list || [];

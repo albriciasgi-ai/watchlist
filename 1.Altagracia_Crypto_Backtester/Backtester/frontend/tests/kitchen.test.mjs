@@ -8,7 +8,7 @@ import {
 import {
   LEAD_BARS, MAX_PICKS, MAX_STEPS, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow, docForEngine, drawnZones, isBlank,
   kitchenBands, linkFor, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange, placeFor, profileZones, relativeDir, removeBlock,
-  removePick, removeStep, samePick, setParam, setZone, withSide, withVersion, withoutStrategy, mergeStores, zoneText, levelLines, levelZones, lineOfLevel,
+  removePick, removeStep, samePick, saveTarget, setParam, setZone, withSide, withVersion, withoutStrategy, mergeStores, zoneText, levelLines, levelZones, lineOfLevel,
   MIN_STOP_ATR, SIGNAL_LATE_MAX, blankExit, exitText, freshSignal, kitchenTag, normalizeExit, setExit, signalPlan,
   AHEAD, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose
 } from '../src/components/kitchen/kitchenDoc.js';
@@ -829,6 +829,20 @@ test('el stop en el swing anterior: el mínimo en un largo, el máximo en un cor
   assert.match(wrong.note, /El swing anterior no queda detrás/);
   assert.match(exitText({ exit: { stop: 'swing', buf: 0.1, rr: 2 } }), /stop en el swing anterior, con 0\.1 ATR de aire/);
   assert.equal(normalizeExit({ stop: 'swing' }).stop, 'swing');
+});
+
+test('otra estrategia sobre la misma moneda se guarda aparte: con otro nombre no es una versión de la abierta', () => {
+  const doc = addBlock(blankDoc(), 'auto', protoOf('VH'), null, 3600000);
+  const first = withVersion({ list: [] }, { id: null, name: 'Shorts', symbol: 'BTCUSDT', tf: '5m' }, doc, 1000);
+  // Con el mismo nombre sigue siendo la abierta: suma una versión
+  assert.equal(saveTarget(first.store, first.id, ' Shorts '), first.id);
+  // Con otro nombre, sin ninguna abierta o con una que ya se borró, es nueva
+  assert.equal(saveTarget(first.store, first.id, 'Largos'), null);
+  assert.equal(saveTarget(first.store, null, 'Shorts'), null);
+  assert.equal(saveTarget(first.store, 'kborrada', 'Shorts'), null);
+  const other = withVersion(first.store, { id: saveTarget(first.store, first.id, 'Largos'), name: 'Largos', symbol: 'BTCUSDT', tf: '5m' }, doc, 2000);
+  assert.ok(other.saved && other.id !== first.id && other.version === 1);
+  assert.deepEqual(other.store.list.map(item => [item.name, item.versions.length]), [['Shorts', 1], ['Largos', 1]]);
 });
 
 let failed = 0;
