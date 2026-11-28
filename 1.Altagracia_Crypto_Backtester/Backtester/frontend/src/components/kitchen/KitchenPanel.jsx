@@ -18,11 +18,11 @@ import {
 import {
   EXIT_LIMITS, MAX_PICKS, MAX_STEPS, SIDE_NAMES, SIGNAL_LATE_MAX, TF_MINUTES, VIEW_BARS, ZONE_NEAR, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow,
   freshSignal, kitchenTag, normalizeExit, setExit, signalPlan, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose,
-  docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
+  docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mergeStores, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
   withSide, withVersion, withoutStrategy
 } from './kitchenDoc.js';
-import { evaluateKitchen } from './kitchenApi.js';
+import { deleteStrategy, evaluateKitchen, fetchStrategies, importStrategies, putStrategy } from './kitchenApi.js';
 import { HelpCard, HelpToggle } from './KitchenHelp.jsx';
 import './Kitchen.css';
 
@@ -233,7 +233,8 @@ const Offer = ({ item, doc, side, at, tfMs, onAdd, used }) => {
 
 export default function KitchenPanel({
   symbol, timeframe, getCandles, currentTime, isPlaying, picked, onBands, shapes, getShapes, getProfiles, getPage,
-  currentPrice, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit
+  currentPrice, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit,
+  onSaved = null, savedExtra = null, footNote = null   // La suite: avisar un guardado, lo que suma a cada estrategia guardada (armar) y su nota final
 }) {
   const draft = useMemo(() => loadDraft(symbol), [symbol]);
   const [doc, setDoc] = useState(draft.doc);
@@ -253,6 +254,7 @@ export default function KitchenPanel({
   const [retry, setRetry] = useState(0);          // Cuenta las veces que se volvió a preguntar por el order flow
   const [help, setHelp] = useState(loadHelp);
   const [store, setStore] = useState(() => loadStore());
+  const [storeNote, setStoreNote] = useState(null);   // Si las estrategias no se pudieron leer o guardar en el disco
   const [palette, setPalette] = useState(false);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState(null);
@@ -652,6 +654,25 @@ export default function KitchenPanel({
   const usedSteps = doc.gat.map((step, i) => (step.blocks.length ? i : -1)).filter(i => i >= 0);
   const infoOfStep = (index) => stepsInfo[usedSteps.indexOf(index)] || null;
 
+  // Las estrategias viven en el disco (28/11), donde también las lee la suite. Al abrir, lo que había en el navegador
+  // se sube (lo que el disco no tenga) y el navegador queda como copia, por si el backend no responde
+  const syncStore = useCallback(async () => {
+    try {
+      const local = loadStore();
+      const remote = local.list.length ? await importStrategies(local.list) : await fetchStrategies();
+      const { store: merged, pending } = mergeStores(local, remote);
+      for (const item of pending) await putStrategy(item);
+      saveStore(merged);
+      setStore(merged);
+      setStoreNote(null);
+      return true;
+    } catch (problem) {
+      setStoreNote(`Las estrategias no se pudieron leer del disco (${problem.message}). Se muestran las de este navegador.`);
+      return false;
+    }
+  }, []);
+  useEffect(() => { syncStore(); }, [syncStore]);
+
   const save = () => {
     const out = withVersion(store, { id: savedAs.id, name, symbol, tf: timeframe }, doc);
     if (!out.saved) { setNotice(`Sin cambios: ya está guardada como la versión ${out.version}.`); return; }
@@ -659,6 +680,9 @@ export default function KitchenPanel({
     setStore(out.store);
     setSavedAs({ id: out.id, version: out.version });
     setNotice(`Guardada como la versión ${out.version}.`);
+    putStrategy(out.store.list.find(item => item.id === out.id))
+      .then(() => { setStoreNote(null); onSaved?.(); })
+      .catch(problem => setStoreNote(`La versión ${out.version} quedó solo en este navegador: el disco no respondió (${problem.message}). Se sube sola al volver a abrir la cocina.`));
   };
   const open = (item, version) => {
     if (!isBlank(doc) && !window.confirm('Se reemplaza lo que hay en la cocina por la estrategia guardada. ¿Seguir?')) return;
@@ -669,9 +693,14 @@ export default function KitchenPanel({
   };
   const drop = (item) => {
     if (!window.confirm(`Se borra «${item.name}» con sus ${item.versions.length} versiones. No se puede deshacer. ¿Borrarla?`)) return;
-    const next = withoutStrategy(store, item.id);
-    if (saveStore(next)) setStore(next);
-    if (savedAs.id === item.id) setSavedAs({ id: null, version: 0 });
+    // Primero el disco: si no responde, no se borra aquí (al abrir la cocina volvería a subirse)
+    deleteStrategy(item.id).then(() => {
+      saveStore(withoutStrategy(loadStore(), item.id));
+      setStore(current => withoutStrategy(current, item.id));
+      if (savedAs.id === item.id) setSavedAs({ id: null, version: 0 });
+      setStoreNote(null);
+      onSaved?.();
+    }).catch(problem => setStoreNote(`No se pudo borrar: el disco no respondió (${problem.message}).`));
   };
   const empty = () => {
     if (!isBlank(doc) && !window.confirm('Se vacía la cocina. Lo que no esté guardado como versión se pierde. ¿Vaciar?')) return;
@@ -1159,11 +1188,13 @@ export default function KitchenPanel({
         </div>
         {notice && <div className="kt-note">{notice}</div>}
         {savedAs.id && <div className="kt-count">En la cocina: «{name || 'Estrategia sin nombre'}», desde su versión {savedAs.version}.</div>}
+        {storeNote && <div className="kt-note">{storeNote}</div>}
         {store.list.length > 0 && <div className="kt-sub">Estrategias guardadas</div>}
         {store.list.map(item => {
           const last = item.versions[item.versions.length - 1];
           return (
-            <div key={item.id} className="kt-saved">
+            <React.Fragment key={item.id}>
+            <div className="kt-saved">
               <div>
                 <strong>{item.name}</strong>
                 <div className="kt-count">{item.symbol} · {item.tf} · {item.versions.length === 1 ? '1 versión' : `${item.versions.length} versiones`} · {new Date(last.at).toLocaleDateString('es-CO')}</div>
@@ -1176,12 +1207,14 @@ export default function KitchenPanel({
                 <button type="button" className="kt-x" onClick={() => drop(item)} title="Borrar esta estrategia y sus versiones" aria-label="Borrar esta estrategia">×</button>
               </div>
             </div>
+            {savedExtra?.(item)}
+            </React.Fragment>
           );
         })}
       </div>
 
       <div className="kt-note">
-        La cocina avisa y abre órdenes solo con esta pestaña abierta, en la simulación manual. Lo que valida una estrategia es el backtesting global, no la cocina.
+        {footNote || 'La cocina avisa y abre órdenes solo con esta pestaña abierta, en la simulación manual. Lo que valida una estrategia es el backtesting global, no la cocina.'}
       </div>
     </div>
   );

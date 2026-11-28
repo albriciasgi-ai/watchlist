@@ -346,6 +346,36 @@ La central como se pidió: trades por moneda, clic al gráfico, dashboard, fases
 
 La estrategia como una capa del gráfico en vivo, en el principal o en una pestaña nueva. El registro en vivo de cualquier versión fijada, generalizando `rule_watch.py`. Avisos. Las alertas de confluencia pendientes entran aquí como modo «solo avisar». Nada se envía al bot.
 
+### Etapa 3 adelantada: la central en la suite (decidido el 28/11/2026)
+
+El usuario decidió adelantar el vivo: llevar la cocina a la suite antes del paso 1.4.
+
+**Lo decidido:**
+1. **El servidor evalúa y la página dibuja.** Nada que decida vive en la ventana.
+2. **Un solo motor:** `kitchen.py` de App 1, importado por la suite sin copiarlo.
+3. **Orden:** pasos 1 a 4 (hasta la semiautomática) ahora; después el paso 1.4 (pasar la estrategia al backtesting global) y, al final, la automática con la capa «Salida».
+4. **Estrategias por moneda y por lista de monedas.** Una estrategia armada apunta a una versión exacta, con su marco.
+5. **La semiautomática vale hasta que el usuario la quite:** no vence sola.
+6. **La misma visualización** de filas de colores bajo las velas que en App 1, más una pestaña de **semáforos de proximidad** (por etapas, no con un porcentaje inventado).
+7. **Nada con dinero real por ahora:** ninguna estrategia ha pasado las tres fases del probador. La semiautomática se prueba contra un bot falso.
+
+**Los pasos:**
+
+| Paso | Qué queda funcionando |
+|---|---|
+| 1 | Las estrategias en disco (carpeta común, no el navegador) y un vigilante en el servidor que evalúa al cierre de cada vela y registra las señales. No envía nada |
+| 2 | La cocina en la suite: la misma pestaña y las mismas filas, en vivo, con armar y desarmar |
+| 3 | Pestaña «Semáforos» (contexto, zona, gatillo) y avisos de Windows y del celular |
+| 4 | Semiautomática: el ticket que deja listo el usuario se envía al bot cuando llega la señal, con sus frenos |
+| 5 (después del 1.4) | Automática, con la capa «Salida» |
+
+**Reglas del vigilante:**
+- una señal tiene clave única (estrategia, versión, moneda, marco, vela y lado); un reinicio no la repite ni dispara señales viejas; lo anterior a armar no cuenta;
+- lo que solo calcula la página (VWAP, interés abierto, CVD, delta del gráfico, Swing) sale como «no disponible en vivo» hasta que el servidor lo calcule; nunca da una señal falsa;
+- el order flow lee también los días en vivo (nube y PC).
+
+**Frenos de la semiautomática:** clave única por orden, siempre con stop, una posición por moneda, tope de órdenes por día, botón para desarmar todo, origen propio en el bot (`CENTRAL`, apagado de fábrica en su filtro de orígenes) y cada señal registrada, se opere o no. Una señal tarde, con hueco de datos o con el precio alejado solo avisa.
+
 ### Etapa 4. Mejoras
 
 Embudo en cada bloque, aporte por capa, depurador vela a vela, bloques propios, parecido entre estrategias, capa de mercado (BTC como contexto) y, al final, la señal en vivo que precarga la caja en el panel de trading.

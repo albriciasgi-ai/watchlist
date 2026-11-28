@@ -33,6 +33,7 @@ import structure
 import gaussian_channel
 import candidate_review
 import kitchen
+import kitchen_store
 import response_volume
 import vp_sessions
 from pathlib import Path
@@ -3857,6 +3858,10 @@ async def get_setup_validations(request: Request, symbol: str):
 def _json_response(data):
     return Response(content=json.dumps(data, allow_nan=False, separators=(",", ":")).encode("utf-8"),
                     media_type="application/json")
+
+
+# Las estrategias de la cocina, en disco (28/11): las lee también la suite, que las vigila en vivo
+app.include_router(kitchen_store.make_router())
 
 
 @app.get("/api/kitchen/catalog")

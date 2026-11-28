@@ -41,6 +41,7 @@ DATA = Path(CONFIG["orderflow_data"])
 os.environ.setdefault("ORDERFLOW_STORE", str(DATA / "store"))
 os.environ.setdefault("ORDERFLOW_LIVE_STORE", str(DATA / "live" / "store"))
 os.environ.setdefault("ORDERFLOW_LIQ", str(DATA / "liquidations"))
+os.environ.setdefault("ORDERFLOW_STRATEGIES", str(DATA / "strategies"))   # las estrategias de la cocina (kitchen_store de App 1)
 sys.path.insert(0, CONFIG["app1_backend"])
 import footprint_store  # noqa: E402
 import liq_store  # noqa: E402
@@ -61,6 +62,8 @@ import book_defense  # noqa: E402  defensa de las zonas dibujadas, para la pesta
 import ladder  # noqa: E402  price ladder de la pestana "Mapa", del libro en memoria
 import swing_watch  # noqa: E402  Swing del servidor: detecta y anota, nunca envia
 import wise_smc_watch  # noqa: E402  Sabios de Williams y estructura SMC del servidor: detecta y anota, nunca envia
+import kitchen  # noqa: E402  App 1: el motor de la cocina de estrategias
+import kitchen_watch  # noqa: E402  La central de estrategias en vivo: evalua lo armado al cierre de cada vela y lo anota
 import rule_watch  # noqa: E402  Reglas en vivo (Impulso, FVG nuevo y B1 del probador de App 1): registra y nunca envia
 import dx_watch  # noqa: E402  DX en vivo: la regla del probador de App 1 sobre el almacen en vivo, registra y nunca envia
 import scanner  # noqa: E402  scanner de monedas (22/11): mira todos los perpetuos USDT de Bybit; nunca envia ni graba
@@ -100,6 +103,14 @@ app.include_router(wise_smc_watch.make_router(WSMC))
 DX = dx_watch.DxWatch(Path(CONFIG["data_dir"]) / "dx", DATA, store_until=market_routes._store_until)
 app.include_router(dx_watch.make_router(DX))
 book_defense.ZONE_SOURCES.append(DX.zones)   # las limit de DX en la defensa de zona de la pestana Mapa
+# Central de estrategias (28/11, docs/PLAN_CENTRAL_ESTRATEGIAS.md): el motor de la cocina lee aqui tambien los dias en
+# vivo del order flow, y un bloque al que le falta la ultima vela se vuelve a detectar pronto (el almacen va 1-2 min atras)
+kitchen.LIVE = True
+kitchen.FLOW_STALE_S = 20
+CENTRAL = kitchen_watch.KitchenWatch(
+    Path(CONFIG["data_dir"]) / "kitchen", symbols_source=lambda: SYMBOLS.load(),
+    flow_until=lambda symbol: market_routes._store_until(symbol, int(time.time() * 1000)))
+app.include_router(kitchen_watch.make_router(CENTRAL))
 RULES = rule_watch.RuleWatch(Path(CONFIG["data_dir"]) / "rules")   # docs/PLAN_REGLAS_EN_VIVO.md
 app.include_router(rule_watch.make_router(RULES))
 SCANNER = scanner.Scanner(Path(CONFIG["data_dir"]) / "scanner", symbols_source=lambda: SYMBOLS.load())
@@ -136,6 +147,7 @@ async def _startup():
     await WSMC.start()
     await DX.start()
     await RULES.start()
+    await CENTRAL.start()
     await SCANNER.start()
     await FOLLOW.start()
     COINS.start()
@@ -154,6 +166,7 @@ async def _shutdown():
     await WSMC.stop()
     await DX.stop()
     await RULES.stop()
+    await CENTRAL.stop()
     await FOLLOW.stop()
     await SCANNER.stop()
     official.stop()
@@ -544,7 +557,7 @@ async def suite_status():
             "local_tape": tape, "bot": bot_state,
             "recorder": recorder.status(), "book": book_recorder.brief(), "book_cloud": book_cloud.brief(),
             "hyperliquid": hl_recorder.brief(), "hyperliquid_cloud": hl_cloud.brief(),
-            "official": official.status(), "swing": SWING.brief(), "wsmc": WSMC.brief(), "dx": DX.brief(), "rules": RULES.brief(),
+            "official": official.status(), "swing": SWING.brief(), "wsmc": WSMC.brief(), "dx": DX.brief(), "rules": RULES.brief(), "central": CENTRAL.brief(),
             "scanner": SCANNER.brief(), "follow": FOLLOW.brief()}
 
 
