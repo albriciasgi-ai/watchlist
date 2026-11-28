@@ -1234,6 +1234,8 @@ Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTR
 
   `test_kitchen_store.py` (6) y una más en `kitchen.test.mjs` (40).
 
+- **«+ Agregar un bloque a este paso»** (28/11, tras la duda del usuario: el gatillo «no me da casi opciones»): un clic en una vela ofrece solo los eventos que ocurrieron en ella; los demás bloques (los de order flow, el volumen alto) estaban en «Buscar un bloque», al final de la pestaña, y sumaban siempre al último paso. Ahora cada paso tiene su botón, que abre el buscador para ese paso (`openPalette`, `paletteStep`), y la tarjeta de la vela lo dice.
+
 **Sin ver en pantalla en App 1:** la pestaña con el guardado en disco. Se vio en la suite, que usa la misma pestaña.
 
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.

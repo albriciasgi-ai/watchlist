@@ -92,6 +92,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
   - El delta es siempre el estimado de las velas: la página usa el real cuando todas las velas a la vista tienen su footprint. Para el delta real están los bloques «Delta de la vela» y «CVD de N velas».
   - Si una serie no se puede armar (Bybit no da el interés abierto), ese bloque no se cumple y los semáforos dicen por qué.
 - **Order flow en vivo:** la suite enciende `kitchen.LIVE` y el motor lee también los días de la nube y el PC. El vigilante espera hasta 170 s a que el almacén tenga la vela. No se probó con trades reales.
+- **Gatillo con todos los bloques** (después, tras la primera prueba del usuario): cada paso del gatillo tiene «+ Agregar un bloque a este paso», que abre el buscador con todos los bloques (order flow, volumen alto, velas, VPA…). Antes solo se ofrecía lo ocurrido en la vela del clic, y el buscador estaba al final de la pestaña. Vale en App 1 y en la suite.
 - **Llega al usuario al unir esta rama a main.** Hay que reiniciar el backend de App 1 (9000), la suite y el bot.
 - **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales de Bybit, a 1366×768):
   - los semáforos de BTC, ETH y SOL en 1 minuto, y una señal real de ETH anotada 5 s después del cierre de su vela;

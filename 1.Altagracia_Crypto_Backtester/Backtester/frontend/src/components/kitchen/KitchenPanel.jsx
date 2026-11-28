@@ -257,6 +257,8 @@ export default function KitchenPanel({
   const [store, setStore] = useState(() => loadStore());
   const [storeNote, setStoreNote] = useState(null);   // Si las estrategias no se pudieron leer o guardar en el disco
   const [palette, setPalette] = useState(false);
+  const [paletteStep, setPaletteStep] = useState(null);   // El paso al que suma el buscador (28/11); sin elegir, el último
+  const paletteRef = useRef(null);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState(null);
   const [candleInfo, setCandleInfo] = useState(null);   // Lo que el motor dijo de la vela elegida
@@ -636,6 +638,12 @@ export default function KitchenPanel({
   // Un dibujo cuenta desde ahora (la hora simulada en que se suma), no desde antes: se dibujó sabiendo lo que pasó
   const drawn = drawnZones(getShapes?.() || shapes || [], Number.isFinite(currentTime) ? currentTime : null);
   // Un bloque recién sumado queda abierto: sus opciones (velas, umbrales, sentido) a la vista, y resaltado en el gráfico
+  // El buscador, abierto para un paso: un clic en una vela ofrece solo lo que ocurrió en ella; aquí está todo lo demás
+  const openPalette = (index) => {
+    setPaletteStep(index);
+    setPalette(true);
+    setTimeout(() => paletteRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 0);
+  };
   const addOpen = (next) => {
     change(next);
     const before = new Set(allBlocksOf(doc).map(block => block.uid));
@@ -712,6 +720,7 @@ export default function KitchenPanel({
     setFocus(null);
   };
 
+  const paletteTarget = Math.max(0, Math.min(doc.gat.length - 1, paletteStep ?? doc.gat.length - 1));
   const found = useMemo(() => {
     const text = search.trim().toLowerCase();
     return allBlocks().filter(def => !text || def.name.toLowerCase().includes(text) || blockText(protoOf(def.id), expressSide).toLowerCase().includes(text));
@@ -867,6 +876,7 @@ export default function KitchenPanel({
                 <div className="kt-note">«Todas»: todas las de ese tipo, una regla que después se puede probar. «Solo esta»: esa franja fija, para seguirla en la simulación.{full ? ` La capa admite hasta ${MAX_PICKS} zonas.` : ''}</div>
               )}
               <div className="kt-sub">Eventos de esta vela · {candle.events.length}</div>
+              <div className="kt-note">Solo lo que ocurrió en esta vela. Para pedir otra cosa en el gatillo (un desequilibrio, volumen alto…), usa «+ Agregar un bloque a este paso» en la capa 3.</div>
               {candle.flow === 'loading' && <div className="kt-note">Los de order flow todavía se están leyendo: aparecen solos al terminar.</div>}
               {!candle.events.length && <div className="kt-note">Ninguno de los que la cocina conoce.</div>}
               {candle.events.filter(fitsSeries).map((item, i) => {
@@ -1021,6 +1031,12 @@ export default function KitchenPanel({
                 {index === 0 && help.paso && <HelpCard id="paso" />}
                 {!step.blocks.length && <div className="kt-empty">Aquí van los eventos{index === 0 ? ': lo primero que tiene que ocurrir' : ''}</div>}
                 {step.blocks.map(chip)}
+                <div className="kt-row small">
+                  <button type="button" className="btn-quick" onClick={() => openPalette(index)}
+                    title="Todos los bloques: order flow (desequilibrios, absorción, delta…), volumen alto, velas, VPA, estructura, Williams y líneas. Un clic en una vela ofrece solo lo que ocurrió en ella">
+                    + Agregar un bloque a este paso
+                  </button>
+                </div>
                 {step.blocks.length > 1 && (
                   <div className="kt-row small">
                     <select value={step.mode} onChange={e => change(setStep(doc, index, { mode: e.target.value }))}>
@@ -1148,9 +1164,9 @@ export default function KitchenPanel({
         </div>
       )}
 
-      <div className="kt-layer">
+      <div className="kt-layer" ref={paletteRef}>
         <div className="kt-layer-head">
-          <strong>Buscar un bloque <span>· lo que no está a la vista</span></strong>
+          <strong>Buscar un bloque <span>· todos los bloques, también los que no ocurren en la vela elegida</span></strong>
           <button type="button" className="kt-help-toggle" onClick={() => setPalette(value => !value)}>{palette ? 'Cerrar' : 'Abrir'}</button>
         </div>
         {palette && (
@@ -1169,7 +1185,7 @@ export default function KitchenPanel({
                       </div>
                       <div className="kt-offer-actions">
                         <button type="button" className={`btn-quick${def.kind === STATE ? ' kt-main' : ''}`} onClick={() => addOpen(addBlock(doc, 'ctx', protoOf(def.id), null, tfMs))}>Contexto</button>
-                        <button type="button" className={`btn-quick${def.kind === EVENT ? ' kt-main' : ''}`} onClick={() => addOpen(addBlock(doc, 'step', protoOf(def.id), null, tfMs))}>Paso {doc.gat.length}</button>
+                        <button type="button" className={`btn-quick${def.kind === EVENT ? ' kt-main' : ''}`} onClick={() => addOpen(addBlock(doc, { step: paletteTarget }, protoOf(def.id), null, tfMs))}>Paso {paletteTarget + 1}</button>
                       </div>
                     </div>
                   ))}
