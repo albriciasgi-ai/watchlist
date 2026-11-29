@@ -90,12 +90,23 @@ export function zoneLight(row) {
   return { light: 'off', text: `lejos · ${far}` };
 }
 
+/** Cuánto lleva un paso sin cumplir: "1 de 3 bloques juntos", o '' si no lleva ninguno (o el servidor no lo dice) */
+export function stepPart(step) {
+  if (!step || step.live || !(step.have > 0) || !(step.need > 0)) return '';
+  // Con todos los que pide y aun así sin cumplir: lo que falta es lo de antes (el contexto, la zona o el paso anterior)
+  if (step.have >= step.need) return 'sus bloques ya están juntos: falta lo anterior (contexto, zona o el paso de antes)';
+  return `${step.have} de ${step.need} ${step.need === 1 ? 'bloque' : 'bloques'} juntos`;
+}
+
 export function triggerLight(row) {
   const total = row.stepsTotal || 0;
   if (!total) return { light: 'none', text: 'sin gatillo' };
   if (row.signal) return { light: 'on', text: `señal de ${sideText(row.side)}` };
   const live = row.stepsLive || 0;
-  if (!live) return { light: 'off', text: `paso 0 de ${total}` };
+  if (!live) {
+    const part = stepPart(row.steps?.[0]);
+    return part ? { light: 'near', text: `paso 0 de ${total} · el paso 1 lleva ${part}` } : { light: 'off', text: `paso 0 de ${total}` };
+  }
   const step = row.steps?.[live - 1];
   const left = step?.left;
   const plazo = left === null || left === undefined ? '' : ` · le ${left === 1 ? 'queda 1 vela' : `quedan ${left} velas`}`;
@@ -206,8 +217,10 @@ export function semaphoreCells(row) {
     const waiting = !step.live && index > 0 && row.steps[index - 1].live;
     const left = step.live && step.left !== null && step.left !== undefined && index < total - 1
       ? ` · al siguiente le ${step.left === 1 ? 'queda 1 vela' : `quedan ${step.left} velas`}` : '';
-    cells.push({ key: `step${index}`, tone: 'step', state: step.live ? 'on' : waiting ? 'near' : 'off',
-      text: `Paso ${index + 1} de ${total}: ${step.live ? `cumplido${left}` : waiting ? 'se espera' : 'sin cumplir'}` });
+    // Un paso a medias (ya se juntaron algunos de sus bloques) también va claro, y dice cuántos lleva
+    const part = stepPart(step);
+    cells.push({ key: `step${index}`, tone: 'step', state: step.live ? 'on' : waiting || part ? 'near' : 'off',
+      text: `Paso ${index + 1} de ${total}: ${step.live ? `cumplido${left}` : `${waiting ? 'se espera' : 'sin cumplir'}${part ? ` · ${part}` : ''}`}` });
   });
   return cells;
 }

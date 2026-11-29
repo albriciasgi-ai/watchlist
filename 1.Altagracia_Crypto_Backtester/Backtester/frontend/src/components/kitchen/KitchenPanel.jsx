@@ -80,9 +80,11 @@ function when(timestamp) {
   return new Date(timestamp).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-function loadDraft(symbol) {
+// scope y preset (28/11, la suite): un gráfico abierto para una estrategia guardada tiene su propio borrador, que arranca
+// con esa versión; el borrador de siempre de la moneda no se toca
+function loadDraft(symbol, scope = '', preset = null) {
   try {
-    const raw = JSON.parse(localStorage.getItem(draftKey(symbol)) || 'null');
+    const raw = JSON.parse(localStorage.getItem(draftKey(symbol, scope)) || 'null') || (preset ? { doc: preset.doc, name: preset.name, id: preset.id, version: preset.v } : null);
     return { doc: normalizeDoc(raw?.doc), name: raw?.name || '', id: raw?.id || null, version: raw?.version || 0 };
   } catch {
     return { doc: blankDoc(), name: '', id: null, version: 0 };
@@ -274,9 +276,10 @@ export default function KitchenPanel({
   symbol, timeframe, getCandles, currentTime, isPlaying, picked, onBands, shapes, getShapes, getProfiles, getPage,
   currentPrice, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit,
   onSaved = null, savedExtra = null, footNote = null,   // La suite: avisar un guardado, lo que suma a cada estrategia guardada (armar) y su nota final
-  live = false   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
+  live = false,   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
+  scope = '', preset = null   // La suite: el borrador propio de un gráfico abierto para una estrategia guardada
 }) {
-  const draft = useMemo(() => loadDraft(symbol), [symbol]);
+  const draft = useMemo(() => loadDraft(symbol, scope, preset), [symbol, scope]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [doc, setDoc] = useState(draft.doc);
   const [name, setName] = useState(draft.name);
   const [savedAs, setSavedAs] = useState({ id: draft.id, version: draft.version });
@@ -356,9 +359,9 @@ export default function KitchenPanel({
   // El borrador sigue ahí al cambiar de pestaña o recargar
   useEffect(() => {
     try {
-      localStorage.setItem(draftKey(symbol), JSON.stringify({ doc, name, id: savedAs.id, version: savedAs.version }));
+      localStorage.setItem(draftKey(symbol, scope), JSON.stringify({ doc, name, id: savedAs.id, version: savedAs.version }));
     } catch { /* Sin espacio: el borrador queda solo en la pantalla */ }
-  }, [symbol, doc, name, savedAs]);
+  }, [symbol, scope, doc, name, savedAs]);
 
   useEffect(() => {
     try { localStorage.setItem(HELP_KEY, JSON.stringify(help)); } catch { /* Solo es la ayuda */ }

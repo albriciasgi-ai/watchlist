@@ -1453,7 +1453,9 @@ class Facts:
                 if state_only or not is_state:
                     now |= t          # Un paso se completa en la vela de uno de sus eventos
                 count += _any_back(t, 0, g["win"] - 1)
-            steps.append({"gi": gi, "win": g["win"], "done": now & (count >= need), "stateOnly": state_only})
+            # `count` y `need`: cuántos de sus bloques están juntos en cada vela y cuántos pide (para «cómo va»)
+            steps.append({"gi": gi, "win": g["win"], "done": now & (count >= need), "stateOnly": state_only,
+                          "count": count, "need": need, "blocks": len(occ)})
         signals, near = [], np.zeros(n, dtype=bool)
         if steps:
             first = steps[0]
@@ -1857,7 +1859,9 @@ def side_now(facts, doc, s, i):
         final = k == len(s["steps"]) - 1
         reach = step["end"] if final and "end" in step else step["reach"]
         at = _last_true(reach, i)
-        item = {"step": step["gi"], "done": bool(step["done"][i]), "reachedAgo": None if at < 0 else i - at, "live": False, "left": None}
+        # have, need, of: cuántos bloques del paso están juntos en esta vela (dentro de sus velas), cuántos pide y cuántos tiene
+        item = {"step": step["gi"], "done": bool(step["done"][i]), "reachedAgo": None if at < 0 else i - at, "live": False, "left": None,
+                "have": int(step["count"][i]), "need": int(step["need"]), "of": int(step["blocks"]), "win": int(step["win"])}
         if at >= 0 and not final:
             link = doc["links"][s["steps"][k + 1]["gi"] - 1] if s["steps"][k + 1]["gi"] - 1 < len(doc["links"]) else {"type": "after", "max": 5}
             item["left"] = link["max"] - (i - at)

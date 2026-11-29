@@ -1260,6 +1260,9 @@ Pedidos del usuario al probar la cocina en la suite.
 - **En firme:** `added` guarda lo último sumado y dónde (`whereOf`); `isUsed` devuelve dónde está un bloque ya sumado. El resumen por capa va bajo la frase.
 - **El lado de un bloque:** `wayOf(bloque, lado que se mira)` da 1, −1 o 0; `wayEdge` y `WayMark` lo pintan (los colores de subida y bajada del estilo). En el bloque, dos botones en lugar de «Dar vuelta». En el buscador, `paletteWay` (de fábrica, alcistas o bajistas) y `paletteProto`.
 
+- **Para la suite (un gráfico por estrategia):** `strategyIndicators(doc)` da los indicadores del gráfico que usa una estrategia (el que dibuja cada bloque, el de cada serie o línea que lee, el Alligator y el de cada tipo de zona; las EMA no). `KitchenPanel` acepta `scope` y `preset`: un borrador aparte (`draftKey(moneda, scope)`) que arranca con una versión guardada. App 1 no los pasa.
+- **Cuánto lleva un paso:** los pasos de `Facts.side` traen `count`, `need` y `blocks`, y `side_now` da `have`, `need`, `of` y `win`. `evaluate` no cambia.
+
 **Visto en pantalla** el 28/11 en una copia aislada de la suite (BTC 15m, velas reales): todo lo anterior, menos arrastrar la ventana y el estilo Oscuro. En App 1, sin ver.
 
 **Sin ver en pantalla en App 1:** la pestaña con el guardado en disco, ni el stop en el swing anterior. Se vio en la suite, que usa la misma pestaña.

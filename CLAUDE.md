@@ -55,6 +55,29 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 - 28 Noviembre 2026: Un Gráfico por Estrategia y Semáforos que Dicen Cuánto Lleva Cada Paso
+
+**Pedido:** con dos estrategias armadas, las luces no se encendían (solo el cuadro azul del contexto): saber si funciona o hay errores. Y un gráfico en una pestaña aparte por estrategia, con la cocina, sus indicadores y sus capas.
+
+**Lo hallado** (leyendo el servidor del usuario, sin tocar nada): no había errores. Las dos estrategias se evaluaban en cada vela, sin bloques sin contar. Estaban lejos de su zona (a 5.96 y 1.75 ATR, y piden 0.5 y 1), y la segunda pide 3 de 4 elementos en 15 velas. El semáforo no decía cuánto llevaba un paso.
+
+**Cambios:**
+1. **«Ver su gráfico ↗»** en cada fila de los semáforos: abre en la primera pestaña libre (2 a 5) el gráfico de esa moneda y ese marco, con la cocina en esa versión de la estrategia, sus filas bajo las velas y los indicadores que usa encendidos (`strategyIndicators`). Sin pestaña libre, lo abre en la misma.
+   - La cocina usa ahí un borrador propio de esa estrategia: el borrador de siempre de la moneda no se toca. «Soltar» vuelve a él.
+   - En las pestañas 2 a 5 quedan solo los indicadores de la estrategia; en la 1 se suman a los que hay.
+2. **Cuánto lleva cada paso:** el motor dice cuántos bloques de un paso están juntos y cuántos pide (`have`, `need`, `of` en `side_now`). El cuadro de un paso a medias va claro, y «Cómo va» lo dice: «el paso 1 lleva 2 de 3 bloques juntos», o que sus bloques ya están y falta lo anterior.
+3. **Pruebas:** `test_kitchen.py` (65), `kitchen.test.mjs` (46) y `central.test.mjs` (14).
+
+**IMPORTANTE:**
+- Hay que reiniciar la suite; el backend de App 1 se recarga solo.
+- Las EMA de una estrategia no encienden el indicador EMA: la cocina ya pinta sus líneas.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales): la pestaña 3 abierta con ETH 15m, la cocina en la estrategia guardada con su borrador propio y sus filas; el botón en los semáforos y el texto de los pasos.
+- **Sin ver en pantalla:** el botón abriendo de verdad otra ventana (el panel de pruebas no abre ventanas; se probó con la dirección), una estrategia con indicadores que encender, Electron y el estilo Oscuro.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
 ### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Clusters del VP Fijo, Salir de la Zona, Vela Elegida en una Ventana y Monedas a Elegir
 
 **Pedido:** nueve puntos tras probar la cocina y los semáforos en la suite: clusters de volumen del VP fijo como zona; que el precio salga de la zona; qué son armar, desarmar y ticket; elegir monedas al armar; el indicador EMA en la suite; si «Paso 1» sirve de zona; confirmar que un elemento quedó en firme; un solo bloque por elemento con su lado; y no llenar el panel al elegir una vela.

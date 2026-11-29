@@ -3,7 +3,7 @@
 // Lógica pura: se prueba con node tests/kitchen.test.mjs. El cálculo de lo que se cumple está en backend/kitchen.py.
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
 import { orderQuantity } from '../backtesting/orderPlan.js';
-import { STATE, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
+import { pageSource, STATE, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
 
 export const MAX_STEPS = 4;
 export const MAX_BLOCKS = 8;
@@ -906,4 +906,26 @@ export function mergeStores(local, remote) {
 export const withoutStrategy = (store, id) => ({ list: (store.list || []).filter(item => item.id !== id) });
 
 /** El borrador en curso de una moneda: sigue ahí al cambiar de pestaña o recargar */
-export const draftKey = (symbol) => `kitchen_draft_v1_${symbol}`;
+export const draftKey = (symbol, scope = '') => `kitchen_draft_v1_${symbol}${scope ? `|${scope}` : ''}`;
+
+// Cómo se llama en la lista de indicadores del gráfico lo que un bloque dice que lo dibuja
+const CHART_NAMES = { Swing: 'Swing Detector', 'Delta de volumen': 'Volume Delta' };
+
+/**
+ * Los indicadores del gráfico que muestran lo que usa una estrategia (28/11, pedido del usuario): el que dibuja cada
+ * bloque, el que calcula cada serie o línea que lee del gráfico, el Alligator si mira sus líneas y el de cada tipo de
+ * zona. Las EMA de la estrategia no van: la cocina ya pinta sus líneas. Sirve para abrir un gráfico por estrategia.
+ */
+export function strategyIndicators(doc) {
+  const names = new Set();
+  const add = (name) => { if (name) names.add(CHART_NAMES[name] || name); };
+  for (const block of allBlocksOf(doc || blankDoc())) {
+    const def = blockDef(block.id);
+    add(def?.shown);
+    add(pageSource(block));
+    if (['awake', 'sleep'].includes(block.id) || ['line', 'a', 'b'].some(key => ['lips', 'teeth', 'jaw'].includes(block.p?.[key]))) add('Alligator');
+    if (block.id === 'vpam') add('Lector VPA');
+  }
+  for (const pick of doc?.zone?.picks || []) add(ZONE_TYPES[pick.kind]?.shown);
+  return [...names].sort();
+}

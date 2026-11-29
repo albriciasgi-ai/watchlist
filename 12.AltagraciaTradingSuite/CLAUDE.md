@@ -1500,6 +1500,11 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - zona: lejos, cerca o tocando, con la distancia en ATR;
   - gatillo: «paso k de n», las velas que le quedan de plazo y «a punto»; con señal, «señal de largo».
 - La nota dice lo que no cuenta en vivo, lo que se espera y los errores. Un clic en la moneda la abre en el gráfico, en su marco.
+- **Un gráfico por estrategia** (28/11, pedido del usuario):
+  - `openStrategyTab(moneda, marco, id, versión)` de `tabs.js` abre la primera pestaña libre de la 2 a la 5 con `?modulo=chart&moneda=&marco=&estrategia=&version=` (`URL_STRATEGY`); sin libre, `CentralView` lo abre en la misma con `onOpenChart(moneda, marco, { id, v })`;
+  - `ChartView` guarda cuál es (`strategyView`, en `suite_chart_<n>`), lee esa versión de `/api/kitchen/strategies` (`strategyDoc`), abre la cocina y, recién pedida, enciende sus indicadores (`strategyIndicators` de App 1): en las pestañas 2 a 5 quedan solo esos; en la 1 se suman;
+  - `KitchenLive` pasa a `KitchenPanel` `scope` (`<id>v<versión>`) y `preset`: el borrador va en `kitchen_draft_v1_<moneda>|<scope>` y arranca con esa versión. «Soltar» vuelve al borrador de la moneda.
+- **Cuánto lleva cada paso** (28/11): cada paso de `side_now` trae `have`, `need`, `of` y `win`. `stepPart` (`central.js`) lo dice, y un paso a medias va claro en el semáforo. Hallado al revisar por qué no se encendían las luces del usuario: no había error, sus estrategias estaban lejos de su zona.
 - **Monedas a elegir, explicaciones y EMA** (28/11, tras la prueba del usuario):
   - `CoinPicker.jsx`: al armar, «elegir monedas…» abre casillas con las monedas de la suite y las de las listas del scanner (En juego, Tendencia con fuerza y Rápidos) que no están en ella (`coinGroups` y `toggleCoin` en `central.js`, hasta 60). Lo usan `CentralView` y `KitchenLive`, en lugar de la lista escrita. El servidor ya aceptaba una lista;
   - una moneda del scanner no se graba: sus bloques de order flow salen como no disponibles;

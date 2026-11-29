@@ -11,7 +11,7 @@ import LiquidityMapView from './LiquidityMapView.jsx';
 import CoinsView from './CoinsView.jsx';
 import FollowView from './FollowView.jsx';
 import CentralView from './CentralView.jsx';
-import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
+import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_STRATEGY, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
 import { useBotNotifications } from './botNotifications.js';
 import { useCentralNotifications } from './centralNotifications.js';
 
@@ -38,7 +38,7 @@ const START = (() => {
 })();
 // Una moneda del scanner abierta en esta pestaña (23/11) llega con su moneda y su marco en la dirección: el gráfico arranca
 // con ellas, como con un clic en la Watchlist, y las guarda como suyas
-const START_FOCUS = MODULE_PARAM === 'chart' && URL_SYMBOL ? { symbol: URL_SYMBOL, tf: URL_CHART_TIMEFRAME, at: Date.now() } : null;
+const START_FOCUS = MODULE_PARAM === 'chart' && URL_SYMBOL ? { symbol: URL_SYMBOL, tf: URL_CHART_TIMEFRAME, strategy: URL_STRATEGY, at: Date.now() } : null;
 
 export default function SuiteApp() {
   useUiTheme();
@@ -75,8 +75,8 @@ export default function SuiteApp() {
       choose(name);
     }
   };
-  const openChart = (symbol, tf) => {
-    setFocusSymbol({ symbol, tf, at: Date.now() });
+  const openChart = (symbol, tf, strategy = null) => {
+    setFocusSymbol({ symbol, tf, strategy, at: Date.now() });
     choose('chart');
   };
   const openCoins = (symbol) => {

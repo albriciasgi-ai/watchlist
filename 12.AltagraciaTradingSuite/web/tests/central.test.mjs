@@ -5,6 +5,7 @@ import {
   ticketText, triggerLight, unavailableText, zoneLight
 } from '../src/central.js';
 import { coinGroups, toggleCoin } from '../src/central.js';
+import { stepPart, semaphoreCells as cells_, triggerLight as trigger_ } from '../src/central.js';
 
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
@@ -160,6 +161,21 @@ test('el semáforo de una zona que pide salir de ella: lleno al salir, claro mie
   assert.deepEqual(zone({ left: true, ok: true }), { light: 'on', text: 'salió de la zona' });
   assert.deepEqual(zone({ touch: true }), { light: 'near', text: 'en la zona: falta que salga' });
   assert.deepEqual(zone({}), { light: 'off', text: 'fuera, sin haber estado · a 1.2 ATR' });
+});
+
+test('un paso a medias se ve: cuántos de sus bloques están juntos', () => {
+  assert.equal(stepPart({ live: false, have: 1, need: 3, of: 4 }), '1 de 3 bloques juntos');
+  assert.equal(stepPart({ live: false, have: 0, need: 3, of: 4 }), '');
+  assert.match(stepPart({ live: false, have: 3, need: 1, of: 4 }), /ya están juntos: falta lo anterior/);   // Nunca «3 de 1»
+  assert.equal(stepPart({ live: true, have: 3, need: 3, of: 4 }), '');
+  assert.equal(stepPart({ live: false }), '');                                   // Un servidor de antes no lo dice
+  const row = { ready: true, side: -1, signal: false, near: false, stepsTotal: 1, stepsLive: 0, context: { has: false }, zone: { has: false },
+    steps: [{ step: 0, done: false, live: false, left: null, have: 2, need: 3, of: 4 }] };
+  assert.deepEqual(trigger_(row), { light: 'near', text: 'paso 0 de 1 · el paso 1 lleva 2 de 3 bloques juntos' });
+  const step = cells_(row).find(cell => cell.key === 'step0');
+  assert.deepEqual([step.state, step.text], ['near', 'Paso 1 de 1: sin cumplir · 2 de 3 bloques juntos']);
+  row.steps[0].have = 0;
+  assert.equal(cells_(row).find(cell => cell.key === 'step0').state, 'off');
 });
 
 let failed = 0;

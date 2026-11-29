@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import TabsMenu from './TabsMenu.jsx';
 import CoinPicker from './CoinPicker.jsx';
 import { getJson, postJson } from './api.js';
-import { TAB } from './tabs.js';
+import { TAB, openStrategyTab } from './tabs.js';
 import { TONES } from '@app1/components/kitchen/kitchenDoc.js';
 import {
   LIVE_TFS, TICKET_DEFAULT, actionText, armedText, groupRows, rowSummary, savedWithArmed, semaphoreCells, sideText, ticketFromExit, ticketOf,
@@ -164,6 +164,12 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
     act('/api/central/arm', { strategy: entry.item.id, v: Number(form.v), tf: form.tf, symbols },
       `Armada «${entry.item.name}» versión ${form.v} en ${form.tf}${form.scope === 'pick' ? `, en ${coins.length === 1 ? '1 moneda' : `${coins.length} monedas`}` : ''}. Cuenta desde la próxima vela que cierre.`);
   };
+  // El gráfico de una estrategia en otra pestaña, con la cocina en esa versión y sus indicadores; sin pestaña libre, aquí
+  const viewStrategy = (group) => {
+    const n = openStrategyTab(group.symbol, group.tf, group.strategy, group.v);
+    if (n) setNote(`«${group.name}» en ${group.symbol} ${group.tf}: abierta en la pestaña ${n}, con su cocina y sus indicadores.`);
+    else onOpenChart?.(group.symbol, group.tf, { id: group.strategy, v: group.v });
+  };
   const groups = groupRows(state?.rows || []);
   const status = state?.status;
   const cfg = auto?.config;
@@ -235,7 +241,11 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
                     const notes = [first.error, first.waiting && `esperando ${first.waiting}`, first.gap && 'falta alguna vela reciente', unavailableText(first), pageErrors, liveFlow].filter(Boolean).join(' · ');
                     return (
                       <tr key={group.key}>
-                        <td><button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button></td>
+                        <td>
+                          <button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button>{' '}
+                          <button type="button" className="suite-btn" onClick={() => viewStrategy(group)}
+                            title="Abre en otra pestaña el gráfico de esta moneda con la cocina en esta estrategia: sus capas bajo las velas y los indicadores que usa. Si no hay pestaña libre, aquí">Ver su gráfico ↗</button>
+                        </td>
                         <td>{group.name} v{group.v} · {group.tf}</td>
                         <td>
                           <div style={{ display: 'flex', gap: 14 }}>

@@ -32,6 +32,7 @@ import '@app1/components/drawing/DrawingSidebar.css';
 import TradingPanel from './TradingPanel.jsx';
 import KitchenLive from './KitchenLive.jsx';
 import { TF_MS as KITCHEN_TF } from './central.js';
+import { strategyIndicators } from '@app1/components/kitchen/kitchenDoc.js';
 import OffscreenCapture from './OffscreenCapture.jsx';
 import { openDecisionLevels } from './openDecision.js';
 import { getJson, postJson } from './api.js';
@@ -276,7 +277,12 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   const [showTrading, setShowTrading] = useState(saved.showTrading !== false);
   // Central de estrategias (28/11/2026): el panel derecho muestra el panel de trading o la cocina de App 1, en vivo.
   // La cocina pinta sus filas bajo las velas y un clic en una vela le dice cuál mirar, solo mientras está a la vista
-  const [sidePanel, setSidePanel] = useState(saved.sidePanel === 'kitchen' ? 'kitchen' : 'trading');
+  const [sidePanel, setSidePanel] = useState(saved.sidePanel === 'kitchen' || focusSymbol?.strategy ? 'kitchen' : 'trading');
+  // El gráfico de una estrategia guardada (28/11, pedido del usuario): la cocina abre esa versión en un borrador propio
+  // y el gráfico enciende los indicadores que usa. `strategyView` es cuál ({ id, v }); `strategyDoc`, ya leída del disco
+  const [strategyView, setStrategyView] = useState(focusSymbol?.strategy || saved.strategyView || null);
+  const [strategyDoc, setStrategyDoc] = useState(null);
+  const strategyFreshRef = useRef(null);   // La que acaba de pedirse: al llegar su documento se encienden sus indicadores
   const kitchenBandsRef = useRef([]);
   const [kitchenPick, setKitchenPick] = useState(null);
   // La función es siempre la misma: en vivo el gráfico se redibuja con cada precio desde un dibujo ya armado, que no
@@ -669,7 +675,37 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     if (!focusSymbol?.symbol) return;
     if (focusSymbol.symbol !== symbolRef.current) setSymbol(focusSymbol.symbol);
     if (TIMEFRAMES.includes(focusSymbol.tf)) setActiveTimeframe(focusSymbol.tf);
+    if (focusSymbol.strategy) {
+      strategyFreshRef.current = `${focusSymbol.strategy.id}|${focusSymbol.strategy.v}`;
+      setStrategyView(focusSymbol.strategy);
+      setSidePanel('kitchen');
+      setShowTrading(true);
+    }
   }, [focusSymbol]);
+
+  // La versión guardada se lee del disco. Recién pedida, enciende los indicadores que usa: en las pestañas 2 a 5 quedan
+  // solo esos (son los propios de la pestaña); en la 1 se suman a los que hay, sin apagar ninguno
+  useEffect(() => {
+    if (!strategyView) { setStrategyDoc(null); return undefined; }
+    let alive = true;
+    getJson('/api/kitchen/strategies').then(d => {
+      if (!alive) return;
+      const item = (d.list || []).find(s => s.id === strategyView.id);
+      const version = item?.versions?.find(v => v.v === strategyView.v);
+      if (!item || !version) { setStrategyDoc({ ...strategyView, missing: true }); return; }
+      setStrategyDoc({ id: item.id, v: version.v, name: item.name, doc: version.doc });
+      if (strategyFreshRef.current !== `${item.id}|${version.v}`) return;
+      strategyFreshRef.current = null;
+      const names = strategyIndicators(version.doc).filter(name => name in DEFAULT_STATES);
+      const wanted = Object.fromEntries(names.map(name => [name, true]));
+      const base = takeOwnIndicators();
+      const from = TAB === 1 ? null : Object.fromEntries(Object.keys(DEFAULT_STATES).map(name => [name, false]));
+      if (base.mode === 'coin') setCoinStates(prev => ({ ...prev, [symbolRef.current]: { ...(from || prev[symbolRef.current] || base.shared), ...wanted } }));
+      else setSharedStates(prev => ({ ...(from || prev), ...wanted }));
+    }).catch(() => { if (alive) setStrategyDoc({ ...strategyView, missing: true }); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [strategyView]);
 
   const readSymbols = useCallback(() => getJson('/api/suite/symbols').then(d => setSymbols(d.symbols)).catch(() => {}), []);
   useEffect(() => onSymbolsChanged(list => setSymbols(list)), []);
@@ -679,14 +715,14 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     try {
       const tabs = Object.fromEntries(TIMEFRAMES.map(tf => [tf, { vpConfig: tabStates[tf].vpConfig, oiMode: tabStates[tf].oiMode }]));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        symbol, timeframe: activeTimeframe, tabs, showTrading, sidePanel, swingVisual,
+        symbol, timeframe: activeTimeframe, tabs, showTrading, sidePanel, swingVisual, strategyView,
         indicators: sharedStates, indicatorMode, coinIndicators: coinStates,
         ...(TAB > 1 ? { indicatorsCustom: ownIndicators } : {}),
       }));
     } catch {
       // Sin almacenamiento la eleccion dura hasta cerrar la pagina
     }
-  }, [symbol, activeTimeframe, tabStates, showTrading, sidePanel, swingVisual, sharedStates, indicatorMode, coinStates, ownIndicators]);
+  }, [symbol, activeTimeframe, tabStates, showTrading, sidePanel, swingVisual, sharedStates, indicatorMode, coinStates, ownIndicators, strategyView]);
 
   // Solo en desarrollo: acceso a los graficos desde la consola para revisarlos
   useEffect(() => {
@@ -1435,8 +1471,11 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
           {sidePanel === 'kitchen' && showTrading && (
             <div className="sidebar-content">
               {KITCHEN_TF[activeTimeframe]
-                ? <KitchenLive symbol={symbol} timeframe={activeTimeframe} getChart={getActiveChart} picked={kitchenPick}
-                    onBands={handleKitchenBands} shapes={shapes} onOpenLights={onOpenLights} />
+                ? (strategyView && !strategyDoc
+                  ? <div className="price-hint" style={{ margin: 10 }}>Leyendo la estrategia guardada…</div>
+                  : <KitchenLive symbol={symbol} timeframe={activeTimeframe} getChart={getActiveChart} picked={kitchenPick}
+                      onBands={handleKitchenBands} shapes={shapes} onOpenLights={onOpenLights}
+                      strategy={strategyDoc} onDropStrategy={() => setStrategyView(null)} />)
                 : <div className="price-hint" style={{ margin: 10 }}>La cocina trabaja en 1m, 5m, 15m, 1h y 4h: elige uno de esos marcos.</div>}
             </div>
           )}

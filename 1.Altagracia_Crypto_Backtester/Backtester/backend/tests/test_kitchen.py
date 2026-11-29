@@ -1434,3 +1434,17 @@ def test_salir_de_una_zona_que_termina_al_salir_tambien_cuenta():
     assert layer["picks"]["s"][0]["b"] == 40
     assert where(layer["ok"]) == [41, 42, 43]
     assert where(facts.zone_layer(kitchen.clean_zone({"picks": [support], "rel": "out", "outBars": 3, "outDir": "up"}), -1)["ok"]) == []
+
+
+def test_el_estado_dice_cuantos_bloques_de_un_paso_estan_juntos():
+    """Para que el semáforo se vea avanzar: de un paso sin cumplir, cuántos de sus bloques ya están dentro de sus velas."""
+    bars = walk(300)
+    doc = kitchen.clean_doc({"side": "long", "gat": [{"mode": "min", "min": 3, "win": 15, "blocks": [{"uid": "a", "id": "VH"}, {"uid": "b", "id": "FV"}, {"uid": "c", "id": "IM"}]}]})
+    facts = kitchen.Facts("TEST", 60, bars)
+    s = facts.side(doc, 1)
+    step = s["steps"][0]
+    for i in (120, 200, 299):
+        now = kitchen.side_now(facts, doc, s, i)["steps"][0]
+        assert (now["need"], now["of"], now["win"]) == (3, 3, 15)
+        assert now["have"] == int(step["count"][i]) and 0 <= now["have"] <= 3
+        assert now["done"] == bool(step["done"][i]) and (not now["done"] or now["have"] >= 3)

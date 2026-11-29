@@ -12,7 +12,9 @@ import { LIVE_TFS, armedOf, armedText, closedCandles } from './central.js';
 
 const FOOT = 'En vivo: la cocina pinta dónde se cumple el borrador con las velas ya cerradas. La señal la da el servidor con la versión guardada que armes, al cierre de cada vela, y queda en «Semáforos». El VWAP, el interés abierto, el CVD, el delta y el Swing los calcula el servidor, con los ajustes que tenga el gráfico al armar. Ninguna estrategia ha pasado todavía las tres fases del backtesting global.';
 
-export default function KitchenLive({ symbol, timeframe, getChart, picked, onBands, shapes, onOpenLights }) {
+export default function KitchenLive({ symbol, timeframe, getChart, picked, onBands, shapes, onOpenLights, strategy = null, onDropStrategy = null }) {
+  // El gráfico de una estrategia guardada (28/11): su versión en un borrador propio; el de siempre de la moneda no se toca
+  const scope = strategy && !strategy.missing ? `${strategy.id}v${strategy.v}` : '';
   const [now, setNow] = useState(() => Date.now());
   const [armed, setArmed] = useState([]);
   const [forms, setForms] = useState({});      // Por estrategia guardada: versión, marco y monedas con que se arma
@@ -111,8 +113,18 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
           {onOpenLights && <>{' '}<button type="button" className="suite-btn" onClick={onOpenLights}>Ver semáforos</button></>}
         </div>
       )}
+      {strategy && (
+        <div className="price-hint" style={{ margin: '6px 10px' }}>
+          {strategy.missing
+            ? 'La estrategia con que se abrió este gráfico ya no está guardada: se muestra el borrador de la moneda.'
+            : `Gráfico de «${strategy.name}», versión ${strategy.v}: la cocina muestra esa versión, en un borrador propio de esta pestaña, y el gráfico tiene encendidos los indicadores que usa.`}
+          {onDropStrategy && <>{' '}<button type="button" className="suite-btn" onClick={onDropStrategy} title="Vuelve al borrador de siempre de la moneda. Los indicadores quedan como están">Soltar</button></>}
+        </div>
+      )}
       <KitchenPanel
-        key={symbol}
+        key={`${symbol}|${scope}`}
+        scope={scope}
+        preset={scope ? strategy : null}
         symbol={symbol}
         timeframe={timeframe}
         getCandles={getCandles}

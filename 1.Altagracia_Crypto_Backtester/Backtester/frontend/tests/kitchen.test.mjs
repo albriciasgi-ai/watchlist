@@ -2,6 +2,7 @@
 // motor, lo que se pinta en el gráfico y las versiones. Uso: node tests/kitchen.test.mjs
 import assert from 'node:assert/strict';
 import { volumeNodes } from '../src/components/volumeNodes.js';
+import { strategyIndicators, draftKey as draftKey_ } from '../src/components/kitchen/kitchenDoc.js';
 import { docForEngine as engineDoc_, normalizeDoc as normalizeDoc_ } from '../src/components/kitchen/kitchenDoc.js';
 import {
   EVENT, FLOW_STATES, STATE, USER_ZONE_KINDS, VP_PARTS, ZONE_KINDS, ZONE_TYPES, allBlocks, blockDef, blockText, kindIn, lineName, pickText, protoOf,
@@ -886,6 +887,21 @@ test('la zona puede pedir que el precio salga de ella: por dónde y hasta cuánt
   const back = setZone(doc, { rel: 'near' });
   assert.ok(!('outDir' in back.zone) && !('outDir' in engineDoc_(back).zone));
   assert.equal(normalizeDoc_(JSON.parse(JSON.stringify(doc))).zone.outDir, 'favor');
+});
+
+test('los indicadores del gráfico que usa una estrategia, y su borrador aparte', () => {
+  // La segunda estrategia que armó el usuario: bajo la mandíbula, cerca del POC de un VP fijo y 3 de 4 elementos
+  const doc = normalizeDoc_({
+    side: 'short', ctx: [{ id: 'side', p: { line: 'jaw', dir: 'favor' } }],
+    zone: { picks: [{ type: 'one', kind: 'vp', shape: 'poc', lo: 59302, hi: 59302, from: at(1), way: 0 }, { type: 'kind', kind: 'sr', dir: 'favor' }] },
+    gat: [{ mode: 'min', min: 3, win: 15, blocks: [{ id: 'ST' }, { id: 'VH' }, { id: 'FV' }, { id: 'QV' }, { id: 'side', p: { line: 'e50' } }, { id: 'ppos', p: { s: 'delta' } }, { id: 'cross', p: { line: 'p:vwap' } }] }]
+  });
+  assert.deepEqual(strategyIndicators(doc), ['Alligator', 'Elementos OF', 'FVG', 'Lector VPA', 'S&R v2', 'VWAP', 'Volume Delta']);
+  assert.deepEqual(strategyIndicators(blankDoc()), []);
+  assert.deepEqual(strategyIndicators(null), []);
+  // Un gráfico abierto para una estrategia guarda su borrador aparte del de la moneda
+  assert.equal(draftKey_('BTCUSDT'), 'kitchen_draft_v1_BTCUSDT');
+  assert.equal(draftKey_('BTCUSDT', 'kabcv2'), 'kitchen_draft_v1_BTCUSDT|kabcv2');
 });
 
 let failed = 0;
