@@ -6,8 +6,9 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import TabsMenu from './TabsMenu.jsx';
+import CoinPicker from './CoinPicker.jsx';
 import { getJson, postJson } from './api.js';
-import { TAB } from './tabs.js';
+import { TAB, openStrategyTab } from './tabs.js';
 import { TONES } from '@app1/components/kitchen/kitchenDoc.js';
 import {
   LIVE_TFS, TICKET_DEFAULT, actionText, armedText, groupRows, rowSummary, savedWithArmed, semaphoreCells, sideText, ticketFromExit, ticketOf,
@@ -157,8 +158,17 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
   const setArmForm = (entry, patch) => setArmForms(current => ({ ...current, [entry.item.id]: { ...armFormOf(entry), ...patch } }));
   const armSaved = (entry) => {
     const form = armFormOf(entry);
-    act('/api/central/arm', { strategy: entry.item.id, v: Number(form.v), tf: form.tf, symbols: form.scope === 'all' ? 'all' : [entry.item.symbol] },
-      `Armada «${entry.item.name}» versión ${form.v} en ${form.tf}. Cuenta desde la próxima vela que cierre.`);
+    const coins = form.coins || [entry.item.symbol];
+    if (form.scope === 'pick' && !coins.length) { setNote('Elige al menos una moneda para armar.'); return; }
+    const symbols = form.scope === 'all' ? 'all' : form.scope === 'pick' ? coins : [entry.item.symbol];
+    act('/api/central/arm', { strategy: entry.item.id, v: Number(form.v), tf: form.tf, symbols },
+      `Armada «${entry.item.name}» versión ${form.v} en ${form.tf}${form.scope === 'pick' ? `, en ${coins.length === 1 ? '1 moneda' : `${coins.length} monedas`}` : ''}. Cuenta desde la próxima vela que cierre.`);
+  };
+  // El gráfico de una estrategia en otra pestaña, con la cocina en esa versión y sus indicadores; sin pestaña libre, aquí
+  const viewStrategy = (group) => {
+    const n = openStrategyTab(group.symbol, group.tf, group.strategy, group.v);
+    if (n) setNote(`«${group.name}» en ${group.symbol} ${group.tf}: abierta en la pestaña ${n}, con su cocina y sus indicadores.`);
+    else onOpenChart?.(group.symbol, group.tf, { id: group.strategy, v: group.v });
   };
   const groups = groupRows(state?.rows || []);
   const status = state?.status;
@@ -185,6 +195,17 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
             <div className="bot-card"><div className="label">Señales de hoy (UTC)</div><div className="value">{status?.today ?? '—'}</div></div>
             <div className="bot-card"><div className="label">Semiautomática</div>
               <div className="value">{!cfg ? '—' : cfg.enabled ? `encendida · ${auto.sent_today} de ${cfg.max_per_day} hoy` : 'apagada'}</div></div>
+          </div>
+
+          <div className="bot-section">
+            <h3>Qué significa cada cosa</h3>
+            <div className="bot-empty">
+              <b>Guardar</b> una estrategia (en la pestaña «Cocina») solo la deja escrita: nadie la mira.<br />
+              <b>Armar</b> es pedirle al servidor que la vigile: al cierre de cada vela evalúa esa versión exacta, en el marco y las monedas que elijas, pinta su semáforo aquí y anota y avisa cada señal. Armar no envía órdenes.<br />
+              <b>Desarmar</b> es dejar de vigilarla: su semáforo sale de la lista y ya no da señales. La estrategia sigue guardada.<br />
+              <b>Ticket</b> es la orden que quieres que salga si esa estrategia da señal en esa moneda: qué lados opera, el tamaño, el stop y el objetivo. Sin ticket, una señal solo avisa.<br />
+              <b>Semiautomática</b> es el interruptor general: encendida, una señal de una estrategia armada que tenga su ticket listo envía sola esa orden al bot, si pasa los frenos. Apagada (como viene), nada se envía aunque haya tickets.
+            </div>
           </div>
 
           <div className="bot-section">
@@ -220,7 +241,11 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
                     const notes = [first.error, first.waiting && `esperando ${first.waiting}`, first.gap && 'falta alguna vela reciente', unavailableText(first), pageErrors, liveFlow].filter(Boolean).join(' · ');
                     return (
                       <tr key={group.key}>
-                        <td><button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button></td>
+                        <td>
+                          <button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button>{' '}
+                          <button type="button" className="suite-btn" onClick={() => viewStrategy(group)}
+                            title="Abre en otra pestaña el gráfico de esta moneda con la cocina en esta estrategia: sus capas bajo las velas y los indicadores que usa. Si no hay pestaña libre, aquí">Ver su gráfico ↗</button>
+                        </td>
                         <td>{group.name} v{group.v} · {group.tf}</td>
                         <td>
                           <div style={{ display: 'flex', gap: 14 }}>
@@ -277,10 +302,12 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
                           </select>{' '}
                           <select className="suite-input" value={form.scope} onChange={e => setArmForm(entry, { scope: e.target.value })} aria-label="Monedas en que se vigila">
                             <option value="one">solo {entry.item.symbol}</option>
+                            <option value="pick">elegir monedas…</option>
                             <option value="all">todas las de la suite</option>
                           </select>{' '}
                           <button type="button" className="suite-btn" onClick={() => armSaved(entry)}
                             title="El servidor evalúa esa versión al cierre de cada vela y anota sus señales. No envía órdenes">Armar</button>
+                          {form.scope === 'pick' && <CoinPicker value={form.coins || [entry.item.symbol]} onChange={coins => setArmForm(entry, { coins })} />}
                         </td>
                       </tr>
                     );
@@ -290,7 +317,7 @@ export default function CentralView({ active = true, onBack, onWatchlist, onOpen
             )}
             <div className="bot-empty">
               Armada desde aquí, una estrategia usa los ajustes de fábrica del VWAP, del interés abierto y del CVD (o los que ya tenía, si se armó antes).
-              Para que tome los del gráfico, o para una lista de monedas, ármala desde la pestaña «Cocina».
+              Para que tome los del gráfico, ármala desde la pestaña «Cocina». «Elegir monedas…» abre las de la suite (la Watchlist) y las que el scanner tiene ahora en sus listas.
             </div>
           </div>
 

@@ -55,6 +55,60 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 - 28 Noviembre 2026: Un Gráfico por Estrategia y Semáforos que Dicen Cuánto Lleva Cada Paso
+
+**Pedido:** con dos estrategias armadas, las luces no se encendían (solo el cuadro azul del contexto): saber si funciona o hay errores. Y un gráfico en una pestaña aparte por estrategia, con la cocina, sus indicadores y sus capas.
+
+**Lo hallado** (leyendo el servidor del usuario, sin tocar nada): no había errores. Las dos estrategias se evaluaban en cada vela, sin bloques sin contar. Estaban lejos de su zona (a 5.96 y 1.75 ATR, y piden 0.5 y 1), y la segunda pide 3 de 4 elementos en 15 velas. El semáforo no decía cuánto llevaba un paso.
+
+**Cambios:**
+1. **«Ver su gráfico ↗»** en cada fila de los semáforos: abre en la primera pestaña libre (2 a 5) el gráfico de esa moneda y ese marco, con la cocina en esa versión de la estrategia, sus filas bajo las velas y los indicadores que usa encendidos (`strategyIndicators`). Sin pestaña libre, lo abre en la misma.
+   - La cocina usa ahí un borrador propio de esa estrategia: el borrador de siempre de la moneda no se toca. «Soltar» vuelve a él.
+   - En las pestañas 2 a 5 quedan solo los indicadores de la estrategia; en la 1 se suman a los que hay.
+2. **Cuánto lleva cada paso:** el motor dice cuántos bloques de un paso están juntos y cuántos pide (`have`, `need`, `of` en `side_now`). El cuadro de un paso a medias va claro, y «Cómo va» lo dice: «el paso 1 lleva 2 de 3 bloques juntos», o que sus bloques ya están y falta lo anterior.
+3. **Pruebas:** `test_kitchen.py` (65), `kitchen.test.mjs` (46) y `central.test.mjs` (14).
+
+**IMPORTANTE:**
+- Hay que reiniciar la suite; el backend de App 1 se recarga solo.
+- Las EMA de una estrategia no encienden el indicador EMA: la cocina ya pinta sus líneas.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales): la pestaña 3 abierta con ETH 15m, la cocina en la estrategia guardada con su borrador propio y sus filas; el botón en los semáforos y el texto de los pasos.
+- **Sin ver en pantalla:** el botón abriendo de verdad otra ventana (el panel de pruebas no abre ventanas; se probó con la dirección), una estrategia con indicadores que encender, Electron y el estilo Oscuro.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Clusters del VP Fijo, Salir de la Zona, Vela Elegida en una Ventana y Monedas a Elegir
+
+**Pedido:** nueve puntos tras probar la cocina y los semáforos en la suite: clusters de volumen del VP fijo como zona; que el precio salga de la zona; qué son armar, desarmar y ticket; elegir monedas al armar; el indicador EMA en la suite; si «Paso 1» sirve de zona; confirmar que un elemento quedó en firme; un solo bloque por elemento con su lado; y no llenar el panel al elegir una vela.
+
+**Cambios** (la pestaña «Cocina» es la misma en App 1 y en la suite):
+1. **Clusters del VP fijo** (`volumeNodes.js`): las zonas de más volumen de cada perfil, dentro o fuera del área de valor, hasta 5 por perfil, cada una con su parte del volumen. Se suman como zona fija desde «Tus VP fijos» o desde la vela elegida.
+2. **«El precio sale de» la zona** (capa 2): estuvo en ella en alguna de las N velas anteriores (5 de fábrica) y cierra fuera, por cualquier lado, hacia arriba, hacia abajo, o a favor o en contra del trade. Es una condición de la zona, no un gatillo.
+   - Vale también si la zona termina justo al salir (un soporte roto con un cierre, un FVG que se llena).
+   - Los semáforos lo dicen: lleno al salir, claro mientras sigue dentro.
+3. **Vela elegida en una ventana flotante:** se abre sobre el gráfico, a la izquierda del panel, con pestañas (Zonas, Eventos, Estados y, si hubo, Líneas). Se arrastra por su título. El panel queda como estaba.
+4. **«En firme»:** bajo la frase, lo que tiene la estrategia por capa y lo recién agregado («quedó en el paso 2»). En la ventana de la vela, lo ya sumado dice dónde está. Cada bloque abierto lo aclara.
+5. **Un bloque por elemento, con su lado:** en cada bloque, «▲ Alcista» o «▼ Bajista» (con largos y cortos, a favor o en contra) en lugar de «Dar vuelta». El borde y la marca cambian de color: verde o rojo. El buscador tiene el mismo selector para lo que se agregue.
+6. **Semáforos:**
+   - «Qué significa cada cosa»: guardar, armar, desarmar, ticket y semiautomática;
+   - «elegir monedas…» al armar (`CoinPicker.jsx`): las de la suite y las que el scanner tiene ahora en sus listas, con casillas. También en la pestaña «Cocina», en lugar de la lista escrita.
+7. **Indicador EMA en la suite:** en el gráfico, con su modal, y en la Watchlist.
+8. **Pruebas:** `test_kitchen.py` (64), `kitchen.test.mjs` (45), `levels.test.mjs` (56) y `central.test.mjs` (13).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página y reiniciar la suite.
+- Una estrategia guardada antes se abre igual, y no cuenta como versión nueva.
+- **«Contexto» o «Paso N» no vuelven zona a un elemento:** el contexto lo pide como condición previa y el paso, como parte del gatillo. Las zonas van en la capa 2, desde la pestaña «Zonas» de la vela elegida.
+- **Las monedas del scanner que no están en la suite no se graban:** armada en ellas, una estrategia no cuenta sus bloques de order flow, y los semáforos lo dicen.
+- Sin CSS nuevo: la ventana usa la clase del menú de niveles, y los colores van en la pieza.
+- **Visto en pantalla** en una copia aislada de la suite (servidor 13400, página 13401, sin bot, velas reales de Bybit, a 1366×768, estilo Nítido): la ventana de la vela con sus pestañas y el aviso «quedó en firme»; «sale de» con sus opciones y su cuenta; los clusters de un VP fijo; el selector de lado y el buscador con «bajistas»; el EMA en la lista y en el gráfico; las explicaciones y el menú de monedas.
+- **Sin ver en pantalla:** App 1, arrastrar la ventana, el estilo Oscuro, Electron, las listas del scanner con monedas (estaban vacías en la copia) y armar de verdad con monedas elegidas.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Tras la prueba en la suite (28/11)", y `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
 ### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Una Estrategia Nueva sobre la Misma Moneda se Guarda Aparte
 
 **Problema:** en la cocina, con una estrategia ya guardada (y armada) en una moneda, no se podía guardar otra estrategia nueva sobre esa moneda.

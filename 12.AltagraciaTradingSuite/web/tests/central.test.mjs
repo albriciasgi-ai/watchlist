@@ -4,6 +4,8 @@ import {
   actionText, armedOf, armedText, closedCandles, contextLight, freshSignals, groupRows, parseSymbols, rowSummary, savedWithArmed, semaphoreCells, sortRows, ticketFromExit, ticketOf,
   ticketText, triggerLight, unavailableText, zoneLight
 } from '../src/central.js';
+import { coinGroups, toggleCoin } from '../src/central.js';
+import { stepPart, semaphoreCells as cells_, triggerLight as trigger_ } from '../src/central.js';
 
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
@@ -135,6 +137,45 @@ test('el semáforo de cuadros: la señal arriba y un cuadro por capa, lleno, cla
   assert.equal(semaphoreCells(hit)[0].text, 'Señal de corto');
   assert.deepEqual(semaphoreCells({ ready: false }), []);
   assert.equal(rowSummary({ ready: false }), '');
+});
+
+test('las monedas para armar: las de la suite y las del scanner que no están en ella, cada una una vez', () => {
+  const groups = coinGroups(['BTCUSDT', 'ETHUSDT'], [
+    { id: 'enjuego', name: 'En juego', symbols: ['ETHUSDT', 'PIEVERSEUSDT', 'HUSDT', 'ACEUSDT'] },   // ETH ya está en la suite; H no es válida
+    { id: 'tendencia', name: 'Tendencia con fuerza', symbols: ['ACEUSDT'] },                          // Ya salió en la lista anterior
+    { id: 'rapidos', name: 'Rápidos', symbols: null }                                                 // El scanner no respondió
+  ], ['BTCUSDT', 'VIEJAUSDT']);
+  assert.deepEqual(groups.map(group => [group.id, group.symbols]), [
+    ['suite', ['BTCUSDT', 'ETHUSDT']], ['enjuego', ['PIEVERSEUSDT', 'ACEUSDT']], ['tendencia', []], ['rapidos', []], ['otras', ['VIEJAUSDT']]]);
+  assert.match(groups[1].note, /no se graban/);
+  assert.equal(groups[2].note, 'ninguna fuera de la suite ahora');
+  assert.equal(groups[3].note, 'el scanner no respondió');
+  assert.equal(coinGroups(['BTCUSDT'], [], ['BTCUSDT']).length, 1);          // Sin «Otras elegidas» si todo está en los grupos
+  assert.deepEqual(toggleCoin(['BTCUSDT'], 'ETHUSDT'), ['BTCUSDT', 'ETHUSDT']);
+  assert.deepEqual(toggleCoin(['BTCUSDT', 'ETHUSDT'], 'BTCUSDT'), ['ETHUSDT']);
+  assert.deepEqual(toggleCoin(['BTCUSDT'], 'ETHUSDT', 1), ['BTCUSDT']);      // Con el tope lleno no entra otra
+});
+
+test('el semáforo de una zona que pide salir de ella: lleno al salir, claro mientras sigue dentro', () => {
+  const zone = (more) => zoneLight({ zone: { has: true, rel: 'out', ok: false, touch: false, near: false, left: false, distAtr: 1.2, ...more } });
+  assert.deepEqual(zone({ left: true, ok: true }), { light: 'on', text: 'salió de la zona' });
+  assert.deepEqual(zone({ touch: true }), { light: 'near', text: 'en la zona: falta que salga' });
+  assert.deepEqual(zone({}), { light: 'off', text: 'fuera, sin haber estado · a 1.2 ATR' });
+});
+
+test('un paso a medias se ve: cuántos de sus bloques están juntos', () => {
+  assert.equal(stepPart({ live: false, have: 1, need: 3, of: 4 }), '1 de 3 bloques juntos');
+  assert.equal(stepPart({ live: false, have: 0, need: 3, of: 4 }), '');
+  assert.match(stepPart({ live: false, have: 3, need: 1, of: 4 }), /ya están juntos: falta lo anterior/);   // Nunca «3 de 1»
+  assert.equal(stepPart({ live: true, have: 3, need: 3, of: 4 }), '');
+  assert.equal(stepPart({ live: false }), '');                                   // Un servidor de antes no lo dice
+  const row = { ready: true, side: -1, signal: false, near: false, stepsTotal: 1, stepsLive: 0, context: { has: false }, zone: { has: false },
+    steps: [{ step: 0, done: false, live: false, left: null, have: 2, need: 3, of: 4 }] };
+  assert.deepEqual(trigger_(row), { light: 'near', text: 'paso 0 de 1 · el paso 1 lleva 2 de 3 bloques juntos' });
+  const step = cells_(row).find(cell => cell.key === 'step0');
+  assert.deepEqual([step.state, step.text], ['near', 'Paso 1 de 1: sin cumplir · 2 de 3 bloques juntos']);
+  row.steps[0].have = 0;
+  assert.equal(cells_(row).find(cell => cell.key === 'step0').state, 'off');
 });
 
 let failed = 0;

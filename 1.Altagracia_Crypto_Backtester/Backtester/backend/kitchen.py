@@ -105,6 +105,8 @@ SR_CLUSTER_PCT = 0.3      # Un swing a esta distancia del primer toque de un niv
 FVG_MIN_ATR = 0.3         # Hueco mínimo de un FVG: el del bloque «FVG nuevo» de la cocina
 LIQ_BARS = 1300           # Velas, desde la última, con zonas de liquidaciones: cada vela pide las que había al abrir
 ZONE_NEAR = (0.5, 0.1, 3.0)   # «Cerca de la zona», en ATR: de fábrica, mínimo y máximo
+ZONE_OUT_BARS = (5, 1, 50)    # «Sale de la zona»: velas, tras estar en ella, en que sigue contando. De fábrica, mínimo y máximo
+ZONE_OUT_DIRS = ("any", "up", "down", "favor", "contra")   # Por dónde sale: por cualquier lado, hacia arriba, hacia abajo, a favor o en contra del trade
 SWING_BACK = 300          # Velas hacia atrás en que se busca el swing anterior a una señal (el stop «en el swing anterior»)
 MAX_BANDS = 300           # Zonas de una elección que se devuelven para dibujarlas
 CANDLE_ZONES = 8          # Zonas que se listan en la vela elegida
@@ -427,11 +429,18 @@ def uses_page(block):
 
 def clean_zone(raw):
     """La capa de zona: las zonas elegidas (cualquiera de ellas sirve), qué se pide del precio (`near`: a menos de `atr`
-    ATR; `in`: que la vela la toque) y cuándo se mira (al empezar el gatillo o en la señal)."""
+    ATR; `in`: que la vela la toque; `out`: que salga de ella) y cuándo se mira (al empezar el gatillo o en la señal).
+    `out` (28/11): el precio estuvo en la zona en alguna de las `outBars` velas anteriores y esta vela cierra fuera, del
+    lado `outDir`. Una zona guardada sin `out` queda igual que antes: esos dos campos solo van con `rel` = out."""
     raw = raw if isinstance(raw, dict) else {}
     picks = [p for p in (clean_pick(x) for x in (raw.get("picks") or [])[:MAX_PICKS]) if p]
-    return {"picks": picks, "rel": "in" if raw.get("rel") == "in" else "near", "atr": _num(raw.get("atr"), *ZONE_NEAR),
-            "when": "last" if raw.get("when") == "last" else "first"}
+    rel = raw.get("rel") if raw.get("rel") in ("in", "out") else "near"
+    out = {"picks": picks, "rel": rel, "atr": _num(raw.get("atr"), *ZONE_NEAR),
+           "when": "last" if raw.get("when") == "last" else "first"}
+    if rel == "out":
+        out["outDir"] = raw.get("outDir") if raw.get("outDir") in ZONE_OUT_DIRS else "any"
+        out["outBars"] = int(_num(raw.get("outBars"), *ZONE_OUT_BARS))
+    return out
 
 
 def clean_doc(raw):
@@ -1062,13 +1071,19 @@ class Facts:
         """La capa de zona para un trade de ese lado. En cada vela: si el precio queda a `atr` ATR o menos de alguna de
         las zonas elegidas (near), si la toca (touch), si llega a ella (arrive: la toca y en la vela anterior, con la
         zona ya a la vista, no) y si la rechaza (reject: la toca y cierra fuera, del lado del trade: por debajo en un
-        corto, por encima en un largo). `ok` es lo que pide la capa: cerca o tocándola;
-        sin zonas elegidas no pide nada. `picks`: las zonas de cada elección."""
+        corto, por encima en un largo). `left` (28/11): el precio sale de la zona: alguna de las `outBars` velas
+        anteriores la tocó y esta cierra fuera de ella, por el lado pedido (arriba, abajo, o a favor o en contra del
+        trade). Vale vela tras vela mientras dure ese plazo: es un estado, no un gatillo. `ok` es lo que pide la capa:
+        cerca, tocándola o saliendo de ella; sin zonas elegidas no pide nada. `picks`: las zonas de cada elección."""
         key = (json.dumps(zone, sort_keys=True), sd, self.session["stamp"])
         if key in self._layers:
             return self._layers[key]
         n = self.n
-        near, touch, arrive, reject = (np.zeros(n, dtype=bool) for _ in range(4))
+        near, touch, arrive, reject, left = (np.zeros(n, dtype=bool) for _ in range(5))
+        out_bars = int(zone.get("outBars", ZONE_OUT_BARS[0]))
+        out_dir = zone.get("outDir", "any")
+        if out_dir in ("favor", "contra"):
+            out_dir = "up" if (sd > 0) == (out_dir == "favor") else "down"
         picks = {}
         for pick in zone["picks"]:
             if pick["type"] == "one":
@@ -1088,9 +1103,23 @@ class Facts:
                 # adentro (pasa con las de liquidaciones, que se rearman) no es una llegada
                 arrive[part] |= hit & ~np.concatenate(([True], hit[:-1]))
                 reject[part] |= hit & (self.C[part] < z["lo"] if sd < 0 else self.C[part] > z["hi"])
+                if zone["rel"] == "out":
+                    # Estuvo en la zona: alguna de las velas anteriores, dentro del plazo y con la zona ya a la vista.
+                    # Una zona que termina justo al salir el precio (un soporte roto con un cierre, un FVG que se llena)
+                    # sigue contando esas velas del plazo, con los bordes que tenía al terminar
+                    stop = min(n - 1, z["b"] + out_bars)
+                    more = stop - z["b"]
+                    wide = slice(z["a"], stop + 1)
+                    edge = lambda v: np.concatenate((np.broadcast_to(v, hit.shape).astype(float), np.full(more, float(v if np.isscalar(v) else v[-1]))))
+                    low, high = edge(z["lo"]), edge(z["hi"])
+                    # La vela que la termina también estuvo en ella (la que llena un FVG de una vez, sin que otra lo tocara)
+                    inside = np.maximum(0.0, np.maximum(low - self.H[wide], self.L[wide] - high)) == 0
+                    was = _any_back(inside, 1, out_bars)
+                    above, below = self.C[wide] > high, self.C[wide] < low
+                    left[wide] |= was & (above if out_dir == "up" else below if out_dir == "down" else above | below)
         has = bool(zone["picks"])
-        out = {"has": has, "near": near, "touch": touch, "arrive": arrive, "reject": reject, "picks": picks,
-               "ok": (touch if zone["rel"] == "in" else near) if has else np.ones(n, dtype=bool)}
+        out = {"has": has, "near": near, "touch": touch, "arrive": arrive, "reject": reject, "left": left, "picks": picks,
+               "ok": (touch if zone["rel"] == "in" else left if zone["rel"] == "out" else near) if has else np.ones(n, dtype=bool)}
         if len(self._layers) > 12:
             self._layers.clear()
         self._layers[key] = out
@@ -1424,7 +1453,9 @@ class Facts:
                 if state_only or not is_state:
                     now |= t          # Un paso se completa en la vela de uno de sus eventos
                 count += _any_back(t, 0, g["win"] - 1)
-            steps.append({"gi": gi, "win": g["win"], "done": now & (count >= need), "stateOnly": state_only})
+            # `count` y `need`: cuántos de sus bloques están juntos en cada vela y cuántos pide (para «cómo va»)
+            steps.append({"gi": gi, "win": g["win"], "done": now & (count >= need), "stateOnly": state_only,
+                          "count": count, "need": need, "blocks": len(occ)})
         signals, near = [], np.zeros(n, dtype=bool)
         if steps:
             first = steps[0]
@@ -1821,13 +1852,16 @@ def side_now(facts, doc, s, i):
     zone = {"has": layer["has"], "ok": bool(layer["ok"][i]) if layer["has"] else None,
             "touch": bool(layer["touch"][i]) if layer["has"] else None,
             "near": bool(layer["near"][i]) if layer["has"] else None,
+            "rel": doc["zone"]["rel"] if layer["has"] else None, "left": bool(layer["left"][i]) if layer["has"] else None,
             "distAtr": None if dist is None or atr <= 0 else round(dist / atr, 2)}
     steps, live = [], 0
     for k, step in enumerate(s["steps"]):
         final = k == len(s["steps"]) - 1
         reach = step["end"] if final and "end" in step else step["reach"]
         at = _last_true(reach, i)
-        item = {"step": step["gi"], "done": bool(step["done"][i]), "reachedAgo": None if at < 0 else i - at, "live": False, "left": None}
+        # have, need, of: cuántos bloques del paso están juntos en esta vela (dentro de sus velas), cuántos pide y cuántos tiene
+        item = {"step": step["gi"], "done": bool(step["done"][i]), "reachedAgo": None if at < 0 else i - at, "live": False, "left": None,
+                "have": int(step["count"][i]), "need": int(step["need"]), "of": int(step["blocks"]), "win": int(step["win"])}
         if at >= 0 and not final:
             link = doc["links"][s["steps"][k + 1]["gi"] - 1] if s["steps"][k + 1]["gi"] - 1 < len(doc["links"]) else {"type": "after", "max": 5}
             item["left"] = link["max"] - (i - at)

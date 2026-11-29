@@ -494,7 +494,7 @@ test('indicadores: los rangos fijos que se dibujan dan sus niveles a la cocina; 
 
   assert.deepEqual(manager.getFixedRangeLevels(), []);                 // Antes del primer dibujo no hay nada a la vista
   draw(1000);
-  assert.deepEqual(manager.getFixedRangeLevels(), [{ id: 'a', label: 'A', start: 100, end: 900, poc: 105, vah: 107, val: 103, real: true }]);
+  assert.deepEqual(manager.getFixedRangeLevels(), [{ id: 'a', label: 'A', start: 100, end: 900, poc: 105, vah: 107, val: 103, real: true, nodes: [] }]);
   draw(3000);                                                          // La hora simulada ya pasó el final del rango b
   assert.deepEqual(manager.getFixedRangeLevels().map(item => item.id), ['a', 'b']);
 });

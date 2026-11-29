@@ -7,11 +7,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import KitchenPanel from '@app1/components/kitchen/KitchenPanel.jsx';
 import { getJson, postJson } from './api.js';
-import { LIVE_TFS, armedOf, armedText, closedCandles, parseSymbols } from './central.js';
+import CoinPicker from './CoinPicker.jsx';
+import { LIVE_TFS, armedOf, armedText, closedCandles } from './central.js';
 
 const FOOT = 'En vivo: la cocina pinta dónde se cumple el borrador con las velas ya cerradas. La señal la da el servidor con la versión guardada que armes, al cierre de cada vela, y queda en «Semáforos». El VWAP, el interés abierto, el CVD, el delta y el Swing los calcula el servidor, con los ajustes que tenga el gráfico al armar. Ninguna estrategia ha pasado todavía las tres fases del backtesting global.';
 
-export default function KitchenLive({ symbol, timeframe, getChart, picked, onBands, shapes, onOpenLights }) {
+export default function KitchenLive({ symbol, timeframe, getChart, picked, onBands, shapes, onOpenLights, strategy = null, onDropStrategy = null }) {
+  // El gráfico de una estrategia guardada (28/11): su versión en un borrador propio; el de siempre de la moneda no se toca
+  const scope = strategy && !strategy.missing ? `${strategy.id}v${strategy.v}` : '';
   const [now, setNow] = useState(() => Date.now());
   const [armed, setArmed] = useState([]);
   const [forms, setForms] = useState({});      // Por estrategia guardada: versión, marco y monedas con que se arma
@@ -38,7 +41,7 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
 
   const formOf = (item) => {
     const last = item.versions[item.versions.length - 1];
-    return { v: last.v, tf: LIVE_TFS.includes(item.tf) ? item.tf : '15m', scope: 'one', list: '', ...(forms[item.id] || {}) };
+    return { v: last.v, tf: LIVE_TFS.includes(item.tf) ? item.tf : '15m', scope: 'one', coins: [symbol], ...(forms[item.id] || {}) };
   };
   const setForm = (item, patch) => setForms(current => ({ ...current, [item.id]: { ...formOf(item), ...patch } }));
 
@@ -47,9 +50,8 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
     let symbols = [symbol];
     if (form.scope === 'all') symbols = 'all';
     if (form.scope === 'list') {
-      const parsed = parseSymbols(form.list);
-      if (parsed.bad.length || !parsed.symbols.length) { setNote(`Lista de monedas no válida${parsed.bad.length ? `: ${parsed.bad.join(', ')}` : ''}.`); return; }
-      symbols = parsed.symbols;
+      if (!form.coins?.length) { setNote('Elige al menos una moneda para armar.'); return; }
+      symbols = form.coins;
     }
     try {
       // Con los ajustes del gráfico de ahora: el servidor arma con ellos el VWAP, el interés abierto y el CVD
@@ -87,16 +89,12 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
           <select value={form.scope} onChange={e => setForm(item, { scope: e.target.value })} aria-label="Monedas en que se vigila">
             <option value="one">solo {symbol}</option>
             <option value="all">todas las de la suite</option>
-            <option value="list">una lista…</option>
+            <option value="list">elegir monedas…</option>
           </select>
           <button type="button" className="btn-quick kt-main" onClick={() => arm(item)}
             title="El servidor evalúa esa versión al cierre de cada vela y anota sus señales. No envía órdenes">Armar</button>
         </div>
-        {form.scope === 'list' && (
-          <div className="kt-row small">
-            <input type="text" value={form.list} placeholder="BTCUSDT, ETHUSDT, SOLUSDT" onChange={e => setForm(item, { list: e.target.value })} aria-label="Lista de monedas" />
-          </div>
-        )}
+        {form.scope === 'list' && <CoinPicker value={form.coins} onChange={coins => setForm(item, { coins })} />}
         {mine.map(entry => (
           <div key={entry.id} className="kt-row small">
             <span className="kt-count">● Armada: {armedText(entry)}</span>
@@ -115,8 +113,18 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
           {onOpenLights && <>{' '}<button type="button" className="suite-btn" onClick={onOpenLights}>Ver semáforos</button></>}
         </div>
       )}
+      {strategy && (
+        <div className="price-hint" style={{ margin: '6px 10px' }}>
+          {strategy.missing
+            ? 'La estrategia con que se abrió este gráfico ya no está guardada: se muestra el borrador de la moneda.'
+            : `Gráfico de «${strategy.name}», versión ${strategy.v}: la cocina muestra esa versión, en un borrador propio de esta pestaña, y el gráfico tiene encendidos los indicadores que usa.`}
+          {onDropStrategy && <>{' '}<button type="button" className="suite-btn" onClick={onDropStrategy} title="Vuelve al borrador de siempre de la moneda. Los indicadores quedan como están">Soltar</button></>}
+        </div>
+      )}
       <KitchenPanel
-        key={symbol}
+        key={`${symbol}|${scope}`}
+        scope={scope}
+        preset={scope ? strategy : null}
         symbol={symbol}
         timeframe={timeframe}
         getCandles={getCandles}

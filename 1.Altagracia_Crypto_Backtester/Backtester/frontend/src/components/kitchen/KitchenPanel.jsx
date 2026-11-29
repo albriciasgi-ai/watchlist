@@ -9,14 +9,17 @@
 // reproducción, y lo que vuelve se guarda entero pero se muestra recortado a la hora simulada (`asOf`). Así las filas,
 // el aviso y la orden caen en su vela a cualquier velocidad. `result` (lo adelantado) no se dibuja nunca: solo `fresh`.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isBlind, maskDate, priceText, volumeText } from '../backtesting/blindClock.js';
 import OrderConfirmationModal from '../backtesting/OrderConfirmationModal';
+import { usePortalTarget } from '../backtesting/PopupWindow';
+import { THEME } from '../uiTheme.js';
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
 import {
   BLOCK_FAMILIES, EVENT, LINE_OPTIONS, STATE, VP_PARTS, ZONE_TYPES, allBlocks, blockDef, dirForSeries, dirOptions, isAbsDir, blockText, kindIn, lineLabel, pageSource, pickText, protoOf, zoneName
 } from './kitchenCatalog.js';
 import {
-  EXIT_LIMITS, MAX_PICKS, MAX_STEPS, SIDE_NAMES, SIGNAL_LATE_MAX, TF_MINUTES, VIEW_BARS, ZONE_NEAR, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow,
+  EXIT_LIMITS, MAX_PICKS, MAX_STEPS, SIDE_NAMES, SIGNAL_LATE_MAX, TF_MINUTES, VIEW_BARS, ZONE_NEAR, ZONE_OUT, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow,
   freshSignal, kitchenTag, normalizeExit, setExit, signalPlan, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose,
   docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mergeStores, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
@@ -45,6 +48,26 @@ function loadRun() {
   }
 }
 
+const POP_WIDTH = 400;              // Ancho de la ventana flotante de la vela elegida
+const PICK_TABS = [['zonas', 'Zonas'], ['eventos', 'Eventos'], ['estados', 'Estados'], ['lineas', 'Líneas']];
+
+/**
+ * Hacia dónde apunta un bloque en el gráfico (28/11, pedido del usuario): 1 alcista o hacia arriba, −1 bajista o hacia
+ * abajo, 0 sin lado. Con largos y cortos en espejo se lee para el lado que se dice estar mirando.
+ */
+function wayOf(block, expressSide) {
+  const def = blockDef(block?.id);
+  const dir = block?.p?.dir;
+  if (!def?.sided || !dir || dir === 'any') return 0;
+  if (dir === 'up') return 1;
+  if (dir === 'down') return -1;
+  return ((expressSide === 'long') === (dir !== 'contra')) ? 1 : -1;
+}
+const wayColor = (way) => `rgb(${way > 0 ? THEME.upRgb || '8, 153, 129' : THEME.downRgb || '242, 54, 69'})`;
+// El borde de color del bloque: verde si es alcista, rojo si es bajista. Sin CSS nuevo: va en la pieza
+const wayEdge = (way) => (way ? { borderLeft: `4px solid ${wayColor(way)}` } : undefined);
+const WayMark = ({ way }) => (way ? <span aria-hidden="true" style={{ color: wayColor(way), marginRight: 4 }}>{way > 0 ? '▲' : '▼'}</span> : null);
+
 const number = (n) => Number(n || 0).toLocaleString('es-CO');
 const candles = (n) => `${number(n)} ${Number(n) === 1 ? 'vela' : 'velas'}`;
 const times = (n) => `${number(n)} ${Number(n) === 1 ? 'vez' : 'veces'}`;
@@ -57,9 +80,11 @@ function when(timestamp) {
   return new Date(timestamp).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-function loadDraft(symbol) {
+// scope y preset (28/11, la suite): un gráfico abierto para una estrategia guardada tiene su propio borrador, que arranca
+// con esa versión; el borrador de siempre de la moneda no se toca
+function loadDraft(symbol, scope = '', preset = null) {
   try {
-    const raw = JSON.parse(localStorage.getItem(draftKey(symbol)) || 'null');
+    const raw = JSON.parse(localStorage.getItem(draftKey(symbol, scope)) || 'null') || (preset ? { doc: preset.doc, name: preset.name, id: preset.id, version: preset.v } : null);
     return { doc: normalizeDoc(raw?.doc), name: raw?.name || '', id: raw?.id || null, version: raw?.version || 0 };
   } catch {
     return { doc: blankDoc(), name: '', id: null, version: 0 };
@@ -138,9 +163,13 @@ const Field = ({ label, children }) => (
 );
 
 /** Un bloque dentro de una capa: su texto, cuántas veces se cumple y, abierto, lo que se le puede cambiar */
-const Chip = ({ block, side, info, seen, open, onOpen, onChange, onRemove }) => {
+const Chip = ({ block, side, expressSide, info, seen, open, onOpen, onChange, onRemove }) => {
   const def = blockDef(block.id);
   const kind = kindIn(block);
+  const way = wayOf(block, expressSide);
+  // El lado de un bloque: alcista o bajista con un lado fijo; con los dos en espejo, a favor o en contra del trade
+  const setWay = (next) => onChange(b => ({ ...b, p: { ...b.p, dir: side === 'both' ? next : relativeDir(next === 'favor' ? 1 : -1, side) } }));
+  const chosen = side === 'both' ? (block.p.dir === 'contra' ? 'contra' : 'favor') : (way > 0 ? 'favor' : 'contra');
   const select = ([key, label, options]) => (
     <Field key={key} label={label}>
       <select value={block.p[key]} onChange={e => onChange(b => ({ ...b, p: { ...b.p, [key]: e.target.value } }))}>
@@ -151,9 +180,9 @@ const Chip = ({ block, side, info, seen, open, onOpen, onChange, onRemove }) => 
   return (
     <div className={`kt-chip-box${open ? ' open' : ''}`}>
       <div className="kt-chip-row">
-        <button type="button" className={`kt-chip ${kind === STATE ? 'state' : 'event'}`} onClick={onOpen}
+        <button type="button" className={`kt-chip ${kind === STATE ? 'state' : 'event'}`} onClick={onOpen} style={wayEdge(way)}
           title={`${def?.help || ''} Un clic lo resalta en el gráfico y abre sus opciones.`}>
-          {blockText(block, side)}
+          <WayMark way={way} />{blockText(block, side)}
         </button>
         <span className="kt-count">{countText(block, info, seen)}</span>
         <button type="button" className={`btn-quick kt-gear${open ? ' on' : ''}`} onClick={onOpen} title="Lo que se le puede cambiar a este bloque: velas, umbrales, sentido" aria-label="Opciones de este bloque">{open ? 'Cerrar' : 'Opciones'}</button>
@@ -169,9 +198,13 @@ const Chip = ({ block, side, info, seen, open, onOpen, onChange, onRemove }) => 
             </Field>
           )}
           {def?.sided && !(def?.series && block.id !== 'pmark') && (
-            <button type="button" className="btn-quick" onClick={() => onChange(b => ({ ...b, p: { ...b.p, dir: b.p.dir === 'contra' ? 'favor' : 'contra' } }))}>
-              Dar vuelta: {block.p.dir === 'contra' ? 'ahora va en contra del trade' : 'ahora va a favor del trade'}
-            </button>
+            <div className="kt-row small">
+              <span className="kt-label">Lado</span>
+              {(side === 'both' ? [['favor', 'A favor del trade'], ['contra', 'En contra del trade']] : [['favor', '▲ Alcista · hacia arriba'], ['contra', '▼ Bajista · hacia abajo']]).map(([value, label]) => (
+                <button key={value} type="button" className={`kt-seg${chosen === value ? ' on' : ''}`} onClick={() => setWay(value)}
+                  title="El mismo bloque, hacia el otro lado: cambia su texto y su color">{label}</button>
+              ))}
+            </div>
           )}
           {(def?.lines || []).map(([key, label]) => (
             <Field key={key} label={label}>
@@ -202,14 +235,22 @@ const Chip = ({ block, side, info, seen, open, onOpen, onChange, onRemove }) => 
             </Field>
           )}
           <div className="kt-note">{def?.help}{def?.shown ? ` En el gráfico lo dibuja el indicador «${def.shown}».` : ''}</div>
+          <div className="kt-note">✓ Este bloque está en firme en la estrategia: cuenta aunque lo cierres. Mientras está abierto se resalta en su propia fila bajo las velas; cerrado, sigue contando dentro de la fila de su capa.</div>
         </div>
       )}
     </div>
   );
 };
 
+/** En qué capa quedó un bloque: 'el contexto' o 'el paso 2' */
+function whereOf(doc, uid) {
+  if (doc.ctx.some(block => block.uid === uid)) return 'el contexto';
+  const index = doc.gat.findIndex(step => step.blocks.some(block => block.uid === uid));
+  return index >= 0 ? `el paso ${index + 1}` : '';
+}
+
 /** Una fila de lo que hay en la vela elegida, con sus botones para sumarlo */
-const Offer = ({ item, doc, side, at, tfMs, onAdd, used }) => {
+const Offer = ({ item, doc, side, expressSide, at, tfMs, onAdd, used }) => {
   const def = blockDef(item.id);
   if (!def) return null;
   const natural = placeFor(doc, def, at, tfMs);
@@ -218,10 +259,10 @@ const Offer = ({ item, doc, side, at, tfMs, onAdd, used }) => {
   return (
     <div className="kt-offer">
       <div className="kt-offer-text">
-        <span className={`kt-chip ${def.kind === STATE ? 'state' : 'event'} flat`}>{blockText(item, side)}</span>
+        <span className={`kt-chip ${def.kind === STATE ? 'state' : 'event'} flat`} style={wayEdge(wayOf(item, expressSide))}><WayMark way={wayOf(item, expressSide)} />{blockText(item, side)}</span>
         {item.note && <span className="kt-count">{item.note}</span>}
       </div>
-      {used ? <span className="kt-count">Ya está</span> : (
+      {used ? <span className="kt-count">✓ En firme{typeof used === 'string' ? ` · en ${used}` : ''}</span> : (
         <div className="kt-offer-actions">
           <button type="button" className="btn-quick kt-main" onClick={() => onAdd('auto', item)} aria-label={`${name(natural)}: ${blockText(item, side)}`}>{name(natural)}</button>
           <button type="button" className="btn-quick" onClick={() => onAdd('alt', item)} aria-label={`${name(other)}: ${blockText(item, side)}`}>{name(other)}</button>
@@ -235,9 +276,10 @@ export default function KitchenPanel({
   symbol, timeframe, getCandles, currentTime, isPlaying, picked, onBands, shapes, getShapes, getProfiles, getPage,
   currentPrice, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit,
   onSaved = null, savedExtra = null, footNote = null,   // La suite: avisar un guardado, lo que suma a cada estrategia guardada (armar) y su nota final
-  live = false   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
+  live = false,   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
+  scope = '', preset = null   // La suite: el borrador propio de un gráfico abierto para una estrategia guardada
 }) {
-  const draft = useMemo(() => loadDraft(symbol), [symbol]);
+  const draft = useMemo(() => loadDraft(symbol, scope, preset), [symbol, scope]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [doc, setDoc] = useState(draft.doc);
   const [name, setName] = useState(draft.name);
   const [savedAs, setSavedAs] = useState({ id: draft.id, version: draft.version });
@@ -262,6 +304,12 @@ export default function KitchenPanel({
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState(null);
   const [candleInfo, setCandleInfo] = useState(null);   // Lo que el motor dijo de la vela elegida
+  const [pickTab, setPickTab] = useState('eventos');     // La parte de la vela elegida que se mira en su ventana
+  const [popPos, setPopPos] = useState(null);            // Dónde quedó la ventana de la vela, si se arrastró
+  const [added, setAdded] = useState(null);              // Lo último que quedó en firme, para confirmarlo
+  const [paletteWay, setPaletteWay] = useState(0);       // El lado con que entran los bloques del buscador: 0, de fábrica
+  const panelRef = useRef(null);
+  const portalTarget = usePortalTarget();
   const [profilesKey, setProfilesKey] = useState('[]');   // Los VP fijos del gráfico, con sus niveles de ahora
   const candleRef = useRef(null);
   const requestRef = useRef({ controller: null, timer: null, lastAt: 0, serial: 0 });
@@ -311,9 +359,9 @@ export default function KitchenPanel({
   // El borrador sigue ahí al cambiar de pestaña o recargar
   useEffect(() => {
     try {
-      localStorage.setItem(draftKey(symbol), JSON.stringify({ doc, name, id: savedAs.id, version: savedAs.version }));
+      localStorage.setItem(draftKey(symbol, scope), JSON.stringify({ doc, name, id: savedAs.id, version: savedAs.version }));
     } catch { /* Sin espacio: el borrador queda solo en la pantalla */ }
-  }, [symbol, doc, name, savedAs]);
+  }, [symbol, scope, doc, name, savedAs]);
 
   useEffect(() => {
     try { localStorage.setItem(HELP_KEY, JSON.stringify(help)); } catch { /* Solo es la ayuda */ }
@@ -325,6 +373,9 @@ export default function KitchenPanel({
     if (lastTime === null) return;
     setPickPrice(Number.isFinite(picked.price) && picked.price > 0 ? picked.price : null);
     setPickLevels(Array.isArray(picked.levels) ? picked.levels : []);
+    // Un clic sobre un nivel o una línea del gráfico abre la ventana en lo que se tocó
+    const under = Array.isArray(picked.levels) ? picked.levels : [];
+    setPickTab(levelLines(under).length ? 'lineas' : under.length ? 'zonas' : 'eventos');
     if (picked.time > lastTime) {
       setPick(lastTime);
       setPickNote('Esa vela todavía se está formando: se muestra la última cerrada.');
@@ -588,7 +639,7 @@ export default function KitchenPanel({
   };
   const discardProposed = () => { dropProposal(); setAlert(null); };
 
-  const change = useCallback((next) => { setDoc(next); setNotice(null); }, []);
+  const change = useCallback((next) => { setDoc(next); setNotice(null); setAdded(null); }, []);
   const toggleHelp = (id) => setHelp(current => ({ ...current, [id]: !current[id] }));
   const seen = fresh?.seen || 0;
   const candle = candleInfo && candleInfo.t === pick ? candleInfo : null;
@@ -616,7 +667,11 @@ export default function KitchenPanel({
   const addZone = (candidate) => {
     const next = addPick(doc, candidate);
     change(next);
-    if (next !== doc) setFocusZone(next.zone.picks[next.zone.picks.length - 1].uid);   // Recién elegida, se resalta en el gráfico
+    if (next !== doc) {
+      const item = next.zone.picks[next.zone.picks.length - 1];
+      setFocusZone(item.uid);   // Recién elegida, se resalta en el gráfico
+      setAdded({ text: pickText(item, side, item.type === 'one' ? pickRange(item, price) : ''), where: 'la capa 2 · Zona' });
+    }
   };
   const zoneNote = (item) => {
     const parts = [item.under ? 'bajo tu clic' : item.touch ? 'esta vela la toca' : Number.isFinite(item.gapAtr) ? `a ${item.gapAtr} ATR de esta vela` : ''];
@@ -647,12 +702,21 @@ export default function KitchenPanel({
   const addOpen = (next) => {
     change(next);
     const before = new Set(allBlocksOf(doc).map(block => block.uid));
-    const added = allBlocksOf(next).find(block => !before.has(block.uid));
-    if (added) setFocus(added.uid);
+    const fresh_ = allBlocksOf(next).find(block => !before.has(block.uid));
+    if (fresh_) {
+      setFocus(fresh_.uid);
+      setAdded({ text: blockText(fresh_, next.side), where: whereOf(next, fresh_.uid) });
+    }
   };
+  // El buscador con el lado elegido: el mismo bloque, alcista o bajista
+  const paletteProto = (def) => protoOf(def.id, paletteWay && def.sided && !def.series ? { dir: relativeDir(paletteWay, side, viewSide) } : {});
   const addZoneEvent = (id) => addOpen(addBlock(doc, pick !== null ? 'auto' : 'step', protoOf(id), pick, tfMs));
   const flowInfo = fresh?.flow || null;
-  const isUsed = (item) => allBlocksOf(doc).some(block => block.id === item.id && JSON.stringify(block.p) === JSON.stringify({ ...blockDef(item.id).p, ...item.p }));
+  // Dónde está en firme lo que se ofrece ('' si no está): así la ventana de la vela lo confirma
+  const isUsed = (item) => {
+    const found = allBlocksOf(doc).find(block => block.id === item.id && JSON.stringify(block.p) === JSON.stringify({ ...blockDef(item.id).p, ...item.p }));
+    return found ? whereOf(doc, found.uid) || true : '';
+  };
   const addFromCandle = (target, item) => {
     const at = pick + (item.lateMs || 0);
     addOpen(addBlock(doc, target, { id: item.id, p: item.p }, at, tfMs));
@@ -728,15 +792,45 @@ export default function KitchenPanel({
     return allBlocks().filter(def => !text || def.name.toLowerCase().includes(text) || blockText(protoOf(def.id), expressSide).toLowerCase().includes(text));
   }, [search, expressSide]);
 
+  // La ventana de la vela elegida (28/11, pedido del usuario): flota sobre el gráfico, a la izquierda del panel, y el
+  // panel queda como estaba. Se arrastra por su título
+  const popPlace = () => {
+    if (popPos) return popPos;
+    const rect = panelRef.current?.getBoundingClientRect?.();
+    const view = panelRef.current?.ownerDocument?.defaultView || window;
+    return { left: Math.max(8, (rect ? rect.left : view.innerWidth) - POP_WIDTH - 18), top: Math.max(70, Math.min(rect ? rect.top : 70, view.innerHeight - 260)) };
+  };
+  const dragPop = (event) => {
+    if (event.button !== 0 || event.target.closest('button')) return;
+    const from = popPlace();
+    const start = { x: event.clientX, y: event.clientY };
+    const host = event.currentTarget.ownerDocument;
+    const view = host.defaultView || window;
+    const move = (e) => setPopPos({
+      left: Math.max(0, Math.min(view.innerWidth - 80, from.left + e.clientX - start.x)),
+      top: Math.max(0, Math.min(view.innerHeight - 60, from.top + e.clientY - start.y))
+    });
+    const stop = () => { host.removeEventListener('mousemove', move); host.removeEventListener('mouseup', stop); };
+    host.addEventListener('mousemove', move);
+    host.addEventListener('mouseup', stop);
+    event.preventDefault();
+  };
+  // Lo que la estrategia tiene en firme, por capa: es lo que cuenta, se vea o no su bloque abierto
+  const firmParts = [
+    doc.ctx.length ? `contexto: ${doc.ctx.length === 1 ? '1 bloque' : `${doc.ctx.length} bloques`}` : '',
+    zone.picks.length ? `zona: ${zone.picks.length === 1 ? '1 zona' : `${zone.picks.length} zonas`}` : '',
+    ...doc.gat.map((step, i) => (step.blocks.length ? `paso ${i + 1}: ${step.blocks.length === 1 ? '1 bloque' : `${step.blocks.length} bloques`}` : ''))
+  ].filter(Boolean);
+
   const chip = (block) => (
-    <Chip key={block.uid} block={block} side={side} info={fresh?.blocks?.[block.uid]} seen={seen} open={focus === block.uid}
+    <Chip key={block.uid} block={block} side={side} expressSide={expressSide} info={fresh?.blocks?.[block.uid]} seen={seen} open={focus === block.uid}
       onOpen={() => setFocus(current => (current === block.uid ? null : block.uid))}
       onChange={fn => change(editBlock(doc, block.uid, fn))}
       onRemove={() => { change(removeBlock(doc, block.uid)); if (focus === block.uid) setFocus(null); }} />
   );
 
   return (
-    <div className="kt-panel">
+    <div className="kt-panel" ref={panelRef}>
       <div className="kt-head">
         <h3>Cocina de estrategias</h3>
         <HelpToggle open={!!help.general} onClick={() => toggleHelp('general')} />
@@ -830,73 +924,105 @@ export default function KitchenPanel({
       </div>
 
       <div className="kt-phrase">{phrase(doc, price)}</div>
-
-      {pick !== null && (
-        <div className="kt-card pick">
-          <div className="kt-card-head">
-            <strong>¿Qué hay en la vela del {when(pick)}?</strong>
-            <button type="button" className="kt-x" onClick={() => setPick(null)} title="Soltar esta vela" aria-label="Soltar esta vela">×</button>
-          </div>
-          {pickNote && <div className="kt-note">{pickNote}</div>}
-          {pickedCandle && pickedCandle.timestamp === pick && (
-            <div className="kt-note">
-              Cierre {priceText(pickedCandle.close, 2)}{candle?.rangeAtr !== null && candle?.rangeAtr !== undefined ? ` · rango de ${candle.rangeAtr} ATR` : ''} · volumen {volumeText(pickedCandle.volume)}
-            </div>
-          )}
-          {!candle && <div className="kt-note">{!busy && fresh && pick < fresh.times[0] ? `Esa vela queda antes de las últimas ${candles(seen)}: elige una más reciente.` : 'Mirando esa vela…'}</div>}
-          {verdicts.map(verdict => (
-            <div key={verdict.side} className={`kt-verdict${verdict.signal ? ' yes' : verdict.near ? ' near' : ''}`}>
-              <strong>{verdict.title}</strong>
-              {verdict.lines.map((line, i) => <div key={i} className={line.ok ? 'ok' : 'no'}>{line.ok ? '✓' : '✗'} {line.text}</div>)}
-            </div>
-          ))}
-          {lineOffers.length > 0 && (
-            <>
-              <div className="kt-sub">Línea bajo tu clic · {pickLines.map(lineLabel).join(', ')}</div>
-              {lineOffers.map((item, i) => (
-                <Offer key={`l${i}`} item={item} doc={doc} side={side} at={pick} tfMs={tfMs} onAdd={addFromCandle} used={isUsed(item)} />
-              ))}
-              <div className="kt-note">Una línea cambia con cada vela: estas condiciones no son de la vela del clic, se cumplen donde se cumplan. Cada una se puede dar vuelta y afinar después, en su bloque.</div>
-            </>
-          )}
-          {candle && (
-            <>
-              <div className="kt-sub">Zonas en esta vela · {candleZones.length}</div>
-              {!candleZones.length && <div className="kt-note">Ninguna cerca: soportes y resistencias, FVG abiertos, order blocks, zonas de liquidaciones o niveles de tus VP fijos a menos de 3 ATR de la vela o de tu clic.</div>}
-              {candleZones.map((item, i) => {
-                if (item.own) {
-                  return (
-                    <ZoneOffer key={`z${i}`} zone={item.own} note={zoneNote(item)} used={{ one: usedPick(item.own) }} full={full}
-                      onOne={() => addZone(item.own)} oneLabel="Usar esta" />
-                  );
-                }
-                const all = pickFromZone(item, 'kind', side, viewSide);
-                const one = pickFromZone(item, 'one', side, viewSide);
-                return (
-                  <ZoneOffer key={`z${i}`} zone={item} note={zoneNote(item)} used={{ all: usedPick(all), one: usedPick(one) }} full={full}
-                    onAll={() => addZone(all)} onOne={() => addZone(one)} />
-                );
-              })}
-              {candleZones.length > 0 && (
-                <div className="kt-note">«Todas»: todas las de ese tipo, una regla que después se puede probar. «Solo esta»: esa franja fija, para seguirla en la simulación.{full ? ` La capa admite hasta ${MAX_PICKS} zonas.` : ''}</div>
-              )}
-              <div className="kt-sub">Eventos de esta vela · {candle.events.length}</div>
-              <div className="kt-note">Solo lo que ocurrió en esta vela. Para pedir otra cosa en el gatillo (un desequilibrio, volumen alto…), usa «+ Agregar un bloque a este paso» en la capa 3.</div>
-              {candle.flow === 'loading' && <div className="kt-note">Los de order flow todavía se están leyendo: aparecen solos al terminar.</div>}
-              {!candle.events.length && <div className="kt-note">Ninguno de los que la cocina conoce.</div>}
-              {candle.events.filter(fitsSeries).map((item, i) => {
-                const offer = { ...offered(item), lateMs: (item.late || 0) * tfMs };
-                return <Offer key={`e${i}`} item={offer} doc={doc} side={side} at={pick + offer.lateMs} tfMs={tfMs} onAdd={addFromCandle} used={isUsed(offer)} />;
-              })}
-              <div className="kt-sub">Estados que se cumplen aquí · {candle.states.length}</div>
-              {candle.states.filter(fitsSeries).map((item, i) => {
-                const offer = offered(item);
-                return <Offer key={`s${i}`} item={offer} doc={doc} side={side} at={pick} tfMs={tfMs} onAdd={addFromCandle} used={isUsed(offer)} />;
-              })}
-              <div className="kt-note">El primer botón es donde le toca por su vela: lo de una misma vela va junto, y lo de una vela posterior, a un paso después.</div>
-            </>
-          )}
+      {!isBlank(doc) && (
+        <div className="kt-verdict yes">
+          <strong>✓ En firme en la estrategia</strong> · {firmParts.join(' · ')}
+          {added && <div className="ok">Recién agregado: «{added.text}» quedó en {added.where}.</div>}
+          <div className="kt-count">Lo que está en sus capas cuenta siempre, aunque cierres su bloque, sueltes la vela o cambies de pestaña. Solo sale con su ×.</div>
         </div>
+      )}
+
+      {pick !== null && createPortal((() => {
+        const place = popPlace();
+        const events = candle ? candle.events.filter(fitsSeries) : [];
+        const states = candle ? candle.states.filter(fitsSeries) : [];
+        const counts = { zonas: candleZones.length, eventos: events.length, estados: states.length, lineas: lineOffers.length };
+        const tab = counts[pickTab] || pickTab !== 'lineas' ? pickTab : 'eventos';
+        return (
+          <div className="level-menu kt-panel" role="dialog" aria-label="Lo que hay en la vela elegida"
+            style={{ position: 'fixed', left: place.left, top: place.top, width: POP_WIDTH, maxHeight: `calc(100vh - ${place.top + 12}px)`, overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' }}>
+            <div className="kt-card-head" onMouseDown={dragPop} style={{ cursor: 'move' }} title="Arrastra este título para mover la ventana">
+              <strong>¿Qué hay en la vela del {when(pick)}?</strong>
+              <button type="button" className="kt-x" onClick={() => setPick(null)} title="Cerrar y soltar esta vela" aria-label="Cerrar y soltar esta vela">×</button>
+            </div>
+            {pickNote && <div className="kt-note">{pickNote}</div>}
+            {pickedCandle && pickedCandle.timestamp === pick && (
+              <div className="kt-note">
+                Cierre {priceText(pickedCandle.close, 2)}{candle?.rangeAtr !== null && candle?.rangeAtr !== undefined ? ` · rango de ${candle.rangeAtr} ATR` : ''} · volumen {volumeText(pickedCandle.volume)}
+              </div>
+            )}
+            {!candle && <div className="kt-note">{!busy && fresh && pick < fresh.times[0] ? `Esa vela queda antes de las últimas ${candles(seen)}: elige una más reciente.` : 'Mirando esa vela…'}</div>}
+            {verdicts.map(verdict => (
+              <div key={verdict.side} className={`kt-verdict${verdict.signal ? ' yes' : verdict.near ? ' near' : ''}`}>
+                <strong>{verdict.title}</strong>
+                {verdict.lines.map((line, i) => <div key={i} className={line.ok ? 'ok' : 'no'}>{line.ok ? '✓' : '✗'} {line.text}</div>)}
+              </div>
+            ))}
+            {added && <div className="kt-verdict yes"><span className="ok">✓ «{added.text}» quedó en firme en {added.where}. Ya está en el panel de la cocina.</span></div>}
+            <div className="kt-row">
+              {PICK_TABS.filter(([id]) => id !== 'lineas' || counts.lineas > 0).map(([id, label]) => (
+                <button key={id} type="button" className={`kt-seg${tab === id ? ' on' : ''}`} onClick={() => setPickTab(id)}>{label} · {candle || id === 'lineas' ? counts[id] : '…'}</button>
+              ))}
+            </div>
+            {tab === 'lineas' && (
+              <>
+                <div className="kt-sub">Línea bajo tu clic · {pickLines.map(lineLabel).join(', ')}</div>
+                {lineOffers.map((item, i) => (
+                  <Offer key={`l${i}`} item={item} doc={doc} side={side} expressSide={expressSide} at={pick} tfMs={tfMs} onAdd={addFromCandle} used={isUsed(item)} />
+                ))}
+                <div className="kt-note">Una línea cambia con cada vela: estas condiciones no son de la vela del clic, se cumplen donde se cumplan. Cada una se puede dar vuelta y afinar después, en su bloque.</div>
+              </>
+            )}
+            {candle && tab === 'zonas' && (
+              <>
+                {!candleZones.length && <div className="kt-note">Ninguna cerca: soportes y resistencias, FVG abiertos, order blocks, zonas de liquidaciones o niveles y clusters de tus VP fijos a menos de 3 ATR de la vela o de tu clic.</div>}
+                {candleZones.map((item, i) => {
+                  if (item.own) {
+                    return (
+                      <ZoneOffer key={`z${i}`} zone={item.own} note={zoneNote(item)} used={{ one: usedPick(item.own) }} full={full}
+                        onOne={() => addZone(item.own)} oneLabel="Usar esta" />
+                    );
+                  }
+                  const all = pickFromZone(item, 'kind', side, viewSide);
+                  const one = pickFromZone(item, 'one', side, viewSide);
+                  return (
+                    <ZoneOffer key={`z${i}`} zone={item} note={zoneNote(item)} used={{ all: usedPick(all), one: usedPick(one) }} full={full}
+                      onAll={() => addZone(all)} onOne={() => addZone(one)} />
+                  );
+                })}
+                {candleZones.length > 0 && (
+                  <div className="kt-note">«Todas»: todas las de ese tipo, una regla que después se puede probar. «Solo esta»: esa franja fija, para seguirla en la simulación. Van a la capa 2 · Zona: no son un paso del gatillo.{full ? ` La capa admite hasta ${MAX_PICKS} zonas.` : ''}</div>
+                )}
+              </>
+            )}
+            {candle && tab === 'eventos' && (
+              <>
+                <div className="kt-note">Solo lo que ocurrió en esta vela. Para pedir otra cosa en el gatillo (un desequilibrio, volumen alto…), usa «+ Agregar un bloque a este paso» en la capa 3.</div>
+                {candle.flow === 'loading' && <div className="kt-note">Los de order flow todavía se están leyendo: aparecen solos al terminar.</div>}
+                {!events.length && <div className="kt-note">Ninguno de los que la cocina conoce.</div>}
+                {events.map((item, i) => {
+                  const offer = { ...offered(item), lateMs: (item.late || 0) * tfMs };
+                  return <Offer key={`e${i}`} item={offer} doc={doc} side={side} expressSide={expressSide} at={pick + offer.lateMs} tfMs={tfMs} onAdd={addFromCandle} used={isUsed(offer)} />;
+                })}
+              </>
+            )}
+            {candle && tab === 'estados' && (
+              <>
+                {!states.length && <div className="kt-note">Ninguno se cumple en esta vela.</div>}
+                {states.map((item, i) => {
+                  const offer = offered(item);
+                  return <Offer key={`s${i}`} item={offer} doc={doc} side={side} expressSide={expressSide} at={pick} tfMs={tfMs} onAdd={addFromCandle} used={isUsed(offer)} />;
+                })}
+              </>
+            )}
+            {candle && tab !== 'zonas' && tab !== 'lineas' && (
+              <div className="kt-note">El primer botón es donde le toca por su vela: lo de una misma vela va junto, y lo de una vela posterior, a un paso después. «Contexto» lo pide como condición previa; «Paso N», como parte del gatillo. Ninguno de los dos lo vuelve zona: las zonas están en su pestaña.</div>
+            )}
+          </div>
+        );
+      })(), portalTarget)}
+      {pick !== null && (
+        <div className="kt-hint">Vela del {when(pick)} elegida: lo que hay en ella está en la ventana que flota sobre el gráfico. Lo que sumes ahí queda en firme en este panel. <button type="button" className="btn-quick" onClick={() => setPick(null)}>Soltar la vela</button></div>
       )}
       {pick === null && lastTime !== null && (
         <div className="kt-hint">Haz clic en una vela del gráfico para ver lo que se cumple en ella y sumarlo.</div>
@@ -944,7 +1070,23 @@ export default function KitchenPanel({
               <select value={zone.rel} onChange={e => change(setZone(doc, { rel: e.target.value }))}>
                 <option value="near">se acerca a</option>
                 <option value="in">la toca</option>
+                <option value="out">sale de</option>
               </select>
+              {zone.rel === 'out' && (
+                <>
+                  <select value={zone.outDir} onChange={e => change(setZone(doc, { outDir: e.target.value }))} aria-label="Por dónde sale de la zona">
+                    <option value="any">por cualquier lado</option>
+                    <option value="up">hacia arriba</option>
+                    <option value="down">hacia abajo</option>
+                    <option value="favor">a favor del trade</option>
+                    <option value="contra">en contra del trade</option>
+                  </select>
+                  <span>, hasta</span>
+                  <input type="number" min={ZONE_OUT.min} max={ZONE_OUT.max} step={1} value={zone.outBars}
+                    onChange={e => { const value = Number(e.target.value); if (e.target.value !== '' && value >= ZONE_OUT.min) change(setZone(doc, { outBars: value })); }} />
+                  <span>velas después</span>
+                </>
+              )}
               {zone.rel === 'near' && (
                 <>
                   <input type="number" min={ZONE_NEAR.min} max={ZONE_NEAR.max} step={0.1} value={zone.atr}
@@ -953,6 +1095,9 @@ export default function KitchenPanel({
                 </>
               )}
             </div>
+            {zone.rel === 'out' && (
+              <div className="kt-note">El precio estuvo en la zona (alguna de las {candles(zone.outBars)} anteriores la tocó) y esta vela cierra fuera de ella, del lado que elijas. Vale vela tras vela mientras dure ese plazo: es una condición de la zona, no un gatillo.</div>
+            )}
             <div className="kt-row small">
               <span className="kt-label">Se mira</span>
               <select value={zone.when} onChange={e => change(setZone(doc, { when: e.target.value }))}>
@@ -977,7 +1122,7 @@ export default function KitchenPanel({
         ))}
         {drawn.length > 0 && <div className="kt-note">Un dibujo cuenta desde el momento en que lo sumas, no hacia atrás: lo trazaste viendo lo que ya pasó. Si después lo mueves, la zona de la estrategia no cambia: quítala y súmalo otra vez.</div>}
         <div className="kt-sub">Tus VP fijos · {profiles.length}</div>
-        {!profiles.length && <div className="kt-note">Un perfil de volumen de rango fijo (VP Fixed Range) que tengas en el gráfico aparece aquí: su POC, su VAH, su VAL y su área de valor (del VAL al VAH) sirven de zona.</div>}
+        {!profiles.length && <div className="kt-note">Un perfil de volumen de rango fijo (VP Fixed Range) que tengas en el gráfico aparece aquí: su POC, su VAH, su VAL, su área de valor (del VAL al VAH) y sus clusters de volumen (las zonas de más volumen, dentro o fuera del área de valor) sirven de zona.</div>}
         {profiles.map(group => (
           <div key={group.id} className="kt-vp">
             <span className="kt-count">
@@ -987,11 +1132,11 @@ export default function KitchenPanel({
             <div className="kt-row">
               {group.zones.map(item => {
                 const used = usedPick(item);
-                const what = item.shape === 'va' ? 'el área de valor' : `el ${VP_PARTS[item.shape]}`;
+                const what = item.shape === 'va' ? 'el área de valor' : item.shape === 'node' ? `este cluster de volumen (${item.share !== null ? `${Math.round(item.share * 100)} % del volumen del perfil, ` : ''}${item.inValue ? 'dentro' : 'fuera'} del área de valor)` : `el ${VP_PARTS[item.shape]}`;
                 return (
                   <button key={item.id} type="button" className="btn-quick" disabled={used || full} onClick={() => addZone(item)}
                     title={used ? 'Ya está en la estrategia' : `Usar ${what} de este perfil como zona fija: ${pickRange(item, price)}`}>
-                    {used ? '✓ ' : ''}{VP_PARTS[item.shape]}{item.shape === 'va' ? '' : ` ${price(item.lo)}`}
+                    {used ? '✓ ' : ''}{item.shape === 'node' ? `Cluster ${pickRange(item, price)}${item.share !== null ? ` · ${Math.round(item.share * 100)} %` : ''}` : `${VP_PARTS[item.shape]}${item.shape === 'va' ? '' : ` ${price(item.lo)}`}`}
                   </button>
                 );
               })}
@@ -1178,6 +1323,13 @@ export default function KitchenPanel({
         {palette && (
           <>
             <input className="kt-search" type="search" placeholder="Buscar: EMA, volumen, martillo…" value={search} onChange={e => setSearch(e.target.value)} />
+            <div className="kt-row small">
+              <span className="kt-label">Los bloques con lado entran</span>
+              {[[0, 'como vienen de fábrica'], [1, '▲ alcistas'], [-1, '▼ bajistas']].map(([value, label]) => (
+                <button key={value} type="button" className={`kt-seg${paletteWay === value ? ' on' : ''}`} onClick={() => setPaletteWay(value)}>{label}</button>
+              ))}
+            </div>
+            <div className="kt-note">Cada elemento es un solo bloque: su lado (alcista o bajista) se elige aquí o después, en el bloque, y cambia su color: borde verde con ▲, o rojo con ▼.</div>
             {BLOCK_FAMILIES.map(family => {
               const list = found.filter(def => def.fam === family.id);
               if (!list.length) return null;
@@ -1187,11 +1339,13 @@ export default function KitchenPanel({
                   {list.map(def => (
                     <div key={def.id} className="kt-offer">
                       <div className="kt-offer-text">
-                        <span className={`kt-chip ${def.kind === STATE ? 'state' : 'event'} flat`} title={def.help}>{blockText(protoOf(def.id), expressSide)}</span>
+                        <span className={`kt-chip ${def.kind === STATE ? 'state' : 'event'} flat`} title={def.help} style={wayEdge(wayOf(paletteProto(def), expressSide))}>
+                          <WayMark way={wayOf(paletteProto(def), expressSide)} />{blockText(paletteProto(def), expressSide)}
+                        </span>
                       </div>
                       <div className="kt-offer-actions">
-                        <button type="button" className={`btn-quick${def.kind === STATE ? ' kt-main' : ''}`} onClick={() => addOpen(addBlock(doc, 'ctx', protoOf(def.id), null, tfMs))}>Contexto</button>
-                        <button type="button" className={`btn-quick${def.kind === EVENT ? ' kt-main' : ''}`} onClick={() => addOpen(addBlock(doc, { step: paletteTarget }, protoOf(def.id), null, tfMs))}>Paso {paletteTarget + 1}</button>
+                        <button type="button" className={`btn-quick${def.kind === STATE ? ' kt-main' : ''}`} onClick={() => addOpen(addBlock(doc, 'ctx', paletteProto(def), null, tfMs))}>Contexto</button>
+                        <button type="button" className={`btn-quick${def.kind === EVENT ? ' kt-main' : ''}`} onClick={() => addOpen(addBlock(doc, { step: paletteTarget }, paletteProto(def), null, tfMs))}>Paso {paletteTarget + 1}</button>
                       </div>
                     </div>
                   ))}

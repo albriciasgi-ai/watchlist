@@ -3,12 +3,15 @@
 // Lógica pura: se prueba con node tests/kitchen.test.mjs. El cálculo de lo que se cumple está en backend/kitchen.py.
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
 import { orderQuantity } from '../backtesting/orderPlan.js';
-import { STATE, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
+import { pageSource, STATE, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
 
 export const MAX_STEPS = 4;
 export const MAX_BLOCKS = 8;
 export const MAX_PICKS = 6;                    // Zonas elegidas en la capa de zona
 export const ZONE_NEAR = { default: 0.5, min: 0.1, max: 3 };   // «Cerca de la zona», en ATR
+// «Sale de la zona» (28/11): estuvo en ella en alguna de las velas anteriores y cierra fuera, por ese lado
+export const ZONE_OUT = { bars: 5, min: 1, max: 50 };
+export const ZONE_OUT_DIRS = ['any', 'up', 'down', 'favor', 'contra'];
 export const VIEW_BARS = 1000;                 // Lo recorrido: las velas en que se pinta y se cuenta
 // Velas anteriores que calientan los indicadores: como el probador (35 días o 300 velas), con tope en los marcos finos
 export const LEAD_BARS = { '1m': 8000, '5m': 8000, '15m': 3360, '1h': 840, '4h': 300 };
@@ -68,11 +71,18 @@ function normalizeZone(raw) {
   const base = blankZone();
   if (!raw || typeof raw !== 'object') return base;
   const atr = Number(raw.atr);
+  const rel = raw.rel === 'in' || raw.rel === 'out' ? raw.rel : 'near';
+  const outBars = Number(raw.outBars);
   return {
     picks: (Array.isArray(raw.picks) ? raw.picks : []).map(normalizePick).filter(Boolean).slice(0, MAX_PICKS),
-    rel: raw.rel === 'in' ? 'in' : 'near',
+    rel,
     atr: Number.isFinite(atr) ? Math.max(ZONE_NEAR.min, Math.min(ZONE_NEAR.max, atr)) : base.atr,
-    when: raw.when === 'last' ? 'last' : 'first'
+    when: raw.when === 'last' ? 'last' : 'first',
+    // Solo con «sale de la zona»: una zona guardada antes queda igual (y no cuenta como versión nueva)
+    ...(rel === 'out' ? {
+      outDir: ZONE_OUT_DIRS.includes(raw.outDir) ? raw.outDir : 'any',
+      outBars: Number.isFinite(outBars) && outBars >= ZONE_OUT.min ? Math.min(ZONE_OUT.max, Math.round(outBars)) : ZONE_OUT.bars
+    } : {})
   };
 }
 
@@ -122,7 +132,7 @@ export function docForEngine(doc) {
   return {
     side: doc.side, ctx: doc.ctx, ctxWhen: doc.ctxWhen, links: doc.links,
     zone: {
-      rel: zone.rel, atr: zone.atr, when: zone.when,
+      rel: zone.rel, atr: zone.atr, when: zone.when, ...(zone.rel === 'out' ? { outDir: zone.outDir, outBars: zone.outBars } : {}),
       picks: zone.picks.map(pick => (pick.type === 'one'
         ? { uid: pick.uid, type: 'one', kind: pick.kind, lo: pick.lo, hi: pick.hi, from: pick.from, way: pick.way, ...(finite(pick.edge) ? { edge: pick.edge } : {}) }
         : { uid: pick.uid, type: 'kind', kind: pick.kind, dir: pick.dir }))
@@ -173,7 +183,7 @@ export function drawnZones(shapes, now) {
 
 /**
  * Lo que ofrece como zona cada perfil de volumen de rango fijo del gráfico (VP Fixed Range): su POC, su VAH y su VAL
- * (un precio cada uno) y su área de valor (del VAL al VAH).
+ * (un precio cada uno), su área de valor (del VAL al VAH) y sus clusters de volumen (`nodes`: zonas de mucho volumen).
  * `profiles`: lo que el indicador tiene calculado a la hora simulada, solo con lo ya ocurrido
  * ({ id, label, start, end, poc, vah, val, real }). Como con un dibujo, el rango lo eligió el usuario viendo lo que ya
  * pasó: cada nivel cuenta desde `now`, la hora simulada en que se suma, con el precio que tiene en ese momento.
@@ -186,9 +196,16 @@ export function profileZones(profiles, now) {
     if (![poc, vah, val].every(value => finite(value) && value > 0)) continue;
     const [low, high] = [Math.min(val, vah), Math.max(val, vah)];
     const zone = (shape, lo, hi) => ({ id: `${profile.id}|${shape}`, type: 'one', kind: 'vp', shape, lo, hi, from: now, way: 0 });
+    // Sus clusters de volumen (28/11): cada uno, la franja de precio donde se negoció mucho más que en el resto
+    const nodes = (Array.isArray(profile.nodes) ? profile.nodes : [])
+      .filter(node => finite(node?.lo) && finite(node?.hi) && node.lo > 0 && node.hi > node.lo)
+      .map(node => ({
+        id: `${profile.id}|node|${node.lo}|${node.hi}`, type: 'one', kind: 'vp', shape: 'node', lo: node.lo, hi: node.hi, from: now, way: 0,
+        share: finite(node.share) ? node.share : null, inValue: !!node.inValue
+      }));
     out.push({
       id: profile.id, label: profile.label || '', start: profile.start, end: profile.end, real: !!profile.real,
-      zones: [zone('poc', poc, poc), zone('vah', high, high), zone('val', low, low), ...(high > low ? [zone('va', low, high)] : [])]
+      zones: [zone('poc', poc, poc), zone('vah', high, high), zone('val', low, low), ...(high > low ? [zone('va', low, high)] : []), ...nodes]
     });
   }
   return out;
@@ -417,6 +434,15 @@ const plain = (value) => String(Math.round(value * 1e8) / 1e8);
 /** El precio de una zona fija, escrito: un número o un rango. `price` escribe cada precio (con fecha oculta, el índice) */
 export const pickRange = (pick, price = plain) => (pick.lo === pick.hi ? price(pick.lo) : `${price(pick.lo)} a ${price(pick.hi)}`);
 
+/** Por dónde sale el precio de la zona, en palabras: ' hacia arriba', ' a favor del trade (hacia abajo)'… */
+export function zoneOutWord(dir, side) {
+  if (dir === 'up') return ' hacia arriba';
+  if (dir === 'down') return ' hacia abajo';
+  if (dir !== 'favor' && dir !== 'contra') return '';
+  if (side === 'both') return dir === 'favor' ? ' a favor del trade' : ' en contra del trade';
+  return ((side === 'long') === (dir === 'favor')) ? ' hacia arriba' : ' hacia abajo';
+}
+
 /** La capa de zona en palabras, o '' si no hay zonas elegidas */
 export function zoneText(doc, price = plain) {
   const zone = doc.zone;
@@ -426,7 +452,8 @@ export function zoneText(doc, price = plain) {
     const name = pick.kind === 'draw' ? `tu ${pick.lo === pick.hi ? 'línea dibujada' : 'zona dibujada'}` : `${/a$/.test(zoneName(pick).split(' ')[0]) ? 'esta' : 'este'} ${lower(zoneName(pick))}`;
     return `${name} (${pickRange(pick, price)})`;
   });
-  const ask = zone.rel === 'in' ? 'el precio toca ' : `el precio queda a ${plain(zone.atr)} ATR o menos de `;
+  const ask = zone.rel === 'in' ? 'el precio toca ' : zone.rel === 'out' ? `el precio sale${zoneOutWord(zone.outDir, doc.side)} (hasta ${candles(zone.outBars)} después de estar en ella) de `
+    : `el precio queda a ${plain(zone.atr)} ATR o menos de `;
   return `Zona${zone.when === 'last' ? ', en la señal' : ''}: ${ask}${listOr(names)}.`;
 }
 
@@ -785,7 +812,7 @@ export function candleVerdict(candle, doc) {
       // La zona, como el contexto, se mira en las velas en que se junta el paso 1 o el último
       const last = doc.zone.when === 'last';
       const held = last ? diag.signal : top >= 0 || passed >= 0;
-      const what = doc.zone.rel === 'in' ? 'toca la zona' : 'está cerca de la zona';
+      const what = doc.zone.rel === 'in' ? 'toca la zona' : doc.zone.rel === 'out' ? 'sale de la zona' : 'está cerca de la zona';
       if (diag.zone) lines.push({ ok: true, text: `El precio ${what} en esta vela` });
       else if (held) lines.push({ ok: true, text: `La zona se cumplió mientras se juntaba el ${last ? 'último paso' : 'paso 1'}` });
       else lines.push({ ok: false, text: `El precio no ${what} en esta vela` });
@@ -879,4 +906,26 @@ export function mergeStores(local, remote) {
 export const withoutStrategy = (store, id) => ({ list: (store.list || []).filter(item => item.id !== id) });
 
 /** El borrador en curso de una moneda: sigue ahí al cambiar de pestaña o recargar */
-export const draftKey = (symbol) => `kitchen_draft_v1_${symbol}`;
+export const draftKey = (symbol, scope = '') => `kitchen_draft_v1_${symbol}${scope ? `|${scope}` : ''}`;
+
+// Cómo se llama en la lista de indicadores del gráfico lo que un bloque dice que lo dibuja
+const CHART_NAMES = { Swing: 'Swing Detector', 'Delta de volumen': 'Volume Delta' };
+
+/**
+ * Los indicadores del gráfico que muestran lo que usa una estrategia (28/11, pedido del usuario): el que dibuja cada
+ * bloque, el que calcula cada serie o línea que lee del gráfico, el Alligator si mira sus líneas y el de cada tipo de
+ * zona. Las EMA de la estrategia no van: la cocina ya pinta sus líneas. Sirve para abrir un gráfico por estrategia.
+ */
+export function strategyIndicators(doc) {
+  const names = new Set();
+  const add = (name) => { if (name) names.add(CHART_NAMES[name] || name); };
+  for (const block of allBlocksOf(doc || blankDoc())) {
+    const def = blockDef(block.id);
+    add(def?.shown);
+    add(pageSource(block));
+    if (['awake', 'sleep'].includes(block.id) || ['line', 'a', 'b'].some(key => ['lips', 'teeth', 'jaw'].includes(block.p?.[key]))) add('Alligator');
+    if (block.id === 'vpam') add('Lector VPA');
+  }
+  for (const pick of doc?.zone?.picks || []) add(ZONE_TYPES[pick.kind]?.shown);
+  return [...names].sort();
+}

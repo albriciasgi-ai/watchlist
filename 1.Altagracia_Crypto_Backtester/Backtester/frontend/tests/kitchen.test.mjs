@@ -1,6 +1,9 @@
 // La cocina de estrategias: el catálogo de bloques, dónde va cada bloque elegido, la frase, las velas que se mandan al
 // motor, lo que se pinta en el gráfico y las versiones. Uso: node tests/kitchen.test.mjs
 import assert from 'node:assert/strict';
+import { volumeNodes } from '../src/components/volumeNodes.js';
+import { strategyIndicators, draftKey as draftKey_ } from '../src/components/kitchen/kitchenDoc.js';
+import { docForEngine as engineDoc_, normalizeDoc as normalizeDoc_ } from '../src/components/kitchen/kitchenDoc.js';
 import {
   EVENT, FLOW_STATES, STATE, USER_ZONE_KINDS, VP_PARTS, ZONE_KINDS, ZONE_TYPES, allBlocks, blockDef, blockText, kindIn, lineName, pickText, protoOf,
   zoneName, lineLabel, pageSource, changedFields
@@ -346,7 +349,7 @@ test('los perfiles de rango fijo del gráfico: sus niveles como zona, y desde cu
   assert.deepEqual(doc.zone.picks.map(pick => pickText(pick, 'short', pickRange(pick))),
     ['Solo esta: POC del VP fijo 105.5', 'Solo esta: área de valor del VP fijo 104 a 107']);
   assert.deepEqual([vah, val].map(zoneName), ['VAH del VP fijo', 'VAL del VP fijo']);
-  assert.deepEqual(Object.keys(VP_PARTS), ['poc', 'vah', 'val', 'va']);
+  assert.deepEqual(Object.keys(VP_PARTS), ['poc', 'vah', 'val', 'va', 'node']);
   assert.equal(zoneText(doc), 'Zona: el precio queda a 0.5 ATR o menos de este POC del VP fijo (105.5) o esta área de valor del VP fijo (104 a 107).');
   // El mismo nivel más tarde ya está; si el perfil cambió (otro precio), es otra zona
   assert.ok(samePick(doc.zone.picks[0], profileZones(charted, at(50))[0].zones[0]));
@@ -843,6 +846,62 @@ test('otra estrategia sobre la misma moneda se guarda aparte: con otro nombre no
   const other = withVersion(first.store, { id: saveTarget(first.store, first.id, 'Largos'), name: 'Largos', symbol: 'BTCUSDT', tf: '5m' }, doc, 2000);
   assert.ok(other.saved && other.id !== first.id && other.version === 1);
   assert.deepEqual(other.store.list.map(item => [item.name, item.versions.length]), [['Shorts', 1], ['Largos', 1]]);
+});
+
+test('los clusters de volumen de un VP fijo sirven de zona, dentro o fuera del área de valor', () => {
+  // Un perfil de 40 franjas con dos montones de volumen: uno grande abajo (en el área de valor) y uno chico arriba
+  const levels = Array.from({ length: 40 }, (_, i) => ({
+    price: 100.5 + i, levelLow: 100 + i, levelHigh: 101 + i, isValueArea: i >= 8 && i <= 14,
+    volume: i >= 9 && i <= 12 ? 50 : i >= 30 && i <= 31 ? 30 : 1
+  }));
+  const nodes = volumeNodes(levels);
+  assert.deepEqual(nodes.map(node => [node.lo, node.hi, node.inValue]), [[130, 132, false], [109, 113, true]]);   // De arriba hacia abajo
+  assert.ok(nodes[1].share > nodes[0].share && Math.abs(nodes[1].share - 200 / 294) < 1e-9);
+  assert.deepEqual(volumeNodes(levels, { max: 1 }).map(node => node.lo), [109]);    // Solo el de más volumen
+  assert.deepEqual(volumeNodes([]), []);
+  assert.deepEqual(volumeNodes(levels.map(level => ({ ...level, volume: 0 }))), []);
+  // En la cocina: cada cluster es una zona fija más del perfil, con su nombre
+  const groups = profileZones([{ id: 'r', start: at(1), end: at(6), poc: 110.5, vah: 115, val: 108, nodes }], at(10));
+  const zones = groups[0].zones.filter(zone => zone.shape === 'node');
+  assert.deepEqual(zones.map(zone => [zone.kind, zone.lo, zone.hi, zone.from, zone.inValue]), [['vp', 130, 132, at(10), false], ['vp', 109, 113, at(10), true]]);
+  const doc = addPick(addPick(blankDoc(), zones[0]), zones[1]);
+  assert.equal(doc.zone.picks.length, 2);                                            // Dos clusters del mismo perfil son dos zonas
+  assert.equal(pickText(doc.zone.picks[0], 'short', pickRange(doc.zone.picks[0])), 'Solo esta: cluster de volumen del VP fijo 130 a 132');
+  assert.equal(offersForEngine(groups).length, 6);
+});
+
+test('la zona puede pedir que el precio salga de ella: por dónde y hasta cuántas velas después', () => {
+  let doc = addPick(blankDoc(), pickFromZone(RESISTANCE, 'one', 'short'));
+  // Una zona guardada antes no trae nada nuevo: queda igual
+  assert.deepEqual(Object.keys(doc.zone).sort(), ['atr', 'picks', 'rel', 'when']);
+  doc = setZone(doc, { rel: 'out' });
+  assert.deepEqual([doc.zone.rel, doc.zone.outDir, doc.zone.outBars], ['out', 'any', 5]);
+  assert.match(zoneText(doc), /^Zona: el precio sale \(hasta 5 velas después de estar en ella\) de esta resistencia/);
+  doc = setZone(doc, { outDir: 'favor', outBars: 999 });
+  assert.equal(doc.zone.outBars, 50);
+  assert.match(zoneText(doc), /el precio sale hacia abajo \(hasta 50 velas/);       // A favor de un corto: hacia abajo
+  assert.match(zoneText({ ...doc, side: 'both' }), /sale a favor del trade/);
+  assert.deepEqual([engineDoc_(doc).zone.outDir, engineDoc_(doc).zone.outBars], ['favor', 50]);
+  assert.equal(setZone(doc, { outDir: 'raro' }).zone.outDir, 'any');
+  // Al volver a «se acerca», los campos de la salida no viajan
+  const back = setZone(doc, { rel: 'near' });
+  assert.ok(!('outDir' in back.zone) && !('outDir' in engineDoc_(back).zone));
+  assert.equal(normalizeDoc_(JSON.parse(JSON.stringify(doc))).zone.outDir, 'favor');
+});
+
+test('los indicadores del gráfico que usa una estrategia, y su borrador aparte', () => {
+  // La segunda estrategia que armó el usuario: bajo la mandíbula, cerca del POC de un VP fijo y 3 de 4 elementos
+  const doc = normalizeDoc_({
+    side: 'short', ctx: [{ id: 'side', p: { line: 'jaw', dir: 'favor' } }],
+    zone: { picks: [{ type: 'one', kind: 'vp', shape: 'poc', lo: 59302, hi: 59302, from: at(1), way: 0 }, { type: 'kind', kind: 'sr', dir: 'favor' }] },
+    gat: [{ mode: 'min', min: 3, win: 15, blocks: [{ id: 'ST' }, { id: 'VH' }, { id: 'FV' }, { id: 'QV' }, { id: 'side', p: { line: 'e50' } }, { id: 'ppos', p: { s: 'delta' } }, { id: 'cross', p: { line: 'p:vwap' } }] }]
+  });
+  assert.deepEqual(strategyIndicators(doc), ['Alligator', 'Elementos OF', 'FVG', 'Lector VPA', 'S&R v2', 'VWAP', 'Volume Delta']);
+  assert.deepEqual(strategyIndicators(blankDoc()), []);
+  assert.deepEqual(strategyIndicators(null), []);
+  // Un gráfico abierto para una estrategia guarda su borrador aparte del de la moneda
+  assert.equal(draftKey_('BTCUSDT'), 'kitchen_draft_v1_BTCUSDT');
+  assert.equal(draftKey_('BTCUSDT', 'kabcv2'), 'kitchen_draft_v1_BTCUSDT|kabcv2');
 });
 
 let failed = 0;

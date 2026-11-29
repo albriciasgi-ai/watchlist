@@ -1243,6 +1243,28 @@ Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTR
   - `Facts.swing_before(i)` da [mínimo, máximo]: el swing bajo confirmado más reciente bajo el cierre de la vela i y el swing alto más reciente sobre él. Un swing pide `SR_BARS` (5) velas a cada lado, la última cerrada en i o antes; se busca en `SWING_BACK` (300) velas.
   - Cada señal de `evaluate` y de `status` trae `swing`. `signalPlan` y `signal_plan` usan el mínimo en un largo y el máximo en un corto, con el aire `buf`; sin swing de ese lado, o si queda del lado equivocado, vuelven al de ATR con su nota.
 
+### Tras la prueba en la suite (28/11)
+
+Pedidos del usuario al probar la cocina en la suite.
+
+- **Clusters de volumen de un VP fijo** (`components/volumeNodes.js`, lógica pura):
+  - `volumeNodes(levels)`: tramos seguidos de franjas cuyo volumen, suavizado con las vecinas, pasa `NODE_FACTOR` (1.5) veces el promedio del perfil. Las puntas que solas no llegan se recortan, un montón con menos de `NODE_MIN_SHARE` (2 %) del volumen se descarta y quedan los `NODE_MAX` (5) de más volumen;
+  - `IndicatorManager.getFixedRangeLevels()` los da en `nodes`; `profileZones` los vuelve zonas `vp` con `shape: 'node'`, su parte del volumen (`share`) y si su pico está en el área de valor (`inValue`);
+  - en el motor no cambia nada: es una zona fija más de la página.
+- **«Sale de la zona»** (`zone.rel` = `out`, con `outDir` y `outBars`; `ZONE_OUT`, `ZONE_OUT_DIRS`):
+  - `zone_layer` suma `left`: alguna de las `outBars` velas anteriores estuvo en la zona y esta cierra fuera, del lado pedido (`favor` y `contra` se resuelven con el lado del trade). Es lo que da `ok` con esa relación;
+  - cuenta también en las `outBars` velas que siguen al final de la zona, con los bordes que tenía al terminar, y la vela que la termina cuenta como «estuvo en ella»: un soporte roto con un cierre o un FVG que se llena de una vez salen así;
+  - los dos campos solo existen con `rel` = `out`: una zona guardada antes es igual a sí misma;
+  - `side_now` suma `rel` y `left` a la zona, para los semáforos.
+- **La vela elegida, en una ventana** (`KitchenPanel.jsx`): un portal a `usePortalTarget()` con las clases `level-menu kt-panel` (la del menú de niveles: trae el fondo, la sombra y el filtro del estilo Oscuro), en posición fija a la izquierda del panel (`popPlace`) y arrastrable por su título (`dragPop`). Pestañas `PICK_TABS`; un clic sobre un nivel abre «Zonas», y sobre una línea, «Líneas».
+- **En firme:** `added` guarda lo último sumado y dónde (`whereOf`); `isUsed` devuelve dónde está un bloque ya sumado. El resumen por capa va bajo la frase.
+- **El lado de un bloque:** `wayOf(bloque, lado que se mira)` da 1, −1 o 0; `wayEdge` y `WayMark` lo pintan (los colores de subida y bajada del estilo). En el bloque, dos botones en lugar de «Dar vuelta». En el buscador, `paletteWay` (de fábrica, alcistas o bajistas) y `paletteProto`.
+
+- **Para la suite (un gráfico por estrategia):** `strategyIndicators(doc)` da los indicadores del gráfico que usa una estrategia (el que dibuja cada bloque, el de cada serie o línea que lee, el Alligator y el de cada tipo de zona; las EMA no). `KitchenPanel` acepta `scope` y `preset`: un borrador aparte (`draftKey(moneda, scope)`) que arranca con una versión guardada. App 1 no los pasa.
+- **Cuánto lleva un paso:** los pasos de `Facts.side` traen `count`, `need` y `blocks`, y `side_now` da `have`, `need`, `of` y `win`. `evaluate` no cambia.
+
+**Visto en pantalla** el 28/11 en una copia aislada de la suite (BTC 15m, velas reales): todo lo anterior, menos arrastrar la ventana y el estilo Oscuro. En App 1, sin ver.
+
 **Sin ver en pantalla en App 1:** la pestaña con el guardado en disco, ni el stop en el swing anterior. Se vio en la suite, que usa la misma pestaña.
 
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
