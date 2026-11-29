@@ -1384,3 +1384,53 @@ def test_el_swing_anterior_de_una_senal_es_el_ultimo_confirmado_de_cada_lado_y_n
     assert short["from"] == "swing" and short["stop"] == 108.0
     none = kitchen.signal_plan({"stop": "swing"}, {"side": 1, "atr": 2.0, "swing": [None, 108.0]}, None, 100.0)
     assert none["from"] == "atr" and "swing" in none["note"] and none["stop"] == pytest.approx(97.0)
+
+
+def test_salir_de_la_zona_es_una_condicion_de_la_capa_estuvo_en_ella_y_cierra_fuera():
+    """«Sale de la zona» (28/11, pedido del usuario): alguna de las velas anteriores, dentro del plazo, tocó la zona, y
+    esta cierra fuera de ella por el lado pedido. Vale vela tras vela mientras dure el plazo: no es un gatillo. Nada
+    mira a la derecha, y una zona sin esa relación queda como antes."""
+    bars = flat(80)                                   # Quietas en 100: lejos de la zona de 105 a 106
+    bars[40].update(h=105.5, c=105.2)                 # Entra y cierra dentro
+    bars[41].update(o=105.2, h=107.5, l=105.1, c=107.0)   # La toca y cierra por encima: la 40 ya había estado en ella
+    for i in (42, 43, 44):
+        bars[i].update(o=107.0, h=107.3, l=106.8, c=107.0)    # Sigue arriba, sin tocarla
+    bars[60].update(h=105.4, c=100.0)                 # La toca y vuelve abajo en la misma vela: es un rechazo, no una salida
+    bars[61].update(c=99.9)                           # La siguiente cierra abajo: salió hacia abajo
+    area = kitchen.clean_pick({"uid": "a", "type": "one", "kind": "draw", "lo": 105.0, "hi": 106.0, "from": 0, "way": 0})
+    facts = kitchen.Facts("TEST", 60, bars)
+    plain = kitchen.clean_zone({"picks": [area], "rel": "in"})
+    assert "outDir" not in plain and "outBars" not in plain                       # Sin «sale», la zona no cambia
+    out = lambda **more: facts.zone_layer(kitchen.clean_zone({"picks": [area], "rel": "out", **more}), 1)
+    assert kitchen.clean_zone({"picks": [area], "rel": "out", "outBars": 999, "outDir": "raro"})["outBars"] == 50
+    assert where(out(outBars=3)["ok"]) == [41, 42, 43, 44, 61, 62, 63]            # Cualquier lado, hasta 3 velas después de la última que la tocó (la 41 y la 60)
+    assert where(out(outBars=3, outDir="up")["ok"]) == [41, 42, 43, 44]
+    assert where(out(outBars=3, outDir="down")["ok"]) == [61, 62, 63]
+    assert where(out(outBars=1)["ok"]) == [41, 42, 61]
+    # A favor del trade: hacia arriba en un largo y hacia abajo en un corto
+    favor = kitchen.clean_zone({"picks": [area], "rel": "out", "outBars": 3, "outDir": "favor"})
+    assert where(facts.zone_layer(favor, 1)["ok"]) == [41, 42, 43, 44] and where(facts.zone_layer(favor, -1)["ok"]) == [61, 62, 63]
+    # No mira a la derecha: con las velas cortadas en la 42 da lo mismo hasta ahí
+    short = kitchen.Facts("TEST", 60, bars[:43])
+    assert where(short.zone_layer(kitchen.clean_zone({"picks": [area], "rel": "out", "outBars": 3}), 1)["ok"]) == [41, 42]
+    # Como capa: un paso cualquiera da señal solo donde la zona se cumple, y el estado en vivo lo dice
+    doc = {"side": "long", "zone": {"picks": [area], "rel": "out", "outBars": 3, "outDir": "down"},
+           "gat": [{"blocks": [{"uid": "g", "id": "pausa", "p": {"n": 2, "atr": 50}}]}]}
+    now = kitchen.status("TEST", 60, rows(bars[:63]), doc)["sides"][0]["zone"]
+    assert now["rel"] == "out" and now["left"] is True and now["ok"] is True
+    assert kitchen.status("TEST", 60, rows(bars[:61]), doc)["sides"][0]["zone"]["left"] is False     # En la 60 la toca, pero antes no estuvo
+
+
+def test_salir_de_una_zona_que_termina_al_salir_tambien_cuenta():
+    """Un soporte fijo termina con el cierre que lo rompe: esa vela es justo la que sale de la zona hacia abajo, y cuenta,
+    con las del plazo que siguen."""
+    bars = flat(80)
+    bars[40].update(l=94.9, c=95.5, o=96.0, h=96.2)        # Toca el soporte de 95 y cierra encima
+    for i in range(41, 80):
+        bars[i].update(o=93.0, h=93.2, l=92.8, c=93.0)     # Desde la 41 cierra por debajo: el soporte termina en la 40
+    support = kitchen.clean_pick({"uid": "s", "type": "one", "kind": "sr", "lo": 95.0, "hi": 95.0, "from": 0, "way": 1})
+    facts = kitchen.Facts("TEST", 60, bars)
+    layer = facts.zone_layer(kitchen.clean_zone({"picks": [support], "rel": "out", "outBars": 3, "outDir": "down"}), -1)
+    assert layer["picks"]["s"][0]["b"] == 40
+    assert where(layer["ok"]) == [41, 42, 43]
+    assert where(facts.zone_layer(kitchen.clean_zone({"picks": [support], "rel": "out", "outBars": 3, "outDir": "up"}), -1)["ok"]) == []

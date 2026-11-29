@@ -21,6 +21,7 @@ import OIVolumeConfluenceIndicator from "./OIVolumeConfluenceIndicator"; // 🎯
 import OrderFlowIndicator from "./OrderFlowIndicator"; // 🎯 Order Flow (Footprints)
 import FVGIndicator from "./FVGIndicator";
 import EMAIndicator from "./EMAIndicator";
+import { volumeNodes } from "../volumeNodes.js";
 import HorizontalRangesIndicator from "./HorizontalRangesIndicator";
 import VolumeProfilePeriodicIndicator from "./VolumeProfilePeriodicIndicator";
 import ResponseVolumeIndicator from "./ResponseVolumeIndicator";
@@ -738,7 +739,9 @@ class IndicatorManager {
       .map(indicator => ({
         id: indicator.rangeId, label: indicator.rangeLabel || '', start: indicator.startTimestamp, end: indicator.endTimestamp,
         poc: indicator.profile.poc.price, vah: indicator.profile.valueArea.vahPrice, val: indicator.profile.valueArea.valPrice,
-        real: !!indicator.profile.isReal
+        real: !!indicator.profile.isReal,
+        // Sus clusters de volumen: las zonas de más volumen, dentro o fuera del área de valor (28/11)
+        nodes: volumeNodes(indicator.profile.levels)
       }));
   }
 

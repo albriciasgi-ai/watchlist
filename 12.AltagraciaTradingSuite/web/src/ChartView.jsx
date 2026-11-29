@@ -14,6 +14,7 @@ import SwingDetectorSettings from '@app1/components/SwingDetectorSettings';
 import OIVolumeConfluenceSettings from '@app1/components/OIVolumeConfluenceSettings';
 import OrderFlowSettings from '@app1/components/OrderFlowSettings';
 import FVGSettings from '@app1/components/FVGSettings';
+import EMASettings from '@app1/components/EMASettings';
 import HorizontalRangesSettings from '@app1/components/HorizontalRangesSettings';
 import LiquidationsSettings from '@app1/components/LiquidationsSettings';
 import OrderFlowElementsSettings from '@app1/components/OrderFlowElementsSettings';
@@ -104,7 +105,7 @@ function closeFrame(start, end, preferred) {
 
 const DEFAULT_STATES = {
   'Volume Delta': true, 'Volume Profile': false, 'CVD': false, 'Open Interest': false, 'OI-Volume Confluence': false,
-  'Order Flow': true, 'FVG': false, 'VP Periodic': false, 'Volumen de Respuesta': false, 'Lector VPA': false, 'Liquidaciones': false,
+  'Order Flow': true, 'FVG': false, 'EMA': false, 'VP Periodic': false, 'Volumen de Respuesta': false, 'Lector VPA': false, 'Liquidaciones': false,
   'Liquidaciones Hyperliquid': false,
   'Elementos OF': false, 'VWAP': false, 'Range Detection': false, 'Rangos horizontales': false, 'Rejection Patterns': false, 'Double Top/Bottom': false,
   'Support & Resistance': false, 'S&R v2': false, 'Swing Detector': false,
@@ -113,7 +114,7 @@ const DEFAULT_STATES = {
 };
 const WITH_SETTINGS = new Set([
   'Volume Profile', 'Range Detection', 'Rejection Patterns', 'Support & Resistance', 'S&R v2', 'VWAP', 'Double Top/Bottom',
-  'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'VP Periodic', 'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF',
+  'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'EMA', 'VP Periodic', 'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF',
   'Rangos horizontales', 'Estructura SMC', ...WILLIAMS_NAMES,
 ]);
 const DEFAULT_VP_CONFIG = {
@@ -1055,6 +1056,15 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
             symbol={symbol}
             indicator={current.getFVGIndicator()}
             onApply={(settings) => applyToAll(m => m.getFVGIndicator().updateConfig(settings))}
+            onClose={closeSettings}
+          />
+        );
+      case 'EMA':
+        return (
+          <EMASettings
+            symbol={symbol}
+            indicator={current.getEMAIndicator()}
+            onApply={(settings) => applyToAll(m => m.getEMAIndicator().updateConfig(settings))}
             onClose={closeSettings}
           />
         );

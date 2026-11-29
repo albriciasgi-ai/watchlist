@@ -29,6 +29,35 @@ export function parseSymbols(text) {
   return { symbols, bad };
 }
 
+/**
+ * Las monedas que se ofrecen para armar, por grupo (28/11): primero las de la suite (las de la Watchlist) y después las
+ * de cada lista del scanner que no están en la suite. Una moneda sale una sola vez. Una ya elegida que no está en
+ * ningún grupo (salió del scanner) queda en «Otras elegidas», para poder quitarla.
+ * lists: [{ id, name, symbols: [...] o null si el scanner no respondió }].
+ */
+export function coinGroups(suite, lists, chosen = []) {
+  const seen = new Set();
+  const take = (symbols) => (symbols || []).filter(symbol => typeof symbol === 'string' && SYMBOL_RE.test(symbol) && !seen.has(symbol) && seen.add(symbol));
+  const groups = [{ id: 'suite', name: 'De la suite (Watchlist)', symbols: take(suite), note: '' }];
+  for (const list of lists || []) {
+    const symbols = take(list.symbols);
+    groups.push({
+      id: list.id, name: `Scanner · ${list.name}`, symbols,
+      note: list.symbols === null ? 'el scanner no respondió' : !symbols.length ? 'ninguna fuera de la suite ahora' : 'no se graban: sus bloques de order flow no cuentan'
+    });
+  }
+  const rest = take(chosen);
+  if (rest.length) groups.push({ id: 'otras', name: 'Otras elegidas', symbols: rest, note: 'ya no están en las listas' });
+  return groups;
+}
+
+/** La lista con esa moneda puesta o quitada, sin pasar del tope */
+export function toggleCoin(chosen, symbol, max = 60) {
+  const list = Array.isArray(chosen) ? chosen : [];
+  if (list.includes(symbol)) return list.filter(item => item !== symbol);
+  return list.length >= max ? list : [...list, symbol];
+}
+
 /** Lo armado de una estrategia guardada */
 export const armedOf = (armed, strategyId) => (armed || []).filter(item => item.strategy === strategyId);
 
@@ -51,6 +80,11 @@ export function zoneLight(row) {
   const z = row.zone;
   if (!z?.has) return { light: 'none', text: 'sin zona' };
   const far = z.distAtr === null || z.distAtr === undefined ? 'sin zona vigente' : `a ${z.distAtr} ATR`;
+  // «Sale de la zona» (28/11): lleno si ya salió; claro mientras sigue en ella, que es lo que se espera
+  if (z.rel === 'out') {
+    if (z.left) return { light: 'on', text: 'salió de la zona' };
+    return z.touch ? { light: 'near', text: 'en la zona: falta que salga' } : { light: 'off', text: `fuera, sin haber estado · ${far}` };
+  }
   if (z.touch) return { light: 'on', text: 'tocando la zona' };
   if (z.near) return { light: z.ok ? 'on' : 'near', text: `cerca · ${far}` };
   return { light: 'off', text: `lejos · ${far}` };

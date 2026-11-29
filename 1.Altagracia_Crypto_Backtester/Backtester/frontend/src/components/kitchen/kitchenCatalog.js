@@ -26,7 +26,7 @@ export const ZONE_KINDS = ['sr', 'fvg', 'ob', 'liq'];
 // 'ind' (27/11): un nivel de cualquier indicador del gráfico, con los ajustes de la sesión, elegido con un clic
 export const USER_ZONE_KINDS = ['draw', 'vp', 'ind'];
 // Lo que ofrece un perfil de rango fijo (VP Fixed Range): sus tres niveles y su área de valor, del VAL al VAH
-export const VP_PARTS = { poc: 'POC', vah: 'VAH', val: 'VAL', va: 'Área de valor' };
+export const VP_PARTS = { poc: 'POC', vah: 'VAH', val: 'VAL', va: 'Área de valor', node: 'Cluster de volumen' };
 // Estados que salen del almacén de trades (kitchen.py, FLOW_STATE_IDS)
 export const FLOW_STATES = ['delta', 'cvd'];
 // Elementos OF (of_elements.py): eventos con trades reales, solo en las monedas con almacén. Sin el ratio de extremos,
@@ -65,7 +65,7 @@ export const ZONE_TYPES = {
   ind: { one: (way, zone) => zone?.label || 'Nivel de un indicador', all: 'Niveles de indicadores', up: 'Niveles de indicadores', down: 'Niveles de indicadores', shown: null,
     help: 'Un nivel de un indicador del gráfico, como lo dibuja con tus ajustes, elegido con un clic: una zona de liquidaciones, un POC, un borde de un FVG, un soporte. Cuenta desde que lo sumaste a la estrategia, con el precio que tenía entonces: no se mira hacia atrás.' },
   vp: { one: (way, zone) => `${VP_PARTS[zone?.shape] || 'Nivel'} del VP fijo`, all: 'Niveles de VP fijo', up: 'Niveles de VP fijo', down: 'Niveles de VP fijo', shown: null,
-    help: 'Un nivel de un perfil de volumen de rango fijo (VP Fixed Range) del gráfico: su POC, su VAH, su VAL o su área de valor, del VAL al VAH. Cuenta desde que lo sumaste a la estrategia, con el precio que tenía entonces: no se mira hacia atrás.' }
+    help: 'Un nivel de un perfil de volumen de rango fijo (VP Fixed Range) del gráfico: su POC, su VAH, su VAL, su área de valor (del VAL al VAH) o uno de sus clusters de volumen (una zona de mucho volumen, dentro o fuera del área de valor). Cuenta desde que lo sumaste a la estrategia, con el precio que tenía entonces: no se mira hacia atrás.' }
 };
 
 /** "Resistencia", "FVG alcista", "POC del VP fijo": una zona por su nombre */

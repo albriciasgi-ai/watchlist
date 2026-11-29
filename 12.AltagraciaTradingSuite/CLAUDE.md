@@ -1500,6 +1500,12 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - zona: lejos, cerca o tocando, con la distancia en ATR;
   - gatillo: «paso k de n», las velas que le quedan de plazo y «a punto»; con señal, «señal de largo».
 - La nota dice lo que no cuenta en vivo, lo que se espera y los errores. Un clic en la moneda la abre en el gráfico, en su marco.
+- **Monedas a elegir, explicaciones y EMA** (28/11, tras la prueba del usuario):
+  - `CoinPicker.jsx`: al armar, «elegir monedas…» abre casillas con las monedas de la suite y las de las listas del scanner (En juego, Tendencia con fuerza y Rápidos) que no están en ella (`coinGroups` y `toggleCoin` en `central.js`, hasta 60). Lo usan `CentralView` y `KitchenLive`, en lugar de la lista escrita. El servidor ya aceptaba una lista;
+  - una moneda del scanner no se graba: sus bloques de order flow salen como no disponibles;
+  - «Qué significa cada cosa», arriba del módulo: guardar, armar, desarmar, ticket y semiautomática;
+  - `zoneLight` conoce la zona que pide salir de ella (`rel` = out): lleno al salir, claro mientras sigue dentro;
+  - el indicador EMA de App 1 está en el gráfico (con su modal) y en la Watchlist.
 - **Semáforo de cuadros** (28/11, pedido del usuario): la tabla va con una fila por estrategia y moneda (`groupRows`) y, por lado, una pila de cuadros (`Semaphore`, de `semaphoreCells`): el triángulo de la señal, el contexto, la zona y un cuadro por paso, con los `TONES` de la cocina de App 1. Lleno, claro (cerca, a medias, «a punto» o el paso que se espera) o vacío. `rowSummary` da el texto de cada lado. Los estilos van en la pieza: no hay CSS nuevo.
 - **«Estrategias guardadas»** (28/11, tras la prueba del usuario: una guardada no aparecía): los semáforos muestran solo lo armado, y guardar no arma. La sección lista todas las guardadas (`savedWithArmed`), primero las que están sin armar, con «Armar» (versión, marco, y su moneda o todas las de la suite). Armada desde aquí no lleva los ajustes del gráfico: van los de fábrica, o los que ya tenía.
 - «Señales recientes» dice qué se hizo con cada una (`actionText`).
