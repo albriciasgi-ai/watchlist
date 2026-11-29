@@ -56,6 +56,9 @@ import { drawingsForOrder } from './tradeContext.js';
 import { restoreLevels, takeLevels } from '../indicators/analysisLevels.js';
 import { MANUAL, accountBusy, accountForTag, accountView, strategyAccount } from './accounts.js';
 import AccountsBar from './AccountsBar.jsx';
+import ArmControls from '../kitchen/ArmControls.jsx';
+import { KitchenRunner, MAX_ARMED } from '../kitchen/kitchenRunner.js';
+import { evaluateKitchen } from '../kitchen/kitchenApi.js';
 import SessionLoadModal from './SessionLoadModal';
 import { API_BASE_URL } from '../../config';
 import '../../backtesting_styles.css';
@@ -1695,12 +1698,28 @@ const BacktestingApp = () => {
     setIsPlaying(false);
     handleTimeUpdate(time);   // La pantalla queda en la hora exacta del cierre
     setKitchenStop({ time, nonce: Date.now() });
+    // Sin la pestaña Cocina abierta nadie más decide: sigue antes de abrir las órdenes (la imagen de apertura detiene y
+    // suelta el reloj como siempre). Con ella abierta, la pestaña sigue si no le toca quedar en pausa
+    const tabOpen = !!latestRef.current.kitchenOpen;
+    if (!tabOpen && runnersRef.current.size) latestRef.current.handlePlay?.();
+    runnersRef.current.forEach(runner => runner.update({ now: time, playing: !tabOpen, speed: latestRef.current.playbackSpeed, price: null }));
+    latestRef.current.applyStop();
   };
-  const kitchenStopAt = useCallback((time) => {
+  // La parada del reloj es compartida (28/11, etapa 2): la más cercana entre la de la pestaña Cocina y la de cada
+  // estrategia armada. Al llegar, cada corredor atiende su señal; sin la pestaña abierta, la reproducción sigue sola
+  const kitchenStopRef = useRef(null);
+  latestRef.current.applyStop = () => {
     const controller = timeControllerRef.current;
     if (!controller) return;
-    controller.stopAt = Number.isFinite(time) ? time : null;
+    const now = controller.currentTime ?? latestRef.current.currentTime;
+    const times = [kitchenStopRef.current, ...[...runnersRef.current.values()].map(runner => runner.nextStop(now))]
+      .filter(time => Number.isFinite(time) && (!Number.isFinite(now) || time > now));
+    controller.stopAt = times.length ? Math.min(...times) : null;
     controller.onStopAt = (hit) => latestRef.current.kitchenStopHit(hit);
+  };
+  const kitchenStopAt = useCallback((time) => {
+    kitchenStopRef.current = Number.isFinite(time) ? time : null;
+    latestRef.current.applyStop();
   }, []);
   const kitchenPlay = useCallback(() => latestRef.current.handlePlay?.(), []);
 
@@ -1809,6 +1828,74 @@ const BacktestingApp = () => {
   // El gráfico de una estrategia de la cocina (28/11, como «Ver su gráfico» de la suite). En el principal se suman los
   // indicadores que usa, en los cinco marcos, sin apagar ninguno; en el 2.º gráfico, otra pestaña con esos indicadores
   const [kitchenLevelsKey, setKitchenLevelsKey] = useState(null);   // Lo resaltado de la estrategia de la cocina
+  latestRef.current.kitchenOpen = kitchenLevelsKey !== null;
+  latestRef.current.playbackSpeed = playbackSpeed;   // La pestaña Cocina está abierta: da su lista mientras lo está
+  // Estrategias armadas en la simulación (28/11, etapa 2): un corredor sin pantalla por estrategia, cada una en su cuenta
+  const runnersRef = useRef(new Map());
+  const [armed, setArmed] = useState([]);   // { id, name, version, tf, mode, from, doc }
+  const [runnersTick, setRunnersTick] = useState(0);
+  const bumpRunners = useCallback(() => setRunnersTick(tick => tick + 1), []);
+  const startRunner = useCallback((arm) => {
+    runnersRef.current.get(arm.id)?.stop();
+    const runner = new KitchenRunner(arm, {
+      symbol: latestRef.current.symbol,
+      candles: (tf) => marketDataRef.current?.timeframes?.[tf]?.main || [],
+      page: (tf, rows, known) => miniChartRefs.current[tf]?.getIndicatorManager?.()?.getKitchenSeries?.(rows, known) || null,
+      evaluate: evaluateKitchen,
+      busy: (strategyId) => accountBusy(orderManagerRef.current, strategyAccount(strategyId)),
+      order: (plan) => latestRef.current.kitchenOrder(plan),
+      changed: bumpRunners,
+      poke: bumpRunners
+    });
+    runnersRef.current.set(arm.id, runner);
+  }, [bumpRunners]);
+  const armStrategy = useCallback((item, version, mode) => {
+    if (runnersRef.current.size >= MAX_ARMED && !runnersRef.current.has(item.id)) return;
+    const tf = ['1m', '5m', '15m', '1h', '4h'].includes(item.tf) ? item.tf : '15m';
+    const main = marketDataRef.current?.timeframes?.[tf]?.main || [];
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    const index = Number.isFinite(now) ? lastClosedIndex(main, tf, now) : -1;
+    const arm = { id: item.id, name: item.name, version: version.v, tf, mode, from: index >= 0 ? main[index].timestamp : null, doc: version.doc };
+    startRunner(arm);
+    setArmed(list => [...list.filter(entry => entry.id !== arm.id), arm]);
+    setTimeout(() => saveTradeSession(), 300);   // La sesión guarda lo armado, ya con la pantalla al día
+  }, [startRunner]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const disarmStrategy = useCallback((id) => {
+    runnersRef.current.get(id)?.stop();
+    runnersRef.current.delete(id);
+    setArmed(list => list.filter(entry => entry.id !== id));
+    latestRef.current.applyStop?.();
+    setTimeout(() => saveTradeSession(), 300);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  latestRef.current.armed = armed;
+  latestRef.current.restoreArmed = (list) => {
+    runnersRef.current.forEach(runner => runner.stop());
+    runnersRef.current.clear();
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    // Al cargar la sesión cuentan desde la vela que cerró a esa hora: lo que pasó antes no vuelve a avisar
+    const kept = (Array.isArray(list) ? list : []).filter(arm => arm?.id && arm.doc).slice(0, MAX_ARMED).map(arm => {
+      const main = marketDataRef.current?.timeframes?.[arm.tf]?.main || [];
+      const index = Number.isFinite(now) ? lastClosedIndex(main, arm.tf, now) : -1;
+      return index >= 0 ? { ...arm, from: main[index].timestamp } : arm;
+    });
+    kept.forEach(startRunner);
+    setArmed(kept);
+  };
+  // Cada cambio de hora: cada corredor atiende la vela que cerró y pide lo que le falte; después, la parada del reloj
+  useEffect(() => {
+    if (!runnersRef.current.size) return;
+    runnersRef.current.forEach(runner => runner.update({
+      now: timeControllerRef.current?.currentTime ?? currentTime, playing: isPlaying, speed: playbackSpeed, price: currentPrice
+    }));
+    latestRef.current.applyStop?.();
+  }, [currentTime, isPlaying, playbackSpeed, runnersTick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Otra moneda: los corredores eran de la anterior
+  useEffect(() => () => { runnersRef.current.forEach(runner => runner.stop()); runnersRef.current.clear(); setArmed([]); }, [symbol]);
+  const armedIds = useMemo(() => armed.map(entry => entry.id), [armed]);
+  const kitchenSavedExtra = useCallback((item) => (
+    <ArmControls item={item} armed={armed.find(entry => entry.id === item.id)} runner={runnersRef.current.get(item.id)} count={armed.length}
+      onArm={armStrategy} onDisarm={disarmStrategy} />
+  ), [armed, runnersTick, armStrategy, disarmStrategy]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Cuentas (28/11, etapa 1): métricas, historial y dashboard muestran la cuenta elegida; la cocina dice cuál es la suya
   const [viewAccount, setViewAccount] = useState(MANUAL);
   const [kitchenAccount, setKitchenAccount] = useState(null);
@@ -2331,6 +2418,9 @@ const BacktestingApp = () => {
       // Estado de órdenes (global)
       orderManagerState,
 
+      // Estrategias armadas en la simulación (28/11, etapa 2): con su versión, su modo y desde qué vela cuentan
+      kitchenArmed: (latestRef.current.armed || []).map(({ id, name, version, tf, mode, from, doc }) => ({ id, name, version, tf, mode, from, doc })),
+
       // Observador
       blindAnchor: blindAnchor(),
       blindScale: blindScale(),
@@ -2413,6 +2503,7 @@ const BacktestingApp = () => {
       // Restaurar órdenes (global)
       if (orderManagerRef.current && session.orderManagerState) {
         orderManagerRef.current.importFromJSON(session.orderManagerState);
+        latestRef.current.restoreArmed?.(session.kitchenArmed);   // Una sesión de antes no trae estrategias armadas
         // Sus cajas TP/SL se dibujan desde las órdenes si su dibujo ya no está en el gráfico (getRegistryBoxes)
         restoredOrdersRef.current = { only: new Set(orderManagerRef.current.orders.map(order => order.id)), seen: new Set() };
         console.log('[BacktestingApp] Órdenes restauradas:', {
@@ -2769,6 +2860,8 @@ const BacktestingApp = () => {
           onViewStrategy={handleKitchenView}
           onLevelsKey={setKitchenLevelsKey}
           onAccount={handleKitchenAccount}
+          armedIds={armedIds}
+          savedExtra={kitchenSavedExtra}
         />
       )}
 

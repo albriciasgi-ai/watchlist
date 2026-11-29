@@ -55,6 +55,29 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 28 Noviembre 2026: Varias Estrategias Armadas a la Vez en la Simulación Manual (etapa 2)
+
+**Pedido:** la etapa 2 de «varias estrategias en una sola reproducción»: que operen varias a la vez, sin depender de la pestaña Cocina.
+
+**Cambios** (`kitchenRunner.js`, `ArmControls.jsx`):
+1. **«Armar en esta simulación»** bajo cada estrategia guardada de la pestaña Cocina: versión y modo («Automática» o «Solo avisa»). Hasta 4 a la vez.
+2. **Un corredor por estrategia armada:** la cocina sin pantalla, con las mismas cuentas. Abre la orden en la cuenta de su estrategia, con la pestaña abierta o cerrada.
+3. **La parada del reloj es compartida:** el reloj se detiene en el cierre de la vela de la próxima señal de cualquiera; cada una la atiende y la reproducción sigue.
+4. **Sin doble orden:** si la estrategia abierta en la pestaña está armada, la pestaña solo pinta.
+5. **La sesión** guarda lo armado y lo vuelve a armar al cargarla.
+6. **Pruebas:** `runner.test.mjs` (7). Pasan `accounts`, `journal`, `orders`, `kitchen`, `levels` y `clock`, y la página compila.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1.
+- **Corregido al probar:** al abrir la pestaña Cocina, la reproducción podía arrancar sola (tomaba una parada vieja del reloj como suya).
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): dos estrategias armadas, cada una con sus trades en su cuenta al cierre exacto de su vela, con la pestaña cerrada y abierta, sin órdenes dobles, y la sesión guardada con las dos.
+- **Sin ver en pantalla:** cargar esa sesión, «Solo avisa», y estrategias distintas en marcos distintos.
+- **Falta** (etapas 3 y 4): el foco y la tira de señales en el gráfico, «Comparar» y el Observador por cuenta.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Varias estrategias armadas a la vez: corredores (etapa 2, 28/11)"
+
+---
+
 ### App 1 - 28 Noviembre 2026: Una Cuenta por Estrategia en la Simulación Manual (etapa 1 de varias estrategias a la vez)
 
 **Pedido:** varias estrategias en una sola reproducción, cada una con sus trades, su historial y su dashboard. El usuario eligió esa forma (no ventanas en paralelo) y, para no saturar el gráfico, el «foco» con «Ver en su ventana ↗» como opción. Pidió empezar por la etapa 1.

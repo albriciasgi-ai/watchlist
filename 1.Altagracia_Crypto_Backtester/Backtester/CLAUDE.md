@@ -1312,6 +1312,20 @@ Pedido del usuario: varias estrategias a la vez, cada una con sus trades, su his
 
 **Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): con una compra a mano abierta, «Prueba A» en automático abrió y cerró 2 trades en su cuenta; la barra mostró «Manual · 0 trades · ●» y «Prueba A · 2 trades · −47.58 · 0 %»; métricas, historial y dashboard de cada una con solo lo suyo; la sesión guardada con la cuenta en cada orden. **Sin ver:** cargar esa sesión de nuevo (con su prueba) y el estilo Oscuro de la barra (se vio, pero sin mirarlo de cerca).
 
+### Varias estrategias armadas a la vez: corredores (etapa 2, 28/11)
+
+- **«Armar en esta simulación»** (`ArmControls.jsx`), bajo cada estrategia guardada de la pestaña Cocina de App 1 (por `savedExtra`): la versión, el modo («Automática» o «Solo avisa») y el botón. Armada, dice su versión, su modo y lo último que hizo, con «Desarmar». Hasta `MAX_ARMED` (4) a la vez. «Preguntar» queda solo en la pestaña: un corredor no tiene pantalla para proponer.
+- **El corredor** (`kitchenRunner.js`, `KitchenRunner`): la cocina sin pantalla, con las mismas funciones de `kitchenDoc.js` (`closedWindow` con lo adelantado, `asOf`, `freshSignal`, `signalPlan`, `kitchenTag`). Usa las velas de su marco (`item.tf`) y lo que calcula el gráfico de ese marco (`getKitchenSeries` del `MiniChart` de ese marco), con un pedido a la vez. Lo anterior a armar no avisa (`from`: la vela que cerró al armarla), una señal tarde (más de 3 velas) solo avisa, y al retroceder la vela que vuelve a cerrar avisa otra vez. Sin precio (en la parada del reloj), entra al cierre de la vela de la señal.
+- **La orden** va por `kitchenOrder`, como la de la pestaña, en la cuenta de su estrategia (etapa 1), una a la vez por cuenta.
+- **La parada del reloj es compartida** (`applyStop` en `BacktestingApp`): la más cercana entre la de la pestaña y la de cada corredor (`nextStop`). Al llegar (`kitchenStopHit`), cada corredor atiende su señal. Sin la pestaña Cocina abierta la reproducción sigue sola; con ella abierta, decide la pestaña, como antes.
+- **Sin doble orden:** si la estrategia abierta en la pestaña está armada (`armedIds`), la pestaña solo pinta y lo dice; la atiende su corredor, con la versión armada.
+- **Corregido al probar:** al abrir la pestaña Cocina, la reproducción arrancaba sola: tomaba como suya una parada vieja del reloj (de un corredor) y la «retomaba». Ahora la pestaña ignora las paradas de antes de abrirse (`hitRef` empieza en la de ese momento).
+- **La sesión** guarda lo armado (`kitchenArmed`: id, nombre, versión, marco, modo, desde qué vela y el documento) y lo vuelve a armar al cargarla, contando desde la vela de ese momento. Las preferencias del aviso de la pestaña ya no se guardan apagadas cuando la pestaña no avisa.
+- **Otra moneda** desarma todo.
+- Pruebas: `tests/runner.test.mjs` (7), con un motor de mentira: la orden en la vela de su señal y una sola vez, nada anterior a armar, nada adelantado antes de su vela, la cuenta ocupada, «solo avisa», la señal tarde, el retroceso y el corredor detenido.
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): «Prueba A» y «Prueba B» armadas en automático. Con la pestaña Cocina cerrada, cada una abrió sus trades en su cuenta, al cierre exacto de su vela (02:30 y 08:45). Con la pestaña abierta en «Prueba A», su aviso de «armada» y sin órdenes dobles (8 y 8 trades). La sesión guardada con las dos armadas. **Sin ver:** cargar esa sesión (que vuelvan a armarse), «Solo avisa», dos estrategias distintas en marcos distintos (las dos eran de 15m y la B, copia de la A) y una estrategia que lee una serie del gráfico de otro marco.
+
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
 
 ### Flujo
