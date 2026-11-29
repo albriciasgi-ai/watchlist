@@ -52,8 +52,10 @@ def clean(x):
     return x
 w = williams.compute(h, l, c, v=v)
 wise = williams.wise_men(o, h, l, c, w)
+# Motor 10 apagado: las reglas de antes, que siguen como opciones
+before = williams.wise_men(o, h, l, c, w, {"minAngle": 0, "secondAfterFirst": False, "thirdClose": False, "thirdAfterSecond": False})
 s = smc.compute(o, h, l, c)
-out = {"w": {k: w[k] for k in ("jaw", "teeth", "lips", "ao", "ac", "zone", "aoDir", "acDir", "state", "fractals", "gUp", "gDown", "gUpDir", "gDownDir", "mfi", "mfiType")}, "wise": wise, "smc": s}
+out = {"w": {k: w[k] for k in ("jaw", "teeth", "lips", "ao", "ac", "zone", "aoDir", "acDir", "state", "fractals", "gUp", "gDown", "gUpDir", "gDownDir", "mfi", "mfiType")}, "wise": wise, "before": before, "smc": s}
 print(json.dumps(clean(out)))
 `;
 
@@ -93,6 +95,19 @@ for (const [seed, n] of [[3, 1500], [17, 3000]]) {
     const js3 = js.signals.filter(s => s.wise === 3).map(core3).sort((a, b) => a[3] - b[3] || a[0] - b[0]);
     const py3 = py.wise.filter(s => s.wise === 3).map(core3).sort((a, b) => a[3] - b[3] || a[0] - b[0]);
     assert.deepEqual(js3, py3, 'sabio 3');
+    // Motor 10: la angulación de cada barra divergente, y las reglas de antes (siguen como opciones)
+    // El atan2 de Python y el de JavaScript pueden diferir en la última cifra: el ángulo se compara con tolerancia (las
+    // señales, arriba, al bit)
+    const jsAngles = js.signals.filter(s => s.wise === 1).map(s => s.angle);
+    const pyAngles = py.wise.filter(s => s.wise === 1).map(s => s.angle);
+    assert.equal(jsAngles.length, pyAngles.length, 'angulación: cuántas');
+    jsAngles.forEach((a, i) => assert.ok(Math.abs(a - pyAngles[i]) < 1e-9, `angulación ${i}: ${a} contra ${pyAngles[i]}`));
+    const old = computeWilliams(bars, { wise: { minAngle: 0, secondAfterFirst: false, thirdClose: false, thirdAfterSecond: false } });
+    assert.deepEqual(old.signals.filter(s => s.wise < 3).map(core12), py.before.filter(s => s.wise < 3).map(core12), 'sabios 1 y 2, sin el motor 10');
+    const sort3 = (list) => list.filter(s => s.wise === 3).map(core3).sort((a, b) => a[3] - b[3] || a[0] - b[0]);
+    assert.deepEqual(sort3(old.signals), sort3(py.before), 'sabio 3, sin el motor 10');
+    const count = (list, wise) => list.filter(s => s.wise === wise).length;
+    console.log(`     sabios con el motor 10: ${count(js.signals, 1)}, ${count(js.signals, 2)} y ${count(js.signals, 3)}; sin él: ${count(old.signals, 1)}, ${count(old.signals, 2)} y ${count(old.signals, 3)}`);
     const smc = computeSmc(bars);
     assert.deepEqual(smc.breaks, py.smc.breaks, 'rupturas');
     const ob = (x) => [x.scope, x.dir, x.index, x.top, x.bottom, x.known, x.touched, x.half, x.broken, x.breakerTouched, x.breakerEnd];

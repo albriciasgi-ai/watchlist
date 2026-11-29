@@ -7,7 +7,8 @@ Reglas leídas en las láminas del módulo 1 y calibradas en BTC de 2020 a 2026
   porque con step automático cada vela queda con su propio step.
 - Los umbrales relativos salen de las velas de los 30 días anteriores al día de cada vela, para que
   el elemento marque cerca de `target` de las velas. Nunca usan el día en curso ni el futuro.
-- Una vela cuenta solo si cerró antes de known_until. La VA abandonada se conoce al cerrar la siguiente.
+- Una vela cuenta solo si cerró antes de known_until. La VA abandonada se conoce al cerrar la siguiente, y el
+  Exhaustion Print (motor 9, en un swing), al cerrar la segunda siguiente.
 
 Orientación: índice 0 = extremo donde empieza el movimiento de la vela (el mínimo en una verde, el
 máximo en una roja). A = lado agresor a favor del color, P = lado contrario.
@@ -38,6 +39,13 @@ ABSORB_BARS = 10          # Absorción: el segundo intento llega en las N velas 
 ABSORB_MAX_BARS = 50
 ABSORB_CELL_PCT = 95      # Mucho volumen agresivo en una celda: el 5% mayor de las celdas de los 30 días anteriores
 RETIRED = {"RX"}          # Fuera de las listas (lo pidió el usuario): el código queda para abrir las corridas guardadas
+# Motor 9 (27/11/2026, segunda revisión de la galería 4, decidido por el usuario)
+SWEEP_CELLS = 5           # Barrido real: las celdas de su primer y su último precio (con el step de análisis) y 5 a cada lado,
+SWEEP_DOMINANCE = 2.0     # y en ellas la agresión del lado del barrido suma al menos el doble que la del lado contrario
+ABSORB_WICK = 1 / 3       # Absorción: en la vela de la señal, la mecha del lado del rechazo mide un tercio del rango o más,
+ABSORB_FLAT = 0.05        # o la del otro lado no pasa del 5% del rango
+EX_CONFIRM = 2            # Exhaustion Print: solo en un swing, que las 2 velas siguientes confirman sin alcanzar su extremo
+CONFIRM_BARS = EX_CONFIRM  # Velas después de la suya que puede tardar en conocerse un elemento (las del Exhaustion Print)
 MAX_RANGE_DAYS = 70
 MAX_CACHED_DAYS = 400
 DAY_MS = 86400000
@@ -332,6 +340,21 @@ def _flow_facts(flow, f, t0_min, tf, delta_minutes):
     f["big"] = (float(usd[k]), int(flow["os"][lo + k]), flow["op0"][lo + k] / ps, flow["op1"][lo + k] / ps)
 
 
+def _sweep_dominance(ask, bid, lo, step, side, p0, p1):
+    """
+    Motor 9 (galería 4, segunda revisión: los barridos 624, 780 y 1558, «No»): cuántas veces suma la agresión del lado del
+    barrido real lo del lado contrario, en las celdas que contienen su primer y su último precio (p0 y p1, el menor y el
+    mayor) y SWEEP_CELLS a cada lado. ask y bid van en orden de precio, desde la celda `lo`, con el step de análisis. Sin
+    nada del lado contrario, 99. Antes bastaba la orden, aunque alrededor el otro lado negociara tanto o más.
+    """
+    n = len(ask)
+    a = max(0, int(math.floor(p0 / step + 1e-9)) - lo - SWEEP_CELLS)
+    b = min(n - 1, int(math.floor(p1 / step + 1e-9)) - lo + SWEEP_CELLS)
+    same, opp = (ask, bid) if side > 0 else (bid, ask)
+    s, o = float(same[a:b + 1].sum()), float(opp[a:b + 1].sum())
+    return s / o if o > 0 else 99.0
+
+
 def _compute_day(data, tf, known_min, flow=None, gaps=None):
     """gaps: huecos de grabación en minutos [(inicio, fin)]; una vela que toca uno se omite (volumen incompleto)."""
     ps, qs, ticks = (int(x) for x in data["info"])
@@ -369,6 +392,9 @@ def _compute_day(data, tf, known_min, flow=None, gaps=None):
                  lo=lo, step=st / ps, maxd=max(0.0, float(cum.max())), mind=min(0.0, float(cum.min())))
         if flow is not None and np.array_equal(flow["m"][np.searchsorted(flow["m"], m[a]):][:e - a], m[a:e]):
             _flow_facts(flow, f, t0, tf, md[a:e])
+            if "sweep_real" in f:
+                _, side, p0, p1, _ = f["sweep_real"]
+                f["sweep_dom"] = _sweep_dominance(ask, bid, lo, st / ps, side, p0, p1)
         bars.append(f)
     return bars
 
@@ -426,6 +452,23 @@ def _turn_side(f, hi5, lo5):
     if lo5 and not hi5:
         return 1, f["exh_low"], f["decline_low"], False
     return f["col"], f["exh"], f["decline"], None
+
+
+def _ex_swing(bars, i):
+    """
+    Motor 9 (galería 4, segunda revisión: la nota del usuario en el Exhaustion Print 1095, «que ocurra en un swing»): solo
+    en un swing, como los patrones de vela del motor 7. La vela hace el máximo o el mínimo de SWING_BARS velas, contándola
+    a ella (empatar cuenta) y no los dos (_turn_side, turn_top), y las EX_CONFIRM velas siguientes no lo alcanzan.
+    Devuelve el índice de la última de ellas, la que lo da a conocer, o None: sin esas velas ya cerradas no hay evento.
+    """
+    f = bars[i]
+    top = f.get("turn_top")
+    if top is None or i + EX_CONFIRM >= len(bars):
+        return None
+    after = bars[i + 1:i + EX_CONFIRM + 1]
+    if not all((b["h"] < f["h"]) if top else (b["l"] > f["l"]) for b in after):
+        return None
+    return i + EX_CONFIRM
 
 
 def _tail(f):
@@ -509,6 +552,19 @@ def _absorptions(bars, first, last, threshold_of, absorb_bars, tf):
                 out.setdefault(i, []).append((-side, lo, hi, cell[2], thr, bars[j]["t"]))
                 break
     return out
+
+
+def _rejects(f, side):
+    """
+    Motor 9 (galería 4, segunda revisión: la nota del usuario en la absorción 451, una roja sin mecha arriba que daba un
+    corto): la vela de la señal, el segundo intento, tiene la forma del rechazo. La mecha del lado del rechazo (la de abajo
+    si la señal es alcista, la de arriba si es bajista) mide ABSORB_WICK del rango o más, o la del otro lado no pasa de
+    ABSORB_FLAT del rango. Lo que cuenta como intento no cambia: una vela sin esa forma sigue sirviendo de primer intento.
+    """
+    rng = f["h"] - f["l"]
+    up, down = f["h"] - max(f["o"], f["c"]), min(f["o"], f["c"]) - f["l"]
+    wick, other = (down, up) if side > 0 else (up, down)
+    return wick >= ABSORB_WICK * rng - 1e-9 or other <= ABSORB_FLAT * rng + 1e-9
 
 
 def _thresholds(window, target):
@@ -652,7 +708,11 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
     if end_ms - start_ms > MAX_RANGE_DAYS * DAY_MS:
         start_ms = end_ms - MAX_RANGE_DAYS * DAY_MS
     first_day = _day_key(start_ms // 60000 - band_days * 1440)
-    last_day = _day_key(max(start_ms, end_ms - 1) // 60000)
+    # Las velas que dan a conocer un elemento de las últimas velas pedidas (las 2 del Exhaustion Print, motor 9; la de la
+    # VA abandonada) pueden caer en el día siguiente: se cargan, si ya cerraron. Antes solo con la vela de más que piden el
+    # probador y la cocina
+    reach = min(end_ms - 1 + CONFIRM_BARS * tf * 60000, known_min * 60000 - 1)
+    last_day = _day_key(max(start_ms, end_ms - 1, reach) // 60000)
     load_from = first_day - dt.timedelta(days=WINDOW_DAYS)
 
     days, bars = [], []
@@ -759,7 +819,8 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
             if f["inverse"][0] >= 2 and _closes_toward(f):
                 add("IV", col, *_rows_price(f, f["inverse"][1], f["inverse"][2]))
         for side, lo, hi, volume, cell_thr, first_try in absorbs.get(i, []):
-            add("RL", side, lo, hi, volume, cell_thr, t0=first_try)
+            if _rejects(f, side):  # Motor 9: la vela de la señal con la forma del rechazo
+                add("RL", side, lo, hi, volume, cell_thr, t0=first_try)
         nxt = bars[i + 1] if i + 1 < len(bars) else None
         if nxt is not None and _contiguous(nxt, f, tf):
             vl, vh = _price_va(f)
@@ -822,7 +883,9 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
             small = _small(f)
             if small is not None and thr["SM"] is not None and -small >= thr["SM"]:
                 add("SM", col, f["l"], f["h"], small, -thr["SM"])
-        if "sweep_real" in f and thr["BR"] is not None and f["sweep_real"][0] >= thr["BR"]:
+        # Motor 9: además del umbral (que sigue saliendo de todas las candidatas), el lado del barrido domina en su zona
+        if "sweep_real" in f and thr["BR"] is not None and f["sweep_real"][0] >= thr["BR"] and \
+                f.get("sweep_dom", 0.0) >= SWEEP_DOMINANCE:
             usd, side, p0, p1, _ = f["sweep_real"]
             add("BR", side, p0, max(p1, p0 + f["step"]), usd, thr["BR"])
         if "big" in f and thr["GR"] is not None and f["big"][0] >= thr["GR"]:
@@ -830,9 +893,12 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
             add("GR", side, p0, max(p1, p0 + f["step"]), usd, thr["GR"])
         if "A" not in f:
             continue
-        if f["ex_value"] is not None and thr["EX"] is not None and -f["ex_value"] >= thr["EX"]:
-            rows = (0, 0) if f["turn_top"] is None else _edge_rows(f, f["turn_top"], 1)
-            add("EX", f["ex_side"], *_rows_price(f, *rows), f["ex_value"], -thr["EX"])
+        # Motor 9: solo en un swing, conocido al cerrar la segunda vela que lo confirma. El umbral sigue saliendo de todas
+        # las velas
+        swing = _ex_swing(bars, i)
+        if swing is not None and f["ex_value"] is not None and thr["EX"] is not None and -f["ex_value"] >= thr["EX"]:
+            add("EX", f["ex_side"], *_rows_price(f, *_edge_rows(f, f["turn_top"], 1)), f["ex_value"], -thr["EX"],
+                known_at=bars[swing]["t"] + tf * 60000)
         if f["suck"] is not None and thr["RS"] is not None and f["suck"] >= thr["RS"]:
             add("RS", col, *_rows_price(f, 0, 2), f["suck"], thr["RS"])
         need = max(CATALOG["SQ"][3], thr["SQ"]) if thr["SQ"] is not None else None

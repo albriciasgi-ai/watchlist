@@ -109,7 +109,11 @@ test('primer sabio: barra divergente alcista lejos de la boca, con angulación y
   candles.push({ timestamp: 70 * 60000, open: prev.close - 1, high: prev.close - 0.5, low: last.low - 3, close: prev.close - 0.8, volume: 10 });
   candles.push({ timestamp: 71 * 60000, open: prev.close - 0.8, high: prev.close + 1, low: prev.close - 1.2, close: prev.close + 0.8, volume: 10 });
   const bars = barsOf(candles);
-  const r = computeWilliams(bars);
+  // La forma de la barra, sin la angulación del motor 10: la bajada empieza con las líneas sin calcular, así que no hay
+  // contacto con el Alligator (la angulación, en tests/williamssmc.parity.test.mjs y backend/tests/test_motor10.py)
+  assert.equal(computeWilliams(bars).signals.filter(s => s.wise === 1).length, 0, 'sin contacto no hay angulación');
+  const before = { wise: { ...defaultWilliamsConfig().wise, minAngle: 0 } };
+  const r = computeWilliams(bars, before);
   const w1 = r.signals.filter(s => s.wise === 1);
   assert.equal(w1.length, 1, JSON.stringify(w1));
   assert.deepEqual([w1[0].dir, w1[0].index, w1[0].entry, w1[0].stop], [1, 70, candles[70].high, candles[70].low]);
@@ -117,15 +121,17 @@ test('primer sabio: barra divergente alcista lejos de la boca, con angulación y
   assert.equal(w1[0].filledAt, 71);
   // Sin el AO en contra exigido sale igual; con un hueco mínimo enorme no sale
   const cfg = defaultWilliamsConfig();
-  const strict = computeWilliams(bars, { ...cfg, wise: { ...cfg.wise, minGapAtr: 50 } });
+  const strict = computeWilliams(bars, { ...cfg, wise: { ...cfg.wise, minAngle: 0, minGapAtr: 50 } });
   assert.equal(strict.signals.filter(s => s.wise === 1).length, 0);
 });
 
 test('segundo sabio: la tercera barra seguida del mismo color del AO tras una del otro', () => {
   const bars = barsOf(randomCandles(400, 3));
-  const r = computeWilliams(bars);
+  // La forma, sin pedir el 1.er sabio antes (motor 10): con él quedan menos
+  const r = computeWilliams(bars, { wise: { ...defaultWilliamsConfig().wise, secondAfterFirst: false } });
   const w2 = r.signals.filter(s => s.wise === 2);
   assert.ok(w2.length > 5);
+  assert.ok(computeWilliams(bars).signals.filter(s => s.wise === 2).length < w2.length);
   for (const s of w2) {
     const i = s.index;
     assert.equal(r.aoDir[i], s.dir);
@@ -138,7 +144,8 @@ test('segundo sabio: la tercera barra seguida del mismo color del AO tras una de
 
 test('tercer sabio: pasa el último fractal de su lado del lado correcto de los dientes', () => {
   const bars = barsOf(randomCandles(600, 11));
-  const r = computeWilliams(bars);
+  // Con las reglas de antes del motor 10 (basta la mecha y no pide el 1.º ni el 2.º), que siguen como opción
+  const r = computeWilliams(bars, { wise: { ...defaultWilliamsConfig().wise, thirdClose: false, thirdAfterSecond: false } });
   const w3 = r.signals.filter(s => s.wise === 3);
   assert.ok(w3.length > 5);
   for (const s of w3) {

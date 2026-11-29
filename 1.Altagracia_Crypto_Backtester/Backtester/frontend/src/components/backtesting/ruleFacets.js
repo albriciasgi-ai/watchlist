@@ -11,7 +11,7 @@
  * Lógica pura: se prueba en Node.
  */
 import { elementLabels } from './elementLabels.js';
-import { BW_ALLIGATOR_TEXT, BW_GATOR_TEXT, BW_MFI_TEXT, BW_MOMENTUM_TEXT, DAILY_TF, TF_LABEL, VP_CODES, chainTargetText, chainText, marketText, tpTrailText, vpaExitText } from './ruleTester.js';
+import { BW_ALLIGATOR_TEXT, BW_GATOR_TEXT, BW_MFI_TEXT, BW_MOMENTUM_TEXT, DAILY_TF, LIQ_FORGET_BARS, TF_LABEL, VP_CODES, chainTargetText, chainText, marketText, tpTrailText, vpaExitText } from './ruleTester.js';
 
 /** Secciones del formulario, en orden */
 export const SECTIONS = [
@@ -140,7 +140,12 @@ export function ruleFacets(rule, labels = {}) {
   add('lado', [side, rule.invert ? 'invertida' : null].filter(Boolean).join(', '));
   if (rule.liq && has('LIQ')) {
     const liq = rule.liq;
-    add('liq', `${liq.what === 'zone' ? 'la zona de lado a lado' : `un swing de ${liq.swingBars} velas`}, ${liq.variant === 'reclaim' ? `cierra de vuelta en ${liq.reclaimBars} velas` : 'basta pasarla'}`);
+    // Motor 11: el rechazo es la variante de fábrica, y la zona barrida no vuelve a contar en N velas (solo se dice si no es lo
+    // de fábrica: una regla guardada no trae el plazo de fábrica y el formulario sí)
+    const variant = { reclaim: `cierra de vuelta en ${liq.reclaimBars} velas`, pierce: 'basta pasarla' }[liq.variant] || 'la pasa y la rechaza';
+    const forget = Number(liq.forget ?? LIQ_FORGET_BARS);
+    const memory = liq.what === 'zone' && forget !== LIQ_FORGET_BARS ? (forget > 0 ? `, barrida no cuenta en ${forget} velas` : ', barrida vuelve a contar') : '';
+    add('liq', `${liq.what === 'zone' ? 'la zona de lado a lado' : `un swing de ${liq.swingBars} velas`}, ${variant}${memory}`);
   }
   if (rule.cc && has('CC')) {
     const cc = rule.cc;
@@ -172,8 +177,21 @@ export function ruleFacets(rule, labels = {}) {
   if (rule.fv && has('FV')) add('fv', `hueco ≥ ${n(rule.fv.minAtr)} ATR`);
   if (rule.wise && codes.some(code => ['WD', 'WA', 'WF'].includes(code))) {
     const w = rule.wise;
-    add('wise', `${has('WD') ? `divergente bajo ${w.lookback} vela${w.lookback > 1 ? 's' : ''}, angulación de ${w.angBars}${n(w.minGapAtr) > 0 ? `, hueco ≥ ${n(w.minGapAtr)} ATR` : ''}${w.requireAo !== false ? ', AO en contra' : ''}` : ''}`
-      + `${has('WF') ? `${has('WD') ? '; ' : ''}fractal ${w.teeth !== false ? 'del lado correcto de los dientes' : 'sin mirar los dientes'}` : ''}` || 'como el libro');
+    // Motor 10 (galería 3): lo que no viene en la regla es lo de fábrica (el backend guarda solo lo distinto)
+    const angle = n(w.minAngle ?? 20);
+    const parts = [];
+    if (has('WD')) {
+      parts.push(`divergente bajo ${w.lookback} vela${w.lookback > 1 ? 's' : ''}, angulación de ${w.angBars}${angle > 0 ? ` y ≥ ${angle}° contra los labios` : ''}`
+        + `${n(w.minGapAtr) > 0 ? `, hueco ≥ ${n(w.minGapAtr)} ATR` : ''}${w.requireAo !== false ? ', AO en contra' : ''}`);
+    } else if (angle !== 20) {
+      parts.push(angle > 0 ? `1.er sabio con angulación ≥ ${angle}°` : '1.er sabio sin angulación');
+    }
+    if (has('WA')) parts.push(w.secondAfterFirst !== false ? '2.º tras un 1.er sabio que vale' : '2.º sin mirar el 1.º');
+    if (has('WF')) {
+      parts.push(`fractal ${w.teeth !== false ? 'del lado correcto de los dientes' : 'sin mirar los dientes'}`
+        + `${w.thirdClose !== false ? ', cierra más allá' : ', basta la mecha'}${w.thirdAfterSecond !== false ? ', tras el 1.º y el 2.º' : ''}`);
+    }
+    add('wise', parts.join('; ') || 'como el libro');
   }
   if (rule.vpa && codes.some(code => code.length === 2 && code[0] === 'Q')) {
     const q = rule.vpa;
@@ -185,11 +203,19 @@ export function ruleFacets(rule, labels = {}) {
   }
   if (rule.smc && codes.some(code => ['BS', 'OB', 'BK', 'EQ'].includes(code))) {
     const m = rule.smc;
-    const scope = m.scope === 'internal' ? `interna de ${m.internal} velas` : `mayor de ${m.swing} velas`;
+    const scope = { internal: `interna de ${m.internal} velas`, both: `mayor de ${m.swing} e interna de ${m.internal} velas` }[m.scope] || `mayor de ${m.swing} velas`;
     const parts = [`estructura ${scope}`];
     if (has('BS') && m.break !== 'any') parts.push(`solo ${m.break === 'bos' ? 'BOS' : 'CHoCH'}`);
+    // Motor 10 (galería 3): dónde va la señal de cada elemento; lo que no viene en la regla es lo de fábrica
+    if (has('BS')) parts.push(m.bsAt === 'break' ? 'ruptura al cerrar más allá' : `ruptura en la retracción (hasta ${m.bsWait ?? 30} velas)`);
     if (has('OB') || has('BK')) parts.push(`OB ${m.pick === 'opposite' ? 'la última vela contraria' : 'la vela del extremo'}${m.area === 'body' ? ', su cuerpo' : ''}, lo rompe ${m.mitigation === 'wick' ? 'una mecha' : 'un cierre'}`);
-    if (has('EQ')) parts.push(`iguales de ${m.eqLength} velas a ${n(m.eqThreshold)} ATR${m.reclaim !== false ? ', con regreso' : ''}`);
+    if (has('OB')) parts.push(m.obAt === 'created' ? 'OB al crearse' : `OB en el rebote (hasta ${m.obWait ?? 3} velas tras tocarlo)`);
+    if (has('BK')) parts.push(`breaker ${m.bkAt === 'break' ? 'al romperse el OB' : `en el regreso (hasta ${m.bkWait ?? 3} velas tras tocarlo)`}${m.bkVol ? ', ruptura con volumen ≥ 2x' : ''}`);
+    if (has('EQ')) {
+      const age = m.eqAge ?? 30;
+      parts.push(`iguales de ${m.eqLength} velas a ${n(m.eqThreshold)} ATR${m.reclaim !== false ? ', con regreso' : ''}`
+        + `${age > 0 ? `, barridos a ${age} velas o menos` : ''}, ${m.eqAt === 'sweep' ? 'en el barrido' : `en el giro (${m.eqTurn ?? 6} velas)`}`);
+    }
     add('smc', parts.join(', '));
   }
   if (rule.sp && has('SP')) add('sp', `${rule.sp.bars} velas por lado${rule.sp.minZ !== null && rule.sp.minZ !== undefined ? `, volumen z ≥ ${n(rule.sp.minZ)}` : ''}`);
@@ -210,7 +236,22 @@ export function ruleFacets(rule, labels = {}) {
     const vp = rule.vp;
     const shapes = (vp.shapes || []).length > 0 && vp.shapes.length < 4 ? `, formas ${vp.shapes.join(', ')}` : '';
     const ve = has('VE') ? (resting ? ', orden esperando en el borde' : ', tras tocar el borde') : '';
-    add('vp', `sesión de ${vp.hours} h, sostenido ${vp.accept} min, fallo en ${vp.failBars} velas${shapes}${ve}`);
+    // Motor 11: lo que no es de fábrica (una regla guardada no trae lo de fábrica y el formulario sí)
+    const extra = [];
+    if (has('VF')) {
+      if (vp.failSecond === false) extra.push('fallo de un intento');
+      else if ((vp.failWindow ?? 24) !== 24 || (vp.failReach ?? 50) !== 50) extra.push(`2.º intento en ${vp.failWindow ?? 24} velas al ${vp.failReach ?? 50}%`);
+    }
+    if (has('VX')) {
+      if ((vp.outsideMin ?? 480) !== 480) extra.push(`fuera ${vp.outsideMin} min`);
+      if (vp.outsidePre === false) extra.push('sin los cierres de antes de la sesión');
+      if (Number(vp.outsideBox ?? 6) !== 6) extra.push(Number(vp.outsideBox) > 0 ? `caja de ${n(vp.outsideBox)} ATR` : 'sin caja');
+    }
+    if (has('VE') && !resting) {
+      if (vp.edgeCalm === false) extra.push('cualquier toque del borde');
+      else if (Number(vp.edgeClose ?? 0.5) !== 0.5 || Number(vp.edgePush ?? 2) !== 2) extra.push(`cierra a ≤ ${n(vp.edgeClose ?? 0.5)} ATR, impulso ≤ ${n(vp.edgePush ?? 2)} ATR`);
+    }
+    add('vp', `sesión de ${vp.hours} h, sostenido ${vp.accept} min, fallo en ${vp.failBars} velas${shapes}${ve}${extra.map(x => `, ${x}`).join('')}`);
   }
   if (has('VA') && Number(rule.vaGap) > 0) add('vaGap', `hueco ≥ ${n(rule.vaGap)} ATR`);
 

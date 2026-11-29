@@ -74,7 +74,8 @@ def test_objetivo_en_el_poc_y_en_el_borde_contrario(monkeypatch):
     span = {"bars": filler + today, "events": []}
 
     def run(target_at):
-        raw = {"name": "V", "tf": TF, "recipe": {"slots": [{"codes": ["VF"]}]}, "vp": {"hours": 24, "accept": 60},
+        # Un solo intento: el fallo de antes del motor 11, que queda como opción (failSecond)
+        raw = {"name": "V", "tf": TF, "recipe": {"slots": [{"codes": ["VF"]}]}, "vp": {"hours": 24, "accept": 60, "failSecond": False},
                "stop": {"type": "zone", "buffer": 0.1}, "exit": {"targetAt": target_at, "targetR": 2}, "cooldown": 0}
         rule = rt.clean_rule(raw)
         assert rule["targetAt"] == target_at and rule["exit"]["targetR"] is None and rule["exit"]["horizon"] is None
@@ -109,7 +110,7 @@ def test_el_filtro_de_forma_deja_solo_esas_sesiones(monkeypatch):
     span = {"bars": day([100] * 96, start=0) + day(fail) + day(fail, start=2 * DAY), "events": []}
 
     def run(shapes):
-        raw = {"name": "V", "tf": TF, "recipe": {"slots": [{"codes": ["VF"]}]}, "vp": {"hours": 24, "accept": 600, "shapes": shapes},
+        raw = {"name": "V", "tf": TF, "recipe": {"slots": [{"codes": ["VF"]}]}, "vp": {"hours": 24, "accept": 600, "shapes": shapes, "failSecond": False},
                "stop": {"type": "zone"}, "exit": {"targetR": None, "horizon": 5}, "cooldown": 0}
         return rt.run("X", rt.clean_rule(raw), span, PHASE, None, base=False)
 

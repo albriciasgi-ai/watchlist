@@ -23,6 +23,10 @@ Elementos, todos contra el valor de la sesión inmediatamente anterior:
   solo en qué tercio del rango caía el POC, y marcaba como D perfiles con dos nodos o con una cola larga.)
 - VX, aceptación fuera del valor: `accept` velas seguidas cierran fuera, del mismo lado. Dirección: la de la
   salida. Una vez por lado y sesión.
+
+Motor 11 (29/11/2026, galería 5 del protocolo de pruebas, decidido por el usuario; ver events): el fallo es un segundo
+intento que no pasa el extremo del primero; la aceptación pide 8 horas de cierres fuera que quepan en una caja; el
+extremo del valor, una vela que cierra dentro o cerca del borde sin llegar con impulso. Lo de antes queda como opción.
 """
 import numpy as np
 
@@ -41,6 +45,14 @@ SMOOTH_ROWS = 3            # El perfil se suaviza antes de buscar picos: una fra
 TAIL_GAP = 0.2             # P o b: una cola fuera del valor es más larga que la otra en esta parte del rango
 CODES = {"VR": "Regreso al valor de la sesión anterior", "VF": "Fallo fuera del valor de la sesión anterior",
          "VX": "Aceptación fuera del valor de la sesión anterior", "VE": "Extremo del valor de la sesión anterior"}
+# Motor 11 (galería 5, decidido por el usuario el 29/11/2026): las cifras de fábrica de lo nuevo (ver events)
+FAIL_WINDOW = 24        # VF: el primer intento, en las últimas 24 velas de la sesión...
+FAIL_REACH = 0.5        # ... y el segundo llega al menos a la mitad de su distancia al borde, sin pasar su extremo
+OUTSIDE_MINUTES = 480   # VX: 8 horas de cierres seguidos fuera (el usuario: «mejor a más tiempo, unas 8 horas»)
+OUTSIDE_BOX = 6.0       # ... que caben en 6 ATR: los 3 ATR propuestos para 2 horas, crecidos con la raíz del tiempo
+EDGE_CLOSE = 0.5        # VE: la vela que toca el borde cierra dentro del valor o a 0.5 ATR o menos de él...
+EDGE_PUSH = 2.0         # ... y desde la apertura de EDGE_PUSH_BARS velas antes no avanzó más de 2 ATR hacia él
+EDGE_PUSH_BARS = 3      # (las 4 velas que terminan en la que toca)
 
 
 def session_start(t, hours):
@@ -154,10 +166,26 @@ def shifted(levels, seed):
     return out
 
 
-def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch"):
-    """VR, VF, VX y VE de las velas, con la forma de los eventos de of_elements más `info` (los niveles usados)."""
+def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch", atr=None, fail=None, outside=None, edge=None):
+    """
+    VR, VF, VX y VE de las velas, con la forma de los eventos de of_elements más `info` (los niveles usados y, en
+    `openPrice`, la apertura de la sesión).
+
+    Motor 11 (galería 5 del protocolo de pruebas, decidido por el usuario el 29/11/2026), con `atr`, el ATR de cada vela:
+    - fail = {"window": velas, "reach": parte}: el fallo es un segundo intento. Antes, en la sesión y en las últimas
+      `window` velas, el precio salió del valor del mismo lado y volvió a cerrar dentro; el intento nuevo no pasa el
+      extremo de ese (el más lejano, si hubo varios) y llega al menos a `reach` de su distancia al borde. Un intento
+      empieza con la vela que pasa el borde sin que el cierre anterior estuviera ya del otro lado de ese borde.
+    - outside = {"bars": N, "pre": bool, "box": K}: la aceptación pide N cierres seguidos fuera del mismo lado (con pre,
+      contando los de antes de la sesión, comparados con este valor) que quepan en K ATR (0: sin caja).
+    - edge = {"close": T, "push": K}: en el extremo del valor tras tocar el borde, la primera vela que lo toca y cierra
+      dentro del valor o a T ATR o menos del borde, sin haber avanzado más de K ATR hacia él desde la apertura de
+      EDGE_PUSH_BARS velas antes. Una vela que toca sin cumplirlo no gasta el borde.
+    Sin ellos, lo de antes: el fallo de un intento, la aceptación con `accept` y la primera vela que toca.
+    """
     tf_ms = int(tf) * 60000
     length = hours * HOUR
+    need = outside["bars"] if outside else accept
     out = []
     current, prior, state = None, None, None
     for i, b in enumerate(bars):
@@ -174,8 +202,20 @@ def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch"):
                 out.append({"code": "VE", "dir": -1, "t": last["t"], "known": last["t"] + tf_ms, "lo": prior["vah"], "hi": prior["high"], "info": rest})
             if prior is not None:
                 where = 1 if b["o"] > prior["vah"] else (-1 if b["o"] < prior["val"] else 0)
-                state = {"open": where, "inside": 0, "outside": 0, "side": 0, "vr": where == 0, "vx": set(), "ve": set(),
-                         "hi": b["h"], "lo": b["l"], "trip": None, "prev_in": where == 0}
+                state = {"open": where, "inside": 0, "outside": 0, "side": 0, "from": i, "vr": where == 0, "vx": set(), "ve": set(),
+                         "hi": b["h"], "lo": b["l"], "trip": None, "prev_in": where == 0, "o": b["o"],
+                         # Motor 11: el cierre anterior y los intentos fuera del valor de cada lado (el que sigue y los terminados)
+                         "prev_c": bars[i - 1]["c"] if i else b["o"], "exc": {1: None, -1: None}, "done": {1: [], -1: []}}
+                if outside and outside.get("pre"):
+                    # Los cierres seguidos fuera de este valor que traía el precio antes de abrir la sesión
+                    run, run_side = 0, 0
+                    for k in range(i - 1, max(-1, i - 1 - need), -1):
+                        c = bars[k]["c"]
+                        sd = 0 if prior["val"] <= c <= prior["vah"] else (1 if c > prior["vah"] else -1)
+                        if not sd or (run_side and sd != run_side):
+                            break
+                        run_side, run = sd, run + 1
+                    state["outside"], state["side"], state["from"] = run, run_side, i - run
         if prior is None:
             continue
         s = state
@@ -183,41 +223,97 @@ def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch"):
         s["hi"], s["lo"] = max(s["hi"], b["h"]), min(s["lo"], b["l"])
         close_in = val <= b["c"] <= vah
         side = 0 if close_in else (1 if b["c"] > vah else -1)
+        unit = atr[i] if atr is not None and atr[i] > 0 else None
         info = {"poc": poc, "vah": vah, "val": val, "high": prior["high"], "low": prior["low"], "session": current, "open": s["open"], "hours": hours,
-                "shape": prior.get("shape"), "pocPos": prior.get("pocPos")}
+                "shape": prior.get("shape"), "pocPos": prior.get("pocPos"), "openPrice": s["o"]}
 
         def add(code, d, lo, hi, extra=None):
             out.append({"code": code, "dir": d, "t": b["t"], "known": b["t"] + tf_ms, "lo": lo, "hi": hi,
                         "info": {**info, **(extra or {})}})
 
-        # VE: la sesión abrió dentro del valor y el precio toca un borde por primera vez
+        # VE: la sesión abrió dentro del valor y el precio toca un borde por primera vez (motor 11: la primera que lo toca
+        # y cierra cerca de él, sin llegar con impulso)
         if ve_entry == "touch" and s["open"] == 0:
-            if b["l"] <= val and 1 not in s["ve"]:
-                s["ve"].add(1)
-                add("VE", 1, min(prior["low"], b["l"]), val, {"extreme": b["l"]})
-            if b["h"] >= vah and -1 not in s["ve"]:
-                s["ve"].add(-1)
-                add("VE", -1, vah, max(prior["high"], b["h"]), {"extreme": b["h"]})
+            for d, border, touched in ((1, val, b["l"] <= val), (-1, vah, b["h"] >= vah)):
+                if not touched or d in s["ve"]:
+                    continue
+                extra = {"extreme": b["l"] if d > 0 else b["h"]}
+                if edge is not None:
+                    beyond = (border - b["c"]) if d > 0 else (b["c"] - border)  # Cuánto cerró fuera del valor
+                    if unit is None or beyond > edge["close"] * unit:
+                        continue
+                    push = None
+                    if i >= EDGE_PUSH_BARS:
+                        start_open = bars[i - EDGE_PUSH_BARS]["o"]
+                        push = (start_open - b["c"]) if d > 0 else (b["c"] - start_open)  # Cuánto avanzó hacia el borde
+                        if push > edge["push"] * unit:
+                            continue
+                    extra.update(closeAtr=round(max(0.0, beyond) / unit, 3), pushAtr=None if push is None else round(push / unit, 3))
+                s["ve"].add(d)
+                if d > 0:
+                    add("VE", 1, min(prior["low"], b["l"]), val, extra)
+                else:
+                    add("VE", -1, vah, max(prior["high"], b["h"]), extra)
 
-        # VF: salida desde dentro del valor que no se sostiene
-        if s["trip"] is None and s["prev_in"]:
-            if b["h"] > vah:
+        # Motor 11: cada intento fuera del valor, con su extremo, desde que el precio pasa el borde hasta que un cierre
+        # vuelve (-1: sobre el VAH, el fallo es un corto; 1: bajo el VAL)
+        if fail is not None:
+            for d, beyond, ext in ((-1, b["h"] > vah, b["h"]), (1, b["l"] < val, b["l"])):
+                if beyond:
+                    e = s["exc"][d]
+                    if e is None:
+                        s["exc"][d] = {"ext": ext, "i": i}
+                    elif (ext > e["ext"]) if d < 0 else (ext < e["ext"]):
+                        e["ext"], e["i"] = ext, i
+
+        # VF: salida desde dentro del valor que no se sostiene. Motor 11: un segundo intento, y el intento empieza aunque el
+        # cierre anterior estuviera fuera del otro lado
+        if s["trip"] is None:
+            up = s["prev_c"] <= vah if fail is not None else s["prev_in"]
+            down = s["prev_c"] >= val if fail is not None else s["prev_in"]
+            if b["h"] > vah and up:
                 s["trip"] = {"d": -1, "i": i, "ext": b["h"]}
-            elif b["l"] < val:
+            elif b["l"] < val and down:
                 s["trip"] = {"d": 1, "i": i, "ext": b["l"]}
         if s["trip"] is not None:
             trip = s["trip"]
             trip["ext"] = max(trip["ext"], b["h"]) if trip["d"] < 0 else min(trip["ext"], b["l"])
             if close_in:
-                edge = vah if trip["d"] < 0 else val
-                add("VF", trip["d"], min(edge, trip["ext"]), max(edge, trip["ext"]), {"extreme": trip["ext"]})
+                d = trip["d"]
+                border = vah if d < 0 else val
+                extra, ok = {"extreme": trip["ext"]}, True
+                if fail is not None:
+                    older = [e for e in s["done"][d] if e["i"] >= i - fail["window"]]
+                    ref = (max(older, key=lambda e: e["ext"]) if d < 0 else min(older, key=lambda e: e["ext"])) if older else None
+                    if ref is None:
+                        ok = False
+                    else:
+                        depth_ref, depth = abs(ref["ext"] - border), abs(trip["ext"] - border)
+                        broke = (trip["ext"] > ref["ext"]) if d < 0 else (trip["ext"] < ref["ext"])
+                        ok = not broke and depth_ref > 0 and depth >= fail["reach"] * depth_ref
+                        extra["first"] = {"t": bars[ref["i"]]["t"], "ext": ref["ext"]}  # El primer intento, para dibujarlo
+                if ok:
+                    # La zona va del borde al extremo más lejano: con el segundo intento, el del primero. El stop "borde
+                    # lejano de la zona" queda detrás de los dos intentos, donde el fallo deja de serlo
+                    far = extra["first"]["ext"] if "first" in extra else trip["ext"]
+                    add("VF", d, min(border, trip["ext"], far), max(border, trip["ext"], far), extra)
                 s["trip"] = None
             elif i - trip["i"] + 1 >= fail_bars:
                 s["trip"] = None  # Se quedó fuera: ya no es un fallo
 
-        # Cierres seguidos dentro o fuera
+        # Motor 11: los intentos terminan con un cierre de vuelta (del VAH hacia abajo, del VAL hacia arriba)
+        if fail is not None:
+            for d, back in ((-1, b["c"] <= vah), (1, b["c"] >= val)):
+                if back and s["exc"][d] is not None:
+                    s["done"][d].append(s["exc"][d])
+                    s["exc"][d] = None
+
+        # Cierres seguidos dentro o fuera (from: la vela del primero de los de fuera)
         s["inside"] = s["inside"] + 1 if close_in else 0
-        s["outside"] = s["outside"] + 1 if side and side == s["side"] else (1 if side else 0)
+        if side and side == s["side"]:
+            s["outside"] += 1
+        else:
+            s["outside"], s["from"] = (1 if side else 0), i
         s["side"] = side
 
         # VR: abrió fuera y vuelve a sostenerse dentro
@@ -225,14 +321,21 @@ def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch"):
             s["vr"] = True
             d = -s["open"]
             extreme = s["hi"] if d < 0 else s["lo"]
-            edge = vah if d < 0 else val
-            add("VR", d, min(edge, extreme), max(edge, extreme), {"extreme": extreme})
+            border = vah if d < 0 else val
+            add("VR", d, min(border, extreme), max(border, extreme), {"extreme": extreme})
 
-        # VX: se sostiene fuera
-        if side and s["outside"] >= accept and side not in s["vx"]:
-            s["vx"].add(side)
-            edge = vah if side > 0 else val
-            add("VX", side, min(poc, edge), max(poc, edge))
+        # VX: se sostiene fuera (motor 11: N cierres, que caben en la caja; una vela que no cabe no gasta el lado)
+        if side and s["outside"] >= need and side not in s["vx"]:
+            boxed = True
+            if outside and outside.get("box"):
+                window = bars[max(0, i - need + 1):i + 1]
+                boxed = unit is not None and max(x["h"] for x in window) - min(x["l"] for x in window) <= outside["box"] * unit
+            if boxed:
+                s["vx"].add(side)
+                border = vah if side > 0 else val
+                first = bars[s["from"]]
+                add("VX", side, min(poc, border), max(poc, border), {"from": [first["t"], first["c"]]} if outside else None)
 
         s["prev_in"] = close_in
+        s["prev_c"] = b["c"]
     return out

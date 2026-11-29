@@ -292,7 +292,10 @@ async function prepare(n, tfMinutes, opts = {}) {
   if (times.length >= 3) {
     const [signal, , exit] = times;
     const until = opts.until === 'signal' ? signal + (opts.after ?? 5) * tfMs : exit + (opts.after ?? 5) * tfMs;
-    const c = await frame(signal - (opts.before ?? 8) * tfMs, until, tfMs, opts.maxWidth || 48, opts.minBars || 12);
+    // Galería 3 con el motor 10 (29/11/2026): opts.befores[n], las velas antes de la señal de cada caso, para que entre lo
+    // que la señal pide antes (el 1.er sabio del 2.º y el 3.º, los iguales del barrido, la ruptura de la retracción)
+    const before = (opts.befores || {})[n] ?? opts.before ?? 8;
+    const c = await frame(signal - before * tfMs, until, tfMs, opts.maxWidth || 48, opts.minBars || 12);
     // Etapa 7 (galería de elementos): con el footprint encendido, sus celdas llegan del servidor después de encuadrar.
     // opts.settle: ms de espera antes de copiar el lienzo; opts.until 'signal': encuadra alrededor de la señal y no
     // hasta la salida, para ver el elemento con velas anchas

@@ -196,13 +196,21 @@ const WilliamsSettings = ({ symbol, indicator, which, onApply, onClose }) => {
                   hint="El hueco entre la mandíbula y la vela tiene que haber crecido en estas velas." />
                 <NumberRow label="Hueco mínimo con la mandíbula (ATR)" value={w.minGapAtr} min={0} max={10} step={0.1} onChange={(v) => set('wise', 'minGapAtr', v)} hint="0: basta con quedar entera fuera de las tres líneas." />
                 <Check label="Con el AO en contra (rojo en la alcista)" checked={w.requireAo} onChange={(v) => set('wise', 'requireAo', v)} />
+                <NumberRow label="Ángulo mínimo contra los labios (grados)" value={w.minAngle} min={0} max={80} step={1} onChange={(v) => set('wise', 'minAngle', v)}
+                  hint="Desde la última vela que tocó el Alligator hasta la barra: el precio se aleja con fuerza. 1 ATR por vela son 45°. 0: no lo pide." />
               </div>
               <Check label="2.º: tercera barra seguida del mismo color del AO" checked={w.second} onChange={(v) => set('wise', 'second', v)} />
+              <div style={{ paddingLeft: '18px' }}>
+                <Check label="Solo tras un 1.er sabio del mismo lado que todavía vale" checked={w.secondAfterFirst} onChange={(v) => set('wise', 'secondAfterFirst', v)} />
+                <span className="hint">Vale mientras el precio no pase su otro extremo, no llegue uno del otro lado y tenga 50 velas o menos.</span>
+              </div>
               <NumberRow label="Velas que espera la entrada stop de los sabios 1 y 2" value={w.pendingBars} min={1} max={100} onChange={(v) => set('wise', 'pendingBars', v)}
                 hint="Se cancela antes si el precio toca su stop." />
               <Check label="3.º: ruptura del último fractal de su lado" checked={w.third} onChange={(v) => set('wise', 'third', v)} />
               <div style={{ paddingLeft: '18px' }}>
                 <Check label="Solo del lado correcto de los dientes al romperlo" checked={w.alligatorFilter} onChange={(v) => set('wise', 'alligatorFilter', v)} />
+                <Check label="La vela cierra más allá del fractal (no basta la mecha)" checked={w.thirdClose} onChange={(v) => set('wise', 'thirdClose', v)} />
+                <Check label="Solo tras el 1.º y el 2.º" checked={w.thirdAfterSecond} onChange={(v) => set('wise', 'thirdAfterSecond', v)} />
               </div>
               <Check label="Línea de la entrada stop" checked={w.showEntries} onChange={(v) => set('wise', 'showEntries', v)} />
               <Check label="Línea del stop inicial" checked={w.showStops} onChange={(v) => set('wise', 'showStops', v)} />

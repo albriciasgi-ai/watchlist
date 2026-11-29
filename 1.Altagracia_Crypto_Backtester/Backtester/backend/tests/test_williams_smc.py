@@ -120,8 +120,11 @@ def test_sin_orden_stop_la_ruptura_de_fractal_se_sabe_al_romperlo():
     # 21/11: con entrada a mercado, el evento iba en la vela en que se supo el fractal y la regla entraba antes de que
     # el precio lo rompiera, sabiendo que lo haría. Sin la orden stop, el evento va en la vela que lo rompe
     bars = walk(1500, seed=21)
-    waiting = williams.events(bars, 240, None, ("WF",), orders=True)
-    broken = williams.events(bars, 240, None, ("WF",), at_hit=True)
+    # Con las reglas de antes del motor 10 (la mecha rompe el fractal, sin pedir el 1.º y el 2.º), que siguen como opción:
+    # con ellas la orden stop y la ruptura a mercado son el mismo fractal. Lo del motor 10, en tests/test_motor10.py
+    before = {"thirdClose": False, "thirdAfterSecond": False}
+    waiting = williams.events(bars, 240, before, ("WF",), orders=True)
+    broken = williams.events(bars, 240, before, ("WF",), at_hit=True)
     # Con la orden stop hay una por fractal, se rompa o no (F-06, 22/11/2026); las que se rompen son las de la ruptura
     assert len(waiting) > len(broken) > 0
     filled = [e for e in waiting if e["info"]["broken"]]
@@ -163,19 +166,23 @@ def test_sin_orders_la_suite_lee_la_ruptura_como_antes():
 
 def test_los_elementos_smc_y_sus_zonas():
     bars = walk(3000, seed=4)
-    found = smc.events(bars, 240, {"swing": 20, "internal": 5}, ("BS", "OB", "BK", "EQ"))
-    codes = {e["code"] for e in found}
-    assert {"BS", "OB", "BK", "EQ"} <= codes
-    for e in found:
-        assert e["lo"] <= e["hi"]
-        assert e["known"] == e["t"] + MS
-        if e["code"] == "EQ":
-            i = next(j for j, b in enumerate(bars) if b["t"] == e["t"])
-            # El barrido va contra el lado barrido y cerró de vuelta
-            level = e["info"]["level"]
-            assert (bars[i]["h"] > level and bars[i]["c"] < level) if e["dir"] < 0 else (bars[i]["l"] < level and bars[i]["c"] > level)
-    # Con entrada limit en la zona, el OB espera que el precio vuelva a él
-    rule = rule_of(("OB",), smc={"swing": 20}, entry={"type": "limit", "at": "near", "expiry": 40}, stop={"type": "zone", "maxAtr": 20}, exit={"targetR": 2})
+    # Con las señales de antes del motor 10 (la ruptura, el OB al crearse, el breaker al romperse y el barrido en su vela),
+    # que siguen como opción. Las del motor 10, en tests/test_motor10.py
+    before = {"swing": 20, "internal": 5, "bsAt": "break", "obAt": "created", "bkAt": "break", "eqAt": "sweep", "eqAge": 0}
+    for cfg in (before, {"swing": 20, "internal": 5}):
+        found = smc.events(bars, 240, cfg, ("BS", "OB", "BK", "EQ"))
+        codes = {e["code"] for e in found}
+        assert {"BS", "OB", "BK", "EQ"} <= codes
+        for e in found:
+            assert e["lo"] <= e["hi"]
+            assert e["known"] == e["t"] + MS
+            if e["code"] == "EQ":
+                # El barrido va contra el lado barrido y cerró de vuelta (con el motor 10, la señal es el giro después)
+                i = next(j for j, b in enumerate(bars) if b["t"] == e["info"].get("sweep", e["t"]))
+                level = e["info"]["level"]
+                assert (bars[i]["h"] > level and bars[i]["c"] < level) if e["dir"] < 0 else (bars[i]["l"] < level and bars[i]["c"] > level)
+    # Con entrada limit en la zona, el OB que se crea espera que el precio vuelva a él
+    rule = rule_of(("OB",), smc={"swing": 20, "obAt": "created"}, entry={"type": "limit", "at": "near", "expiry": 40}, stop={"type": "zone", "maxAtr": 20}, exit={"targetR": 2})
     result = rt.run("TEST", rule, {"bars": bars, "events": []}, PHASE)
     assert result["summary"]["n"] > 5
     assert all(t["order"] == "limit" for t in result["trades"])

@@ -710,7 +710,7 @@ OrderFlowElementsIndicator.js: franjas, celdas, contornos, glifos, EMA 14 y la t
 - **Step de análisis fijo:** `analysis_step()` toma la fracción de `footprint_store.STEP_BY_INTERVAL` (15m: 10 USD con BTC en 80,000), redondeada a 1, 2 o 5 y múltiplo de la celda. No agrupa niveles: el footprint que se dibuja usa `max_levels` y cada vela queda con su propio step, así que no sirve para detectar
 - **Orientación:** índice 0 = extremo donde empieza la vela (mínimo en verde, máximo en roja). A = agresor a favor del color, P = lado contrario. Un doji no marca nada
 - **Umbrales relativos:** por día, con las velas de los 30 días anteriores, para que cada elemento marque cerca de `target` de las velas (5% por defecto). Nunca usan el día en curso. Con menos de 100 velas de historia responde `warming` y solo da los elementos literales
-- **Sin futuro:** solo velas cerradas antes de `known_until`. La VA abandonada lleva `known` = cierre de la vela siguiente. Un día completo queda en caché (`MAX_CACHED_DAYS`): la primera consulta tarda ~1 s en 15m y las siguientes ~0.3 s
+- **Sin futuro:** solo velas cerradas antes de `known_until`. La VA abandonada lleva `known` = cierre de la vela siguiente, y el Exhaustion Print (motor 9, en un swing), cierre de la segunda siguiente; si esas velas caen en el día siguiente al pedido y ya cerraron, `detect` lo carga. Un día completo queda en caché (`MAX_CACHED_DAYS`): la primera consulta tarda ~1 s en 15m y las siguientes ~0.3 s
 - Cada evento: `code`, `dir`, `t` (vela), `t0` (primera vela de un contorno), `known`, `lo`, `hi`, `value`, `thr`. Además `bars` trae delta, volumen, Δ/Vol y delta acumulado del día UTC
 
 | Código | Elemento | Forma | Regla |
@@ -718,8 +718,8 @@ OrderFlowElementsIndicator.js: franjas, celdas, contornos, glifos, EMA 14 y la t
 | VA | VA abandonada | franja | la vela siguiente no entra en el área de valor (70% de a un nivel) |
 | OG | Orderflows Gap | franja | áreas de valor sin solape, hueco ≥ umbral en ATR |
 | AP / SL | POC alineado / Slingshot | franja | mismo POC en dos velas / dos velas del mismo color con el POC hacia atrás |
-| RL | Absorción (varios intentos; idea del usuario, no del libro) | franja | motor 8: un segundo intento en el mismo nivel (celda con el 5% mayor de volumen agresivo de 30 días y cierre del otro lado) en las N velas siguientes (10; el usuario elige de 1 a 50), sin un cierre más allá; en contra de los intentos. Antes, un nivel ≥ p99.5 con ≥40% pasivo |
-| EX | Exhaustion Print | franja | lado pasivo del extremo casi en cero (umbral relativo). Motor 8: el extremo hacia donde fue el precio (máximo o mínimo de 5 velas) |
+| RL | Absorción (varios intentos; idea del usuario, no del libro) | franja | motor 8: un segundo intento en el mismo nivel (celda con el 5% mayor de volumen agresivo de 30 días y cierre del otro lado) en las N velas siguientes (10; el usuario elige de 1 a 50), sin un cierre más allá; en contra de los intentos. Motor 9: la vela de la señal con la mecha del rechazo de un tercio del rango o más, o la otra de 5% o menos. Antes, un nivel ≥ p99.5 con ≥40% pasivo |
+| EX | Exhaustion Print | franja | lado pasivo del extremo casi en cero (umbral relativo). Motor 8: el extremo hacia donde fue el precio (máximo o mínimo de 5 velas). Motor 9: solo en un swing (ese extremo, no los dos, y las 2 velas siguientes no lo alcanzan), conocido al cerrar la segunda |
 | ZP / DT | Zero Print / Delta Tail | celdas / franja | 0 en una de las dos celdas del inicio / motor 8: mecha de inicio de la mitad de la vela o más, el cuerpo con delta a favor y la mecha en contra |
 | RS | Retail Suck | franja | pasivo del extremo decrece tres niveles, con tamaño relativo |
 | DD / PD | Delta Divergence / Price Action Divergence | franja / celdas | extremo de 5 velas con delta del color, sin la vela que hace los dos (motor 8) / delta contra el color (relativo) |
@@ -754,8 +754,8 @@ El filtro elige velas de mucho volumen más que elementos: Volume Imbalance, Vol
 |---|---|---|---|---|---|
 | XD | Extreme Delta | tabla (celda Delta) | delta en 95% o más de su máximo o mínimo exacto, y \|Δ/Vol\| sobre el umbral relativo | 6.2% | 5.6% |
 | SM | Small Min/Max Delta | tabla (celda ámbar) | el lado contrario al color apenas movió el delta: Mín Δ en una verde, Máx Δ en una roja, con umbral relativo | 6.4% | 5.4% |
-| BR | Barrido real | franja | la mayor orden de la vela que cruzó 3 precios o más, con USD sobre el umbral relativo | 4.7% | 5.6% |
-| GR | Orden grande | franja | la mayor orden de la vela, con USD sobre el umbral relativo | 4.5% | 6.1% |
+| BR | Barrido real | franja | la mayor orden de la vela que cruzó 3 precios o más, con USD sobre el umbral relativo; motor 9: en sus celdas y 5 a cada lado, su lado al menos el doble del contrario | 4.7% | 5.6% |
+| GR | Orden grande | franja | la mayor orden de la vela, de un solo instante (no la suma de muchas), con USD sobre el umbral relativo | 4.5% | 6.1% |
 
 Tasas de BTC del 02/10 al 01/11/2026. Los umbrales de XD y SM usan solo velas con flujo, y los de BR y GR solo velas de días con órdenes. La tabla de la vela suma las filas Máx Δ y Mín Δ (`maxd`, `mind` en `bars`; `null` sin flujo).
 
@@ -1190,6 +1190,7 @@ GET /api/tester/result/{id}  ·  /trade/{n} (medidas)  ·  /csv  ·  GET /api/te
   - `liq.what` (18/11): `swing` es lo anterior; `zone` barre la zona misma (`zone_sweeps`): el precio estuvo entero de un lado de una zona mostrada, que queda armada, y después una vela pasa su borde contrario. Bajar a través de la zona es alcista. Cada zona se barre una vez hasta que el precio vuelve a salir. La ventana abre con `zone`; una regla guardada sin `what` es `swing`. Calcula las zonas en cada vela: unos 30 s en la fase 1 de BTC 15m. SWP sigue siendo de swings.
   - **Lo que la regla vio, en el gráfico (18/11):** cada trade guarda `liq.zones` (las zonas mostradas en la vela del barrido: bajo, alto, USD, lado y si fue la barrida) y `marks` (código, hora y zona de cada elemento de la regla). Al elegir un trade, `tradeBands()` de `ruleTester.js` arma franjas, el nivel pasado y la marca del barrido, y `MiniChart` las dibuja debajo de las cajas con el prop opcional `getTradeBands`. Solo las del trade elegido. Las corridas anteriores no las traen: hay que volver a correr. El indicador Liquidaciones sigue mostrando las zonas del final de la fase.
   - `liq.variant`: `pierce` se conoce al cerrar la vela del barrido; `reclaim`, al cerrar la primera vela que cierra de vuelta, en `reclaimBars` velas o menos (3).
+  - **Desde el motor 11 (29/11, galería 5):** la variante de fábrica es `reject`, el rechazo (la vela del barrido cierra en su mitad a favor y una cierra de vuelta, esa o la siguiente), y en el barrido de la zona una zona barrida no vuelve a contar en `forget` velas (2,880). Ver «Motor 11».
   - La zona del evento va del extremo del barrido al swing: el stop "Extremo de la vela del elemento" queda detrás del barrido.
   - Cada trade guarda `liq`: swing, antigüedad, extremo, profundidad en ATR, USD de la zona, lado liquidado, días desde su última liquidación y fuente. El CSV lo lleva en cinco columnas.
   - VH: vela con el doble del volumen medio de su misma hora en los 30 días anteriores, hacia su color.
@@ -1209,6 +1210,7 @@ GET /api/tester/result/{id}  ·  /trade/{n} (medidas)  ·  /csv  ·  GET /api/te
   - VE en BTC 15m fase 1, sesiones de 1 día, orden esperando, stop detrás del extremo con máximo de 6 ATR: tras perfil D, al POC 270 trades, 59.6% y -0.09 R; al centro del rango 274 trades, 60.6% y -0.05 R (azar -0.13). Tras P, b y B, de -0.16 a -0.48 R. El perfil D separa, pero la regla no gana ni se distingue del azar. En sesiones de 8 h, -0.24 R tras D. Con la forma nueva, el indicio de VR tras P y b desapareció.
   - **Control con perfiles desplazados (18/11):** con un elemento del perfil, `run()` repite la regla 3 veces con `vp_sessions.shifted()` (los niveles de cada sesión movidos juntos, arriba o abajo, entre 30% y 100% de su rango; misma forma y distancias) y junta los trades en `result["vpControl"]`, con la diferencia y su margen. El informe lo muestra en "¿Aporta el perfil?". Suma unos segundos a cada corrida. Con VE y orden esperando el control tiene menos trades que la regla, porque pide que la sesión anterior cierre dentro del valor desplazado.
   - **Resultado en BTC 15m fase 1:** en ninguna de 18 combinaciones (VE, VR, VF y VX, sesiones de 1 día y de 8 h) el perfil real fue mejor que el desplazado con margen; en dos fue peor. VE tras perfil D: 59.6% y -0.09 R real contra 58.3% y -0.07 R desplazado. En la fase 2 el usuario comprobó VE: tras D 50.8% de acierto contra 36.0% tras las otras formas, pero -0.24 R contra -0.26, y peor que el azar (-0.16). Conclusión: los niveles del perfil por sesión no dan ventaja operable en BTC 15m con estas reglas.
+  - **Desde el motor 11 (29/11, galería 5):** el fallo es un segundo intento, la aceptación pide 8 horas fuera en una caja de 6 ATR y el extremo del valor tras tocar el borde pide un cierre cerca y sin impulso. Ver «Motor 11».
   - Pendiente: POC sin tocar.
 - **Cambio de carácter, CC (18/11, `structure.py`).** Pedido del usuario, de un setup de NQ en 4 horas que vio en un video: una tendencia de swings crecientes y una vela que cierra bajo su último mínimo abre un corto (al revés, un largo).
   - `cc.tf` es el marco de las velas de la estructura, que puede ser mayor que el de la regla (15, 30, 60, 240 o 1440 minutos, múltiplo del de la regla), y `cc.offset` los minutos desde las 00:00 UTC en que empiezan (810 = 13:30, la apertura de Nueva York en verano). Salen de unir las velas de la regla (`aggregate`). `cc.swing` (3) son las velas por lado del swing, el único extremo de su ventana, y `cc.legs` (2) cuántos máximos y mínimos seguidos van en la misma dirección.
@@ -1831,6 +1833,250 @@ se pueda ver en hasta 50 velas y que sea configurable por el usuario». Todo en 
   marca del usuario al pie de cada caso. Generador: `OrderFlowData/research/guias_elementos/2026-11-26/`; si cambia otro
   elemento o el usuario mira los casos nuevos, se rehace desde ahí (`python -B guias.py . G4`, tras
   `extraer_galerias.py`).
+
+### Motor 9: la segunda revisión de la galería de order flow (27/11)
+
+El usuario volvió a mirar la página 4 con el motor 8: Sí 114, No 5 y No sé 1 de 120. Los nueve elementos del motor 8
+quedaron con sus casos en Sí. De los No salieron tres propuestas, medidas antes, y el arreglo O-43 de las imágenes; dijo
+«Sí a todo, y sobre la gran orden: déjala como está, tomando en cuenta las verdaderas órdenes grandes, no la suma de
+muchas» (`pruebas_backtesting/revision_visual/G4_RESPUESTAS.md`, sección 6). Todo en `of_elements.py`:
+
+- **Barrido real (BR):** su umbral relativo de siempre, que sigue saliendo de todas las candidatas, y además la
+  dominancia (`_sweep_dominance`, `sweep_dom` de cada vela): en las celdas que contienen el primer y el último precio de
+  la orden (con el step de análisis) y 5 a cada lado (`SWEEP_CELLS`), la agresión de su lado suma al menos el doble que
+  la del contrario (`SWEEP_DOMINANCE`). Sale de las celdas en orden de precio de `_compute_day`, así vale también en una
+  vela sin color. Antes bastaba la orden: en los casos 624, 780 y 1558 el otro lado negociaba tanto o más alrededor.
+- **Absorción (RL):** en la vela de la señal (el segundo intento), la mecha del lado del rechazo (abajo si la señal es
+  alcista, arriba si es bajista) mide un tercio del rango o más, o la del otro lado no pasa del 5% (`_rejects`,
+  `ABSORB_WICK`, `ABSORB_FLAT`). Lo que cuenta como intento no cambia: una vela sin esa forma sigue sirviendo de primer
+  intento (caso 451: una roja sin mecha arriba que daba un corto).
+- **Exhaustion Print (EX):** solo en un swing (`_ex_swing`, `EX_CONFIRM`), como los patrones de vela del motor 7:
+  - la vela hace el máximo o el mínimo de 5 velas, contándola a ella (empatar cuenta) y no los dos (`turn_top`), y las 2
+    siguientes no lo alcanzan;
+  - el evento queda en la vela del Exhaustion Print y se conoce al cerrar la segunda (`known`): sin esas dos velas
+    cerradas no hay evento;
+  - el umbral relativo sigue saliendo de todas las velas (`ex_value`). El Volume Decline no cambió.
+- **Orden grande (GR):** no cambió. Es la mayor orden agresiva de un solo instante, no la suma de muchas: el POC de una
+  vela puede tener más volumen, hecho de muchas órdenes chicas (caso 1705).
+- **Las velas que confirman, en el día siguiente:** `detect` carga también el día siguiente al último pedido si las
+  velas que dan a conocer un elemento de las últimas (`CONFIRM_BARS`, las 2 del Exhaustion Print; la de la VA abandonada)
+  ya cerraron. El probador y la cocina ya pedían una vela de más, que carga ese día; los setups («Evaluar» y la
+  comprobación final, `of_setups._detect_span`) y las rutas del gráfico no la pedían: ahí la VA abandonada de la última
+  vela de un tramo antes faltaba, y ahora sale.
+- **En el probador:** `ENGINE` 9. Quedan fuera solo las corridas que usan el barrido real, la absorción o el Exhaustion
+  Print (`ENGINE9_CODES`, `_touched_by_engine9`), y el caché de los elementos de cada fase se arma otra vez
+  (`SPAN_VERSION` 4). El voto del Exhaustion Print cae en la vela que lo confirma, y el stop «extremo de la vela del
+  elemento» cubre desde la del Exhaustion Print (`_span_first`, `first`, como los patrones del motor 7 y el FVG, H16).
+- **En la cocina:** un bloque de días pasado se vuelve a detectar hasta que se conocen las 2 velas siguientes a su
+  última (`FlowBook._fresh`): antes bastaba una, y el Exhaustion Print de la última vela del bloque se perdía.
+- **El barrido** (`signal_sweep.py`) lee los eventos del caché de la fase, en la vela con que se conocen: no cambió.
+- **En BTC 15m, fase 1** (`tests/audit/medir_motor9.py`): barrido real 6,750 → 3,782; absorción 4,020 → 2,835;
+  Exhaustion Print 6,552 → 651. Los demás, evento por evento, iguales.
+  - Lo medido para las propuestas daba 3,769 y 684. En el barrido real, 13 más: de las 19 velas sin celdas de color que la
+    medición no contaba (sin color, `bar_facts` no arma sus celdas), 13 dominan. En el Exhaustion Print, 33 menos: la
+    medición contaba velas que hacen a la vez el máximo y el mínimo de 5 velas, que la regla del usuario deja fuera.
+  - Cada señal nueva es una del motor 8 con la regla nueva, y la del Exhaustion Print se conoce dos velas después.
+  - En los bordes de los tramos de 60 días no cayó ninguno; detectada en tramos de un día, sin la vela de más, da lo
+    mismo que de una vez.
+- **Pruebas:** `test_motor9.py` (11), con un almacén sintético de velas, celdas y órdenes (el barrido real que pasa y el
+  que no, la forma de la vela de la absorción, el swing del Exhaustion Print, su `known`, que sin las velas siguientes no
+  haya evento, el de la última vela de un día, las corridas que quedan fuera y la cocina); `test_motor8.py`, al día.
+  Todas las del backend: 1,039 pasan y fallan las 13 de siempre.
+- **La galería 4:** los tres, otra vez en la copia aislada, en `G9_<código>` (`tests/audit/galeria_corridas_m9.py`,
+  `galeria_of.py cola9` y `cifras9`), y la orden grande con el marco de cerca en las celdas enteras de la orden (O-43,
+  `colaO43`). Las velas que ya eran caso conservan la marca del usuario.
+- **La guía** `GUIA_ELEMENTOS_ORDER_FLOW.pdf` todavía describe estos tres con el motor 8.
+
+### Motor 10: lo que decidió el usuario en la galería de Williams y SMC (28-29/11)
+
+El usuario revisó la página 3 de la galería (Williams y SMC): Sí 10, No 17 y No sé 1 de 28. Cada caso se revisó con sus
+velas (`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`), sin fallos del motor. Tras ver las diez propuestas
+medidas respondió las dos preguntas abiertas:
+- el 3.er sabio, «siempre luego de los sabios 1 y 2»;
+- la ruptura de estructura: «dejar la opción de escoger una o las dos» estructuras, y el BOS se opera «al retraerse
+  luego del rompimiento… entrando luego de la última vela roja de la derecha» (caso 42).
+
+Las demás quedaron como se recomendaron. Cada señal va donde el usuario operaría; la de antes queda como opción.
+
+**Los tres sabios** (`williams.py` y `williams.js`, con paridad):
+- **Barra divergente (WD):** además de lo de antes, la angulación como la describe el usuario (`angulation`): el
+  ángulo entre la recta del precio y la de los labios, desde la última vela que tocó el Alligator (`CONTACT_BACK`, 150
+  velas) hasta la barra.
+  - Las pendientes van en ATR de la barra por vela, así 1 ATR por vela son 45°.
+  - Pide 20° o más (`minAngle`; 0 la apaga).
+  - Cada evento lleva su ángulo (`info.angle`).
+  - Contra los labios y no contra los dientes: con los dientes, el Sí y los No del usuario quedaban a menos de 4°.
+- **AO tres barras (WA):** solo tras un 1.er sabio del mismo lado que todavía vale (`secondAfterFirst`, `first_chains`):
+  - el precio no pasó su otro extremo (su stop);
+  - no hubo después uno del otro lado;
+  - tiene `FIRST_LIFE` (50) velas o menos.
+- **Ruptura de fractal (WF):**
+  - **El cierre:** la vela cierra más allá del fractal (`thirdClose`). Una mecha que lo pasa y cierra de vuelta ya no lo
+    rompe ni lo gasta.
+  - **La cadena:** solo tras el 1.º y el 2.º (`thirdAfterSecond`): un 1.er sabio que vale y un 2.º después de él. Una
+    ruptura sin ellos gasta el fractal, como la del lado equivocado de los dientes.
+  - **Con la orden stop (la del libro):** una orden por fractal (F-06), que se llena al pasarlo. Se cancela si al cierre
+    de la vela anterior no estaban el 1.º y el 2.º.
+- **En el indicador Tres sabios:** los mismos ajustes en su modal (ángulo y tres casillas). En el trade elegido se ven
+  también los sabios que la regla pide antes, con el Alligator y el AO (`ruleWilliamsConfig`, `ruleIndicators`; O-45).
+- El `atan2` de Python y el de JavaScript pueden diferir en la última cifra: la paridad compara el ángulo con tolerancia
+  y las señales al bit.
+
+**SMC** (`smc.py`; `compute` no cambió, así que `smcStructure.js` tampoco):
+- **Ruptura de estructura (BS), en la retracción** (`bsAt` "pullback", `pullback`; "break" es la de antes):
+  - el precio se aleja (una vela pasa el extremo de la vela de la ruptura);
+  - en una vela posterior vuelve al nivel roto y hace un mínimo (un máximo en la bajista);
+  - la señal es la vela que lo confirma, la primera que no hace otro;
+  - se anula si antes un cierre pasa el origen del tramo que rompió (el extremo entre el pivote roto y la ruptura);
+  - espera a lo sumo `bsWait` (30) velas;
+  - la zona va del mínimo de la retracción al cierre, y `first` es la vela del mínimo: los dos stops quedan detrás de él.
+
+  La estructura puede ser la mayor, la interna o las dos (`scope` "both"); con las dos, una sola señal por vela y lado.
+- **Order block (OB), en el rebote** (`obAt` "bounce"; "created" es la de antes, para una limit en la zona): tras el
+  primer toque, la primera vela que cierra fuera de la zona del lado del OB, a lo sumo `obWait` (3) velas después y
+  antes de romperse.
+- **Breaker (BK), en el regreso** (`bkAt` "retest"; "break" es la de antes): tras romperse el OB, el precio vuelve a la
+  zona y una vela cierra fuera, del lado del breaker, a lo sumo `bkWait` (3) velas después del toque. Con `bkVol` (una
+  casilla, apagada), la vela que rompe el OB trae 2 veces o más la mediana del volumen de las 20 anteriores. Sin
+  volumen en las velas, como en la suite, no deja pasar ninguna.
+- **Barrido de iguales (EQ), en el giro** (`eqAt` "turn"; "sweep" es la de antes):
+  - solo con iguales recientes: el barrido a `eqAge` (30) velas o menos del segundo pivote (0, sin límite; E-14);
+  - la señal es la primera de las `eqTurn` (6) velas siguientes que cierra más allá del otro extremo de la vela del
+    barrido;
+  - `first` es la vela del barrido.
+
+**En el probador:**
+- `ENGINE` 10. Quedan fuera las corridas que usan alguno de los siete elementos (`ENGINE10_CODES`,
+  `_touched_by_engine10`). Los filtros de Williams y de SMC no cambiaron.
+- **Identidad de la regla:** lo nuevo entra solo si la regla usa ese elemento y no es lo de fábrica (`_wise10`,
+  `_smc10`). Una regla de antes conserva su identidad y se vuelve a correr con lo nuevo.
+- **La ventana:** el ángulo, las tres casillas de los sabios, «las dos» estructuras, dónde va cada señal con su espera,
+  la ruptura con volumen y la antigüedad de los iguales (`RuleTesterApp.jsx`, `ruleTester.js`, `ruleFacets.js`).
+- La cocina, el barrido y la suite (`wise_smc_watch.py`) usan las mismas funciones con lo de fábrica, así que cambian
+  con ellas. La suite solo cambió sus textos.
+
+**Medido en BTC 4h, fase 1** (`tests/audit/medir_motor10.py`, salida en la evidencia de la etapa 7). Con las opciones de
+antes da las señales de las corridas de la galería:
+
+| Elemento | Motor 9 | Motor 10 |
+|---|---|---|
+| Barra divergente | 844 | 309 |
+| AO tres barras | 955 | 169 |
+| Ruptura de fractal | 978 | 95 |
+| Ruptura de estructura | 57 | 34 |
+| Order block | 57 | 33 |
+| Breaker | 44 | 31 (23 con volumen) |
+| Barrido de iguales | 49 | 17 |
+
+- Ruptura de estructura con la interna: 443 → 268; con las dos, 480 → 292. De la ruptura a la señal, mediana 6 velas.
+- Con la orden stop, la ruptura de fractal llena 145 de sus 2,357 órdenes (antes 977).
+- **Los casos del usuario:**
+  - el 42 de la ruptura entra el 16/02/23 23:00, tras el mínimo de la retracción (23,340), en 23,640.1, como lo
+    describió;
+  - el 52 sale: no tuvo retracción.
+
+**Pruebas:**
+- `test_motor10.py` (12): cada regla contra su definición escrita aparte, en velas al azar; que lo conocido no cambia
+  con velas posteriores; la identidad de la regla; las corridas que quedan fuera; el stop detrás de la retracción.
+- `test_williams_smc.py` y `test_motor9.py`, al día: lo de antes, con sus opciones.
+- `williamssmc.parity.test.mjs`, con y sin el motor 10. `williams.test.mjs`, `ruletester.test.mjs` y
+  `rulefacets.test.mjs`, al día.
+- `wise_smc_checks.py` de la suite: su ventana de una moneda nueva pasó de 30 a 150 velas, porque en 30 ya no quedaba
+  ninguna señal.
+
+**La galería 3:**
+- los siete, otra vez en la copia aislada, en `G10_<código>` (`tests/audit/galeria_corridas_m10.py`);
+- cada caso lleva al pie lo que midió el motor 10, y sus velas de antes y su margen de precio (`befores`, `fit` en
+  `capa_bc.js`) para que se vean los sabios de antes, los iguales y la retracción (O-45 y O-46);
+- la barra divergente 301 conserva la marca del usuario. De los demás casos, la señal nueva del mismo elemento entra
+  como caso nuevo («era el caso del usuario»).
+
+### Motor 11: lo que decidió el usuario en la galería del perfil y las liquidaciones (29/11)
+
+El usuario revisó la página 5 de la galería (perfil por sesión y liquidaciones): Sí 11 y No 13 de 24. Cada caso se
+revisó con sus velas (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`), sin fallos del motor. De las seis
+propuestas medidas aceptó cinco tal cual; de la aceptación dijo «mejor a más tiempo, unas 8 horas», y del plazo de la zona
+barrida, «ese valor depende del timeframe». Lo de antes queda como opción.
+
+**El perfil por sesión** (`vp_sessions.events`, con `atr`; `fail`, `outside` y `edge` son las reglas nuevas y, sin
+ellas, la función hace lo de antes):
+- **Fallo fuera del valor (VF), un segundo intento** (`failSecond`; `failWindow` 24 velas y `failReach` 50%):
+  - cada salida del valor de un lado es un intento, con su extremo, hasta que un cierre vuelve dentro;
+  - el fallo pide un intento anterior del mismo lado en la sesión y en las últimas 24 velas (contadas desde su extremo);
+    el nuevo no pasa ese extremo (el más lejano, si hubo varios) y llega al menos a la mitad de su distancia al borde;
+  - un intento empieza aunque el cierre anterior estuviera fuera del otro lado del valor (`prev_c`, no `prev_in`);
+  - **la zona va del borde al extremo del primer intento:** el stop «borde lejano de la zona» queda detrás de los dos
+    intentos. Hasta el segundo, el stop quedaba tan cerca que la comisión dejaba fuera 270 de 501 señales;
+  - el evento lleva `first` (la vela y el extremo del primer intento).
+- **Aceptación fuera del valor (VX)** (`outsideMin` 480 minutos, `outsidePre`, `outsideBox` 6 ATR; 0, sin caja):
+  - N cierres seguidos fuera del mismo lado, con sus propios minutos: `accept` queda solo para el regreso al valor;
+  - con `outsidePre` cuentan los cierres de antes de abrir la sesión, comparados con este valor;
+  - esas N velas caben en 6 ATR: los 3 ATR propuestos para 2 horas, crecidos con la raíz del tiempo. Con 3 ATR y 8 horas
+    quedaban 9 señales en la fase 1;
+  - una vela que no cabe no gasta el lado; el evento lleva `from` (la vela y el cierre del primero de los de fuera).
+- **Extremo del valor (VE), tras tocar el borde** (`edgeCalm`; `edgeClose` 0.5 ATR, `edgePush` 2 ATR): la primera
+  vela que toca el borde, cierra dentro del valor o a 0.5 ATR o menos de él, y desde la apertura de 3 velas antes no
+  avanzó más de 2 ATR hacia él. Una vela que toca sin cumplirlo no gasta el borde. Con la orden esperando
+  (`veEntry` "resting") no cambia. El evento lleva `closeAtr` y `pushAtr`.
+- Todos los eventos del perfil llevan `openPrice`, la apertura de la sesión.
+
+**Las liquidaciones** (`liq_sweeps.events`, `zone_sweeps`):
+- **El rechazo, la variante de fábrica** (`variant` "reject", `REJECT_BARS` 1): la vela del barrido cierra en su mitad a
+  favor (`half_ok`) y una vela cierra de vuelta del otro lado del nivel pasado, esa o la siguiente; se conoce al cerrar
+  esa vela. Vale para el barrido de la zona y para el de un swing, también en el control sin liquidaciones. «pierce» y
+  «reclaim» quedan como opción y una regla guardada trae la suya: solo las reglas nuevas toman el rechazo.
+- **Una zona barrida no vuelve a contar** (`forget`, `FORGET_BARS` 2,880 velas; 0, lo de antes): una zona mostrada que
+  comparte al menos la mitad de la más angosta con una barrida en ese plazo no se arma ni se barre. Cuenta todo barrido,
+  con rechazo o sin él. Va en velas, como pidió el usuario: 30 días en 15m, 10 en 5m, 120 en 1h y 480 en 4h.
+- Cada zona del barrido trae en su 6.ª columna el barrido que la dejó sin contar (`[hora, borde]`), solo de velas
+  anteriores.
+
+**En el probador:**
+- `ENGINE` 11 (`ENGINE11_CODES`, `_touched_by_engine11`): quedan fuera las corridas con el fallo, la aceptación, el
+  extremo del valor tras tocar el borde o el barrido de la zona. El regreso al valor, el extremo con la orden esperando y
+  el barrido de un swing con su variante no cambiaron.
+- **Identidad de la regla:** lo nuevo del perfil entra solo si la regla usa ese elemento y no es lo de fábrica (`_vp11`;
+  `_vp11_rules` arma las reglas), y el plazo de la zona, solo si no es el de fábrica. Una regla de antes conserva su
+  identidad y se vuelve a correr con lo nuevo.
+- **La ventana:** la variante «La pasa y la rechaza», el plazo de la zona barrida con sus días en el marco, el segundo
+  intento, los minutos, la casilla y la caja de la aceptación, y el cierre y el impulso del extremo (`RuleTesterApp.jsx`,
+  `ruleTester.js`, `ruleFacets.js`).
+- **El trade elegido** (O-47 y O-48): `trade_context` da `liqSince` (`_liq_since`, la vela desde la que se ve cada zona
+  del barrido) y `tradeBands` dibuja cada zona desde ahí, las ya barridas como «Ya barrida» con su barrido anterior, y en
+  el perfil «Abre la sesión», el «1.er intento» del fallo y «Cierra fuera desde aquí» de la aceptación.
+- La búsqueda genética suma el rechazo al final de las opciones de su gen (un genoma guardado queda como estaba). La
+  cocina usa las zonas (`zones_at`), no los barridos, y el barrido de señales no incluye estos elementos: no cambian.
+
+**Medido en BTC 15m, fase 1** (`tests/audit/medir_galeria5_*.py`, salidas en la evidencia de la etapa 7). El motor da lo
+medido, señal por señal:
+
+| Elemento | Motor 10 | Motor 11 |
+|---|---|---|
+| Fallo fuera del valor | 5,555 | 501 |
+| Aceptación fuera del valor | 1,436 | 669 |
+| Extremo del valor | 1,034 | 953 |
+| Barrido de la zona | 3,711 | 180 (178 señales: una vela que barre dos zonas da una) |
+| Barrido de un swing | 3,138 | 1,076 (4 más que lo medido: velas que barren dos swings y solo uno con rechazo) |
+
+- El barrido de la zona en otros marcos, con 2,880 velas: 5m 4,071 → 211, 1h 2,389 → 123, 4h 1,354 → 107.
+- **Los casos del usuario:** salen los tres No del fallo, el 296 de la aceptación (su señal nueva es otra aceptación, 9
+  horas después), el 538 del extremo, los cuatro barridos de zona y el 411 y el 575 del swing. El 270 del extremo y el 165
+  del swing quedan en su vela. El 1157 del fallo y el 821 del swing tienen su señal donde se midió (16:15 en los dos),
+  pero no dan trade con la regla de la galería: el POC a menos de 0.3 R y la comisión.
+
+**Pruebas:**
+- `test_motor11.py` (15): cada regla con velas hechas a mano, lo de antes como opción, la identidad de la regla, las
+  corridas que quedan fuera y la vela desde la que se ve cada zona.
+- `test_vp_sessions.py`, al día (dos reglas con un solo intento); `test_motor10.py`, con `ENGINE >= 10`.
+- `ruletester.test.mjs` y `rulefacets.test.mjs`, una más cada una.
+
+**La galería 5:**
+- los cinco, otra vez en la copia aislada, en `G11_<código>` (`tests/audit/galeria_corridas_m11.py`; con
+  `--sin-correr` vuelve a escribir las cifras de las corridas ya capturadas);
+- cada caso lleva al pie lo que midió el motor 11; las imágenes del perfil empiezan donde abre la sesión (`befores`) con
+  el valor entero (`fit`);
+- conservan la marca del usuario el 270 del extremo y el 165 del swing; la señal nueva de los demás casos del usuario
+  entra como caso nuevo («era el caso del usuario»).
 
 ### Acciones de Alpaca en el probador (20/11)
 
@@ -2683,6 +2929,12 @@ Pedido del usuario: un indicador de Smart Money Concepts, con el gratuito de Lux
   - **EQ**, barrido de iguales: contra el lado barrido; con `reclaim` la vela cierra de vuelta.
 
   Parámetros: `wise` {lookback, angBars, minGapAtr, requireAo, teeth} y `smc` {scope (mayor o interna), swing, internal, break, pick, area, mitigation, eqLength, eqThreshold, reclaim}. Solo entran a la regla si están sus elementos.
+
+  **Desde el motor 10 (28-29/11, galería 3, decidido por el usuario) los siete cambiaron** (sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 10"):
+  - los sabios: la barra divergente con el ángulo contra los labios (`minAngle`); el 2.º solo tras un 1.er sabio que vale; la ruptura de fractal con el cierre más allá y solo tras el 1.º y el 2.º;
+  - SMC: la ruptura en la retracción y la estructura mayor, la interna o las dos; el order block en el rebote; el breaker en el regreso, con la ruptura con volumen como casilla; el barrido de iguales recientes en el giro.
+
+  Lo de antes queda como opción.
 - **Entrada "Orden stop a favor"** (`entry.type: "stop"`, `{offset, expiry, cancel}`): una compra stop en el borde de arriba de la zona del elemento más `offset` ATR (una venta, en el de abajo). Espera `expiry` velas (WF: hasta que el precio pasa su fractal). Con `cancel`, se cancela si antes el precio pasa el otro borde. Se llena al cruzar, o en la apertura si salta. Si una vela toca los dos bordes decide el minuto a minuto (o el recorrido supuesto). Las limit y las stop se toman en el orden en que se llenan. El azar pone la orden stop en velas al azar, a la distancia mediana del cierre que tuvieron las de la regla.
 - **Salida "bajo el mínimo de las últimas N velas"** (`exit.trail: "bars"`, `trailBars`): la del libro, de 3 a 5 velas; solo se acerca.
 - **Objetivo en el rango SMC** (`targetAt: "weak"`): el máximo (largo) o el mínimo (corto) del rango mayor en la vela de la señal, donde espera la liquidez del lado débil. A menos de 0.3 R o ya pasado, no se opera. El azar usa en R el objetivo mediano de los trades.

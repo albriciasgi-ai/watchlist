@@ -13,11 +13,19 @@ Con "cifras", después de capturar, escribe G_<clave>/cifras.json: el valor del 
 de la vela contra la mediana de las 20 anteriores, en los de vela de mucho volumen) y las celdas del footprint, con un
 aviso si el servidor las dibujó más grandes (una vela de la vista pasaría de 200 niveles).
 
+27/11 (segunda revisión, O-43): el marco de cerca del barrido real y de la orden grande va en las celdas enteras de la
+orden, de la que contiene su primer precio a la que contiene el último, y no en sus precios exactos. Con el motor 9, el
+Exhaustion Print lleva el marco en su vela, dos antes de la señal, y las cifras dicen la dominancia del barrido real, la
+forma de la vela de la absorción y el swing del Exhaustion Print.
+
 Solo lee el almacén y las corridas de la copia aislada (ORDERFLOW_OBSERVER).
 Uso (desde backend/, con el python del .venv de App 1): python -B tests/audit/galeria_of.py cola|cifras [códigos]
+(cola8, cifras8, cola9 y cifras9: las corridas del motor 8 o del 9, en G8_ o G9_<código>; colaO43: la orden grande de la
+página otra vez, con el marco en sus celdas enteras, en cola_of_o43.json)
 """
 import datetime as dt
 import json
+import math
 import os
 import re
 import statistics
@@ -49,9 +57,12 @@ SIGNAL = {"until": "signal", "before": 5, "after": 2, "longBars": 1000000000, "p
           "settle": 4000}
 QUEUE = g.RUNS.parent / "cola_of.json"
 # 26/11 (galería 4, motor 8): los elementos que cambiaron se corren otra vez (galeria_corridas_m8.py) y se capturan en
-# G8_<código>, con la cola cola_of_m8.json
+# G8_<código>, con la cola cola_of_m8.json. 27/11 (segunda revisión, motor 9): el barrido real, la absorción y el
+# Exhaustion Print, en G9_<código> (galeria_corridas_m9.py, cola_of_m9.json)
 RUNS_M8 = g.RUNS.with_name("galeria_corridas_m8.json")
 QUEUE_M8 = g.RUNS.parent / "cola_of_m8.json"
+# O-43 (27/11): el marco de cerca del barrido real y de la orden grande, en las celdas enteras de la orden
+ORDERS = {"BR": "sweep_real", "GR": "big"}
 
 
 def chosen(code):
@@ -78,8 +89,25 @@ def facts(code, result, trade):
     prev = [b["vol"] for b in bars[max(0, k - oe.VOLUME_BARS):k]]
     events = [e for e in got["events"] if e["code"] == code and e["known"] == trade["known"]]
     bar = bars[k]
+    # Los hechos de la vela del elemento (la orden del barrido real y de la orden grande, con la dominancia del motor 9)
+    t_el = events[0]["t"] if events else T
+    day = dt.datetime.fromtimestamp(t_el / 1000, dt.timezone.utc).date()
+    own = next((b for b in oe._load_bars(result["symbol"], rule["tf"], day, 10 ** 12) if b["t"] == t_el), None)
     return {"step": bar["step"], "levels": (bar["h"] - bar["l"]) / bar["step"], "events": events, "bar": bar,
+            "bars": bars, "k": k, "own": own,
             "rel": bar["vol"] / statistics.median(prev) if len(prev) == oe.VOLUME_BARS else None}
+
+
+def order_cells(f, code):
+    """O-43 (galería 4, segunda revisión, caso 780): las celdas enteras de la orden, de la que contiene su primer precio a
+    la que contiene el último (con el step de análisis de su vela); antes el marco iba en los precios exactos, y una orden
+    que tocaba tres celdas se veía como una."""
+    own = f.get("own") or {}
+    order = own.get(ORDERS[code])
+    if not order:
+        return None
+    step, p0, p1 = own["step"], order[2], order[3]
+    return [round(math.floor(p0 / step + 1e-9) * step, 10), round((math.floor(p1 / step + 1e-9) + 1) * step, 10)]
 
 
 def shared_rows(symbol, tf, t_ms):
@@ -92,19 +120,21 @@ def shared_rows(symbol, tf, t_ms):
     return sorted(mine & {oe._row_price(p, i) for i in p.get("imb_rows", [])})
 
 
-def targets(only, m8=False):
-    """(código, corrida, casos, carpeta) de lo que se captura: las corridas de la página (G_<código>) o, con m8, las del
-    motor 8 (G8_<código>, con sus casos de galeria_corridas_m8.py)."""
-    if m8:
-        runs8 = json.loads(RUNS_M8.read_text(encoding="utf-8"))
-        return [(code, info["run"], info["chosen"], f"G8_{code}") for code, info in runs8.items() if not only or code in only]
+def targets(only, engine=None):
+    """(código, corrida, casos, carpeta) de lo que se captura: las corridas de la página (G_<código>) o, con un motor
+    ("8" o "9"), las de ese motor (G8_ o G9_<código>, con sus casos de galeria_corridas_m8.py o _m9.py)."""
+    if engine:
+        runs_new = json.loads(g.RUNS.with_name(f"galeria_corridas_m{engine}.json").read_text(encoding="utf-8"))
+        return [(code, info["run"], info["chosen"], f"G{engine}_{code}") for code, info in runs_new.items()
+                if not only or code in only]
     runs = json.loads(g.RUNS.read_text(encoding="utf-8"))
     return [(code, runs[code]["run"], chosen(code), f"G_{code}") for code in CODES if not only or code in only]
 
 
-def queue(only, m8=False):
+def queue(only, engine=None, name=None):
+    """name: otro archivo para la cola (la de O-43, solo la orden grande, sin pisar la cola de la página)."""
     out = []
-    for code, run_id, picked, folder in targets(only, m8):
+    for code, run_id, picked, folder in targets(only, engine):
         result = rt.load_run(run_id)
         trades = {t["n"]: t for t in result["trades"]}
         steps, zones, befores = {}, {}, {}
@@ -127,6 +157,14 @@ def queue(only, m8=False):
                 e = f["events"][0]
                 zones[n] = [[float(e["lo"]), float(e["hi"]), int(e["t0"])], [float(e["lo"]), float(e["hi"])]]
                 befores[n] = max(2, round((trades[n]["signal"] - e["t0"]) / MS) + 1)
+            elif code == "EX" and f["events"] and f["events"][0]["t"] != trades[n]["signal"]:
+                # El Exhaustion Print del motor 9: su celda va en su vela, dos antes de la que lo confirma (la de la señal),
+                # y la imagen de cerca empieza en ella
+                e = f["events"][0]
+                zones[n] = [[float(e["lo"]), float(e["hi"]), int(e["t"])]]
+                befores[n] = max(2, round((trades[n]["signal"] - e["t"]) / MS) + 1)
+            elif code in ORDERS:
+                zones[n] = order_cells(f, code) or zones[n]
             print(code, n, "celdas de", f["step"], "zona", zones[n], f"({(hi - lo) / f['step']:.0f} celdas)", flush=True)
         opts = {**SIGNAL, "of": {"codes": [code], "steps": steps, "zones": zones, "closeUp": code in CLOSE_UP,
                                  "imbalances": code in IMBALANCES, "levels": 26}}
@@ -135,7 +173,7 @@ def queue(only, m8=False):
             opts["of"]["closeBefores"] = befores
             opts["of"]["closeWidth"] = 220
         out.append({"name": folder, "run": run_id, "only": sorted(steps), "linesName": "lineas_of", "opts": opts})
-    path = QUEUE_M8 if m8 else QUEUE
+    path = g.RUNS.parent / (name or (f"cola_of_m{engine}.json" if engine else QUEUE.name))
     path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print("cola:", path, len(out), "elementos,", sum(len(x["only"]) for x in out), "casos")
 
@@ -189,6 +227,28 @@ def text(code, f):
         return ""
     # La absorción: las velas entre el primer intento y el segundo
     gap = round((b["t"] - e["t0"]) / MS) if code == "RL" and e.get("t0") and b.get("t") else None
+    extra = ""
+    if code == "BR" and (f.get("own") or {}).get("sweep_dom") is not None:
+        # Motor 9: el lado del barrido contra el contrario, en las celdas de la orden y 5 a cada lado
+        dom = f["own"]["sweep_dom"]
+        extra = (f"; en sus celdas y 5 a cada lado, su lado suma {'sin nada del contrario' if dom >= 99 else f'{dom:.1f} veces el contrario'}"
+                 f" (pide {oe.SWEEP_DOMINANCE:g})")
+    if code == "RL" and rng:
+        # Motor 9: la vela de la señal con la forma del rechazo
+        up, down = b["h"] - max(b["o"], b["c"]), min(b["o"], b["c"]) - b["l"]
+        wick, other = (down, up) if e.get("dir", 0) > 0 else (up, down)
+        extra = (f"; en la vela de la señal, la mecha del rechazo ({'abajo' if e.get('dir', 0) > 0 else 'arriba'}) mide "
+                 f"{wick / rng:.0%} del rango y la otra {other / rng:.0%} (pide la del rechazo de un tercio o más, o la otra "
+                 f"de 5% o menos)")
+    if code == "EX" and e.get("t") is not None:
+        # Motor 9: en un swing, que las 2 velas siguientes confirman
+        bars = f.get("bars") or []
+        j = next((i for i, x in enumerate(bars) if x["t"] == e["t"]), None)
+        if j is not None and j + 2 < len(bars):
+            top = e["dir"] < 0
+            ext, nxt = (bars[j]["h"], [x["h"] for x in bars[j + 1:j + 3]]) if top else (bars[j]["l"], [x["l"] for x in bars[j + 1:j + 3]])
+            extra = (f"; en un swing: hace el {'máximo' if top else 'mínimo'} de 5 velas ({ext:g}) y las 2 siguientes no lo "
+                     f"alcanzan ({' y '.join(f'{x:g}' for x in nxt)}); se conoce al cerrar la segunda, la de la señal")
     return {
         "DV": lambda: f"Δ/Vol a favor del color: {pct(v)} (umbral {pct(thr)})",
         "PD": lambda: f"el delta va contra el color: |Δ|/Vol {pct(v)} (umbral {pct(thr)})",
@@ -199,10 +259,10 @@ def text(code, f):
                        f"sumo {small_pct(thr)} del volumen)" if v <= 0 else
                        f"el lado contrario al color movió el delta {small_pct(v)} del volumen hacia su lado (umbral: a lo sumo "
                        f"{small_pct(thr)})"),
-        "BR": lambda: f"orden de {usd(v)} que cruzó 3 precios o más (umbral {usd(thr)})",
+        "BR": lambda: f"orden de {usd(v)} que cruzó 3 precios o más (umbral {usd(thr)}){extra}",
         "GR": lambda: f"orden de {usd(v)} (umbral {usd(thr)})",
         "EX": lambda: (f"en el extremo hacia donde fue el precio, el lado que se agota: {num(v)} veces el volumen medio de los "
-                       f"niveles (umbral: a lo sumo {num(thr)})"),
+                       f"niveles (umbral: a lo sumo {num(thr)}){extra}"),
         "RS": lambda: f"lado pasivo del extremo: {num(v)} veces el medio de los niveles, decreciendo en los 3 primeros (umbral {num(thr)})",
         "SQ": lambda: f"{int(v)} niveles seguidos con el agresor creciente y ganándole al otro lado (pide al menos {int(thr)})",
         "SW": lambda: f"{int(v)} niveles seguidos sin contrapartida (pide al menos {int(thr)})",
@@ -211,7 +271,7 @@ def text(code, f):
         "AD": lambda: (f"la celda mayor, del lado contrario: {num(v)} veces el medio de los niveles (umbral {num(thr)}), con el "
                        f"lado contrario al menos el doble del agresor en ella"),
         "RL": lambda: (f"segundo intento contra el nivel: {num(v)} BTC agresivos en su celda (umbral, el 5% mayor de 30 días: "
-                       f"{num(thr)}), {gap} {'vela' if gap == 1 else 'velas'} después del primero"),
+                       f"{num(thr)}), {gap} {'vela' if gap == 1 else 'velas'} después del primero{extra}"),
     }.get(code, lambda: "")()
 
 
@@ -231,8 +291,8 @@ def cells(f, line):
     return f"de cerca, celdas de {step} USD, como el elemento; la vista las dibuja de {float(view.group(1)):g} (la vela pasa de 200 celdas)"
 
 
-def figures(only, m8=False):
-    for code, run_id, picked, folder in targets(only, m8):
+def figures(only, engine=None):
+    for code, run_id, picked, folder in targets(only, engine):
         result = rt.load_run(run_id)
         trades = {t["n"]: t for t in result["trades"]}
         lines_path = g.SHOTS / folder / "lineas_of.json"
@@ -251,6 +311,11 @@ def figures(only, m8=False):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     mode, only = (sys.argv[1] if len(sys.argv) > 1 else "cola"), set(sys.argv[2:])
-    # cola8 y cifras8: las corridas del motor 8 (galeria_corridas_m8.py), en G8_<código>
-    m8 = mode.endswith("8")
-    queue(only, m8) if mode.startswith("cola") else figures(only, m8)
+    # cola8 y cifras8: las corridas del motor 8 (galeria_corridas_m8.py), en G8_<código>; cola9 y cifras9, las del motor 9
+    engine = mode[-1] if mode[-1] in "89" else None
+    if mode == "colaO43":  # O-43: los 4 casos de la orden grande de la página, otra vez, con el marco en sus celdas enteras
+        queue(only or {"GR"}, None, "cola_of_o43.json")
+    elif mode.startswith("cola"):
+        queue(only, engine)
+    else:
+        figures(only, engine)

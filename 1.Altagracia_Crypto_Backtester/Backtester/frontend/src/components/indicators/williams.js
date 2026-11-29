@@ -27,6 +27,12 @@
  *   3. Fractal: el precio pasa el último fractal de su lado estando del lado correcto de los dientes.
  *   Las entradas de los dos primeros esperan `pendingBars` velas: se cancelan si antes se toca su stop, y una señal
  *   nueva del mismo sabio y lado reemplaza a la anterior.
+ *   Motor 10 (28/11/2026, galería 3 del protocolo de pruebas, decidido por el usuario; igual que backend/williams.py):
+ *   - la barra divergente pide además la angulación como la describe el usuario: el ángulo entre la recta del precio y
+ *     la de los labios, desde la última vela que tocó el Alligator hasta la barra, de `minAngle` grados o más (0 la apaga);
+ *   - el 2.º solo con un 1.er sabio del mismo lado que todavía vale (`secondAfterFirst`): el precio no pasó su otro
+ *     extremo, no hubo después uno del otro lado y tiene FIRST_LIFE velas o menos;
+ *   - el 3.º, la vela cierra más allá del fractal (`thirdClose`) y solo tras el 1.º y el 2.º (`thirdAfterSecond`).
  */
 
 const SETTINGS_KEY = 'williams_settings_';
@@ -67,6 +73,10 @@ export function defaultWilliamsConfig() {
       requireAo: true,   // El AO en contra en la barra divergente (rojo en la alcista)
       pendingBars: 5,    // Velas que espera la entrada stop de los sabios 1 y 2
       alligatorFilter: true, // El 3.º solo del lado correcto de los dientes
+      minAngle: 20,      // Motor 10: angulación mínima de la barra divergente contra los labios, en grados (0 la apaga)
+      secondAfterFirst: true, // Motor 10: el 2.º solo tras un 1.er sabio del mismo lado que todavía vale
+      thirdClose: true,       // Motor 10: el 3.º, la vela cierra más allá del fractal
+      thirdAfterSecond: true, // Motor 10: el 3.º solo tras el 1.º y el 2.º
       showEntries: true, showStops: true,
       upColor: '#089981', downColor: '#F23645'
     }
@@ -102,8 +112,11 @@ const LIMITS = {
   fractals: { maxRight: [2, 100, true] },
   ao: { fast: [1, 200, true], slow: [2, 500, true] },
   ac: { signal: [1, 200, true] },
-  wise: { lookback: [1, 20, true], angBars: [1, 50, true], minGapAtr: [0, 10], pendingBars: [1, 100, true] }
+  wise: { lookback: [1, 20, true], angBars: [1, 50, true], minGapAtr: [0, 10], pendingBars: [1, 100, true], minAngle: [0, 80] }
 };
+
+export const CONTACT_BACK = 150; // Velas hacia atrás para buscar el último contacto con el Alligator (angulación, motor 10)
+export const FIRST_LIFE = 50;    // Velas que vale un 1.er sabio para el 2.º y el 3.º (motor 10)
 
 /** Valores listos para aplicar: números dentro de su rango y la AO rápida más corta que la lenta */
 export function cleanWilliamsSettings(values) {
@@ -279,6 +292,67 @@ function resolveEntry(signal, bars, pendingBars, nextSame) {
   }
 }
 
+/**
+ * La angulación de la barra divergente (motor 10): el ángulo entre la recta del precio y la de los labios, desde la
+ * última vela que tocó el Alligator hasta la barra i, con las pendientes en ATR de la barra por vela (1 ATR por vela son
+ * 45°). Positivo si el precio se aleja de los labios. En grados; null sin contacto en CONTACT_BACK velas. Como
+ * backend/williams.py (angulation).
+ */
+export function angulation(bars, lines, atr, i, d) {
+  const { h, l } = bars;
+  const { jaw, teeth, lips } = lines;
+  let touch = null;
+  for (let k = i - 1; k > Math.max(-1, i - 1 - CONTACT_BACK); k -= 1) {
+    const J = jaw[k];
+    const T = teeth[k];
+    const L = lips[k];
+    if (!Number.isFinite(J) || !Number.isFinite(T) || !Number.isFinite(L)) return null;
+    if (d > 0 ? h[k] >= Math.min(J, T, L) : l[k] <= Math.max(J, T, L)) {
+      touch = k;
+      break;
+    }
+  }
+  if (touch === null || !(atr[i] > 0)) return null;
+  const n = i - touch;
+  const x = (lips[i] - lips[touch]) / atr[i] / n;
+  const y = ((h[i] + l[i]) / 2 - (h[touch] + l[touch]) / 2) / atr[i] / n;
+  return Math.atan2(d * (x - y), 1 + x * y) * (180 / Math.PI);
+}
+
+/**
+ * En qué velas vale un 1.er sabio (motor 10): desde la siguiente, mientras el precio no pase su otro extremo, no llegue uno
+ * del otro lado y tenga FIRST_LIFE velas o menos. valid[lado][j]: alguno vale en j; chain[lado][j]: además hubo después
+ * de él, hasta j, un 2.º del mismo lado. Como backend/williams.py (first_chains).
+ */
+export function firstChains(firsts, seconds, h, l, n) {
+  const valid = { 1: new Uint8Array(n), '-1': new Uint8Array(n) };
+  const chain = { 1: new Uint8Array(n), '-1': new Uint8Array(n) };
+  const bySide = { 1: firsts.filter(w => w.dir > 0).map(w => w.index), '-1': firsts.filter(w => w.dir < 0).map(w => w.index) };
+  const secondAt = {
+    1: seconds.filter(x => x.dir > 0).map(x => x.index).sort((a, b) => a - b),
+    '-1': seconds.filter(x => x.dir < 0).map(x => x.index).sort((a, b) => a - b)
+  };
+  for (const w of firsts) {
+    const k = w.index;
+    const d = w.dir;
+    let end = Math.min(n - 1, k + FIRST_LIFE);
+    for (let j = k + 1; j <= end; j += 1) {
+      if (d > 0 ? l[j] < l[k] : h[j] > h[k]) {
+        end = j - 1;
+        break;
+      }
+    }
+    const opposite = bySide[-d].find(x => x > k);
+    if (opposite !== undefined) end = Math.min(end, opposite - 1);
+    const follow = secondAt[d].find(x => x > k);
+    for (let j = k + 1; j <= end; j += 1) {
+      valid[d][j] = 1;
+      if (follow !== undefined && follow <= j) chain[d][j] = 1;
+    }
+  }
+  return { valid, chain };
+}
+
 /** Las señales de los tres sabios, en el orden de la vela con que se saben */
 export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
   const { o, h, l, c } = bars;
@@ -286,13 +360,16 @@ export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
   const n = h.length;
   const k = Math.max(1, Math.round(cfg.angBars));
   const back = Math.max(1, Math.round(cfg.lookback));
-  const entries = [];
+  const minAngle = Number(cfg.minAngle) || 0;
+  // Motor 10: el 2.º y el 3.º miran los sabios anteriores, aunque no se muestren
+  const firsts = [];
+  const seconds = [];
 
   for (let i = Math.max(back, k); i < n; i += 1) {
     const J = jaw[i];
     const T = teeth[i];
     const L = lips[i];
-    if (cfg.first !== false && Number.isFinite(J) && Number.isFinite(T) && Number.isFinite(L) && Number.isFinite(jaw[i - k])) {
+    if (Number.isFinite(J) && Number.isFinite(T) && Number.isFinite(L) && Number.isFinite(jaw[i - k])) {
       const mid = (h[i] + l[i]) / 2;
       let lowest = Infinity;
       let highest = -Infinity;
@@ -304,23 +381,34 @@ export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
         const gap = J - h[i];
         const before = jaw[i - k] - h[i - k];
         if (gap > before && gap >= cfg.minGapAtr * atr[i] && (!cfg.requireAo || aoDir[i] === -1)) {
-          entries.push({ wise: 1, dir: 1, index: i, known: i, entry: h[i], stop: l[i], gap: gap / atr[i] });
+          const angle = angulation(bars, lines, atr, i, 1);
+          if (minAngle <= 0 || (angle !== null && angle >= minAngle)) {
+            firsts.push({ wise: 1, dir: 1, index: i, known: i, entry: h[i], stop: l[i], gap: gap / atr[i], angle });
+          }
         }
       } else if (h[i] > highest && c[i] < mid && l[i] > Math.max(J, T, L)) {
         const gap = l[i] - J;
         const before = l[i - k] - jaw[i - k];
         if (gap > before && gap >= cfg.minGapAtr * atr[i] && (!cfg.requireAo || aoDir[i] === 1)) {
-          entries.push({ wise: 1, dir: -1, index: i, known: i, entry: l[i], stop: h[i], gap: gap / atr[i] });
+          const angle = angulation(bars, lines, atr, i, -1);
+          if (minAngle <= 0 || (angle !== null && angle >= minAngle)) {
+            firsts.push({ wise: 1, dir: -1, index: i, known: i, entry: l[i], stop: h[i], gap: gap / atr[i], angle });
+          }
         }
       }
     }
-    if (cfg.second !== false && i >= 3) {
+    if (i >= 3) {
       const s = aoDir[i];
       if (s !== 0 && aoDir[i - 1] === s && aoDir[i - 2] === s && aoDir[i - 3] === -s) {
-        entries.push({ wise: 2, dir: s, index: i, known: i, entry: s > 0 ? h[i] : l[i], stop: s > 0 ? l[i] : h[i] });
+        seconds.push({ wise: 2, dir: s, index: i, known: i, entry: s > 0 ? h[i] : l[i], stop: s > 0 ? l[i] : h[i] });
       }
     }
   }
+  const { valid, chain } = firstChains(firsts, seconds, h, l, n);
+  const entries = [
+    ...(cfg.first !== false ? firsts : []),
+    ...(cfg.second !== false ? seconds.filter(x => cfg.secondAfterFirst === false || valid[x.dir][x.index]) : [])
+  ].sort((a, b) => a.index - b.index || a.wise - b.wise);
 
   // Cada entrada stop espera; la siguiente del mismo sabio y lado la reemplaza
   const following = new Map();
@@ -336,18 +424,23 @@ export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
     delete signal.next;
   }
 
-  // El tercero: el último fractal de cada lado queda esperando hasta que el precio lo pasa o llega otro
+  // El tercero: el último fractal de cada lado queda esperando hasta que el precio lo pasa (motor 10: hasta que una vela
+  // cierra más allá) o llega otro. Una ruptura que no vale (del lado equivocado de los dientes, o sin el 1.º y el 2.º)
+  // también lo gasta
   const thirds = [];
   if (cfg.third !== false) {
     const pending = { 1: null, '-1': null };
+    const byClose = cfg.thirdClose !== false;
     let f = 0;
     for (let j = 0; j < n; j += 1) {
       for (const dir of [1, -1]) {
         const p = pending[dir];
         if (!p) continue;
-        if (!(dir > 0 ? h[j] > p.price : l[j] < p.price)) continue;
+        const x = byClose ? c[j] : (dir > 0 ? h[j] : l[j]);
+        if (!(dir > 0 ? x > p.price : x < p.price)) continue;
         const T = teeth[j];
-        const valid = cfg.alligatorFilter === false || (Number.isFinite(T) && (dir > 0 ? p.price > T : p.price < T));
+        const valid = (cfg.alligatorFilter === false || (Number.isFinite(T) && (dir > 0 ? p.price > T : p.price < T)))
+          && (cfg.thirdAfterSecond === false || chain[dir][j] === 1);
         if (valid) {
           let stop = dir > 0 ? Infinity : -Infinity;
           for (let q = Math.max(0, j - 5); q < j; q += 1) stop = dir > 0 ? Math.min(stop, l[q]) : Math.max(stop, h[q]);
