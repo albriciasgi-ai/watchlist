@@ -81,8 +81,8 @@ de la zona barrida, «ese valor depende del timeframe».
 5. **Pruebas:** `test_motor11.py` (15) y las que ya había, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** en la rama del protocolo de pruebas: llega a la app del usuario al unirla a main. Después, reiniciar el
-  backend de App 1 (9000) y recargar su página.
+- **En main desde el 29/11** (PR #90, con los motores 9 y 10). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página.
 - **Corridas que quedan fuera:** las que usan el fallo, la aceptación, el extremo del valor tras tocar el borde o el
   barrido de la zona. El regreso al valor y el barrido de un swing con su variante no cambiaron.
 - **Medido en BTC 15m, fase 1:** fallo 5,555 → 501, aceptación 1,436 → 669, extremo 1,034 → 953, barrido de la zona
@@ -134,8 +134,8 @@ Y para el BOS: «me parece mejor hacerlo al retraerse luego del rompimiento». L
 5. **Pruebas:** `test_motor10.py` (12) y las que ya había, al día; la paridad, con y sin el motor 10.
 
 **IMPORTANTE:**
-- **Sin commit,** en la rama del protocolo de pruebas: llega a la app del usuario al unirla a main. Después, reiniciar el
-  backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 29/11** (PR #90, con los motores 9 y 11). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** solo las que usan uno de los siete elementos. Los filtros de Williams y de SMC no
   cambiaron.
 - **Medido en BTC 4h, fase 1:** barra divergente 844 → 309, AO tres barras 955 → 169, ruptura de fractal 978 → 95,
@@ -775,8 +775,8 @@ grandes, no la suma de muchas».
 5. **Pruebas:** `test_motor9.py` (11) y `test_motor8.py`, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** en la rama del protocolo de pruebas: llega a la app del usuario al unirla a main. Después, reiniciar el
-  backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 29/11** (PR #90, con los motores 10 y 11). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** solo las que usan el barrido real, la absorción o el Exhaustion Print. El caché de los
   elementos de cada fase se arma otra vez (BTC 15m, fase 1, unos 4 minutos).
 - **Medido en BTC 15m, fase 1:** barrido real de 6,750 a 3,782; absorción de 4,020 a 2,835; Exhaustion Print de 6,552 a
