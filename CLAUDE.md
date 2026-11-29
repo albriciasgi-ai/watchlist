@@ -55,6 +55,26 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 28 Noviembre 2026: «Comparar» las Cuentas y el Observador por Cuenta (etapa 4 de varias estrategias a la vez)
+
+**Pedido:** la última etapa: comparar las estrategias armadas en una sola vista y separar el Observador por cuenta.
+
+**Cambios** (`CompareAccounts.jsx`, `accounts.js`, `observer.py`, `patterns.py`):
+1. **«Comparar las cuentas»** sobre el dashboard: las curvas de todas las cuentas en un gráfico y una tabla con trades, acierto, P&L, R por trade, caída mayor, peor racha y señales de cada estrategia (con cuántas no abrieron por tener ya una posición).
+2. **El Observador anota la cuenta** de cada orden, y su informe tiene un selector de cuenta. «Qué te hace entrar» también se filtra.
+3. **Pruebas:** `accounts.test.mjs` (9) y `test_observer.py` (una más). Pasan `runner`, `focus`, `observer`, `kitchen` y `levels`, `test_patterns.py` y `test_kitchen.py`, y la página compila.
+
+**IMPORTANTE:**
+- **Hay que reiniciar el backend de App 1 (9000)** para el filtro del Observador (el suyo se recarga solo al llegar el código), y recargar la página.
+- **El R por trade incluye las comisiones:** con el stop mínimo de la cocina (0.25 ATR), una pérdida en el stop da cerca de −1.6 R, no −1 R.
+- Las órdenes de estrategias registradas antes de este cambio quedan como «Manual» en el Observador.
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): «Comparar» con tres cuentas, y el informe del Observador filtrado a una estrategia (4 órdenes y sus 4 entradas contra 40 momentos sin entrada).
+- **Con esto quedan las cuatro etapas** en la rama, sin unir a main. Lo que se dejó fuera: cambiar el foco con un clic en la tira o con teclas, y «Ver en su ventana» para una estrategia armada.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "«Comparar» y el Observador por cuenta (etapa 4, 28/11)"
+
+---
+
 ### App 1 - 28 Noviembre 2026: El Foco del Gráfico y la Tira de Señales (etapa 3 de varias estrategias a la vez)
 
 **Pedido:** que varias estrategias en el mismo gráfico no lo vuelvan ilegible. Concepto aceptado por el usuario: el gráfico muestra completa solo la estrategia en foco y, del resto, una tira de señales.

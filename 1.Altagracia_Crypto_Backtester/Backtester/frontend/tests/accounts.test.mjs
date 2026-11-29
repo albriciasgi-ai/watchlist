@@ -7,6 +7,7 @@ console.warn = () => {};
 
 const { default: OrderManager } = await import('../src/components/backtesting/OrderManager.js');
 const accounts = await import('../src/components/backtesting/accounts.js');
+const { compareAccounts, tradeR } = accounts;
 const { MANUAL, accountBook, accountBusy, accountForTag, accountOf, accountSummary, accountView, listAccounts, strategyAccount } = accounts;
 
 const tests = [];
@@ -119,6 +120,35 @@ test('el resumen: trades, P&L, acierto y abiertas', () => {
   assert.equal(summary.winRate, 50);
   assert.equal(summary.open, 1);
   assert.equal(accountSummary(manager, MANUAL).winRate, null);
+});
+
+test('comparar: una fila por cuenta, con su R por trade, su peor racha, su curva y las señales de su corredor', () => {
+  const manager = new OrderManager(10000);
+  const a = 'k:k_a';
+  trade(manager, 110);            // Manual: gana
+  trade(manager, 95, a);          // A: pierde
+  trade(manager, 95, a);          // A: pierde
+  trade(manager, 120, a);         // A: gana
+  const rows = compareAccounts(manager, listAccounts(manager.orders), { [a]: { signals: 5, busy: 2 } });
+  assert.deepEqual(rows.map(row => row.id), [MANUAL, a]);
+  const [manual, mine] = rows;
+  assert.equal(manual.trades, 1);
+  assert.equal(mine.trades, 3);
+  assert.equal(mine.worstStreak, 2);
+  assert.equal(Math.round(mine.winRate), 33);
+  // El R de cada trade: su resultado sobre lo que arriesgaba hasta el stop (100 → 90, 1 unidad: 10)
+  const book = accountBook(manager, a);
+  near(mine.avgR, book.closedOrders.map(tradeR).reduce((s, r) => s + r, 0) / 3);
+  assert.ok(Math.abs(tradeR(book.closedOrders[2]) - 2) < 0.05, 'ganar 20 con 10 de riesgo es cerca de +2 R');
+  assert.equal(mine.curve.length, 3);
+  near(mine.curve[2][1], mine.pnl);
+  assert.equal(mine.signals, 5);
+  assert.equal(mine.busy, 2);
+  assert.equal(manual.signals, undefined, 'la cuenta Manual no tiene corredor');
+});
+
+test('una orden sin stop no tiene R', () => {
+  assert.equal(tradeR({ entryPrice: 100, quantity: 1, pnl: 5 }), null);
 });
 
 let failed = 0;

@@ -899,9 +899,29 @@ def _by_vpa(closed):
     return {"frames": frames, "cited": _stats(cited), "notCited": _stats(plain), "thr": vpa.DEFAULTS["meter"], "lean": VPA_LEAN}
 
 
-def report(symbol=None, blind="all", include_rewound=False):
-    """Informe de lo registrado: que condiciones se repiten y cuales acompañan los mejores resultados."""
+def _account(trade):
+    """La cuenta de una orden (28/11/2026): la de su estrategia de la cocina o «manual». Las de antes no la traen"""
+    return trade.get("account") or "manual"
+
+
+def accounts_of(trades_):
+    """Las cuentas que hay en esas ordenes, con su nombre y cuantas: «Manual» primero"""
+    found = {}
+    for trade in trades_:
+        key = _account(trade)
+        name = "Manual" if key == "manual" else ((trade.get("strategy") or {}).get("name") or "Estrategia")
+        item = found.setdefault(key, {"id": key, "name": name, "n": 0})
+        item["n"] += 1
+    return sorted(found.values(), key=lambda item: (item["id"] != "manual", item["name"]))
+
+
+def report(symbol=None, blind="all", include_rewound=False, account=None):
+    """Informe de lo registrado: que condiciones se repiten y cuales acompañan los mejores resultados.
+    account (28/11): solo las ordenes de esa cuenta («manual» o la de una estrategia de la cocina)."""
     every = [trade for trade in trades().values() if not symbol or trade.get("symbol") == symbol]
+    accounts = accounts_of(every)
+    if account:
+        every = [trade for trade in every if _account(trade) == account]
     rewound = [trade for trade in every if trade.get("rewound")]
     scope = every if include_rewound else [trade for trade in every if not trade.get("rewound")]
     if blind == "only":
@@ -917,6 +937,8 @@ def report(symbol=None, blind="all", include_rewound=False):
     reasons = sorted({reason for trade in scope for reason in ((trade.get("marks") or {}).get("reasons") or [])})
 
     return {
+        "accounts": accounts,
+        "account": account or None,
         "counts": {
             "total": len(scope), "closed": len(closed), "open": sum(trade["status"] == "open" for trade in scope),
             "pending": sum(trade["status"] == "pending" for trade in scope),

@@ -50,6 +50,7 @@ export class KitchenRunner {
     this.error = null;
     this.log = [];               // Lo último que hizo: { time, side, status, why, order }
     this.signals = 0;
+    this.counts = { opened: 0, busy: 0, missed: 0, alert: 0, error: 0 };   // Qué pasó con cada señal (para «Comparar»)
     this.stopped = false;
   }
 
@@ -126,6 +127,7 @@ export class KitchenRunner {
   }
 
   note(item) {
+    this.counts[item.status] = (this.counts[item.status] || 0) + 1;
     this.log = [item, ...this.log].slice(0, LOG_SIZE);
     this.deps.changed?.();
   }

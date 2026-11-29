@@ -408,6 +408,24 @@ def test_informe_filtra_fecha_oculta(journal, monkeypatch):
     assert observer.report(blind="none")["overall"]["n"] == 3
 
 
+def test_informe_por_cuenta(journal, monkeypatch):
+    """28/11: cada orden anota su cuenta (la de su estrategia de la cocina o «manual»), y el informe filtra por ella"""
+    fill_report(monkeypatch)
+    for index, pnl in enumerate((3, -1)):
+        observer.record_order(order(f"k{index}", account="k:abc", strategy={"id": "abc", "name": "Prueba A", "version": 2}))
+        observer.record_event(f"k{index}", "fill", {"time": 2, "price": 100.0})
+        close(f"k{index}", pnl)
+    every = observer.report()
+    assert every["overall"]["n"] == 8
+    assert [(item["id"], item["name"], item["n"]) for item in every["accounts"]] == [("manual", "Manual", 9), ("k:abc", "Prueba A", 2)]
+    mine = observer.report(account="k:abc")
+    assert mine["overall"]["n"] == 2 and mine["overall"]["wins"] == 1
+    assert mine["account"] == "k:abc"
+    assert len(mine["accounts"]) == 2, "la lista de cuentas no depende del filtro"
+    # Las órdenes de antes, sin cuenta, son «manual»
+    assert observer.report(account="manual")["overall"]["n"] == 6
+
+
 def test_informe_compara_con_y_sin_cada_condicion(journal, monkeypatch):
     fill_report(monkeypatch)
     row = row_of(observer.report(), "oi_up")

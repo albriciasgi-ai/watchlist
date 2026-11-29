@@ -1338,6 +1338,19 @@ Pedido del usuario: varias estrategias a la vez, cada una con sus trades, su his
 
 **Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x), con «Prueba A» en automática y «Prueba B» en «Solo avisa»: con el foco en «Manual», la tira con las dos (A con señales y posiciones, B solo con señales) y sin las cajas de A; con el foco en «Prueba A», sus filas, sus 2 trades con sus cajas y líneas, su resaltado ① y el FVG encendido; «Prueba B» en la barra sin trades. **Sin ver:** el estilo Nítido con la tira (se vio en Oscuro), 1m y 4h, y una estrategia que lee una serie del gráfico en foco.
 
+### «Comparar» y el Observador por cuenta (etapa 4, 28/11)
+
+- **«Comparar las cuentas»** (`CompareAccounts.jsx`), un botón sobre el dashboard cuando hay más de una cuenta: las curvas de P&L acumulado de todas en un solo SVG (sin fechas en el eje, por la fecha oculta), con el color de su línea en la tira, y una tabla por cuenta: trades, acierto, P&L, R por trade, caída mayor, peor racha de pérdidas y las señales de su corredor (con cuántas no abrieron por tener ya una posición). El mismo botón vuelve al dashboard de la cuenta elegida.
+- **`compareAccounts` y `tradeR`** (`accounts.js`): el R de un trade es su resultado, con comisiones, sobre lo que arriesgaba hasta su stop. Con el stop muy cerca (el mínimo de 0.25 ATR) las comisiones pesan: una pérdida en el stop da −1.6 R y no −1 R. Visto con las órdenes reales de la prueba: 10 USDT de riesgo, 6.5 y 17 USDT de comisiones.
+- **El corredor cuenta** qué pasó con cada señal (`runner.counts`: abrió, ocupada, tarde, solo avisó, error).
+- **El Observador anota la cuenta** de cada orden (`account`, y `strategy` con id, nombre y versión) al registrarla. Una orden de antes no la trae: es «manual».
+- **`observer.report(..., account)` y `patterns.report(..., account)`:** solo las órdenes de esa cuenta; el informe trae `accounts` (todas las cuentas que hay, con su nombre y cuántas órdenes, sin depender del filtro). Las rutas `/api/observer/report` y `/api/observer/patterns/{símbolo}` aceptan `account` (`manual` o `k:<id>`; otra cosa se ignora). El informe del Observador tiene un selector «Todas las cuentas» cuando hay más de una; «Qué te hace entrar» se filtra con él.
+- Pruebas: `accounts.test.mjs` suma 2 (9) y `test_observer.py` suma 1 (`test_informe_por_cuenta`).
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): «Comparar» con las dos estrategias armadas y «Manual» (7 trades cada una, −1.63 R por trade, 6 señales con 2 sin abrir); el informe del Observador con «Prueba A»: 4 órdenes, y «Qué te hace entrar» con sus 4 entradas y 40 momentos sin entrada (28 y 280 sin el filtro). **Sin ver:** «Comparar» con estrategias distintas (las dos de la prueba eran iguales: sus curvas se superponen) y con el estilo Nítido.
+
+**Con esto quedan las cuatro etapas.** Lo que se dejó fuera: cambiar el foco con un clic en la tira o con las teclas 1 a 4, y «Ver en su ventana ↗» para una estrategia armada.
+
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
 
 ### Flujo

@@ -56,6 +56,7 @@ import { drawingsForOrder } from './tradeContext.js';
 import { restoreLevels, takeLevels } from '../indicators/analysisLevels.js';
 import { MANUAL, accountBusy, accountForTag, accountView, strategyAccount } from './accounts.js';
 import AccountsBar from './AccountsBar.jsx';
+import CompareAccounts from './CompareAccounts.jsx';
 import ArmControls from '../kitchen/ArmControls.jsx';
 import { KitchenRunner, MAX_ARMED } from '../kitchen/kitchenRunner.js';
 import { kitchenBands, strategyIndicators } from '../kitchen/kitchenDoc.js';
@@ -1901,6 +1902,17 @@ const BacktestingApp = () => {
   // Otra moneda: los corredores eran de la anterior
   useEffect(() => () => { runnersRef.current.forEach(runner => runner.stop()); runnersRef.current.clear(); setArmed([]); }, [symbol]);
   const armedIds = useMemo(() => armed.map(entry => entry.id), [armed]);
+  // «Comparar» (28/11, etapa 4): todas las cuentas, con el color de su línea en la tira; las señales de cada corredor
+  const armedAccounts = useMemo(() => armed.map(arm => ({ id: strategyAccount(arm.id), name: arm.name })), [armed]);
+  const [comparing, setComparing] = useState(false);
+  const accountTone = (id, index) => {
+    if (id === MANUAL) return '120, 120, 120';
+    const armedIndex = armed.findIndex(arm => strategyAccount(arm.id) === id);
+    return armedIndex >= 0 ? STRIP_TONES[armedIndex % STRIP_TONES.length] : ['96, 125, 139', '233, 30, 99', '121, 85, 72', '205, 220, 57'][index % 4];
+  };
+  const compareSignals = useCallback(() => Object.fromEntries([...runnersRef.current.values()].map(runner => (
+    [strategyAccount(runner.id), { signals: runner.signals, busy: runner.counts.busy }]
+  ))), []);
 
   // ==================== El foco del gráfico (28/11, etapa 3) ====================
   // Con la pestaña Cocina abierta, el foco es su estrategia; si no, la cuenta elegida en la barra. El gráfico muestra
@@ -2860,7 +2872,21 @@ const BacktestingApp = () => {
         />
       )}
 
-      {activePanel === 'dashboard' && (
+      {activePanel === 'dashboard' && listAccounts(orderManagerRef.current?.orders || [], armedAccounts).length > 1 && (
+        <div className="kt-row" style={{ margin: '0 0 6px' }}>
+          <button type="button" className="btn-quick" onClick={() => setComparing(on => !on)} aria-pressed={comparing}
+            title="Las curvas y los números de todas las cuentas juntos, o el dashboard de la cuenta elegida">
+            {comparing ? 'Ver el dashboard de la cuenta elegida' : 'Comparar las cuentas'}
+          </button>
+        </div>
+      )}
+
+      {activePanel === 'dashboard' && comparing && (
+        <CompareAccounts orderManager={orderManagerRef.current} signals={compareSignals}
+          accounts={listAccounts(orderManagerRef.current?.orders || [], armedAccounts).map((account, index) => ({ ...account, tone: accountTone(account.id, index) }))} />
+      )}
+
+      {activePanel === 'dashboard' && !comparing && (
         <TradingDashboard
           orderManager={accountOrders}
           symbol={symbol}

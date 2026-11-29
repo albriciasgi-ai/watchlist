@@ -103,3 +103,46 @@ export function accountSummary(manager, id) {
     open: book.openOrders.length + book.pendingOrders.length
   };
 }
+
+/** El R de un trade cerrado: su resultado sobre lo que arriesgaba al entrar (entrada contra stop). null sin stop */
+export function tradeR(order) {
+  const entry = Number(order?.executedPrice || order?.entryPrice);
+  const risk = Math.abs(entry - Number(order?.stopLoss)) * Number(order?.quantity);
+  return risk > 0 && Number.isFinite(order?.pnl) ? order.pnl / risk : null;
+}
+
+/**
+ * «Comparar» (28/11, etapa 4): una fila por cuenta con sus trades, acierto, P&L, R por trade, caída mayor, la peor
+ * racha de pérdidas y su curva (P&L acumulado en cada salida). signals: { [cuenta]: { signals, busy, missed } } de los
+ * corredores. Solo trades cerrados
+ */
+export function compareAccounts(manager, accounts, signals = {}) {
+  return accounts.map(account => {
+    const book = accountBook(manager, account.id);
+    const closed = [...book.closedOrders].sort((a, b) => (a.exitTime ?? 0) - (b.exitTime ?? 0));
+    const metrics = book.getMetrics();
+    const rs = closed.map(tradeR).filter(Number.isFinite);
+    let streak = 0;
+    let worst = 0;
+    let total = 0;
+    const curve = [];
+    for (const order of closed) {
+      streak = order.pnl <= 0 ? streak + 1 : 0;
+      worst = Math.max(worst, streak);
+      total += Number(order.pnl) || 0;
+      if (Number.isFinite(order.exitTime)) curve.push([order.exitTime, total]);
+    }
+    return {
+      ...account,
+      trades: closed.length,
+      winRate: closed.length ? metrics.winRate : null,
+      pnl: total,
+      avgR: rs.length ? rs.reduce((sum, r) => sum + r, 0) / rs.length : null,
+      maxDrawdown: metrics.maxDrawdownUSD,
+      worstStreak: worst,
+      open: book.openOrders.length + book.pendingOrders.length,
+      curve,
+      ...(signals[account.id] || {})
+    };
+  });
+}
