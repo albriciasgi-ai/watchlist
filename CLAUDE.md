@@ -55,6 +55,54 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Libros de Grimes, Little y Teo - 29 Noviembre 2026: Lectura, Análisis y Seis Pruebas en la Fase 1 (sin Código en las Apps)
+
+**Pedido:** tras cerrar las ondas de Elliott, leer y analizar los otros tres libros de `Backtester/libros trading`. Después: «probemos las 6 cosas que podríamos medir. En orden y vamos descartando».
+
+**Cambios:** ninguno en el código de las apps.
+1. **Análisis:** `docs/PLAN_GRIMES_LITTLE_TEO.md`, con lo que trae cada libro, lo que la app ya probó, lo nuevo y medible en orden, las seis pruebas fijadas antes de correrlas y sus resultados.
+2. **Lectura:** el libro de Teo es de imágenes y se leyó con el OCR de Windows. Notas por libro, textos y las pruebas (`libros_bt.py`) en `OrderFlowData/research/libros_tecnico/2026-11-29/`.
+3. **Las seis pruebas, en la fase 1, con la simulación y los controles del probador y réplica en los dos grupos de monedas: ninguna pasa.**
+   - Fuerza relativa entre monedas: +0.10 % por semana neto, sin margen, negativa en dos de tres tramos.
+   - Tres cierres seguidos en el extremo: no anuncian un giro (−1.7 a +0.8 puntos).
+   - Ruptura confirmada por volumen (Little): no le gana al azar; en 1h pierde menos que la sospechosa, pero pierde.
+   - Vela ancha no superada en seis velas: +0.04 a +0.05 R en 4h, negativa en 1h.
+   - Moneda tendencial o reversora: el impulso rinde más en las «reversoras» (al revés de lo esperado).
+   - Filtros del impulso y el FVG: el obstáculo sale al revés; el «estirado» mejora en las cuatro celdas pero solo con margen en las monedas nuevas.
+
+**IMPORTANTE:**
+- **Ninguno trae estadísticas de sus setups.** Grimes es el único que mide, y lo que reporta que no funciona coincide con lo que la app ya halló: soportes y resistencias al azar se comportan igual que los «buenos», las medias no tienen ventaja, el volumen «ayuda tanto como estorba» y la mayoría de las rupturas fallan.
+- **Casi todo ya está probado** (soportes, patrones de vela, falsos rompimientos, rupturas tras acumulación, retrocesos, filtros de media y de régimen).
+- **Lo visto de paso no es una ventaja confirmada:** con unas 75 comparaciones en el día (Elliott y estos libros), algunas diferencias con margen salen por azar. Seguir alguna sería una hipótesis nueva, fijada antes. Las fases 2 y 3 no se tocaron.
+
+**Ver:** `docs/PLAN_GRIMES_LITTLE_TEO.md`
+
+---
+
+### Ondas de Elliott - 29 Noviembre 2026: Lectura de los Cinco Libros, Fase 0 y Prueba Rápida en la Fase 1 (sin Código en las Apps)
+
+**Pedido:** analizar los cinco libros de `Backtester/libros trading/elliot waves` y encontrar qué sirve para la app, atendiendo lo que el usuario considera clave: el conteo de ondas es subjetivo y los indicadores de Elliott que usó fueron erráticos. Después: probar esos primeros indicios como con Byko y Dale, antes de construir nada.
+
+**Cambios:** ninguno en el código de las apps.
+1. **Plan:** `docs/PLAN_ONDAS_ELLIOTT.md`, con lo que trae cada libro, por qué los conteos son erráticos, el principio para que no lo sean, las opciones, la prueba rápida y sus resultados.
+2. **Lectura:** el libro de Neely es escaneado y se leyó con el OCR de Windows. Notas por libro, textos, la fase 0 y la prueba en `OrderFlowData/research/elliott/2026-11-29/`.
+3. **Fase 0** (solo la identificación; fase 1 de las 7 monedas, 4h y 1h, pivotes de 2, 4 y 8 ATR sin repintar, reglas duras y estructura 5-3 por subtramos):
+   - quedan de 3 a 5 conteos válidos por pivote, y todos coinciden en lo que viene en el 4 % al 15 % de los pivotes;
+   - un conteo único (el que cumple más guías) cambia la etiqueta de un pivote en el 75 % al 78 % de los casos con el pivote siguiente, y en el 97 % al 99 % con tres más;
+   - la regla de similitud y equilibrio de Neely casi no lo cambia.
+4. **Prueba rápida en la fase 1** (`bt.py`, hipótesis y criterio fijados en el plan antes de correrla): onda 3, fin de C y fin de impulso (los dos con la confirmación en dos etapas de Neely), en 4h y 1h, con 4 y 2 ATR, en las 7 de siempre y las 43 nuevas, con la simulación, los costos y los controles del probador más un control propio (la misma geometría sin Elliott). Y la predicción unánime de los conteos.
+
+**IMPORTANTE:**
+- **Ninguna hipótesis pasa.** En las celdas con 30 trades o más, el R por trade queda entre −0.18 y +0.11, y ninguna celda le gana con margen al azar, al tramo ni al azar de su trimestre y lado. La onda 3 le gana a «cualquier mínimo más alto» en 2 de 8 celdas (solo en las nuevas), pero queda en cero: Elliott quita trades malos, no da ventaja.
+- **La predicción unánime parecía predecir** («el tramo siguiente no pasará el extremo anterior»: 58-72 % contra 52-55 %), pero contra pivotes con el último tramo del mismo tamaño el exceso queda en cero o negativo: era el tamaño del tramo, no Elliott.
+- **Cerrado:** el usuario decidió no avanzar más con las ondas de Elliott; no se construye el motor ni el indicador. Las fases 2 y 3 no se tocaron.
+- **Dos de los cinco PDF no son lo que dicen:** el de Gorman y Kennedy es solo su apéndice A (18 páginas, sin los capítulos de cómo operar cada patrón) y «Secrets on Fibonacci Trading: Trading Plan» es una plantilla de diario en blanco. Ningún libro trae estadísticas.
+- **Lo errático es de la teoría, no del indicador:** un conteo único cambia con casi cada pivote nuevo.
+
+**Ver:** `docs/PLAN_ONDAS_ELLIOTT.md`
+
+---
+
 ### App 1 - 28 Noviembre 2026: «Comparar» las Cuentas y el Observador por Cuenta (etapa 4 de varias estrategias a la vez)
 
 **Pedido:** la última etapa: comparar las estrategias armadas en una sola vista y separar el Observador por cuenta.
