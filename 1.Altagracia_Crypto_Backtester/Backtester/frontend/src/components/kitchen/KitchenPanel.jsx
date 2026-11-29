@@ -23,10 +23,12 @@ import {
   freshSignal, kitchenTag, normalizeExit, setExit, signalPlan, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose,
   docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mergeStores, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
-  saveTarget, withSide, withVersion, withoutStrategy
+  saveTarget, strategyIndicators, withSide, withVersion, withoutStrategy
 } from './kitchenDoc.js';
 import { deleteStrategy, evaluateKitchen, fetchStrategies, importStrategies, putStrategy } from './kitchenApi.js';
 import { HelpCard, HelpToggle } from './KitchenHelp.jsx';
+import AnalysisLevels from '../backtesting/AnalysisLevels.jsx';
+import { clearLevels, copyLevels, strategyLevelsKey } from '../indicators/analysisLevels.js';
 import './Kitchen.css';
 
 const PLAYING_GAP_MS = 250;    // Mientras reproduce: a lo sumo un pedido cada tanto, y nunca dos a la vez
@@ -277,7 +279,9 @@ export default function KitchenPanel({
   currentPrice, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit,
   onSaved = null, savedExtra = null, footNote = null,   // La suite: avisar un guardado, lo que suma a cada estrategia guardada (armar) y su nota final
   live = false,   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
-  scope = '', preset = null   // La suite: el borrador propio de un gráfico abierto para una estrategia guardada
+  scope = '', preset = null,  // La suite: el borrador propio de un gráfico abierto para una estrategia guardada
+  onViewStrategy = null,      // App 1 (28/11): «Ver su gráfico» de una estrategia guardada. ({ id, v, name, indicators, where: 'main' | 'second' })
+  onLevelsKey = null          // Lo resaltado en el gráfico es lo de esta estrategia (28/11): la lista que el gráfico usa mientras la pestaña está abierta
 }) {
   const draft = useMemo(() => loadDraft(symbol, scope, preset), [symbol, scope]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [doc, setDoc] = useState(draft.doc);
@@ -355,6 +359,12 @@ export default function KitchenPanel({
   const pickLines = useMemo(() => levelLines(pickLevels), [pickLevels]);
   const offersRef = useRef([]);
   offersRef.current = [...offersForEngine(profiles), ...levelOffers.map(item => ({ ref: item.id, kind: item.kind, lo: item.lo, hi: item.hi }))];
+
+  // Lo resaltado de esta estrategia (28/11): su propia lista, aparte de la del análisis del trade y de las demás estrategias.
+  // El gráfico la usa mientras esta pestaña está abierta; al cerrarla vuelve la de la moneda
+  const levelsKey = strategyLevelsKey(symbol, savedAs.id, scope);
+  useEffect(() => { onLevelsKey?.(levelsKey); }, [onLevelsKey, levelsKey]);
+  useEffect(() => () => onLevelsKey?.(null), [onLevelsKey]);
 
   // El borrador sigue ahí al cambiar de pestaña o recargar
   useEffect(() => {
@@ -754,6 +764,12 @@ export default function KitchenPanel({
     if (!out.saved) { setNotice(`Sin cambios: ya está guardada como la versión ${out.version}. Para guardarla aparte, cámbiale el nombre o usa «Guardar como nueva».`); return; }
     if (!saveStore(out.store)) { setNotice('No se pudo guardar: el navegador no tiene espacio.'); return; }
     setStore(out.store);
+    // Una estrategia nueva se lleva lo resaltado de donde salió; desde un borrador sin guardar, lo resaltado pasa a ella
+    const nextKey = strategyLevelsKey(symbol, out.id, scope);
+    if (nextKey !== levelsKey) {
+      copyLevels(levelsKey, nextKey);
+      if (!savedAs.id) clearLevels(levelsKey);
+    }
     setSavedAs({ id: out.id, version: out.version });
     setNotice(target ? `Guardada como la versión ${out.version}.` : `Guardada como estrategia nueva: «${out.store.list.find(item => item.id === out.id).name}», versión ${out.version}.`);
     putStrategy(out.store.list.find(item => item.id === out.id))
@@ -761,11 +777,20 @@ export default function KitchenPanel({
       .catch(problem => setStoreNote(`La versión ${out.version} quedó solo en este navegador: el disco no respondió (${problem.message}). Se sube sola al volver a abrir la cocina.`));
   };
   const open = (item, version) => {
-    if (!isBlank(doc) && !window.confirm('Se reemplaza lo que hay en la cocina por la estrategia guardada. ¿Seguir?')) return;
+    if (!isBlank(doc) && !window.confirm('Se reemplaza lo que hay en la cocina por la estrategia guardada. ¿Seguir?')) return false;
     change(normalizeDoc(version.doc));
     setName(item.name);
     setSavedAs({ id: item.id, version: version.v });
     setFocus(null);
+    return true;
+  };
+  // El gráfico de una estrategia (28/11): en el gráfico principal, la cocina pasa a ella (si no estaba ya) y se encienden los
+  // indicadores que usa; en el 2.º gráfico, otra pestaña que sigue la reproducción con esos indicadores y lo resaltado de ella
+  const viewStrategy = (item, where) => {
+    const version = item.versions[item.versions.length - 1];
+    const shown = savedAs.id === item.id ? (item.versions.find(v => v.v === savedAs.version) || version) : version;
+    if (where === 'main' && savedAs.id !== item.id && !open(item, version)) return;
+    onViewStrategy({ id: item.id, v: shown.v, name: item.name, indicators: strategyIndicators(shown.doc), where });
   };
   const drop = (item) => {
     if (!window.confirm(`Se borra «${item.name}» con sus ${item.versions.length} versiones. No se puede deshacer. ¿Borrarla?`)) return;
@@ -774,6 +799,7 @@ export default function KitchenPanel({
       saveStore(withoutStrategy(loadStore(), item.id));
       setStore(current => withoutStrategy(current, item.id));
       if (savedAs.id === item.id) setSavedAs({ id: null, version: 0 });
+      clearLevels(strategyLevelsKey(symbol, item.id));   // Lo resaltado de una estrategia borrada se va con ella
       setStoreNote(null);
       onSaved?.();
     }).catch(problem => setStoreNote(`No se pudo borrar: el disco no respondió (${problem.message}).`));
@@ -782,6 +808,7 @@ export default function KitchenPanel({
     if (!isBlank(doc) && !window.confirm('Se vacía la cocina. Lo que no esté guardado como versión se pierde. ¿Vaciar?')) return;
     change(blankDoc());
     setName('');
+    if (!savedAs.id) clearLevels(levelsKey);   // Un borrador vaciado empieza sin nada resaltado; lo de una guardada queda con ella
     setSavedAs({ id: null, version: 0 });
     setFocus(null);
   };
@@ -1358,6 +1385,18 @@ export default function KitchenPanel({
       </div>
 
       <div className="kt-layer">
+        <div className="kt-layer-head"><strong>Resaltado <span>· lo importante de esta estrategia en el gráfico</span></strong></div>
+        <AnalysisLevels
+          symbol={levelsKey}
+          time={Number.isFinite(currentTime) ? currentTime : Infinity}
+          numbered
+          title={savedAs.id ? `Resaltado en «${name || 'Estrategia sin nombre'}»` : 'Resaltado en este borrador'}
+          hint="Con esta pestaña abierta, un clic sobre un POC, un soporte, un FVG, una marca o cualquier nivel del gráfico lo resalta en esta estrategia, con su número. Cada estrategia tiene lo suyo: lo de las demás no se ve, y la lista del análisis del trade (la del panel de trading) no cambia."
+        />
+        {savedAs.id && <div className="kt-note">Lo resaltado va con la estrategia en todas sus versiones y no cuenta como una versión nueva.</div>}
+      </div>
+
+      <div className="kt-layer">
         <div className="kt-layer-head"><strong>Guardar <span>· cada guardado suma una versión</span></strong></div>
         <div className="kt-row">
           <input className="kt-name" type="text" maxLength={60} placeholder="Nombre de la estrategia" value={name} onChange={e => setName(e.target.value)} />
@@ -1390,6 +1429,14 @@ export default function KitchenPanel({
                 <button type="button" className="kt-x" onClick={() => drop(item)} title="Borrar esta estrategia y sus versiones" aria-label="Borrar esta estrategia">×</button>
               </div>
             </div>
+            {onViewStrategy && (
+              <div className="kt-row">
+                <button type="button" className="btn-quick" onClick={() => viewStrategy(item, 'main')}
+                  title="La abre en la cocina, si no lo estaba, y enciende en el gráfico los indicadores que usa. Lo resaltado es el de esta estrategia">Ver su gráfico</button>
+                <button type="button" className="btn-quick" onClick={() => viewStrategy(item, 'second')}
+                  title="Abre el 2.º gráfico en otra pestaña, que sigue la reproducción, con los indicadores que usa esta estrategia y lo resaltado de ella">2.º gráfico ↗</button>
+              </div>
+            )}
             {savedExtra?.(item)}
             </React.Fragment>
           );

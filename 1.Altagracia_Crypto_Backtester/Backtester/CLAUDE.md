@@ -1267,6 +1267,33 @@ Pedidos del usuario al probar la cocina en la suite.
 
 **Sin ver en pantalla en App 1:** la pestaña con el guardado en disco, ni el stop en el swing anterior. Se vio en la suite, que usa la misma pestaña.
 
+### Lo resaltado de cada estrategia y su gráfico en App 1 (28/11)
+
+Pedido del usuario: «al definir una estrategia necesitamos resaltar diferentes variables y ocultar otras; en cada estrategia necesitamos que sea distinto lo que se muestre como importante». Y que lo hecho el 28/11 en la suite esté también en App 1.
+
+- **Una lista por estrategia** (`analysisLevels.js`): `strategyLevelsKey(moneda, id, scope)` da `<moneda>~k:s:<id>` para una guardada (la misma en todas sus versiones y pestañas) y `<moneda>~k:borrador[:scope]` para un borrador sin guardar. Usa el mismo almacén (`analysis_levels_v2_` + esa clave, en `localStorage`), el mismo menú, los mismos papeles y el mismo dibujo numerado. **Nunca pasa a una orden:** `takeLevels(moneda)` sigue tomando solo la lista del trade.
+- **`MiniChart` acepta `levelsKey`:** con ella, el menú de niveles («Resaltar en esta estrategia»), el número sobre el gráfico y la suscripción usan esa lista en lugar de la de la moneda. Las imágenes de las órdenes siguen con lo de su orden.
+- **`KitchenPanel`** da su lista con `onLevelsKey` (y `null` al cerrarse). App 1 se la pasa al gráfico solo con la pestaña «Cocina» abierta: en «Trading» vuelve la lista del trade. La pestaña suma la capa «Resaltado» (el mismo `AnalysisLevels` del panel de trading, con `title` y `hint`).
+- **Al guardar:** una estrategia nueva se lleva lo resaltado de donde salió (`copyLevels`); desde un borrador sin guardar, lo resaltado pasa a ella y el borrador queda vacío. «Vaciar la cocina» vacía lo del borrador; borrar una estrategia, lo suyo. No cuenta como una versión nueva y no va al disco: queda en el navegador.
+- **Lo que no es automático (decisión mía, por confirmar):** los bloques y las zonas de la estrategia no entran solos a lo resaltado: la cocina ya los pinta en sus filas y zonas. Lo resaltado es lo que el usuario marca.
+- **Sin futuro:** como la lista del trade, lo resaltado a una hora simulada no se ve al retroceder antes de ella.
+- **El gráfico de una estrategia en App 1** (el equivalente de «Ver su gráfico ↗» de la suite), dos botones bajo cada estrategia guardada (`onViewStrategy`, solo App 1):
+  - «Ver su gráfico»: la abre en la cocina (si no lo estaba) y enciende en los cinco marcos los indicadores que usa (`strategyIndicators`), sin apagar ninguno;
+  - «2.º gráfico ↗»: abre `?grafico=2&estrategia=<id>&v=<versión>` (`strategyChartUrl`), que sigue la reproducción, suma esos indicadores a los suyos y muestra lo resaltado de la estrategia. «Soltar» vuelve a la lista del trade. No tiene las filas de la cocina: viven en la principal.
+- Pruebas: `levels.test.mjs` suma 2 (58).
+
+**Visto en pantalla** el 28/11 en una copia aislada (backend 9330, página 9331, carpetas temporales, BTC 15m desde el 01/01/2023, a 1366×768):
+- el menú «Resaltar en esta estrategia» y el ① sobre el VAL; la lista solo en la clave del borrador;
+- al guardar «Prueba A», lo resaltado pasó a ella; «Prueba B» (guardada como nueva) arrancó con lo mismo, se le quitó y quedó vacía, sin tocar a la A;
+- «Ver su gráfico» de la A: volvió su ① y se encendió el FVG (de 4 a 5 indicadores); en «Trading», sin ①;
+- el 2.º gráfico abierto con su dirección: «Estrategia «Prueba A» v1», el ①, las zonas FVG y «Soltar».
+
+**Lo de la suite del 28/11, revisado en la pantalla de App 1** (la misma copia): la vela elegida en su ventana con pestañas (también arrastrada y con el estilo Oscuro), «✓ En firme» y dónde quedó, ▲/▼ con su borde de color, el selector del buscador y «sale de» la zona con su lado y sus velas (265 de 1,000 velas).
+
+**Hallado al verlo y corregido:** los dos botones nuevos no cabían en la fila de la estrategia guardada; van en una fila propia (`kt-row`).
+
+**Sin ver en pantalla:** los clusters de un VP fijo en App 1 (los dos modales del VP fijo se abren encimados, sin tocar: no se armó un rango; tienen sus pruebas), el panel en ventana aparte, el botón del 2.º gráfico abriendo la ventana (el panel de pruebas no abre ventanas; se probó con la dirección) y la suite en pantalla.
+
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
 
 ### Flujo

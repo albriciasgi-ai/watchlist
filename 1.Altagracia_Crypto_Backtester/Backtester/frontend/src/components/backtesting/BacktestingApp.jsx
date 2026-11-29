@@ -45,7 +45,7 @@ import SessionSaveModal from './SessionSaveModal';
 import ObserverPanel from './ObserverPanel';
 import KitchenPanel from '../kitchen/KitchenPanel.jsx';
 import PopupWindow, { openPopup } from './PopupWindow';
-import { HEARTBEAT_MS, SECONDARY_GONE_MS, openReplayChannel, secondaryChartUrl, stepTimeframes } from './replayChannel.js';
+import { HEARTBEAT_MS, SECONDARY_GONE_MS, openReplayChannel, secondaryChartUrl, stepTimeframes, strategyChartUrl } from './replayChannel.js';
 import { ruleTesterUrl } from './ruleTester.js';
 import { fetchBlindStart, rangesInUse, recordCancel, recordClose, recordFill, recordImage, recordOrder, registryChartView } from './observer.js';
 import { blindAnchor, blindScale, isBlind, maskDate, priceText, pricesHidden, scaleFromCandles, setBlindAnchor, setBlindScale } from './blindClock.js';
@@ -1805,6 +1805,23 @@ const BacktestingApp = () => {
     if (!tab) window.alert('El navegador bloqueó la pestaña. Permite las ventanas emergentes para esta página y vuelve a intentarlo.');
   }, []);
 
+  // El gráfico de una estrategia de la cocina (28/11, como «Ver su gráfico» de la suite). En el principal se suman los
+  // indicadores que usa, en los cinco marcos, sin apagar ninguno; en el 2.º gráfico, otra pestaña con esos indicadores
+  const [kitchenLevelsKey, setKitchenLevelsKey] = useState(null);   // Lo resaltado de la estrategia de la cocina
+  const handleKitchenView = useCallback(({ id, v, indicators, where }) => {
+    if (where === 'second') {
+      const tab = window.open(strategyChartUrl(id, v), 'app1-grafico2');
+      if (!tab) window.alert('El navegador bloqueó la pestaña. Permite las ventanas emergentes para esta página y vuelve a intentarlo.');
+      return;
+    }
+    if (!indicators?.length) return;
+    setTabStates(prev => Object.fromEntries(Object.entries(prev).map(([tf, state]) => {
+      const states = state?.indicatorStates || {};
+      const on = indicators.filter(name => name in states && !states[name]);
+      return [tf, on.length ? { ...state, indicatorStates: { ...states, ...Object.fromEntries(on.map(name => [name, true])) } } : state];
+    })));
+  }, []);
+
   const popOutObserver = useCallback(() => {
     const popup = openPopup('app1-observador', { width: 1000, height: 920 });
     if (popup) setObserverPopup(popup);
@@ -2739,6 +2756,8 @@ const BacktestingApp = () => {
           onPlay={kitchenPlay}
           onStopAt={kitchenStopAt}
           stopHit={kitchenStop}
+          onViewStrategy={handleKitchenView}
+          onLevelsKey={setKitchenLevelsKey}
         />
       )}
 
@@ -3287,6 +3306,7 @@ const BacktestingApp = () => {
                   getTradeBoxes={getRegistryBoxes}
                   getTradeBands={activePanel === 'kitchen' ? getKitchenBands : null}
                   onPickCandle={activePanel === 'kitchen' && activeTimeframe === tf ? handleKitchenPick : null}
+                  levelsKey={activePanel === 'kitchen' ? kitchenLevelsKey : null}
                   onRequestPause={handlePause}
                   onRequestTimeChange={(newTime) => {
                     // 🎯 FIX: Permitir navegación a cualquier timestamp del playback

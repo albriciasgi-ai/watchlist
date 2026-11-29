@@ -179,6 +179,29 @@ export function restoreLevels(symbol, items) {
   return back.length;
 }
 
+/**
+ * Lista de lo resaltado de una estrategia de la cocina (28/11/2026, pedido del usuario: «en cada estrategia necesitamos
+ * que sea distinto lo que se muestre como importante»). Es aparte de la del análisis del trade (la de la moneda): nunca
+ * pasa a una orden. Una estrategia guardada tiene la suya por su id, en todas sus versiones; un borrador sin guardar, la
+ * de su borrador (scope: el de un gráfico abierto para una estrategia). Usa el mismo almacén y el mismo dibujo.
+ */
+export const STRATEGY_LIST = '~k:';
+export function strategyLevelsKey(symbol, strategyId = null, scope = '') {
+  return `${symbol}${STRATEGY_LIST}${strategyId ? `s:${strategyId}` : `borrador${scope ? `:${scope}` : ''}`}`;
+}
+
+/** Es la lista de una estrategia, no la del análisis del trade */
+export const isStrategyList = (key) => typeof key === 'string' && key.includes(STRATEGY_LIST);
+
+/** Copia lo resaltado de una lista a otra, sin repetir: al guardar un borrador como estrategia, lo suyo va con ella */
+export function copyLevels(from, to) {
+  if (!from || !to || from === to) return 0;
+  return restoreLevels(to, store(from).items);
+}
+
+/** Lo resaltado de una lista, sin mirar la hora: para copiarlo o contarlo */
+export const allLevels = (key) => [...store(key).items];
+
 export function subscribeLevels(symbol, listener) {
   const { listeners } = store(symbol);
   listeners.add(listener);

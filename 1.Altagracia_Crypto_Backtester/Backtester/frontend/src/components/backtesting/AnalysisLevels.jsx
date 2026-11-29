@@ -17,7 +17,7 @@ const NUMBER_STYLE = {
  * Niveles y marcas elegidos en el gráfico, con su papel y su nota. Pasan a la orden que se crea y la lista queda vacía.
  * numbered: cada uno con su número del gráfico
  */
-const AnalysisLevels = ({ symbol, time, numbered = false }) => {
+const AnalysisLevels = ({ symbol, time, numbered = false, title = 'Niveles y marcas en análisis', hint = null }) => {
   const [, setVersion] = useState(0);
 
   useEffect(() => subscribeLevels(symbol, () => setVersion(version => version + 1)), [symbol]);
@@ -26,10 +26,10 @@ const AnalysisLevels = ({ symbol, time, numbered = false }) => {
 
   return (
     <div className="control-section">
-      <label>Niveles y marcas en análisis</label>
+      <label>{title}</label>
       {levels.length === 0 && (
         <div className="analysis-levels-hint">
-          Haz clic sobre un POC, VAH, VAL, soporte, resistencia, FVG, footprint o rombo en el gráfico para incluirlo. Con Liquidaciones activo, también la franja de una vela fijada.
+          {hint || <>Haz clic sobre un POC, VAH, VAL, soporte, resistencia, FVG, footprint o rombo en el gráfico para incluirlo. Con Liquidaciones activo, también la franja de una vela fijada.</>}
         </div>
       )}
       {levels.map((level, i) => (

@@ -4,7 +4,7 @@ import { API_BASE_URL } from '../../config.js';
 import { useUiTheme } from '../useUiTheme.js';
 import { isBlind, maskDate, setBlindAnchor, setBlindScale } from './blindClock.js';
 import { withoutSubdivisions } from './marketData';
-import { HEARTBEAT_MS, openReplayChannel, replayBasics, reportOf, sameBasics } from './replayChannel.js';
+import { HEARTBEAT_MS, openReplayChannel, replayBasics, reportOf, sameBasics, secondaryChartUrl } from './replayChannel.js';
 import { createFollower, createSourcePicker } from './replayFollower.js';
 import { lastClosedIndex } from './replayClock';
 import VolumeProfileSettings from '../VolumeProfileSettings';
@@ -29,6 +29,9 @@ import VPASettings from '../VPASettings';
 import WilliamsSettings from '../WilliamsSettings';
 import SMCSettings from '../SMCSettings';
 import { WILLIAMS_NAMES } from '../indicators/williams.js';
+import { fetchStrategies } from '../kitchen/kitchenApi.js';
+import { strategyIndicators } from '../kitchen/kitchenDoc.js';
+import { strategyLevelsKey } from '../indicators/analysisLevels.js';
 import '../../backtesting_styles.css'; // El gráfico llena su panel, como en la principal
 
 /**
@@ -49,6 +52,14 @@ import '../../backtesting_styles.css'; // El gráfico llena su panel, como en la
 const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h'];
 const MAX_DAYS = { '1m': 730, '5m': 1825, '15m': 1825, '1h': 1825, '4h': 1825 };
 const SETTINGS_KEY = 'app1_grafico2';
+// ?grafico=2&estrategia=<id>&v=<versión> (28/11): el gráfico de una estrategia de la cocina, abierto desde la pestaña Cocina.
+// Enciende los indicadores que usa (se suman a los de este gráfico) y muestra lo resaltado de esa estrategia
+const STRATEGY_ASKED = (() => {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('estrategia');
+  return id ? { id, v: Number(params.get('v')) || null } : null;
+})();
 const DAY_MS = 86400000;
 
 // Los mismos indicadores que ofrece la principal, apagados salvo el volumen
@@ -167,6 +178,25 @@ const SecondaryChartApp = () => {
     INDICATORS.map(name => [name, saved.indicators?.[name] ?? DEFAULT_ON.has(name)])
   ));
   const [showList, setShowList] = useState(false);
+  const [strategy, setStrategy] = useState(STRATEGY_ASKED);   // { id, v, name, missing }: la estrategia de este gráfico
+  useEffect(() => {
+    if (!STRATEGY_ASKED) return undefined;
+    let alive = true;
+    fetchStrategies().then(data => {
+      if (!alive) return;
+      const item = (data?.list || []).find(entry => entry.id === STRATEGY_ASKED.id);
+      const version = item?.versions?.find(entry => entry.v === STRATEGY_ASKED.v) || item?.versions?.[item.versions.length - 1];
+      if (!item || !version) { setStrategy({ ...STRATEGY_ASKED, missing: true }); return; }
+      setStrategy({ id: item.id, v: version.v, name: item.name });
+      const wanted = strategyIndicators(version.doc).filter(name => INDICATORS.includes(name));
+      if (wanted.length) setIndicatorStates(states => ({ ...states, ...Object.fromEntries(wanted.map(name => [name, true])) }));
+    }).catch(() => { if (alive) setStrategy({ ...STRATEGY_ASKED, missing: true }); });
+    return () => { alive = false; };
+  }, []);
+  const dropStrategy = () => {
+    setStrategy(null);
+    try { window.history.replaceState(null, '', secondaryChartUrl()); } catch { /* Solo es la dirección */ }
+  };
   const [settingsFor, setSettingsFor] = useState(null); // Indicador cuyo modal está abierto
   const [vpConfig, setVpConfig] = useState(() => ({ ...DEFAULT_VP_CONFIG, ...(saved.vpConfig || {}) }));
   const [vpFixedRange, setVpFixedRange] = useState(null);
@@ -611,6 +641,13 @@ const SecondaryChartApp = () => {
         <strong>{replay?.symbol || 'App 1'}</strong>
         <span style={{ opacity: 0.7 }}>2.º gráfico</span>
         {shownTime !== null && <span>{formatTime(shownTime)}</span>}
+        {strategy && (
+          <span style={{ opacity: 0.85 }} title="Lo resaltado en el gráfico es el de esta estrategia: un clic en un nivel lo resalta en ella, no en el análisis del trade">
+            {strategy.missing ? 'La estrategia ya no está guardada' : `Estrategia «${strategy.name || '…'}»${strategy.v ? ` v${strategy.v}` : ''}`}
+            {' '}<button type="button" onClick={dropStrategy} title="Vuelve a lo resaltado para el análisis del trade. Los indicadores quedan como están"
+              style={{ padding: '1px 6px', fontSize: 11, cursor: 'pointer', borderRadius: 3, border: '1px solid var(--t-line, #ccc)', background: 'var(--t-control, #f5f5f5)', color: 'inherit' }}>Soltar</button>
+          </span>
+        )}
         <div style={{ display: 'flex', gap: 2, marginLeft: 12 }}>
           {TIMEFRAMES.map(tf => (
             <button
@@ -706,6 +743,7 @@ const SecondaryChartApp = () => {
               onDrawingsChange={noop}
               onCandleClick={noop}
               chosenStyle="numbers"
+              levelsKey={strategy && !strategy.missing ? strategyLevelsKey(replay.symbol, strategy.id) : null}
             />
           </div>
         )}

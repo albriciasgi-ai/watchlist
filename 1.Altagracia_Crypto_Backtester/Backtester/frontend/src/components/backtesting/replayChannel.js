@@ -26,6 +26,11 @@ export function secondaryChartUrl(location = window.location) {
   return `${location.origin}${location.pathname}?${SECONDARY_PARAM}=2`;
 }
 
+/** El 2.º gráfico abierto para una estrategia de la cocina (28/11): sus indicadores y lo resaltado de ella */
+export function strategyChartUrl(id, v = null, location = window.location) {
+  return `${secondaryChartUrl(location)}&estrategia=${encodeURIComponent(id)}${v ? `&v=${v}` : ''}`;
+}
+
 export const isSecondaryChart = (location = window.location) => new URLSearchParams(location.search).get(SECONDARY_PARAM) === '2';
 
 /** Cada cuánto avisa el segundo gráfico que lo están mirando, y cuánto espera la principal antes de darlo por ido */

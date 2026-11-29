@@ -288,6 +288,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   // La función es siempre la misma: en vivo el gráfico se redibuja con cada precio desde un dibujo ya armado, que no
   // vería una función nueva. Con la cocina fuera de la vista no devuelve nada
   const kitchenOnRef = useRef(false);
+  const [kitchenLevelsKey, setKitchenLevelsKey] = useState(null);   // Lo resaltado de la estrategia en la cocina (28/11): el gráfico lo usa con la pestaña abierta
   const getKitchenBands = useCallback(() => (kitchenOnRef.current ? kitchenBandsRef.current : []), []);
   const handleKitchenBands = useCallback((bands) => {
     kitchenBandsRef.current = bands || [];
@@ -1401,6 +1402,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                   onPositionAction={handlePositionAction}
                   chosenStyle="numbers"
                   chosenItems={analysisItems}
+                  levelsKey={kitchenOn && !analysis ? kitchenLevelsKey : null}
                   drawingsSource={analysisSource}
                   onRequestPause={noop}
                   onRequestTimeChange={noop}
@@ -1475,7 +1477,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                   ? <div className="price-hint" style={{ margin: 10 }}>Leyendo la estrategia guardada…</div>
                   : <KitchenLive symbol={symbol} timeframe={activeTimeframe} getChart={getActiveChart} picked={kitchenPick}
                       onBands={handleKitchenBands} shapes={shapes} onOpenLights={onOpenLights}
-                      strategy={strategyDoc} onDropStrategy={() => setStrategyView(null)} />)
+                      strategy={strategyDoc} onDropStrategy={() => setStrategyView(null)} onLevelsKey={setKitchenLevelsKey} />)
                 : <div className="price-hint" style={{ margin: 10 }}>La cocina trabaja en 1m, 5m, 15m, 1h y 4h: elige uno de esos marcos.</div>}
             </div>
           )}

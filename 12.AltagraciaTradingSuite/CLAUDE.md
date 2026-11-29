@@ -1492,6 +1492,8 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 - **Lo que pinta la cocina es el borrador,** con lo que calcula la página y solo con los indicadores encendidos. La señal la da el servidor con la versión guardada y sus propias series: pueden diferir si los ajustes del gráfico cambiaron después de armar, o si el gráfico usa el delta real.
 - **Armar:** bajo cada estrategia guardada: versión, marco y monedas («solo esta», «todas las de la suite» o «una lista…»), con «Armar» y «Desarmar».
 
+- **Lo resaltado, propio de cada estrategia (28/11, pedido del usuario):** con la pestaña «Cocina» a la vista, el gráfico numera lo resaltado de la estrategia que muestra la cocina, no la lista del análisis del trade. `KitchenLive` pasa `onLevelsKey` a `KitchenPanel`, y `ChartView` da esa lista a `MiniChart` (`levelsKey`) mientras `kitchenOn` y sin un análisis post-trade. Con «Ver su gráfico ↗», la pestaña de una estrategia guardada usa la de esa estrategia, la misma que en las demás pestañas (es por su id). Detalle en `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS", "Lo resaltado de cada estrategia y su gráfico en App 1 (28/11)". En la pantalla de la suite no se vio: se vio en App 1, con la misma pieza; la suite compila.
+
 ### Semáforos y avisos (paso 3)
 
 - Módulo «Semáforos» (`CentralView.jsx`): desde el menú «Pestañas» o «Ver semáforos» de la cocina. Lee el servidor cada 5 s.

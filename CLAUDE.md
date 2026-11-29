@@ -55,6 +55,29 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Lo Resaltado, Propio de Cada Estrategia, y lo de Hoy También en App 1
+
+**Pedido:** «en cada estrategia necesitamos que sea distinto lo que se muestre como importante», y que los cambios del día estén también en App 1.
+
+**Cambios:**
+1. **Una lista de resaltados por estrategia** (`strategyLevelsKey` en `analysisLevels.js`): con la pestaña «Cocina» abierta, el clic en un nivel dice «Resaltar en esta estrategia» y el número sobre el gráfico es el de la estrategia que muestra la cocina. Lo de las demás estrategias no se ve.
+   - La lista del análisis del trade (panel de trading, journal, Observador) no cambia: vuelve al salir de la cocina y es la única que pasa a una orden;
+   - una guardada tiene su lista en todas sus versiones y pestañas; un borrador, la suya, que pasa a la estrategia al guardarla;
+   - la cocina suma la capa «Resaltado» con la lista, sus papeles y sus notas.
+2. **El gráfico de una estrategia en App 1:** bajo cada estrategia guardada, «Ver su gráfico» (la abre y enciende los indicadores que usa) y «2.º gráfico ↗» (otra pestaña que sigue la reproducción, con esos indicadores y lo resaltado de ella).
+3. **Suite:** el gráfico usa la lista de la estrategia con la cocina a la vista, también en la pestaña abierta con «Ver su gráfico ↗».
+4. **Pruebas:** `levels.test.mjs` suma 2 (58). Pasan `kitchen.test.mjs` (46), `test_kitchen.py` (65), `central.test.mjs` (14) y `kitchen_checks.py` (45), y las dos páginas compilan.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1; la suite se reinicia sola al abrirla. No cambió el backend.
+- **Decisión mía, por confirmar:** los bloques y las zonas de la estrategia no se resaltan solos (la cocina ya los pinta): lo resaltado es lo que se marca a mano. Queda en el navegador, no en el disco, y no cuenta como versión nueva.
+- **Visto en pantalla en App 1** (copia aislada, backend 9330, página 9331, BTC 15m): dos estrategias con lo suyo sin mezclarse, «Trading» sin los números de la cocina, «Ver su gráfico», el 2.º gráfico de una estrategia con «Soltar», y lo de la suite de hoy (la ventana de la vela, también arrastrada y en Oscuro; «En firme»; el lado de los bloques; el buscador; «sale de» la zona).
+- **Sin ver en pantalla:** los clusters del VP fijo en App 1, el panel en ventana aparte, el botón del 2.º gráfico abriendo la ventana (se probó con la dirección) y nada de esto en la pantalla de la suite.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Lo resaltado de cada estrategia y su gráfico en App 1 (28/11)", y `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
 ### Altagracia Trading Suite + App 1 - 28 Noviembre 2026: Un Gráfico por Estrategia y Semáforos que Dicen Cuánto Lleva Cada Paso
 
 **Pedido:** con dos estrategias armadas, las luces no se encendían (solo el cuadro azul del contexto): saber si funciona o hay errores. Y un gráfico en una pestaña aparte por estrategia, con la cocina, sus indicadores y sus capas.

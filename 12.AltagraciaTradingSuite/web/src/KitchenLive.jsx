@@ -12,7 +12,7 @@ import { LIVE_TFS, armedOf, armedText, closedCandles } from './central.js';
 
 const FOOT = 'En vivo: la cocina pinta dónde se cumple el borrador con las velas ya cerradas. La señal la da el servidor con la versión guardada que armes, al cierre de cada vela, y queda en «Semáforos». El VWAP, el interés abierto, el CVD, el delta y el Swing los calcula el servidor, con los ajustes que tenga el gráfico al armar. Ninguna estrategia ha pasado todavía las tres fases del backtesting global.';
 
-export default function KitchenLive({ symbol, timeframe, getChart, picked, onBands, shapes, onOpenLights, strategy = null, onDropStrategy = null }) {
+export default function KitchenLive({ symbol, timeframe, getChart, picked, onBands, shapes, onOpenLights, strategy = null, onDropStrategy = null, onLevelsKey = null }) {
   // El gráfico de una estrategia guardada (28/11): su versión en un borrador propio; el de siempre de la moneda no se toca
   const scope = strategy && !strategy.missing ? `${strategy.id}v${strategy.v}` : '';
   const [now, setNow] = useState(() => Date.now());
@@ -142,6 +142,7 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
         onSaved={readArmed}
         savedExtra={savedExtra}
         footNote={FOOT}
+        onLevelsKey={onLevelsKey}
       />
     </>
   );
