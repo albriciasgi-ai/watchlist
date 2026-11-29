@@ -13,8 +13,26 @@ Elementos del probador (solo necesitan velas: valen en todas las monedas, en las
   barrido. La zona va del nivel al extremo de esa vela: el stop "borde lejano" queda detrás del barrido.
 
 Para filtros y objetivo: `ranges` da en cada vela el rango mayor (techo, suelo) y la tendencia de la estructura mayor.
+
+Motor 10 (28/11/2026, galería 3 del protocolo de pruebas, decidido por el usuario). Cada señal va donde el usuario
+operaría; la de antes queda como opción (`bsAt`, `obAt`, `bkAt`, `eqAt`). Lo nuevo solo mira velas ya cerradas:
+- BS en la retracción (`bsAt` "pullback"): tras la ruptura el precio se aleja (pasa el extremo de la vela de la
+  ruptura), vuelve al nivel roto y hace un mínimo (un máximo en la bajista); la señal es la vela que lo confirma, la
+  primera que no hace otro. Se anula si antes un cierre pasa el origen del tramo que rompió, y espera a lo sumo `bsWait`
+  velas desde la ruptura. La zona va del mínimo de la
+  retracción al cierre: el stop "borde lejano" queda detrás de él. La estructura puede ser la mayor, la interna o las
+  dos (`scope` "both");
+- OB en el rebote (`obAt` "bounce"): el precio vuelve a la zona y una vela cierra fuera de ella, del lado del OB, a lo
+  sumo `obWait` velas después del primer toque y antes de romperla;
+- BK en el regreso (`bkAt` "retest"): el precio vuelve a la zona rota y una vela cierra fuera, del lado del breaker, a lo
+  sumo `bkWait` velas después del toque y antes de que la cruce de vuelta. Con `bkVol`, la vela que rompe el OB trae
+  VOL_X veces o más la mediana del volumen de las VOL_BARS anteriores;
+- EQ en el giro (`eqAt` "turn"): tras el barrido, la primera de las `eqTurn` velas siguientes que cierra más allá del
+  otro extremo de la vela del barrido; solo con iguales recientes, el barrido a `eqAge` velas o menos del segundo
+  pivote (0: sin límite).
 """
 import math
+import statistics
 
 CODES = {
     "BS": "Ruptura de estructura (BOS o CHoCH)",
@@ -24,7 +42,12 @@ CODES = {
 }
 
 DEFAULTS = {"internal": 5, "swing": 50, "scope": "swing", "break": "any", "pick": "extreme", "area": "full",
-            "mitigation": "close", "eqLength": 3, "eqThreshold": 0.1, "reclaim": True}
+            "mitigation": "close", "eqLength": 3, "eqThreshold": 0.1, "reclaim": True,
+            # Motor 10 (ver arriba)
+            "bsAt": "pullback", "bsWait": 30, "obAt": "bounce", "obWait": 3, "bkAt": "retest", "bkWait": 3, "bkVol": False,
+            "eqAt": "turn", "eqAge": 30, "eqTurn": 6}
+SCOPES = ("swing", "internal", "both")
+VOL_BARS, VOL_X = 20, 2.0  # El volumen de la ruptura del breaker (bkVol): veces la mediana de las velas anteriores
 
 
 def atr_of(h, l, c, n=14):
@@ -162,41 +185,170 @@ def compute(o, h, l, c, cfg=None):
             "swingPivots": pivots["swing"], "internalPivots": pivots["internal"]}
 
 
+def pullback(h, l, c, br, wait):
+    """
+    La retracción tras una ruptura (motor 10): el precio se aleja primero (una vela pasa el extremo de la vela de la
+    ruptura: en la alcista, un máximo más alto), después vuelve al nivel roto (un mínimo en el nivel o debajo, en una
+    vela posterior) y hace un mínimo; la señal es la vela que lo confirma, la primera que no hace otro más bajo. Se anula
+    si antes un cierre pasa el origen del tramo que rompió (el mínimo entre el pivote roto y la ruptura) y espera a lo
+    sumo `wait` velas desde la ruptura. La bajista, al revés. (vela de la señal, vela del mínimo) o None.
+    """
+    d, t, level = br["dir"], br["index"], br["price"]
+    n = len(h)
+    seg = range(br["pivot"], t) if br["pivot"] < t else range(t, t + 1)
+    origin = min(l[k] for k in seg) if d > 0 else max(h[k] for k in seg)
+    extreme, moved, low = (h[t] if d > 0 else l[t]), False, None
+    for j in range(t + 1, min(n, t + wait + 1)):
+        if (c[j] < origin) if d > 0 else (c[j] > origin):
+            return None
+        if low is None:
+            # El regreso cuenta desde la vela siguiente a la que se alejó: en la misma no se sabe qué fue primero
+            if moved and ((l[j] <= level) if d > 0 else (h[j] >= level)):
+                low = j
+            elif (h[j] > extreme) if d > 0 else (l[j] < extreme):
+                moved = True
+            continue
+        if (l[j] < l[low]) if d > 0 else (h[j] > h[low]):
+            low = j
+            continue
+        return j, low
+    return None
+
+
+def _within(start, wait, last, n):
+    """Las velas desde `start` hasta `wait` después, sin llegar a `last` (la vela que termina la zona, o None)."""
+    stop = min(n, start + wait + 1)
+    if last is not None:
+        stop = min(stop, last)
+    return range(start, stop)
+
+
+def bounce(c, ob, wait, n):
+    """El rebote en un order block (motor 10): tras el primer toque, la primera vela que cierra fuera de la zona del lado
+    del OB (sobre su techo en uno alcista), a lo sumo `wait` velas después y antes de romperse. La vela o None."""
+    if ob["touched"] is None:
+        return None
+    for u in _within(ob["touched"], wait, ob["broken"], n):
+        if (c[u] > ob["top"]) if ob["dir"] > 0 else (c[u] < ob["bottom"]):
+            return u
+    return None
+
+
+def retest(c, ob, wait, n):
+    """El regreso a un breaker (motor 10): tras romperse el OB, el precio vuelve a la zona desde el otro lado y una vela
+    cierra fuera, del lado del breaker, a lo sumo `wait` velas después del toque y antes de que la cruce de vuelta. La
+    vela o None."""
+    if ob["broken"] is None or ob["breakerTouched"] is None:
+        return None
+    side = -ob["dir"]
+    for u in _within(ob["breakerTouched"], wait, ob["breakerEnd"], n):
+        if (c[u] > ob["top"]) if side > 0 else (c[u] < ob["bottom"]):
+            return u
+    return None
+
+
+def loud(volume, i):
+    """La vela i trae VOL_X veces o más la mediana del volumen de las VOL_BARS anteriores (sin volumen: no)."""
+    if volume is None or i < VOL_BARS:
+        return False
+    before = volume[i - VOL_BARS:i]
+    if any(v is None for v in before) or volume[i] is None:
+        return False
+    return volume[i] >= VOL_X * statistics.median(before)
+
+
+def turn(h, l, c, eq, bars_after, n):
+    """El giro tras barrer unos iguales (motor 10): la primera de las `bars_after` velas siguientes al barrido que
+    cierra más allá del otro extremo de su vela (sobre su máximo si barrió mínimos). La vela o None."""
+    u, side = eq["swept"], -eq["dir"]
+    for w in range(u + 1, min(n, u + bars_after + 1)):
+        if (c[w] > h[u]) if side > 0 else (c[w] < l[u]):
+            return w
+    return None
+
+
 def events(bars, tf, cfg=None, codes=("BS", "OB", "BK", "EQ")):
-    """Eventos del probador: {code, dir, t, known, lo, hi, info} con la forma de los de of_elements."""
+    """Eventos del probador: {code, dir, t, known, lo, hi, info} con la forma de los de of_elements. Con el motor 10, cada
+    señal en la vela que la confirma (ver arriba); `first` es la primera vela del elemento, para el stop "extremo de la
+    vela del elemento"."""
     cfg = {**DEFAULTS, **(cfg or {})}
     tf_ms = int(tf) * 60000
     o, h, l, c = [b["o"] for b in bars], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars]
+    n = len(bars)
     r = compute(o, h, l, c, cfg)
     out = []
     t_of = lambda i: bars[i]["t"]
+
+    def in_scope(scope):
+        return cfg["scope"] in ("both", scope)
+
+    seen = set()  # Con las dos estructuras, la misma vela puede romper dos pivotes: una sola señal
     for br in r["breaks"]:
-        if br["scope"] != cfg["scope"] or "BS" not in codes:
+        if not in_scope(br["scope"]) or "BS" not in codes:
             continue
         if cfg["break"] == "bos" and br["tag"] != "BOS" or cfg["break"] == "choch" and br["tag"] != "CHoCH":
             continue
+        info = {"tag": br["tag"], "scope": br["scope"], "level": br["price"], "pivot": t_of(br["pivot"])}
         i = br["index"]
-        out.append({"code": "BS", "dir": br["dir"], "t": t_of(i), "known": t_of(i) + tf_ms, "lo": min(br["price"], c[i]), "hi": max(br["price"], c[i]),
-                    "info": {"tag": br["tag"], "scope": br["scope"], "level": br["price"], "pivot": t_of(br["pivot"])}})
+        if cfg["bsAt"] == "break":
+            if (br["dir"], i) in seen:
+                continue
+            seen.add((br["dir"], i))
+            out.append({"code": "BS", "dir": br["dir"], "t": t_of(i), "known": t_of(i) + tf_ms, "lo": min(br["price"], c[i]),
+                        "hi": max(br["price"], c[i]), "info": info})
+            continue
+        found = pullback(h, l, c, br, int(cfg["bsWait"]))
+        if found is None or (br["dir"], found[0]) in seen:
+            continue
+        j, low = found
+        seen.add((br["dir"], j))
+        extreme = l[low] if br["dir"] > 0 else h[low]
+        out.append({"code": "BS", "dir": br["dir"], "t": t_of(j), "known": t_of(j) + tf_ms, "first": t_of(low),
+                    "lo": min(extreme, c[j]), "hi": max(extreme, c[j]),
+                    "info": {**info, "break": t_of(i), "pullback": t_of(low), "extreme": extreme}})
+    volume = [b.get("vol") for b in bars] if bars and "vol" in bars[0] else None
     for ob in r["obs"]:
-        if ob["scope"] != cfg["scope"]:
+        if not in_scope(ob["scope"]):
             continue
         info = {"scope": ob["scope"], "candle": t_of(ob["index"]), "top": ob["top"], "bottom": ob["bottom"]}
         if "OB" in codes:
-            i = ob["known"]
-            out.append({"code": "OB", "dir": ob["dir"], "t": t_of(i), "known": t_of(i) + tf_ms, "lo": ob["bottom"], "hi": ob["top"], "info": info})
+            if cfg["obAt"] == "created":
+                i = ob["known"]
+                out.append({"code": "OB", "dir": ob["dir"], "t": t_of(i), "known": t_of(i) + tf_ms, "lo": ob["bottom"], "hi": ob["top"], "info": info})
+            else:
+                u = bounce(c, ob, int(cfg["obWait"]), n)
+                if u is not None:
+                    out.append({"code": "OB", "dir": ob["dir"], "t": t_of(u), "known": t_of(u) + tf_ms, "first": t_of(ob["touched"]),
+                                "lo": ob["bottom"], "hi": ob["top"],
+                                "info": {**info, "created": t_of(ob["known"]), "touch": t_of(ob["touched"])}})
         if "BK" in codes and ob["broken"] is not None:
-            i = ob["broken"]
-            out.append({"code": "BK", "dir": -ob["dir"], "t": t_of(i), "known": t_of(i) + tf_ms, "lo": ob["bottom"], "hi": ob["top"], "info": info})
+            if cfg["bkVol"] and not loud(volume, ob["broken"]):
+                continue
+            if cfg["bkAt"] == "break":
+                i = ob["broken"]
+                out.append({"code": "BK", "dir": -ob["dir"], "t": t_of(i), "known": t_of(i) + tf_ms, "lo": ob["bottom"], "hi": ob["top"], "info": info})
+            else:
+                u = retest(c, ob, int(cfg["bkWait"]), n)
+                if u is not None:
+                    out.append({"code": "BK", "dir": -ob["dir"], "t": t_of(u), "known": t_of(u) + tf_ms,
+                                "first": t_of(ob["breakerTouched"]), "lo": ob["bottom"], "hi": ob["top"],
+                                "info": {**info, "broken": t_of(ob["broken"]), "touch": t_of(ob["breakerTouched"])}})
     if "EQ" in codes:
         for eq in r["equals"]:
             if eq["swept"] is None or (cfg["reclaim"] and not eq["reclaimed"]):
                 continue
             u = eq["swept"]
+            if cfg["eqAge"] and u - eq["index"] > int(cfg["eqAge"]):
+                continue
             extreme = h[u] if eq["dir"] > 0 else l[u]
-            out.append({"code": "EQ", "dir": -eq["dir"], "t": t_of(u), "known": t_of(u) + tf_ms, "lo": min(eq["level"], extreme),
-                        "hi": max(eq["level"], extreme), "info": {"level": eq["level"], "first": t_of(eq["first"]), "second": t_of(eq["index"]),
-                                                                    "reclaimed": eq["reclaimed"]}})
+            info = {"level": eq["level"], "first": t_of(eq["first"]), "second": t_of(eq["index"]), "reclaimed": eq["reclaimed"]}
+            event = {"code": "EQ", "dir": -eq["dir"], "lo": min(eq["level"], extreme), "hi": max(eq["level"], extreme), "info": info}
+            if cfg["eqAt"] == "sweep":
+                out.append({**event, "t": t_of(u), "known": t_of(u) + tf_ms})
+                continue
+            w = turn(h, l, c, eq, int(cfg["eqTurn"]), n)
+            if w is not None:
+                out.append({**event, "t": t_of(w), "known": t_of(w) + tf_ms, "first": t_of(u), "info": {**info, "sweep": t_of(u)}})
     out.sort(key=lambda e: (e["known"], e["code"]))
     return out
 

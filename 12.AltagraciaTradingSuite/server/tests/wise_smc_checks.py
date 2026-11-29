@@ -166,7 +166,9 @@ try:
     # Una moneda nueva despues de la primera vuelta anota desde ahora; un marco que se deja y se retoma, tambien
     coins = ["BTCUSDT"]
     later = ws.WiseSmcWatch(TMP / "wsmc_nueva", symbols_source=lambda: list(coins), fetch_recent=fetch, now=lambda: clock["now"])
-    clock["now"] = ROWS[1000]["timestamp"] - 30 * H4 + 4_000
+    # 150 velas antes (eran 30): con el motor 10 de App 1 (28/11/2026) hay menos senales, y en 30 velas no quedaba
+    # ninguna con que probar que no se anota lo de antes
+    clock["now"] = ROWS[1000]["timestamp"] - 150 * H4 + 4_000
     later._since = clock["now"]
     asyncio.run(later.check_all())
     coins.append("ETHUSDT")

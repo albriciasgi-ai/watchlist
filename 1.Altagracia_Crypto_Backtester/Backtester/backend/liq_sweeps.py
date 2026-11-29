@@ -17,6 +17,16 @@ del indicador Liquidaciones. Barrer un mínimo es alcista; barrer un máximo, ba
   alcista, subir a través de ella, bajista. Cada zona se barre una vez hasta que el precio vuelve a salir.
 
 La zona de cada evento va del extremo del barrido al precio del swing (o al borde pasado de la zona).
+
+Motor 11 (29/11/2026, galería 5 del protocolo de pruebas, decidido por el usuario):
+- "reject", la variante de fábrica: el barrido pide el rechazo. La vela del barrido cierra en su mitad a favor (en un
+  barrido hacia abajo, en su mitad de arriba) y una vela cierra de vuelta del otro lado del nivel pasado (el swing o el
+  borde de la zona), la del barrido o la siguiente (REJECT_BARS). Se conoce al cerrar esa vela. "pierce" y "reclaim"
+  quedan como opción.
+- Una zona barrida no vuelve a contar (`forget`, FORGET_BARS velas de fábrica: 30 días en 15 minutos; el usuario: «ese
+  valor depende del timeframe»): una zona mostrada que comparte al menos la mitad de la más angosta con una barrida en
+  ese plazo no se arma ni se barre. Cuenta todo barrido, con rechazo o sin él. 0 vuelve a lo de antes (E-22: la misma
+  zona daba barridos de ida y de vuelta).
 """
 import math
 
@@ -36,6 +46,11 @@ TOLERANCE_PCT = 0.1    # Margen para que un swing cuente dentro de una zona
 MAX_SWING_AGE_DAYS = LOOKBACK_DAYS  # Un swing más viejo que la ventana de liquidaciones ya no se sigue
 VOLUME_TIMES = 2.0
 VOLUME_MIN_DAYS = 10
+# Motor 11 (galería 5): las variantes (la de fábrica primero), el rechazo y lo que dura una zona barrida
+VARIANTS = ("reject", "pierce", "reclaim")
+DEFAULT_VARIANT = "reject"
+REJECT_BARS = 1       # El cierre de vuelta del rechazo: en la vela del barrido o en la siguiente
+FORGET_BARS = 2880    # Una zona barrida no vuelve a contar en estas velas: 30 días en 15m, 120 en 1h y 480 en 4h
 
 CODES = {"LIQ": "Barrido de liquidación", "SWP": "Barrido de swing sin liquidación", "VH": "Volumen alto para su hora"}
 
@@ -152,15 +167,29 @@ def zones_at(symbol, t, price, sources=None, cache=None):
     return pick_zones(zones, price), info["id"]
 
 
-def zone_sweeps(symbol, bars, reclaim_bars=3, sources=None):
+def half_ok(bar, d):
+    """La vela cierra en su mitad a favor: en un barrido hacia abajo (alcista), en su mitad de arriba (motor 11)."""
+    mid = (bar["h"] + bar["l"]) / 2
+    return bar["c"] >= mid if d > 0 else bar["c"] <= mid
+
+
+def _overlap(zone, low, high):
+    """La zona cae sobre otra: comparten al menos la mitad de la más angosta (motor 11, la zona ya barrida)."""
+    lo, hi = max(zone["low"], low), min(zone["high"], high)
+    return hi - lo >= 0.5 * min(zone["high"] - zone["low"], high - low)
+
+
+def zone_sweeps(symbol, bars, reclaim_bars=3, sources=None, forget_ms=0):
     """
-    Zonas barridas de lado a lado: {i, dir, price: borde pasado, r, extreme, zone, source}. La zona debe existir
-    con el precio entero de un lado (queda armada) antes de que una vela pase su borde contrario.
+    Zonas barridas de lado a lado: {i, dir, price: borde pasado, r, extreme, zone, source, zones, prev}. La zona debe
+    existir con el precio entero de un lado (queda armada) antes de que una vela pase su borde contrario.
+    forget_ms (motor 11): una zona que cae sobre una barrida en ese plazo no se arma ni se barre. prev: para cada zona a
+    la vista, el barrido que la dejó sin contar [hora, borde pasado], o None.
     """
     sources = liq_store._sources(symbol) if sources is None else sources
     n = len(bars)
     closes = [b["c"] for b in bars]
-    armed, cache, out = {}, {}, []
+    armed, cache, out, used = {}, {}, [], []  # used: (bajo, alto, hora, borde pasado) de las zonas barridas
     for i, bar in enumerate(bars):
         zones, source = zones_at(symbol, bar["t"], bar["o"], sources, cache)
         # Protocolo de pruebas, H23 (22/11/2026): una zona que deja de mostrarse se desarma. Antes seguía armada sin
@@ -172,7 +201,11 @@ def zone_sweeps(symbol, bars, reclaim_bars=3, sources=None):
             continue
         if len(armed) > 5000:
             armed.clear()
+        if forget_ms:
+            used = [u for u in used if bar["t"] - u[2] <= forget_ms]
         for zone in zones:
+            if forget_ms and any(_overlap(zone, u[0], u[1]) for u in used):
+                continue  # Ya barrida: no tiene liquidez que barrer (motor 11)
             for d in (1, -1):
                 key = (zone["low"], zone["high"], d)
                 level = zone["low"] if d > 0 else zone["high"]
@@ -180,19 +213,28 @@ def zone_sweeps(symbol, bars, reclaim_bars=3, sources=None):
                 clear = bar["l"] > zone["high"] if d > 0 else bar["h"] < zone["low"]
                 if armed.get(key) and beyond:
                     armed[key] = False
+                    # Solo los barridos de velas anteriores: una zona que barre esta misma vela no estaba ya barrida
+                    prev = [next(([u[2], u[3]] for u in reversed(used) if u[2] < bar["t"] and _overlap(z, u[0], u[1])), None) for z in zones]
+                    if forget_ms:
+                        used.append((zone["low"], zone["high"], bar["t"], level))
                     r = next((x for x in range(i, min(n, i + reclaim_bars + 1)) if (closes[x] - level) * d > 0), None)
                     span = bars[i:(r if r is not None else i) + 1]
-                    out.append({"i": i, "dir": d, "price": level, "r": r, "zone": zone, "source": source, "zones": zones,
+                    out.append({"i": i, "dir": d, "price": level, "r": r, "zone": zone, "source": source, "zones": zones, "prev": prev,
                                 "extreme": min(b["l"] for b in span) if d > 0 else max(b["h"] for b in span)})
                 elif clear:
                     armed[key] = True
     return out
 
 
-def _zone_rows(zones, swept=None):
-    """Las zonas a la vista en el barrido, para dibujarlas con el trade: [bajo, alto, usd, lado, barrida]."""
-    return [[round(z["low"], 8), round(z["high"], 8), round(z["total"]), z["side"], z is swept or (swept is not None and z["low"] == swept["low"])]
+def _zone_rows(zones, swept=None, prev=None):
+    """Las zonas a la vista en el barrido, para dibujarlas con el trade: [bajo, alto, usd, lado, barrida] y, con el motor
+    11 en el barrido de la zona, el barrido que dejó a cada una sin contar ([hora, borde pasado] o None)."""
+    rows = [[round(z["low"], 8), round(z["high"], 8), round(z["total"]), z["side"], z is swept or (swept is not None and z["low"] == swept["low"])]
             for z in zones]
+    if prev is not None:
+        for row, p in zip(rows, prev):
+            row.append(None if p is None else [int(p[0]), round(p[1], 8)])
+    return rows
 
 
 def _is_pivot(window, value, sign):
@@ -250,16 +292,19 @@ def _volume_events(bars, tf_ms):
     return out
 
 
-def events(symbol, bars, tf, swing_bars=5, variant="pierce", reclaim_bars=3, atr=None, sources=None, what="swing"):
+def events(symbol, bars, tf, swing_bars=5, variant="pierce", reclaim_bars=3, atr=None, sources=None, what="swing", forget=0):
     """Eventos LIQ, SWP y VH de las velas, con la forma de los de of_elements más `info` para el registro.
-    what: "swing" (un swing dentro de una zona) o "zone" (la zona misma, de lado a lado). SWP siempre es de swings."""
+    what: "swing" (un swing dentro de una zona) o "zone" (la zona misma, de lado a lado). SWP siempre es de swings.
+    variant: "reject" (motor 11: el rechazo), "pierce" o "reclaim". forget (motor 11, solo con what="zone"): velas en que
+    una zona barrida no vuelve a contar; 0, sin plazo (lo de antes)."""
     tf_ms = int(tf) * 60000
     out = _volume_events(bars, tf_ms)
     sources = liq_store._sources(symbol) if sources is None else sources
     if not sources:
         return out
+    waits = variant in ("reclaim", "reject")  # Se conoce al cerrar la vela que cierra de vuelta
     by_bar = {}
-    for s in sweeps(bars, swing_bars, reclaim_bars):
+    for s in sweeps(bars, swing_bars, max(reclaim_bars, REJECT_BARS) if variant == "reject" else reclaim_bars):
         by_bar.setdefault(s["i"], []).append(s)
     for i, found in by_bar.items():
         bar = bars[i]
@@ -270,6 +315,9 @@ def events(symbol, bars, tf, swing_bars=5, variant="pierce", reclaim_bars=3, atr
             side = [s for s in found if s["dir"] == d]
             if variant == "reclaim":
                 side = [s for s in side if s["r"] is not None]
+            elif variant == "reject":
+                # El rechazo: la vela del barrido cierra en su mitad a favor y una cierra de vuelta, esa o la siguiente
+                side = [s for s in side if s["r"] is not None and s["r"] - i <= REJECT_BARS] if half_ok(bar, d) else []
             if not side:
                 continue
             # Varios swings barridos por la misma vela son un solo evento: manda el que tiene la zona mayor
@@ -282,8 +330,8 @@ def events(symbol, bars, tf, swing_bars=5, variant="pierce", reclaim_bars=3, atr
             code = "LIQ" if best is not None else "SWP"
             if best is None:
                 best = max(side, key=lambda s: (s["extreme"] - s["price"]) * -d)
-            last = best["r"] if variant == "reclaim" else i
-            extreme = best["extreme"] if variant == "reclaim" else (bar["l"] if d > 0 else bar["h"])
+            last = best["r"] if waits else i
+            extreme = best["extreme"] if waits else (bar["l"] if d > 0 else bar["h"])
             unit = atr[i] if atr is not None and atr[i] > 0 else None
             info = {"swing": best["price"], "swingAgeBars": i - best["j"], "extreme": extreme, "source": source,
                     "depthAtr": round(abs(best["price"] - extreme) / unit, 3) if unit else None, "swept": len(side),
@@ -297,16 +345,21 @@ def events(symbol, bars, tf, swing_bars=5, variant="pierce", reclaim_bars=3, atr
                         "lo": min(extreme, best["price"]), "hi": max(extreme, best["price"]), "info": info})
     if what == "zone":
         out = [e for e in out if e["code"] != "LIQ"]
-        for s in zone_sweeps(symbol, bars, reclaim_bars, sources):
+        forget_ms = int(forget) * tf_ms if forget else 0
+        reject = variant == "reject"
+        for s in zone_sweeps(symbol, bars, max(reclaim_bars, REJECT_BARS) if reject else reclaim_bars, sources, forget_ms):
+            i, d, zone = s["i"], s["dir"], s["zone"]
             if variant == "reclaim" and s["r"] is None:
                 continue
-            i, d, zone = s["i"], s["dir"], s["zone"]
-            last = s["r"] if variant == "reclaim" else i
-            extreme = s["extreme"] if variant == "reclaim" else (bars[i]["l"] if d > 0 else bars[i]["h"])
+            if reject and (s["r"] is None or s["r"] - i > REJECT_BARS or not half_ok(bars[i], d)):
+                continue  # Sin el rechazo (motor 11); la zona queda barrida igual
+            last = s["r"] if waits else i
+            extreme = s["extreme"] if waits else (bars[i]["l"] if d > 0 else bars[i]["h"])
             unit = atr[i] if atr is not None and atr[i] > 0 else None
             info = {"swing": s["price"], "swingAgeBars": None, "extreme": extreme, "source": s["source"], "what": "zone",
                     "depthAtr": round(abs(s["price"] - extreme) / unit, 3) if unit else None, "swept": 1,
-                    "zoneLow": zone["low"], "zoneHigh": zone["high"], "t": bars[i]["t"], "zones": _zone_rows(s["zones"], zone),
+                    "zoneLow": zone["low"], "zoneHigh": zone["high"], "t": bars[i]["t"],
+                    "zones": _zone_rows(s["zones"], zone, s["prev"] if forget_ms else None), "forget": int(forget or 0),
                     "usd": round(zone["total"]), "longUsd": round(zone["long"]), "shortUsd": round(zone["short"]),
                     "zoneSide": zone["side"], "share": round(zone["share"], 3),
                     "zoneAgeDays": round((bars[i]["t"] - zone["last"]) / DAY_MS, 2)}

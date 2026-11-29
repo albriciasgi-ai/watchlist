@@ -828,7 +828,7 @@ const RuleTesterApp = () => {
       const used = context ? contextBands(context, names) : [];
       // Con las líneas enteras, sobra el tramo corto que marca su valor en la señal
       const drawn = new Set(used.filter(b => b.kind === 'line').map(b => b.label));
-      const own = chartOpen && trade ? tradeBands(trade, result.rule.tf, names)
+      const own = chartOpen && trade ? tradeBands(trade, result.rule.tf, names, context)
         .filter(b => !(b.kind === 'level' && drawn.size && (drawn.has(b.label) || / desv\.$/.test(b.label)))) : [];
       // Encima de todo, la vela de la señal resaltada y el cuadro con cada condición en ese momento
       const check = context ? signalChecklist(context, trade, result.rule.recipe, names) : null;
@@ -1120,15 +1120,25 @@ const RuleTesterApp = () => {
               </select>
             </div>
             <div className="rt-row">
-              <select value={rule.liqVariant} onChange={(e) => patch({ liqVariant: e.target.value })}>
+              <select value={rule.liqVariant} onChange={(e) => patch({ liqVariant: e.target.value })}
+                title="La pasa y la rechaza (de fábrica desde el motor 11): la vela del barrido cierra en su mitad a favor y una vela cierra de vuelta del otro lado del nivel pasado, esa o la siguiente">
+                <option value="reject">La pasa y la rechaza</option>
                 <option value="pierce">Basta pasarla</option>
                 <option value="reclaim">La pasa y cierra de vuelta</option>
               </select>
               {rule.liqVariant === 'reclaim' && <><span>en</span><Num value={rule.liqReclaimBars} min={0} max={10} onChange={(liqReclaimBars) => patch({ liqReclaimBars })} /><span>velas</span></>}
               {rule.liqWhat === 'swing' && <><span>· swing de</span><Num value={rule.liqSwingBars} min={2} max={20} onChange={(liqSwingBars) => patch({ liqSwingBars })} /><span>velas por lado</span></>}
             </div>
+            {rule.liqWhat !== 'swing' && (
+              <div className="rt-row">
+                <span title="Motor 11: una zona que cae sobre una ya barrida (comparten la mitad de la más angosta) no se arma ni se barre: ya no tiene liquidez. Cuenta todo barrido, con rechazo o sin él. 0: vuelve a contar cuando el precio sale de ella">Una zona barrida no vuelve a contar en</span>
+                <Num value={rule.liqForget} min={0} max={100000} step={96} onChange={(liqForget) => patch({ liqForget })} />
+                <span>{Number(rule.liqForget) > 0 ? `velas (${+(Number(rule.liqForget) * Number(rule.tf) / 1440).toFixed(1)} días en este marco)` : 'velas: sin plazo'}</span>
+              </div>
+            )}
             <div className="rt-note">
               {rule.liqWhat === 'swing' ? 'Barrer un mínimo con liquidaciones es alcista; un máximo, bajista. ' : 'Bajar a través de una zona es alcista; subir a través de ella, bajista. La zona debe existir con el precio fuera de ella antes del barrido. '}
+              {rule.liqVariant === 'reject' ? 'Con el rechazo se conoce al cerrar la vela que cierra de vuelta. ' : ''}
               Al elegir un trade, el gráfico dibuja las zonas que había en su barrido (la barrida, resaltada). El indicador Liquidaciones, en cambio, muestra las del final de la fase. {liqFrom ? `Hay liquidaciones desde el ${liqFrom}: antes no sale ningún barrido. ` : 'Este símbolo no tiene liquidaciones descargadas. '}
               Para el stop detrás del barrido usa "Extremo de la vela del elemento".
             </div>
@@ -1263,7 +1273,8 @@ const RuleTesterApp = () => {
         )}
         {rule.codes.some(code => ['WD', 'WA', 'WF'].includes(code)) && (
           <>
-            {rule.codes.includes('WD') && (
+            {/* La barra divergente, también cuando el 2.º o el 3.º la piden antes (motor 10) */}
+            {(rule.codes.includes('WD') || (rule.codes.includes('WA') && rule.wiseSecondAfterFirst) || (rule.codes.includes('WF') && rule.wiseThirdAfterSecond)) && (
               <>
                 <div className="rt-row">
                   <span title="La barra divergente alcista hace un mínimo más bajo que tantas velas anteriores y cierra en su mitad de arriba (la bajista, al revés). El libro compara con la anterior">Barra divergente: mínimo más bajo que</span>
@@ -1275,17 +1286,30 @@ const RuleTesterApp = () => {
                   <Num value={rule.wiseMinGapAtr} min={0} max={10} step={0.1} onChange={(wiseMinGapAtr) => patch({ wiseMinGapAtr })} /><span>ATR</span>
                   <Check checked={rule.wiseRequireAo} onChange={(wiseRequireAo) => patch({ wiseRequireAo })} title="El AO rojo en la barra alcista y verde en la bajista: es una entrada contra la tendencia">AO en contra</Check>
                 </div>
+                <div className="rt-row">
+                  <span title="El ángulo entre la recta del precio y la de los labios del Alligator, desde la última vela que lo tocó hasta la barra: el precio se aleja con fuerza, como una cauchera. 1 ATR por vela son 45°. 0 no lo pide">ángulo contra los labios ≥</span>
+                  <Num value={rule.wiseMinAngle} min={0} max={80} step={1} onChange={(wiseMinAngle) => patch({ wiseMinAngle })} /><span>°</span>
+                </div>
               </>
+            )}
+            {rule.codes.includes('WA') && (
+              <div className="rt-row">
+                <Check checked={rule.wiseSecondAfterFirst} onChange={(wiseSecondAfterFirst) => patch({ wiseSecondAfterFirst })} title="Un 1.er sabio del mismo lado vale mientras el precio no pase su otro extremo (su stop), no llegue uno del otro lado y tenga 50 velas o menos">AO tres barras solo tras un 1.er sabio que vale</Check>
+              </div>
             )}
             {rule.codes.includes('WF') && (
               <div className="rt-row">
                 <Check checked={rule.wiseTeeth} onChange={(wiseTeeth) => patch({ wiseTeeth })} title="El libro no toma un fractal que el precio pasa del lado equivocado de los dientes del Alligator (la línea roja)">Fractal solo del lado correcto de los dientes</Check>
+                <Check checked={rule.wiseThirdClose} onChange={(wiseThirdClose) => patch({ wiseThirdClose })} title="La vela cierra más allá del fractal; una mecha que lo pasa y cierra de vuelta no lo rompe. La orden stop se llena al pasarlo, como el libro">la vela cierra más allá</Check>
+                <Check checked={rule.wiseThirdAfterSecond} onChange={(wiseThirdAfterSecond) => patch({ wiseThirdAfterSecond })} title="Un 1.er sabio del mismo lado que vale y, después de él, un 2.º">solo tras el 1.º y el 2.º</Check>
               </div>
             )}
             <div className="rt-note">
               Los tres sabios de Bill Williams (Trading Chaos), con las medias del libro. <b>Barra divergente</b> y <b>AO tres barras</b> van con la entrada
               "Orden stop" en la vela de la señal y el stop "Extremo de la vela del elemento", como el libro. <b>Ruptura de fractal</b>: la orden stop espera en el
               fractal hasta que el precio lo pasa o llega otro; su stop, el swing anterior. La salida del libro: bajo el mínimo de las últimas 3 a 5 velas.
+              Desde el 28/11 (motor 10, lo decidió el usuario en la galería): la barra divergente con el ángulo contra los labios, el 2.º solo tras un 1.º que
+              vale, y el 3.º con el cierre más allá del fractal y solo tras el 1.º y el 2.º.
             </div>
           </>
         )}
@@ -1329,22 +1353,33 @@ const RuleTesterApp = () => {
               <select value={rule.smcScope} onChange={(e) => patch({ smcScope: e.target.value })}>
                 <option value="swing">mayor</option>
                 <option value="internal">interna</option>
+                <option value="both">las dos</option>
               </select>
               <span>de</span>
-              {rule.smcScope === 'internal'
-                ? <Num value={rule.smcInternal} min={2} max={50} onChange={(smcInternal) => patch({ smcInternal })} />
-                : <Num value={rule.smcSwing} min={5} max={300} onChange={(smcSwing) => patch({ smcSwing })} />}
+              {rule.smcScope !== 'internal' && <Num value={rule.smcSwing} min={5} max={300} onChange={(smcSwing) => patch({ smcSwing })} />}
+              {rule.smcScope === 'both' && <span>y</span>}
+              {rule.smcScope !== 'swing' && <Num value={rule.smcInternal} min={2} max={50} onChange={(smcInternal) => patch({ smcInternal })} />}
               <span>velas</span>
             </div>
             {rule.codes.includes('BS') && (
-              <div className="rt-row">
-                <span>Ruptura:</span>
-                <select value={rule.smcBreak} onChange={(e) => patch({ smcBreak: e.target.value })}>
-                  <option value="any">BOS o CHoCH</option>
-                  <option value="bos">solo BOS (sigue la tendencia)</option>
-                  <option value="choch">solo CHoCH (la da vuelta)</option>
-                </select>
-              </div>
+              <>
+                <div className="rt-row">
+                  <span>Ruptura:</span>
+                  <select value={rule.smcBreak} onChange={(e) => patch({ smcBreak: e.target.value })}>
+                    <option value="any">BOS o CHoCH</option>
+                    <option value="bos">solo BOS (sigue la tendencia)</option>
+                    <option value="choch">solo CHoCH (la da vuelta)</option>
+                  </select>
+                </div>
+                <div className="rt-row">
+                  <span title="En la retracción: el precio se aleja, vuelve al nivel roto y hace un mínimo (un máximo en la bajista); la señal es la vela que no hace otro. Se anula si un cierre pasa el origen del tramo que rompió">Señal:</span>
+                  <select value={rule.smcBsAt} onChange={(e) => patch({ smcBsAt: e.target.value })}>
+                    <option value="pullback">en la retracción</option>
+                    <option value="break">al cerrar más allá del pivote</option>
+                  </select>
+                  {rule.smcBsAt !== 'break' && <><span>hasta</span><Num value={rule.smcBsWait} min={1} max={200} onChange={(smcBsWait) => patch({ smcBsWait })} /><span>velas tras la ruptura</span></>}
+                </div>
+              </>
             )}
             {(rule.codes.includes('OB') || rule.codes.includes('BK')) && (
               <div className="rt-row">
@@ -1364,6 +1399,27 @@ const RuleTesterApp = () => {
                 </select>
               </div>
             )}
+            {rule.codes.includes('OB') && (
+              <div className="rt-row">
+                <span title="En el rebote: el precio vuelve a la zona y una vela cierra fuera de ella, del lado del order block, antes de romperla">Order block, señal:</span>
+                <select value={rule.smcObAt} onChange={(e) => patch({ smcObAt: e.target.value })}>
+                  <option value="bounce">en el rebote</option>
+                  <option value="created">al crearse (para una limit en la zona)</option>
+                </select>
+                {rule.smcObAt !== 'created' && <><span>hasta</span><Num value={rule.smcObWait} min={0} max={50} onChange={(smcObWait) => patch({ smcObWait })} /><span>velas tras tocarlo</span></>}
+              </div>
+            )}
+            {rule.codes.includes('BK') && (
+              <div className="rt-row">
+                <span title="En el regreso: tras romperse el OB, el precio vuelve a la zona y una vela cierra fuera, del lado del breaker">Breaker, señal:</span>
+                <select value={rule.smcBkAt} onChange={(e) => patch({ smcBkAt: e.target.value })}>
+                  <option value="retest">en el regreso</option>
+                  <option value="break">al romperse el OB</option>
+                </select>
+                {rule.smcBkAt !== 'break' && <><span>hasta</span><Num value={rule.smcBkWait} min={0} max={50} onChange={(smcBkWait) => patch({ smcBkWait })} /><span>velas tras tocarlo</span></>}
+                <Check checked={rule.smcBkVol} onChange={(smcBkVol) => patch({ smcBkVol })} title="La vela que rompe el order block trae 2 veces o más la mediana del volumen de las 20 anteriores">ruptura con volumen</Check>
+              </div>
+            )}
             {rule.codes.includes('EQ') && (
               <div className="rt-row">
                 <span title="Dos pivotes cortos seguidos del mismo lado casi al mismo precio: liquidez esperando del otro lado">Iguales de</span>
@@ -1372,10 +1428,22 @@ const RuleTesterApp = () => {
                 <Check checked={rule.smcReclaim} onChange={(smcReclaim) => patch({ smcReclaim })} title="La vela que barre el nivel cierra de vuelta del otro lado">con regreso</Check>
               </div>
             )}
+            {rule.codes.includes('EQ') && (
+              <div className="rt-row">
+                <span title="Velas como mucho entre el segundo pivote y el barrido: los iguales recientes. 0 no pone límite">barridos a</span>
+                <Num value={rule.smcEqAge} min={0} max={1000} onChange={(smcEqAge) => patch({ smcEqAge })} /><span>velas o menos · señal:</span>
+                <select value={rule.smcEqAt} onChange={(e) => patch({ smcEqAt: e.target.value })}>
+                  <option value="turn">en el giro</option>
+                  <option value="sweep">en el barrido</option>
+                </select>
+                {rule.smcEqAt !== 'sweep' && <><span>en</span><Num value={rule.smcEqTurn} min={1} max={50} onChange={(smcEqTurn) => patch({ smcEqTurn })} /><span>velas</span></>}
+              </div>
+            )}
             <div className="rt-note">
-              Estructura SMC con reglas propias. <b>Ruptura de estructura</b> entra al cierre que pasa el pivote; el stop "Borde lejano de la zona" queda detrás del nivel roto.
-              <b> Order block</b> nace con la ruptura: con entrada limit en la zona espera que el precio vuelva a él, y el borde lejano es el stop. <b>Breaker</b>: el OB roto, del lado contrario.
-              <b> Barrido de iguales</b> va contra el lado barrido; el borde lejano queda detrás del barrido. El objetivo puede ir en el máximo o mínimo del rango mayor (en "Salida").
+              Estructura SMC con reglas propias. Desde el 28/11 (motor 10, lo decidió el usuario en la galería) cada señal va donde se opera:
+              <b> Ruptura de estructura</b> en la retracción tras romper (el stop "Borde lejano de la zona" queda detrás del mínimo de la retracción) o al cerrar más allá del pivote;
+              <b> Order block</b> en el rebote en la zona (el borde lejano es el stop) o al crearse, para una limit en la zona; <b>Breaker</b> (el OB roto, del lado contrario) en el regreso a la zona;
+              <b> Barrido de iguales</b> en el giro tras barrer iguales recientes: va contra el lado barrido y el borde lejano queda detrás del barrido. El objetivo puede ir en el máximo o mínimo del rango mayor (en "Salida").
             </div>
           </>
         )}
@@ -1530,7 +1598,7 @@ const RuleTesterApp = () => {
               <select value={rule.vpHours} onChange={(e) => patch({ vpHours: Number(e.target.value) })}>
                 {VP_PERIODS.map(([hours, label]) => <option key={hours} value={hours}>{label}</option>)}
               </select>
-              <span title="Regreso al valor: minutos seguidos cerrando dentro del valor. Aceptación fuera: minutos seguidos cerrando fuera">· sostenido</span>
+              <span title="Regreso al valor: minutos seguidos cerrando dentro del valor (la aceptación fuera tiene los suyos desde el motor 11)">· sostenido</span>
               <Num value={rule.vpAccept} min={5} max={480} step={5} onChange={(vpAccept) => patch({ vpAccept })} /><span>min</span>
               <span title="Fallo fuera del valor: velas que tiene el precio para cerrar de vuelta dentro del valor después de salir">· fallo en</span>
               <Num value={rule.vpFailBars} min={1} max={20} onChange={(vpFailBars) => patch({ vpFailBars })} /><span>velas</span>
@@ -1545,6 +1613,23 @@ const RuleTesterApp = () => {
               ))}
               <span className="rt-note">{(rule.vpShapes || []).length ? '' : 'todas'}</span>
             </div>
+            {rule.codes.includes('VF') && (
+              <div className="rt-row">
+                <Check checked={rule.vpFailSecond !== false} onChange={(vpFailSecond) => patch({ vpFailSecond })}
+                  title="Motor 11: el fallo es un segundo intento. Antes, en la sesión, el precio salió del valor del mismo lado y volvió a cerrar dentro; el nuevo no pasa el extremo de ese y llega a una parte de él. Sin marcar, basta un intento (lo de antes)">Fallo: segundo intento, el 1.º en las últimas</Check>
+                <Num value={rule.vpFailWindow} min={2} max={200} disabled={rule.vpFailSecond === false} onChange={(vpFailWindow) => patch({ vpFailWindow })} /><span>velas, llegando al</span>
+                <Num value={rule.vpFailReach} min={5} max={100} step={5} disabled={rule.vpFailSecond === false} onChange={(vpFailReach) => patch({ vpFailReach })} /><span>% de su extremo</span>
+              </div>
+            )}
+            {rule.codes.includes('VX') && (
+              <div className="rt-row">
+                <span title="Motor 11: cierres seguidos fuera del valor, del mismo lado (de fábrica, 8 horas)">Aceptación:</span>
+                <Num value={rule.vpOutsideMin} min={5} max={2880} step={15} onChange={(vpOutsideMin) => patch({ vpOutsideMin })} /><span>min fuera ·</span>
+                <Check checked={rule.vpOutsidePre !== false} onChange={(vpOutsidePre) => patch({ vpOutsidePre })} title="Cuentan los cierres fuera de este valor que traía el precio antes de abrir la sesión">con los de antes de la sesión</Check>
+                <span title="Esas velas caben en una caja de N ATR: una consolidación fuera, no un tramo que se va. 0: sin caja">· en</span>
+                <Num value={rule.vpOutsideBox} min={0} max={50} step={0.5} onChange={(vpOutsideBox) => patch({ vpOutsideBox })} /><span>ATR</span>
+              </div>
+            )}
             {rule.codes.includes('VE') && (
               <div className="rt-row">
                 <span title="Borde del valor: la sesión abre dentro del valor anterior y el precio llega a un borde. Compra en el VAL, vende en el VAH">Borde del valor entra:</span>
@@ -1554,12 +1639,20 @@ const RuleTesterApp = () => {
                 </select>
               </div>
             )}
+            {rule.codes.includes('VE') && rule.vpVeEntry !== 'resting' && (
+              <div className="rt-row">
+                <Check checked={rule.vpEdgeCalm !== false} onChange={(vpEdgeCalm) => patch({ vpEdgeCalm })}
+                  title="Motor 11: la vela que toca el borde cierra dentro del valor o cerca del borde, y no llega con impulso. Una vela que toca sin cumplirlo no gasta el borde. Sin marcar, la primera vela que lo toca (lo de antes)">Borde: cierra a</Check>
+                <Num value={rule.vpEdgeClose} min={0} max={10} step={0.25} disabled={rule.vpEdgeCalm === false} onChange={(vpEdgeClose) => patch({ vpEdgeClose })} /><span>ATR o menos de él, sin avanzar más de</span>
+                <Num value={rule.vpEdgePush} min={0.1} max={50} step={0.5} disabled={rule.vpEdgeCalm === false} onChange={(vpEdgePush) => patch({ vpEdgePush })} /><span>ATR en 4 velas</span>
+              </div>
+            )}
             {rule.codes.includes('VE') && rule.vpVeEntry === 'resting' && (
               <div className="rt-note">Con la orden esperando, la entrada es siempre limit en el borde del valor y vale hasta que termina la sesión: lo elegido en "Entrada" no cuenta. Se opera la orden que se llene primero.</div>
             )}
             <div className="rt-note">
               Todo se mide contra el POC, el VAH y el VAL de la sesión anterior, con volumen real. Regreso al valor: abre fuera del valor y vuelve a sostenerse dentro (va al borde contrario).
-              Fallo fuera del valor: sale del valor y cierra de vuelta dentro (va al POC). Aceptación fuera del valor: se sostiene fuera (sigue la salida). Borde del valor: abre dentro y llega a un borde (compra en el VAL, vende en el VAH; pensado para perfiles D). Para el stop detrás del extremo usa "Borde lejano de la zona".
+              Fallo fuera del valor: sale del valor y cierra de vuelta dentro (va al POC); desde el motor 11, en un segundo intento. Aceptación fuera del valor: se sostiene fuera (sigue la salida); desde el motor 11, 8 horas en una caja. Borde del valor: abre dentro y llega a un borde (compra en el VAL, vende en el VAH; pensado para perfiles D). Para el stop detrás del extremo usa "Borde lejano de la zona".
             </div>
           </>
         )}
@@ -2064,7 +2157,7 @@ const RuleTesterApp = () => {
         </div>
         {rule.codes.includes('RL') && (
           <div className="rt-row">
-            <span title="La absorción marca la vela que vuelve a chocar con un nivel ya intentado, con mucho volumen agresivo en esa celda, sin que ninguna vela entre las dos cerrara más allá. La señal va en contra de los intentos">Absorción: segundo intento en</span>
+            <span title="La absorción marca la vela que vuelve a chocar con un nivel ya intentado, con mucho volumen agresivo en esa celda, sin que ninguna vela entre las dos cerrara más allá. La señal va en contra de los intentos, y esa vela tiene la forma del rechazo: su mecha del lado del nivel mide un tercio del rango o más, o la del otro lado no pasa del 5% (motor 9)">Absorción: segundo intento en</span>
             <Num value={rule.absorbBars ?? 10} min={1} max={50} onChange={(absorbBars) => patch({ absorbBars })} />
             <span>velas</span>
           </div>

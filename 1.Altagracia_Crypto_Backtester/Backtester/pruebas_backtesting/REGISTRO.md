@@ -923,6 +923,157 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
     - **Los pies:** el de Delta Divergence dice qué extremo de 5 velas hace la vela y su delta; el del Inverse Imbalance,
       en qué mitad cierra.
 
+14. **Galería 4, segunda revisión del usuario (27/11), y motor 9:** Sí 114, No 5 y No sé 1 de 120
+    (`evidencia/etapa7/galeria_marcas_4b.txt`, comparadas con `tests/audit/comparar_marcas_g4.py`). Los nueve elementos del
+    motor 8 tienen sus casos en Sí: el motor 8 quedó confirmado. Cada No y cada nota nueva se revisó con las celdas y las
+    órdenes de su vela (`tests/audit/medir_galeria4b.py`), sin fallos del motor (`revision_visual/G4_RESPUESTAS.md`,
+    sección 6). Salieron tres propuestas, medidas en BTC 15m fase 1, y O-43, de las capturas (el marco de cerca del
+    barrido real y la orden grande, en los precios exactos de la orden y no en sus celdas).
+
+    **Decidido el mismo día: «Sí a todo, y sobre la gran orden: déjala como está, tomando en cuenta las verdaderas órdenes
+    grandes, no la suma de muchas».** Van al **motor 9**, en `of_elements.py`:
+    - el barrido real con su lado al menos el doble del contrario en las celdas de la orden y 5 a cada lado, además de su
+      umbral;
+    - la absorción con la vela de la señal en forma de rechazo: la mecha del lado del nivel de un tercio del rango o más,
+      o la otra de 5% o menos;
+    - el Exhaustion Print solo en un swing (el máximo o el mínimo de 5 velas, no los dos, y las 2 siguientes no lo
+      alcanzan), conocido al cerrar la segunda;
+    - la orden grande, sin cambios;
+    - quedan fuera solo las corridas que usan uno de los tres; el caché de la fase se arma otra vez (`SPAN_VERSION` 4).
+
+    Medido en BTC 15m, fase 1 (`tests/audit/medir_motor9.py`, salida en `evidencia/etapa7/medir_motor9.txt`):
+    - barrido real de 6,750 a 3,782, absorción de 4,020 a 2,835 y Exhaustion Print de 6,552 a 651; los demás elementos,
+      evento por evento, iguales;
+    - lo medido para las propuestas daba 3,769, 2,835 y 684. En el barrido real, 13 más: velas sin color que la medición
+      no contaba (sin color no se arman sus celdas de agresor y pasivo). En el Exhaustion Print, 33 menos: la medición
+      contaba las velas que hacen a la vez el máximo y el mínimo de 5, que la regla deja fuera;
+    - cada señal del motor 9 es una del motor 8 con la regla nueva;
+    - el borde de los tramos: en los 22 bordes de 60 días de la fase no cayó ningún Exhaustion Print. Detectada en tramos
+      de un día, sin la vela de más (240 días, 142 señales, 2 en las 2 últimas velas de su día), da lo mismo que de una
+      vez. Para eso `detect` carga el día siguiente si las velas que confirman ya cerraron, y la cocina vuelve a detectar
+      un bloque hasta conocer las 2 velas siguientes a su última.
+
+    **Pruebas:** `test_motor9.py` (11), con un almacén sintético de velas, celdas y órdenes, y `test_motor8.py`, al día.
+    Todas las del backend: 1,039 pasan y fallan las 13 de siempre. En la página, 47 de 48 archivos (falla
+    `liquidations.test.mjs`, como desde el 13/11); en la suite, `run_checks.py` (48 de 48).
+
+    **La galería:** los tres se corrieron otra vez en la copia aislada (`tests/audit/galeria_corridas_m9.py`) y se
+    capturaron en `G9_<código>` (`galeria_of.py cola9` y `cifras9`); la orden grande, otra vez en `G_GR`, con el marco
+    nuevo (`colaO43`; las de antes, en `G_GR/antes_O43/`). 16 casos, sin avisos y con el tamaño de siempre.
+    - **Conservan la marca:** el barrido real 157 (ahora trade 138), la absorción 450 y 1364 (349 y 1110) y el
+      Exhaustion Print 212 y 1131 (44 y 261). La señal del Exhaustion Print cae ahora dos velas después: el caso se
+      empareja por su vela.
+    - **Salen, como se esperaba:** los barridos 624, 780 y 1558 (No), la absorción 451 y los Exhaustion Print 1095 y
+      1820. La absorción 1336 sigue siendo señal, pero ya no es trade: con una posición a la vez cambian los que entran.
+    - **Casos nuevos, sin marca:** el barrido real 315, 587 y 953; la absorción 728 y 738; el Exhaustion Print 221 y 247.
+    - **O-43:** el marco de cerca va en las celdas enteras de la orden: en la 780 tomaba una celda de tres, y ahora, en la
+      orden grande 1705, las cinco de 43560 a 43585.
+    - **Los pies:** el del barrido real dice cuánto domina su lado; el de la absorción, las dos mechas de la vela de la
+      señal; el del Exhaustion Print, su extremo y los de las 2 velas siguientes.
+    - **Página 4 rehecha:** 120 casos; las páginas 1, 2, 3 y 5 quedan iguales, byte a byte.
+
+15. **Galería 3 (Williams y SMC) revisada por el usuario (27/11):** Sí 10, No 17 y No sé 1 de 28
+    (`evidencia/etapa7/galeria_marcas_3.txt`). Cada caso se revisó con sus velas, el código y su imagen
+    (`revision_visual/G3_RESPUESTAS.md`). Los tres sabios, con un agente y `tests/audit/medir_galeria3_williams.py`, que
+    repite exactamente las señales de las corridas; SMC, con `tests/audit/medir_galeria3_smc.py`.
+    - **Sin fallos del motor:** cada elemento hace lo que dice su código.
+    - **Lo que salió de las imágenes:**
+      - O-44: el order block se corrió a mercado y mostró la ruptura de estructura (O-21), no el regreso;
+      - O-45: con una regla de un sabio solo se ve ese sabio (el usuario no vio el 1.er sabio que sí tenía el AO 259);
+      - O-46: el barrido de iguales deja fuera los iguales viejos y tapa la mecha, y el breaker termina 2 velas después;
+      - E-20: la ficha de la barra divergente dice que las líneas «se van abriendo», y la app no lo mide.
+    - **Diez propuestas, medidas en BTC 4h fase 1, que decide el usuario:**
+      - la barra divergente con el ángulo contra los labios (844 → 309 con 20°);
+      - el 2.º sabio solo tras un 1.er sabio vigente (955 → 348);
+      - la ruptura de fractal con el cierre más allá (978 → 675; coincide con las cuatro marcas), o tras el 1.º y el 2.º
+        (978 → 173; saca dos Sí);
+      - el order block en el rebote (57 → 29 a 35);
+      - el breaker con volumen, como casilla (44 → 35), y en el regreso (44 → 25 a 33);
+      - el barrido de iguales con iguales recientes (49 → 37) y con el giro confirmado (49 → 17);
+      - la ruptura de estructura: qué estructura (interna o mayor) y, para la 16, solo BOS (57 → 25).
+    - **Lo que no separa:** el Alligator abierto, el estiramiento solo y `minGapAtr` (barra divergente); el FVG en la
+      movida que rompe (lo tienen los 57 order blocks de la estructura mayor); el filtro de régimen (ruptura de
+      estructura).
+
+16. **Galería 5 (perfil por sesión y liquidaciones) revisada por el usuario (28/11):** Sí 11 y No 13 de 24
+    (`evidencia/etapa7/galeria_marcas_5.txt`). Cada caso se revisó con sus velas, el valor de la sesión anterior, las
+    zonas a la vista y su imagen (`revision_visual/G5_RESPUESTAS.md`), con `tests/audit/medir_galeria5_perfil.py` y
+    `medir_galeria5_liq.py`, que repiten exactamente las señales de la app antes de medir (BTC 15m f1).
+    - **Sin fallos del motor:** cada elemento hace lo que dice su código.
+    - **Lo que salió de las imágenes:**
+      - O-47: las zonas de liquidaciones se dibujan en toda la ventana, aunque son las de la vela de la señal (en la 1142,
+        las zonas de cortos que vio el usuario las creó el pico que él señaló);
+      - O-48: las imágenes del perfil no dicen dónde abre la sesión;
+      - E-21: el fallo fuera del valor puede ser una sola vela, y la ficha no lo decía;
+      - E-22: una zona barrida se vuelve a armar cada vez que el precio sale de ella, y la ficha no lo decía.
+    - **Seis propuestas, medidas en BTC 15m f1, que decide el usuario** (el regreso al valor no cambia: 4 Sí):
+      - el fallo como segundo intento: un intento anterior en 24 velas, y el nuevo llega a la mitad de su extremo sin
+        pasarlo (5,555 → 501; el 1157 pasa a la vela del segundo intento que describió);
+      - la aceptación con 2 horas fuera, contando las de antes de la sesión, en 3 ATR (1,436 → 1,169);
+      - el extremo del valor con el cierre dentro o a 0.5 ATR del borde y sin un impulso de más de 2 ATR en 4 velas
+        (1,034 → 953; el 55 y el 377 pasan a las velas que señaló);
+      - el barrido de la zona sin las zonas ya barridas (3,711 → 574; en los cuatro No la zona ya se había barrido), y
+        con el rechazo (574 → 180);
+      - el barrido de un swing que vuelve en esa vela o la siguiente, con la vela del barrido en su mitad a favor
+        (3,138 → 1,072).
+    - **Lo que no separa:** la forma de la vela en el extremo del valor (saca o mueve el 270, Sí); el lado de la zona
+      (en el swing saca el 165, Sí); lo hondo del barrido frente al rango de 20 velas (saca el 821, Sí).
+
+17. **Motor 10, la galería 3 decidida por el usuario (28-29/11), en main con el PR #90:** respondió las dos preguntas abiertas (el
+    3.er sabio «siempre luego de los sabios 1 y 2»; la estructura mayor, la interna «o las dos», y el BOS «al retraerse
+    luego del rompimiento»), y las demás propuestas quedaron como se recomendaron
+    (`revision_visual/G3_RESPUESTAS.md`, secciones 6 y 7; `Backtester/CLAUDE.md`, «Motor 10»).
+    - **Los sabios:** la barra divergente con 20° o más contra los labios; el 2.º solo tras un 1.er sabio que vale; la
+      ruptura de fractal con el cierre más allá y solo tras el 1.º y el 2.º (`williams.py` y `williams.js`, con paridad).
+    - **SMC:** la ruptura en la retracción (se aleja, vuelve al nivel y hace un mínimo; la señal, la vela que no hace
+      otro) y la estructura mayor, la interna o las dos; el order block en el rebote; el breaker en el regreso, con la
+      ruptura con volumen como casilla; el barrido de iguales de 30 velas o menos, en el giro. Lo de antes queda como
+      opción.
+    - **Medido en BTC 4h f1** (`tests/audit/medir_motor10.py`): barra divergente 844 → 309, AO 955 → 169, fractal
+      978 → 95, ruptura de estructura 57 → 34, order block 57 → 33, breaker 44 → 31, iguales 49 → 17. El caso 42 de la
+      ruptura entra tras el mínimo de la retracción, en 23,640.1, como lo describió el usuario.
+    - **Pruebas:** `test_motor10.py` (12); todas las del backend, 1,051 pasan y fallan las 13 de siempre; en la página, 47
+      de 48 (`liquidations.test.mjs`, como desde el 13/11); en la suite, `wise_smc_checks.py` 40 de 40 y `run_checks.py`
+      48 de 48.
+    - **Galería 3:** los siete, otra vez en la copia aislada (`G10_<código>`, `tests/audit/galeria_corridas_m10.py`),
+      con O-44, O-45, O-46 y E-20 corregidos; la página 3, rehecha con 28 casos (la barra divergente 301 conserva su
+      marca; la señal nueva de los demás casos del usuario entra como caso nuevo).
+    - **Después, la segunda revisión del usuario (29/11):** Sí 20 y No 8 de 28 (`evidencia/etapa7/galeria_marcas_3b.txt`).
+      Todos Sí en la ruptura de estructura, el breaker y el barrido de iguales. Revisado con
+      `tests/audit/medir_galeria3b.py` (`revision_visual/G3_RESPUESTAS.md`, sección 8), sin tocar la app.
+      - **Barra divergente** (propuesta 11): a 1 ATR o más de las líneas, la «cauchera» del usuario, y con mecha del giro
+        de un tercio del rango. Pasa de 309 a 143, salen los siete No y quedan los tres Sí. El ángulo de los No era alto
+        porque el contacto fue la vela anterior.
+      - **Con eso el 3.er sabio pierde el 16 y el 23** (Sí): pregunta 12.
+      - **Order block** (propuesta 13): saltar la vela del toque cuando es un impulso de 1.5 ATR o más contra la zona. Los
+        dos No pasan a la vela que el usuario señaló o a la siguiente, y los Sí quedan igual.
+      - **Sabio breakout** (propuesta 14, pedido por el usuario): con las líneas del Alligator cruzadas, una vela cierra
+        más allá del último fractal con 2 veces la mediana del volumen. Da 61 señales, el 50 entre ellas.
+      - Todo espera la decisión del usuario. Sería el motor 12: la galería 5 tomó el 11.
+
+18. **Motor 11, la galería 5 decidida por el usuario (29/11), en main con el PR #90:** sí a las propuestas 1, 3, 4, 5 y 6; la 2
+    «mejor a más tiempo, unas 8 horas»; y en la 4, «ese valor depende del timeframe» (`revision_visual/G5_RESPUESTAS.md`,
+    secciones 6 y 7; `Backtester/CLAUDE.md`, «Motor 11»).
+    - **Medido antes de llevarlo al motor** (`tests/audit/medir_galeria5_decision.py`): con 8 horas, la caja de 3 ATR
+      dejaba 9 señales; queda en 6 ATR (669; los 3 ATR crecidos con la raíz del tiempo). El plazo de la zona barrida va en
+      velas: 2,880 (30 días en 15m, 10 en 5m, 120 en 1h, 480 en 4h).
+    - **El perfil por sesión** (`vp_sessions.py`): el fallo como segundo intento, con su zona hasta el extremo del primero
+      (el stop detrás de los dos); la aceptación de 480 minutos fuera, con los de antes de la sesión, en 6 ATR; el extremo
+      del valor con el cierre a 0.5 ATR o menos y sin un impulso de más de 2 ATR en 4 velas.
+    - **Las liquidaciones** (`liq_sweeps.py`): la zona barrida no vuelve a contar en 2,880 velas, y los dos barridos piden
+      el rechazo (la variante de fábrica; las de antes quedan como opción y las reglas guardadas traen la suya).
+    - **Medido con el motor en BTC 15m f1:** fallo 5,555 → 501, aceptación 1,436 → 669, extremo 1,034 → 953, barrido de la
+      zona 3,711 → 180 barridos (178 señales), barrido de un swing 3,138 → 1,076. Iguales a lo medido, señal por señal,
+      salvo 4 velas que barren dos swings y solo uno con rechazo.
+    - **O-47, O-48, E-21 y E-22, corregidos:** cada zona desde que se ve y las ya barridas con su barrido anterior; «Abre la
+      sesión», el primer intento y desde dónde cierra fuera la aceptación; las fichas de la galería.
+    - **Pruebas:** `test_motor11.py` (15); todas las del backend, 1,066 pasan y fallan las 13 de siempre; en la página, 47
+      de 48 (`liquidations.test.mjs`, como desde el 13/11); en la suite, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+    - **Galería 5:** los cinco, otra vez en la copia aislada (`G11_<código>`, `tests/audit/galeria_corridas_m11.py`); la
+      página 5, rehecha con 24 casos. Conservan su marca el 270 del extremo y el 165 del swing; la señal nueva del 99, el 296
+      y el 592 de la aceptación y del 55 y el 377 del extremo entra como caso nuevo. El 1157 y el 821 tienen su señal nueva
+      donde se midió, pero no dan trade con la regla de la galería (el POC a menos de 0.3 R y la comisión).
+
 ### Etapa 3 · R02, R03 y R06 a R15 (capa C, ARB salvo R02, R03 y R12)
 
 | Regla | Qué prueba | Trades | Revisión | Hallado |

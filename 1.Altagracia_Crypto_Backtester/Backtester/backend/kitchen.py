@@ -529,8 +529,10 @@ class FlowBook:
         self.error = None
 
     def _fresh(self, start, known):
+        # Un bloque pasado vale si se detectó con las velas que dan a conocer los elementos de sus últimas velas: hasta 2
+        # velas después del bloque (el Exhaustion Print del motor 9 se conoce al cerrar la segunda vela tras la suya)
         block = self.blocks.get(start)
-        if block is None or block["known"] < min(known, start + self.size + self.tf_ms):
+        if block is None or block["known"] < min(known, start + self.size + oe.CONFIRM_BARS * self.tf_ms):
             return False
         return not (block["short"] and time.time() - block["at"] > FLOW_STALE_S)
 

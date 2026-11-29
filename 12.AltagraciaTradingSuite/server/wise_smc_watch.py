@@ -16,8 +16,12 @@
 #   - barra divergente (WD) y tres barras del AO (WA): al cerrar su vela; la entrada es una orden stop en su extremo;
 #   - ruptura de fractal (WF): al cerrar la vela que pasa el fractal, del lado correcto de los dientes. El probador la
 #     pone donde se supo el fractal, con la orden esperando; en vivo solo se sabe que valio cuando el precio lo pasa;
-#   - ruptura de estructura (BS), order block nuevo (OB), breaker (BK) y barrido de iguales (EQ): al cerrar la vela que
-#     los da. Se anotan las dos estructuras, la mayor y la interna (en la entrada, "scope").
+#   - ruptura de estructura (BS), order block (OB), breaker (BK) y barrido de iguales (EQ): al cerrar la vela que los da.
+#     Se anotan las dos estructuras, la mayor y la interna (en la entrada, "scope").
+#   - desde el motor 10 de App 1 (28/11/2026, galeria 3 del protocolo de pruebas): el 1.er sabio con el angulo contra los
+#     labios, el 2.o tras un 1.o que vale, la ruptura de fractal con el cierre mas alla y tras el 1.o y el 2.o; la ruptura
+#     de estructura en la retraccion, el order block en el rebote, el breaker en el regreso y el barrido de iguales
+#     recientes en el giro. Son los de fabrica de williams.py y smc.py: este modulo no los repite.
 # Ninguna de estas reglas supero al azar en la fase 1 del probador (4h, siete monedas, 20/11): son ayudas de lectura.
 import asyncio
 import json
@@ -177,15 +181,18 @@ def describe(e: dict) -> str:
     if e["code"] == "WF":
         return f"Ruptura de fractal {'alcista' if up else 'bajista'} en {_price(info.get('level'))}"
     if e["code"] == "BS":
-        return f"{info.get('tag', 'BOS')} {'alcista' if up else 'bajista'} de la estructura {scope} en {_price(info.get('level'))}"
+        where = f", retraccion hasta {_price(info.get('extreme'))}" if info.get("pullback") else ""
+        return f"{info.get('tag', 'BOS')} {'alcista' if up else 'bajista'} de la estructura {scope} en {_price(info.get('level'))}{where}"
     if e["code"] == "OB":
-        return f"Order block {'alcista' if up else 'bajista'} nuevo ({scope}): {_price(info.get('bottom'))} a {_price(info.get('top'))}"
+        what = "rebote en el" if info.get("touch") else "nuevo"
+        return f"Order block {'alcista' if up else 'bajista'} ({scope}), {what}: {_price(info.get('bottom'))} a {_price(info.get('top'))}"
     if e["code"] == "BK":
-        return (f"Breaker {'alcista' if up else 'bajista'} ({scope}): se rompio el OB {'bajista' if up else 'alcista'} de "
+        what = "regreso al" if info.get("touch") else "se rompio el"
+        return (f"Breaker {'alcista' if up else 'bajista'} ({scope}): {what} OB {'bajista' if up else 'alcista'} de "
                 f"{_price(info.get('bottom'))} a {_price(info.get('top'))}")
     if e["code"] == "EQ":
         return (f"Barrido de {'minimos' if up else 'maximos'} iguales en {_price(info.get('level'))}"
-                f"{', con regreso' if info.get('reclaimed') else ''}")
+                f"{', con regreso' if info.get('reclaimed') else ''}{' y giro' if info.get('sweep') else ''}")
     return NAMES.get(e["code"], e["code"])
 
 

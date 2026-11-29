@@ -52,7 +52,7 @@ const OrderFlowElementsSettings = ({ symbol, indicator, onApply, onClose, onOpen
             <div className="setting-row">
               <label>Absorción: segundo intento en (velas)</label>
               <input type="number" min="1" max="50" step="1" value={values.absorbBars} onChange={(e) => set('absorbBars', e.target.value)} />
-              <span className="hint">La absorción marca la vela que vuelve a chocar con un nivel ya intentado, con mucho volumen agresivo, sin que ninguna vela entre las dos cerrara más allá; la señal va en contra de los intentos. Cuántas velas puede tardar ese segundo intento: 10 por defecto, hasta 50.</span>
+              <span className="hint">La absorción marca la vela que vuelve a chocar con un nivel ya intentado, con mucho volumen agresivo, sin que ninguna vela entre las dos cerrara más allá; la señal va en contra de los intentos, y esa vela tiene la forma del rechazo: su mecha del lado del nivel mide un tercio del rango o más, o la del otro lado no pasa del 5%. Cuántas velas puede tardar ese segundo intento: 10 por defecto, hasta 50.</span>
             </div>
           </div>
 

@@ -365,14 +365,21 @@ def clean_rule(raw):
     if any("LIQ" in slot["codes"] for slot in recipe["slots"]):
         # pierce: basta pasar el swing. reclaim: además una vela cierra de vuelta, en reclaimBars velas o menos
         # what: "swing" barre un swing dentro de una zona; "zone", la zona misma de lado a lado
+        # Motor 11 (galería 5): reject, el rechazo, es la de fábrica (una regla guardada trae la suya); y en la zona, el
+        # plazo en velas en que una zona barrida no vuelve a contar, que solo entra si no es el de fábrica
         extra["liq"] = {"what": "zone" if liq.get("what") == "zone" else "swing",
-                        "variant": "reclaim" if liq.get("variant") == "reclaim" else "pierce",
+                        "variant": liq.get("variant") if liq.get("variant") in liq_sweeps.VARIANTS else liq_sweeps.DEFAULT_VARIANT,
                         "swingBars": int(_num(liq.get("swingBars"), 5, 2, 20)),
                         "reclaimBars": int(_num(liq.get("reclaimBars"), 3, 0, 10))}
+        if extra["liq"]["what"] == "zone":
+            forget = int(_num(liq.get("forget"), liq_sweeps.FORGET_BARS, 0, 100000))
+            if forget != liq_sweeps.FORGET_BARS:
+                extra["liq"]["forget"] = forget
     if any(c in VP_CODES for slot in recipe["slots"] for c in slot["codes"]):
         vp = raw.get("vp") or {}
         hours = int(_num(vp.get("hours"), 24, 4, 168))
-        # accept: minutos seguidos cerrando dentro (VR) o fuera (VX) del valor. failBars: velas para que un fallo cierre de vuelta
+        # accept: minutos seguidos cerrando dentro del valor (VR; hasta el motor 11, también fuera: VX). failBars: velas
+        # para que un fallo cierre de vuelta
         shapes = sorted({s for s in (vp.get("shapes") or []) if s in vp_sessions.SHAPES})
         extra["vp"] = {**({"shapes": shapes} if shapes and len(shapes) < len(vp_sessions.SHAPES) else {}),  # Formas del perfil anterior que se operan
                        "hours": hours if hours in vp_sessions.PERIODS else 24, "accept": int(_num(vp.get("accept"), 30, 5, 480)),
@@ -381,6 +388,7 @@ def clean_rule(raw):
         if any("VE" in slot["codes"] for slot in recipe["slots"]):
             # touch: entra tras el primer toque del borde. resting: orden limit esperando en el borde toda la sesión
             extra["vp"]["veEntry"] = "resting" if vp.get("veEntry") == "resting" else "touch"
+        extra["vp"].update(_vp11(vp, {c for slot in recipe["slots"] for c in slot["codes"]}, extra["vp"].get("veEntry")))
         # Objetivo en un nivel del perfil en vez de un múltiplo del riesgo. mid: el centro del rango de la sesión anterior
         if exit_.get("targetAt") in ("poc", "edge", "mid"):
             extra["targetAt"], target_r = exit_["targetAt"], None
@@ -449,15 +457,16 @@ def clean_rule(raw):
         # requireAo: el AO en contra; teeth: el 3.º solo del lado correcto de los dientes
         extra["wise"] = {"lookback": int(_num(wise.get("lookback"), 1, 1, 20)), "angBars": int(_num(wise.get("angBars"), 5, 1, 50)),
                          "minGapAtr": _num(wise.get("minGapAtr"), 0.0, 0.0, 10.0), "requireAo": wise.get("requireAo") is not False,
-                         "teeth": wise.get("teeth") is not False}
+                         "teeth": wise.get("teeth") is not False, **_wise10(wise, codes_used)}
     if codes_used & set(smc.CODES):
         sm = raw.get("smc") or {}
         extra["smc"] = {"internal": int(_num(sm.get("internal"), 5, 2, 50)), "swing": int(_num(sm.get("swing"), 50, 5, 300)),
-                        "scope": "internal" if sm.get("scope") == "internal" else "swing",
+                        "scope": sm.get("scope") if sm.get("scope") in ("internal", "both") else "swing",
                         "break": sm.get("break") if sm.get("break") in ("any", "bos", "choch") else "any",
                         "pick": "opposite" if sm.get("pick") == "opposite" else "extreme", "area": "body" if sm.get("area") == "body" else "full",
                         "mitigation": "wick" if sm.get("mitigation") == "wick" else "close", "eqLength": int(_num(sm.get("eqLength"), 3, 2, 20)),
-                        "eqThreshold": _num(sm.get("eqThreshold"), 0.1, 0.01, 2.0), "reclaim": sm.get("reclaim") is not False}
+                        "eqThreshold": _num(sm.get("eqThreshold"), 0.1, 0.01, 2.0), "reclaim": sm.get("reclaim") is not False,
+                        **_smc10(sm, codes_used)}
         if extra["smc"]["internal"] >= extra["smc"]["swing"]:
             extra["smc"]["internal"] = max(2, extra["smc"]["swing"] - 1)
     vpf = raw.get("vpaf") or {}
@@ -627,6 +636,101 @@ def clean_rule(raw):
         "volFilter": _num(raw.get("volFilter"), oe.DEFAULT_VOL_FILTER, 0.0, 10.0),
         **_absorb(raw, recipe), **_fee_cap(raw), **_costs(raw),
     })
+
+
+VP11_REACH = round(vp_sessions.FAIL_REACH * 100)  # En la regla, en %
+
+
+def _vp11(vp, codes, ve_entry):
+    """Lo del motor 11 del perfil por sesión (galería 5, decidido por el usuario el 29/11/2026): el fallo como segundo
+    intento (failSecond; failWindow velas y failReach %), la aceptación de outsideMin minutos fuera, contando los de antes
+    de la sesión (outsidePre) y en outsideBox ATR (0: sin caja), y el extremo del valor tras tocar el borde con el cierre
+    a edgeClose ATR o menos y sin un impulso de más de edgePush ATR (edgeCalm). Como en el motor 10, cada cifra solo
+    entra a la regla si la regla usa ese elemento y no es lo de fábrica: así las demás conservan su identidad."""
+    out = {}
+    if "VF" in codes:
+        if vp.get("failSecond") is False:
+            out["failSecond"] = False
+        else:
+            window = int(_num(vp.get("failWindow"), vp_sessions.FAIL_WINDOW, 2, 200))
+            reach = int(_num(vp.get("failReach"), VP11_REACH, 5, 100))
+            if window != vp_sessions.FAIL_WINDOW:
+                out["failWindow"] = window
+            if reach != VP11_REACH:
+                out["failReach"] = reach
+    if "VX" in codes:
+        minutes = int(_num(vp.get("outsideMin"), vp_sessions.OUTSIDE_MINUTES, 5, 2880))
+        box = round(_num(vp.get("outsideBox"), vp_sessions.OUTSIDE_BOX, 0.0, 50.0), 2)
+        if minutes != vp_sessions.OUTSIDE_MINUTES:
+            out["outsideMin"] = minutes
+        if vp.get("outsidePre") is False:
+            out["outsidePre"] = False
+        if box != vp_sessions.OUTSIDE_BOX:
+            out["outsideBox"] = box
+    if "VE" in codes and ve_entry == "touch":
+        if vp.get("edgeCalm") is False:
+            out["edgeCalm"] = False
+        else:
+            close = round(_num(vp.get("edgeClose"), vp_sessions.EDGE_CLOSE, 0.0, 10.0), 2)
+            push = round(_num(vp.get("edgePush"), vp_sessions.EDGE_PUSH, 0.1, 50.0), 2)
+            if close != vp_sessions.EDGE_CLOSE:
+                out["edgeClose"] = close
+            if push != vp_sessions.EDGE_PUSH:
+                out["edgePush"] = push
+    return out
+
+
+def _vp11_rules(vp, tf):
+    """Las reglas del motor 11 para vp_sessions.events, con lo que no viene en la regla de fábrica."""
+    fail = None if vp.get("failSecond") is False else {
+        "window": int(vp.get("failWindow", vp_sessions.FAIL_WINDOW)), "reach": vp.get("failReach", VP11_REACH) / 100}
+    outside = {"bars": max(1, round(vp.get("outsideMin", vp_sessions.OUTSIDE_MINUTES) / tf)), "pre": vp.get("outsidePre") is not False,
+               "box": float(vp.get("outsideBox", vp_sessions.OUTSIDE_BOX))}
+    edge = None if vp.get("edgeCalm") is False else {
+        "close": float(vp.get("edgeClose", vp_sessions.EDGE_CLOSE)), "push": float(vp.get("edgePush", vp_sessions.EDGE_PUSH))}
+    return fail, outside, edge
+
+
+def _wise10(wise, codes):
+    """Lo del motor 10 de los tres sabios (galería 3): la angulación de la barra divergente (grados; 0 la apaga), el 2.º
+    solo tras un 1.er sabio que vale, y el 3.º con el cierre más allá y solo tras el 1.º y el 2.º. Cada uno solo entra
+    a la regla si la regla usa ese sabio y no es lo de fábrica: así las demás conservan su identidad."""
+    out = {}
+    if codes & {"WD", "WA", "WF"}:  # La angulación cambia el 1.º, y con él lo que pide el 2.º y el 3.º
+        angle = round(_num(wise.get("minAngle"), williams.DEFAULTS["minAngle"], 0.0, 80.0), 1)
+        if angle != williams.DEFAULTS["minAngle"]:
+            out["minAngle"] = angle
+    if codes & {"WA", "WF"} and wise.get("secondAfterFirst") is False:
+        out["secondAfterFirst"] = False
+    if "WF" in codes:
+        for key in ("thirdClose", "thirdAfterSecond"):
+            if wise.get(key) is False:
+                out[key] = False
+    return out
+
+
+def _smc10(sm, codes):
+    """Lo del motor 10 de SMC (galería 3): dónde va la señal de cada elemento (la de antes queda como opción), cuánto
+    espera, el volumen de la ruptura del breaker y la antigüedad de los iguales. Como en _wise10, solo entra si la regla
+    usa ese elemento y no es lo de fábrica."""
+    d, out = smc.DEFAULTS, {}
+    spec = {"BS": (("bsAt", ("pullback", "break")), ("bsWait", (1, 200))),
+            "OB": (("obAt", ("bounce", "created")), ("obWait", (0, 50))),
+            "BK": (("bkAt", ("retest", "break")), ("bkWait", (0, 50))),
+            "EQ": (("eqAt", ("turn", "sweep")), ("eqTurn", (1, 50)), ("eqAge", (0, 1000)))}
+    for code, items in spec.items():
+        if code not in codes:
+            continue
+        for key, allowed in items:
+            if isinstance(allowed[0], str):
+                value = sm.get(key) if sm.get(key) in allowed else d[key]
+            else:
+                value = int(_num(sm.get(key), d[key], allowed[0], allowed[1]))
+            if value != d[key]:
+                out[key] = value
+    if "BK" in codes and sm.get("bkVol"):
+        out["bkVol"] = True
+    return out
 
 
 def _absorb(raw, recipe):
@@ -851,8 +955,20 @@ def rule_hash(symbol, rule):
 # ==================== ELEMENTOS DEL TRAMO ====================
 
 # 2 (22/11/2026): los bordes del área de valor y del POC sin el ruido de coma flotante (F-14). 3 (26/11/2026): los
-# elementos de order flow del motor 8 (galería 4) y las velas de la absorción en la clave
-SPAN_VERSION = 3
+# elementos de order flow del motor 8 (galería 4) y las velas de la absorción en la clave. 4 (27/11/2026): el barrido
+# real, la absorción y el Exhaustion Print del motor 9 (segunda revisión de la galería 4)
+SPAN_VERSION = 4
+# Motor 9: el Exhaustion Print se conoce dos velas después de la suya (la que confirma el swing). Su voto cae en esa vela,
+# y el stop "extremo de la vela del elemento" cubre desde la del Exhaustion Print, como los patrones del motor 7 (H16)
+SPAN_FIRST_AT_T = {"EX"}
+
+
+def _span_first(events):
+    """Los eventos del tramo con su primera vela (`first`) donde la necesitan: ver SPAN_FIRST_AT_T."""
+    for e in events:
+        if e["code"] in SPAN_FIRST_AT_T:
+            e["first"] = e["t"]
+    return events
 
 
 def _span_path(symbol, tf, phase, rule):
@@ -914,7 +1030,7 @@ def detect_span(symbol, tf, phase, rule, progress=None):
                         for t, o, h, l, c, d, v in zip(z["t"], z["o"], z["h"], z["l"], z["c"], z["delta"], z["vol"])]
                 events = [dict(code=str(code), dir=int(d), t=int(t), known=int(k), lo=float(lo), hi=float(hi))
                           for code, d, t, k, lo, hi in zip(z["e_code"], z["e_dir"], z["e_t"], z["e_known"], z["e_lo"], z["e_hi"])]
-                span = {"bars": bars, "events": events}
+                span = {"bars": bars, "events": _span_first(events)}
     if span is None:
         started = time.time()
         start, end, tf_ms = phase["start"], phase["end"], tf * 60000
@@ -934,7 +1050,8 @@ def detect_span(symbol, tf, phase, rule, progress=None):
             if progress:
                 progress(done, total)
         span = {"bars": [dict(t=b["t"], o=b["o"], h=b["h"], l=b["l"], c=b["c"], delta=b["delta"], vol=b["vol"]) for b in bars],
-                "events": [dict(code=e["code"], dir=e["dir"], t=e["t"], known=e["known"], lo=e["lo"], hi=e["hi"]) for e in events]}
+                "events": _span_first([dict(code=e["code"], dir=e["dir"], t=e["t"], known=e["known"], lo=e["lo"], hi=e["hi"])
+                                       for e in events])}
         settled = _store_settled(symbol, phase, started)
         if span["bars"] and settled:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -2161,7 +2278,9 @@ def _williams_events(rule, span):
         found = _extra.get(key)
     if found is None:
         cfg = {"lookback": wise["lookback"], "angBars": wise["angBars"], "minGapAtr": wise["minGapAtr"], "requireAo": wise["requireAo"],
-               "alligatorFilter": wise["teeth"]}
+               "alligatorFilter": wise["teeth"],
+               # Motor 10: lo que no viene en la regla es lo de fábrica (williams.DEFAULTS)
+               **{key: wise[key] for key in ("minAngle", "secondAfterFirst", "thirdClose", "thirdAfterSecond") if key in wise}}
         # Con la orden stop, una orden por fractal, se rompa o no (F-06): la señal no depende de lo que viene después
         found = williams.events(bars, rule["tf"], cfg, codes, at_hit=at_hit, orders=not at_hit)
         with _lock:
@@ -2337,21 +2456,23 @@ def _liq_vp_events(symbol, rule, span, ctx, control=False, vp_shift=None):
     if not codes & set(EXTRA_CODES):
         return []
     if not codes & {"LIQ", "VH"}:
-        return _vp_events(symbol, rule, span, vp_shift)
+        return _vp_events(symbol, rule, span, vp_shift, ctx["atr"])
     liq = {"what": "swing", "variant": "pierce", "swingBars": 5, "reclaimBars": 3, **(rule.get("liq") or {})}
-    key = (_bars_key(span["bars"]), symbol, rule["tf"], liq["what"], liq["variant"], liq["swingBars"], liq["reclaimBars"])
+    # Motor 11: en el barrido de la zona, una zona barrida no vuelve a contar en `forget` velas (de fábrica, FORGET_BARS)
+    forget = int(liq.get("forget", liq_sweeps.FORGET_BARS)) if liq["what"] == "zone" else 0
+    key = (_bars_key(span["bars"]), symbol, rule["tf"], liq["what"], liq["variant"], liq["swingBars"], liq["reclaimBars"], forget)
     with _lock:
         found = _extra.get(key)
     if found is None:
         found = liq_sweeps.events(symbol, span["bars"], rule["tf"], liq["swingBars"], liq["variant"], liq["reclaimBars"], ctx["atr"],
-                                  what=liq["what"])
+                                  what=liq["what"], forget=forget)
         with _lock:
             _extra[key] = found
             while len(_extra) > 6:
                 _extra.pop(next(iter(_extra)))
     wanted = "SWP" if control else "LIQ"
     out = [{**e, "code": "LIQ"} if e["code"] == wanted else e for e in found if e["code"] in (wanted, "VH")]
-    return out + _vp_events(symbol, rule, span, vp_shift)
+    return out + _vp_events(symbol, rule, span, vp_shift, ctx["atr"])
 
 
 def _vp_levels(symbol, hours, rows, share, start_ms, end_ms):
@@ -2371,13 +2492,16 @@ def _vp_levels(symbol, hours, rows, share, start_ms, end_ms):
     return levels
 
 
-def _vp_events(symbol, rule, span, shift=None):
-    """VR, VF, VX y VE contra el valor de la sesión anterior. shift: semilla del control con los perfiles desplazados."""
+def _vp_events(symbol, rule, span, shift=None, atr=None):
+    """VR, VF, VX y VE contra el valor de la sesión anterior. shift: semilla del control con los perfiles desplazados.
+    atr: el ATR de cada vela (motor 11: la caja de la aceptación y el cierre y el impulso del extremo del valor)."""
     vp = rule.get("vp")
     bars = span["bars"]
     if not vp or not bars:
         return []
-    key = (_bars_key(bars), symbol, rule["tf"], "vp", vp["hours"], vp["accept"], vp["failBars"], vp["rows"], vp["share"], vp.get("veEntry"), shift)
+    fail, outside, edge = _vp11_rules(vp, rule["tf"])
+    key = (_bars_key(bars), symbol, rule["tf"], "vp", vp["hours"], vp["accept"], vp["failBars"], vp["rows"], vp["share"], vp.get("veEntry"), shift,
+           json.dumps([fail, outside, edge], sort_keys=True), atr is not None)
     with _lock:
         found = _extra.get(key)
     if found is None:
@@ -2386,7 +2510,8 @@ def _vp_events(symbol, rule, span, shift=None):
         if shift is not None:
             levels = vp_sessions.shifted(levels, shift)
         accept = max(1, round(vp["accept"] / rule["tf"]))
-        found = vp_sessions.events(bars, rule["tf"], levels, vp["hours"], accept, vp["failBars"], vp.get("veEntry") or "touch")
+        found = vp_sessions.events(bars, rule["tf"], levels, vp["hours"], accept, vp["failBars"], vp.get("veEntry") or "touch",
+                                   atr, fail, outside, edge)
         with _lock:
             _extra[key] = found
             while len(_extra) > 6:
@@ -3245,7 +3370,7 @@ def _runs_path():
 # esperan (limit, orden stop, dos órdenes) y una posición a la vez, si dos se llenan en la misma vela entra la que se llenó
 # primero (_fill_time); antes, la de la señal más vieja, que con limit suele estar más adentro y llenarse después a mejor
 # precio (F-04 del protocolo de pruebas: en BTC 4h, fase 1, la limit en el borde cercano del FVG pasa de +0.241 a +0.200 R)
-ENGINE = 8
+ENGINE = 11
 
 
 def _stale(record):
@@ -3280,10 +3405,26 @@ def _stale(record):
       Orderflows Sequencing y la Vertical Liquidity con el agresor ganando, la Acumulación/Distribución con el pasivo al
       menos el doble y la absorción en varios intentos. Solo quedan fuera las corridas que usan alguno; la recarga
       (una franja por celda) no cambia señales ni zonas.
+    - 9 (27/11/2026, segunda revisión de la galería 4, decidido por el usuario): el barrido real con su lado al menos el
+      doble del contrario en sus celdas y 5 a cada lado, la absorción con la vela de la señal en forma de rechazo y el
+      Exhaustion Print solo en un swing confirmado por las 2 velas siguientes (y conocido al cerrar la segunda). Solo
+      quedan fuera las corridas que usan alguno de los tres; la orden grande no cambió.
+    - 10 (28/11/2026, galería 3 del protocolo de pruebas, decidido por el usuario): los tres sabios (la barra divergente
+      con la angulación contra los labios, el 2.º solo tras un 1.er sabio que vale, la ruptura de fractal con el cierre
+      más allá y solo tras el 1.º y el 2.º) y SMC (la ruptura de estructura en la retracción, el order block en el
+      rebote, el breaker en el regreso y el barrido de iguales recientes en el giro). Solo quedan fuera las corridas que
+      usan alguno de esos siete elementos; los filtros de Williams y de SMC no cambiaron.
+    - 11 (29/11/2026, galería 5 del protocolo de pruebas, decidido por el usuario): el perfil por sesión (el fallo como
+      segundo intento, la aceptación de 8 horas fuera en una caja, el extremo del valor sin cierre lejos ni impulso) y el
+      barrido de la zona de liquidaciones (una zona barrida no vuelve a contar). El rechazo, la variante nueva del barrido,
+      no toca las reglas guardadas: traen la suya. Quedan fuera las corridas con el fallo, la aceptación, el extremo del
+      valor tras tocar el borde o el barrido de la zona.
     """
     engine = record.get("engine", 1)
     rule = record.get("rule") or {}
-    return engine < 6 or (engine < 7 and _touched_by_engine7(rule)) or (engine < 8 and _touched_by_engine8(rule))
+    return (engine < 6 or (engine < 7 and _touched_by_engine7(rule)) or (engine < 8 and _touched_by_engine8(rule))
+            or (engine < 9 and _touched_by_engine9(rule)) or (engine < 10 and _touched_by_engine10(rule))
+            or (engine < 11 and _touched_by_engine11(rule)))
 
 
 # Lo que cambió con el motor 7: los patrones, el rombo, las cajas y el cambio de carácter (galería 1) y los elementos del
@@ -3315,6 +3456,39 @@ ENGINE8_CODES = {"EX", "VD", "DT", "DD", "IV", "SQ", "VL", "AD", "RL"}
 def _touched_by_engine8(rule):
     """La regla usa algo que cambió con el motor 8 (ver _stale)."""
     return bool({c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])} & ENGINE8_CODES)
+
+
+# Lo que cambió con el motor 9 (segunda revisión de la galería 4): el barrido real, la absorción y el Exhaustion Print
+ENGINE9_CODES = {"BR", "RL", "EX"}
+
+
+def _touched_by_engine9(rule):
+    """La regla usa algo que cambió con el motor 9 (ver _stale)."""
+    return bool({c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])} & ENGINE9_CODES)
+
+
+# Lo que cambió con el motor 10 (galería 3): los tres sabios y los elementos SMC
+ENGINE10_CODES = {"WD", "WA", "WF", "BS", "OB", "BK", "EQ"}
+
+
+def _touched_by_engine10(rule):
+    """La regla usa algo que cambió con el motor 10 (ver _stale)."""
+    return bool({c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])} & ENGINE10_CODES)
+
+
+# Lo que cambió con el motor 11 (galería 5): el fallo, la aceptación y el extremo del valor tras tocar el borde (el de la
+# orden esperando no cambió), y el barrido de la zona de liquidaciones (el de un swing sigue igual con su variante)
+ENGINE11_CODES = {"VF", "VX", "VE", "LIQ"}
+
+
+def _touched_by_engine11(rule):
+    """La regla usa algo que cambió con el motor 11 (ver _stale)."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])} & ENGINE11_CODES
+    if codes & {"VF", "VX"}:
+        return True
+    if "VE" in codes and (rule.get("vp") or {}).get("veEntry") != "resting":
+        return True
+    return "LIQ" in codes and (rule.get("liq") or {}).get("what") == "zone"
 
 
 def _run_path(run_id):
@@ -3743,7 +3917,34 @@ def trade_context(run_id, number, before=CONTEXT_BEFORE, after=CONTEXT_AFTER):
         if tp:
             out["tpStart"] = {"price": clean(entry + side * tp["start"] * trade["risk"]), "r": tp["start"], "t": trade.get("tp_on")}
             out["tpPath"] = [[t, clean(rest[0])] for t, _, *rest in path if rest and rest[0] is not None]
+    # Las zonas de liquidaciones del barrido, desde la vela en que empiezan a verse (O-47 del protocolo de pruebas,
+    # 29/11/2026): la imagen las dibujaba en toda la ventana, también sobre velas en que todavía no existían
+    liq = trade.get("liq") or {}
+    if liq.get("zones") and liq.get("t") is not None:
+        out["liqSince"] = _liq_since(symbol, bars, T, liq, lo)
     return out
+
+
+def _liq_since(symbol, bars, T, liq, lo):
+    """Desde qué vela se ve cada zona del barrido: la misma zona, con sus mismos bordes, en cada vela hasta la del barrido,
+    con las zonas que mostraría el indicador al abrir cada una. No va antes de la vela `lo` (el comienzo de la ventana)."""
+    j = bisect.bisect_left(T, liq["t"])
+    if j >= len(T) or T[j] != liq["t"]:
+        return None
+    rows = liq["zones"]
+    since, alive = [T[j]] * len(rows), set(range(len(rows)))
+    sources, cache = liq_sweeps.liq_store._sources(symbol), {}
+    for x in range(j - 1, lo - 1, -1):
+        if not alive:
+            break
+        zones, _ = liq_sweeps.zones_at(symbol, T[x], bars[x]["o"], sources, cache)
+        shown = {(round(z["low"], 8), round(z["high"], 8)) for z in zones or []}
+        for r in list(alive):
+            if (rows[r][0], rows[r][1]) in shown:
+                since[r] = T[x]
+            else:
+                alive.discard(r)
+    return since
 
 
 def data_mark(bars):

@@ -69,9 +69,15 @@ export function defaultRule() {
     // Deslizamiento (% por lado, en los llenados a mercado) y funding (B-05 y B-06): apagados de fábrica
     slippage: 0, funding: false,
     // En secuencia: `first` son los elementos de contexto (el barrido) y el resto, el gatillo que llega después
-    first: [], liqWhat: 'zone', liqVariant: 'pierce', liqSwingBars: 5, liqReclaimBars: 3,
-    // Perfil por sesión (VR, VF, VX): periodo, minutos sostenido dentro o fuera del valor y velas para que un fallo cierre de vuelta
+    // Motor 11 (galería 5, decidido por el usuario): el barrido pide el rechazo (la variante de fábrica), y una zona barrida
+    // no vuelve a contar en N velas (2,880: 30 días en 15m)
+    first: [], liqWhat: 'zone', liqVariant: 'reject', liqSwingBars: 5, liqReclaimBars: 3, liqForget: LIQ_FORGET_BARS,
+    // Perfil por sesión (VR, VF, VX): periodo, minutos sostenido dentro del valor (VR) y velas para que un fallo cierre de vuelta
     vpHours: 24, vpAccept: 30, vpFailBars: 3, vpShapes: [], vpVeEntry: 'touch', targetAt: 'r',
+    // Motor 11: el fallo como segundo intento (en N velas y llegando al N% del primero), la aceptación de N minutos fuera
+    // (con los de antes de la sesión, en N ATR; 0 sin caja) y el extremo del valor sin cierre lejos ni impulso
+    vpFailSecond: true, vpFailWindow: 24, vpFailReach: 50, vpOutsideMin: 480, vpOutsidePre: true, vpOutsideBox: 6,
+    vpEdgeCalm: true, vpEdgeClose: 0.5, vpEdgePush: 2,
     // Cambio de carácter: marco de la estructura (0 = el de la regla), desde qué hora UTC se cuentan sus velas, velas del swing y tramos
     ccTf: 0, ccOffset: 0, ccSwing: 3, ccLegs: 2,
     // Horario: solo señales que se conocen entre esas horas UTC
@@ -108,9 +114,16 @@ export function defaultRule() {
     // Tres sabios de Williams: mínimo más bajo que N velas, angulación en N velas, hueco mínimo con la mandíbula, AO en contra y
     // el 3.º solo del lado correcto de los dientes. Entrada con una orden stop: offset en ATR y si se cancela al pasar el otro borde
     wiseLookback: 1, wiseAngBars: 5, wiseMinGapAtr: 0, wiseRequireAo: true, wiseTeeth: true, entryStopOffset: 0, entryStopCancel: true,
-    // Estructura SMC: de qué estructura (interna o mayor) y sus velas, qué ruptura, cómo es el order block, iguales y su barrido
+    // Motor 10 (galería 3, decidido por el usuario): la angulación de la barra divergente contra los labios (grados; 0 la
+    // apaga), el 2.º solo tras un 1.er sabio que vale, y el 3.º con el cierre más allá y solo tras el 1.º y el 2.º
+    wiseMinAngle: 20, wiseSecondAfterFirst: true, wiseThirdClose: true, wiseThirdAfterSecond: true,
+    // Estructura SMC: de qué estructura (interna, mayor o las dos) y sus velas, qué ruptura, cómo es el order block, iguales y su barrido
     smcScope: 'swing', smcSwing: 50, smcInternal: 5, smcBreak: 'any', smcPick: 'extreme', smcArea: 'full', smcMitigation: 'close',
     smcEqLength: 3, smcEqThreshold: 0.1, smcReclaim: true,
+    // Motor 10: dónde va la señal de cada elemento SMC (la de antes queda como opción) y cuánto espera; la ruptura del breaker
+    // con volumen y la antigüedad máxima de los iguales (0: sin límite)
+    smcBsAt: 'pullback', smcBsWait: 30, smcObAt: 'bounce', smcObWait: 3, smcBkAt: 'retest', smcBkWait: 3, smcBkVol: false,
+    smcEqAt: 'turn', smcEqTurn: 6, smcEqAge: 30,
     // Filtros de Williams (Alligator: off, awake, side, sleeping; zona a favor) y SMC (premium/discount y tendencia mayor).
     // Desde el 21/11, AO y AC (off, color, zero, both), Gator (off, eating, open, sleeping) y MFI (off, green, squat, volume, notFake)
     bwAlligator: 'off', bwZone: false, smcPd: false, smcBias: false, bwAo: 'off', bwAc: 'off', bwGator: 'off', bwMfi: 'off',
@@ -148,6 +161,10 @@ const number = (value, fallback) => (Number.isFinite(Number(value)) && value !==
 
 export const MAX_WINDOW = 10;
 export const VP_CODES = ['VR', 'VF', 'VX', 'VE'];
+// Barrido de liquidaciones (motor 11): las variantes, la de fábrica primero, y las velas en que una zona barrida no vuelve
+// a contar (liq_sweeps.FORGET_BARS)
+export const LIQ_VARIANTS = ['reject', 'pierce', 'reclaim'];
+export const LIQ_FORGET_BARS = 2880;
 // Forma del perfil de la sesión anterior: dónde quedó el volumen dentro de su rango
 export const VP_SHAPES = [['D', 'D · volumen en el medio'], ['P', 'P · volumen arriba, cola abajo'], ['b', 'b · volumen abajo, cola arriba'], ['B', 'B · dos distribuciones']];
 export const VP_PERIODS = [[4, '4 horas'], [8, '8 horas'], [12, '12 horas'], [24, '1 día'], [168, '1 semana']];
@@ -220,7 +237,10 @@ export function toBackendRule(rule) {
     name: (rule.name || 'Regla').trim().slice(0, 60),
     tf: RULE_TIMEFRAMES.includes(Number(rule.tf)) ? Number(rule.tf) : 15,
     ...(codes.includes('LIQ') ? {
-      liq: { what: rule.liqWhat === 'swing' ? 'swing' : 'zone', variant: rule.liqVariant === 'reclaim' ? 'reclaim' : 'pierce', swingBars: number(rule.liqSwingBars, 5), reclaimBars: number(rule.liqReclaimBars, 3) }
+      liq: { what: rule.liqWhat === 'swing' ? 'swing' : 'zone', variant: LIQ_VARIANTS.includes(rule.liqVariant) ? rule.liqVariant : 'reject',
+        swingBars: number(rule.liqSwingBars, 5), reclaimBars: number(rule.liqReclaimBars, 3),
+        // Motor 11: el backend deja en la regla el plazo solo si no es el de fábrica
+        ...(rule.liqWhat === 'swing' ? {} : { forget: number(rule.liqForget, LIQ_FORGET_BARS) }) }
     } : {}),
     ...(usesPatterns(rule) ? {
       pat: { trend: rule.patTrend !== false, trendBars: number(rule.patTrendBars, 5), minZ: rule.patVolume ? number(rule.patMinZ, 1) : null, wick: number(rule.patWick, 2),
@@ -271,13 +291,21 @@ export function toBackendRule(rule) {
         ...(rule.regimeDaily && number(rule.tf, 15) < DAILY_TF ? { tf: DAILY_TF } : {}) } } : {}),
     ...(usesWise(rule) ? {
       wise: { lookback: number(rule.wiseLookback, 1), angBars: number(rule.wiseAngBars, 5), minGapAtr: number(rule.wiseMinGapAtr, 0),
-        requireAo: rule.wiseRequireAo !== false, teeth: rule.wiseTeeth !== false }
+        requireAo: rule.wiseRequireAo !== false, teeth: rule.wiseTeeth !== false,
+        // Motor 10: el backend deja en la regla solo lo que no es de fábrica (y solo de los sabios que usa)
+        minAngle: number(rule.wiseMinAngle, 20), secondAfterFirst: rule.wiseSecondAfterFirst !== false,
+        thirdClose: rule.wiseThirdClose !== false, thirdAfterSecond: rule.wiseThirdAfterSecond !== false }
     } : {}),
     ...(usesSmc(rule) ? {
-      smc: { scope: rule.smcScope === 'internal' ? 'internal' : 'swing', swing: number(rule.smcSwing, 50), internal: number(rule.smcInternal, 5),
+      smc: { scope: ['internal', 'both'].includes(rule.smcScope) ? rule.smcScope : 'swing', swing: number(rule.smcSwing, 50), internal: number(rule.smcInternal, 5),
         break: ['any', 'bos', 'choch'].includes(rule.smcBreak) ? rule.smcBreak : 'any', pick: rule.smcPick === 'opposite' ? 'opposite' : 'extreme',
         area: rule.smcArea === 'body' ? 'body' : 'full', mitigation: rule.smcMitigation === 'wick' ? 'wick' : 'close',
-        eqLength: number(rule.smcEqLength, 3), eqThreshold: number(rule.smcEqThreshold, 0.1), reclaim: rule.smcReclaim !== false }
+        eqLength: number(rule.smcEqLength, 3), eqThreshold: number(rule.smcEqThreshold, 0.1), reclaim: rule.smcReclaim !== false,
+        // Motor 10 (como en los sabios, el backend deja solo lo que no es de fábrica)
+        bsAt: rule.smcBsAt === 'break' ? 'break' : 'pullback', bsWait: number(rule.smcBsWait, 30),
+        obAt: rule.smcObAt === 'created' ? 'created' : 'bounce', obWait: number(rule.smcObWait, 3),
+        bkAt: rule.smcBkAt === 'break' ? 'break' : 'retest', bkWait: number(rule.smcBkWait, 3), bkVol: !!rule.smcBkVol,
+        eqAt: rule.smcEqAt === 'sweep' ? 'sweep' : 'turn', eqTurn: number(rule.smcEqTurn, 6), eqAge: number(rule.smcEqAge, 30) }
     } : {}),
     ...(williamsFilter(rule) ? { bwf: williamsFilter(rule) } : {}),
     ...(usesVpa(rule) || VPA_FILTER_TEXT[rule.vpaMode] || vpaExitRule(rule) ? {
@@ -286,7 +314,11 @@ export function toBackendRule(rule) {
     } : {}),
     ...(VPA_FILTER_TEXT[rule.vpaMode] ? { vpaf: { mode: rule.vpaMode, thr: number(rule.vpaThr, 1), ...(vpaFilterTf(rule.tf, rule.vpaTf) ? { tf: vpaFilterTf(rule.tf, rule.vpaTf) } : {}) } } : {}),
     ...(rule.smcPd || rule.smcBias ? { smcf: { ...(rule.smcPd ? { pd: true } : {}), ...(rule.smcBias ? { bias: true } : {}), swing: number(rule.smcSwing, 50) } } : {}),
-    ...(usesProfile(rule) ? { vp: { hours: number(rule.vpHours, 24), accept: number(rule.vpAccept, 30), failBars: number(rule.vpFailBars, 3), shapes: rule.vpShapes || [], veEntry: rule.vpVeEntry === 'resting' ? 'resting' : 'touch' } } : {}),
+    ...(usesProfile(rule) ? { vp: { hours: number(rule.vpHours, 24), accept: number(rule.vpAccept, 30), failBars: number(rule.vpFailBars, 3), shapes: rule.vpShapes || [], veEntry: rule.vpVeEntry === 'resting' ? 'resting' : 'touch',
+      // Motor 11 (como en los sabios, el backend deja solo lo que no es de fábrica, y solo de los elementos que usa)
+      failSecond: rule.vpFailSecond !== false, failWindow: number(rule.vpFailWindow, 24), failReach: number(rule.vpFailReach, 50),
+      outsideMin: number(rule.vpOutsideMin, 480), outsidePre: rule.vpOutsidePre !== false, outsideBox: number(rule.vpOutsideBox, 6),
+      edgeCalm: rule.vpEdgeCalm !== false, edgeClose: number(rule.vpEdgeClose, 0.5), edgePush: number(rule.vpEdgePush, 2) } } : {}),
     recipe: {
       // En secuencia: todo el contexto primero y, en la misma vela o después, al menos `min` del gatillo
       slots: sequence
@@ -367,7 +399,8 @@ export function fromBackendRule(saved) {
     mode: sequence ? 'sequence' : (recipe.mode === 'threshold' ? 'atLeast' : 'all'),
     min: sequence ? (recipe.groupMins?.[1] ?? 1) : (recipe.min || 1), window: recipe.window || 1,
     first: sequence ? (recipe.slots || []).filter(slot => !slot.group).map(slot => slot.codes?.[0]).filter(Boolean) : [],
-    liqWhat: saved.liq?.what || 'swing', liqVariant: saved.liq?.variant || 'pierce', liqSwingBars: saved.liq?.swingBars ?? 5, liqReclaimBars: saved.liq?.reclaimBars ?? 3,
+    liqWhat: saved.liq?.what || 'swing', liqVariant: saved.liq?.variant || 'reject', liqSwingBars: saved.liq?.swingBars ?? 5, liqReclaimBars: saved.liq?.reclaimBars ?? 3,
+    liqForget: saved.liq?.forget ?? LIQ_FORGET_BARS,
     side: recipe.side || 'both', invert: !!saved.invert,
     swing: !!recipe.swing?.on, swingBars: recipe.swing?.bars ?? 5, momentum: !!recipe.momentum,
     confirm: !!recipe.entry?.on, confirmAtr: recipe.entry?.atr ?? 0.25, confirmBars: recipe.entry?.bars ?? 2,
@@ -379,6 +412,12 @@ export function fromBackendRule(saved) {
     smcBreak: saved.smc?.break || 'any', smcPick: saved.smc?.pick || 'extreme', smcArea: saved.smc?.area || 'full',
     smcMitigation: saved.smc?.mitigation || 'close', smcEqLength: saved.smc?.eqLength ?? 3, smcEqThreshold: saved.smc?.eqThreshold ?? 0.1,
     smcReclaim: saved.smc ? saved.smc.reclaim !== false : true,
+    // Motor 10: lo que no viene en la regla guardada es lo de fábrica
+    wiseMinAngle: saved.wise?.minAngle ?? 20, wiseSecondAfterFirst: saved.wise?.secondAfterFirst !== false,
+    wiseThirdClose: saved.wise?.thirdClose !== false, wiseThirdAfterSecond: saved.wise?.thirdAfterSecond !== false,
+    smcBsAt: saved.smc?.bsAt || 'pullback', smcBsWait: saved.smc?.bsWait ?? 30, smcObAt: saved.smc?.obAt || 'bounce', smcObWait: saved.smc?.obWait ?? 3,
+    smcBkAt: saved.smc?.bkAt || 'retest', smcBkWait: saved.smc?.bkWait ?? 3, smcBkVol: !!saved.smc?.bkVol,
+    smcEqAt: saved.smc?.eqAt || 'turn', smcEqTurn: saved.smc?.eqTurn ?? 6, smcEqAge: saved.smc?.eqAge ?? 30,
     bwAlligator: saved.bwf?.alligator || 'off', bwZone: !!saved.bwf?.zone, smcPd: !!saved.smcf?.pd, smcBias: !!saved.smcf?.bias,
     bwAo: saved.bwf?.ao || 'off', bwAc: saved.bwf?.ac || 'off', bwGator: saved.bwf?.gator || 'off', bwMfi: saved.bwf?.mfi || 'off',
     vpaFire: saved.vpa?.fire ?? 0.5, vpaMeter: saved.vpa?.meter ?? 1, vpaDecay: saved.vpa?.decay ?? 0.75, vpaLeg: saved.vpa?.legAtr ?? 2,
@@ -434,6 +473,10 @@ export function fromBackendRule(saved) {
     regimeMode: saved.regime?.mode || 'any', regimeMajor: saved.regime ? saved.regime.major !== false : true,
     regimeMajorOut: saved.regime?.majorOut ?? 6, regimeAfter: saved.regime?.after ?? 6, regimeDaily: saved.regime?.tf === DAILY_TF,
     vpShapes: saved.vp?.shapes || [], vpVeEntry: saved.vp?.veEntry || 'touch', vpHours: saved.vp?.hours ?? 24, vpAccept: saved.vp?.accept ?? 30, vpFailBars: saved.vp?.failBars ?? 3,
+    // Motor 11: lo que no viene en la regla guardada es lo de fábrica
+    vpFailSecond: saved.vp?.failSecond !== false, vpFailWindow: saved.vp?.failWindow ?? 24, vpFailReach: saved.vp?.failReach ?? 50,
+    vpOutsideMin: saved.vp?.outsideMin ?? 480, vpOutsidePre: saved.vp?.outsidePre !== false, vpOutsideBox: saved.vp?.outsideBox ?? 6,
+    vpEdgeCalm: saved.vp?.edgeCalm !== false, vpEdgeClose: saved.vp?.edgeClose ?? 0.5, vpEdgePush: saved.vp?.edgePush ?? 2,
     trail: saved.exit?.trail === 'swing', trailBars: saved.exit?.trailBars ?? 5,
     useHorizon: saved.exit?.horizon != null, horizon: saved.exit?.horizon ?? 200, opposite: !!saved.exit?.opposite,
     oneAtATime: saved.oneAtATime !== false, cooldown: saved.cooldown ?? 0, vaGap: saved.vaGap ?? 0, filters: saved.filters || [],
@@ -467,7 +510,7 @@ export function describeRule(saved) {
   const codes = (recipe.slots || []).map(slot => L((slot.codes || []).join('|')));
   const raw = (recipe.slots || []).flatMap(slot => slot.codes || []); // Los códigos: `codes` son sus nombres
   const part = (group) => (recipe.slots || []).filter(slot => (slot.group || 0) === group).map(slot => L((slot.codes || []).join('|')));
-  const liq = saved.liq ? ` (${saved.liq.what === 'zone' ? 'zona' : `swing ${saved.liq.swingBars}`}, ${saved.liq.variant === 'reclaim' ? 'recupera' : 'perfora'})` : '';
+  const liq = saved.liq ? ` (${saved.liq.what === 'zone' ? 'zona' : `swing ${saved.liq.swingBars}`}, ${{ reclaim: 'recupera', pierce: 'perfora' }[saved.liq.variant] || 'con rechazo'})` : '';
   // El gatillo de una secuencia pide al menos groupMins[1] de sus elementos: «2 de A, B, C»; todos van con «+» y uno, con «o»
   const triggers = part(1);
   const need = Number(recipe.groupMins?.[1] ?? 1);
@@ -508,8 +551,8 @@ export function describeRule(saved) {
     + `${saved.hours ? ` · ${clock(saved.hours.from)}–${clock(saved.hours.to)} UTC` : ''}`
     + `${saved.vp ? ` · perfil de ${saved.vp.hours} h${saved.vp.shapes?.length ? ` (${saved.vp.shapes.join(', ')})` : ''}` : ''}`
     // La angulación y el AO en contra son de la barra divergente: con solo el AO de tres barras o el fractal confundían
-    + `${saved.wise && raw.includes('WD') ? ` · angulación de ${saved.wise.angBars} velas${saved.wise.requireAo ? ', AO en contra' : ''}` : ''}`
-    + `${saved.smc ? ` · estructura ${saved.smc.scope === 'internal' ? `interna de ${saved.smc.internal}` : `mayor de ${saved.smc.swing}`} velas${saved.smc.break !== 'any' ? `, solo ${saved.smc.break === 'bos' ? 'BOS' : 'CHoCH'}` : ''}` : ''}`
+    + `${saved.wise && raw.includes('WD') ? ` · angulación de ${saved.wise.angBars} velas${(saved.wise.minAngle ?? 20) > 0 ? ` y ≥ ${saved.wise.minAngle ?? 20}° contra los labios` : ''}${saved.wise.requireAo ? ', AO en contra' : ''}` : ''}`
+    + `${saved.smc ? ` · estructura ${{ internal: `interna de ${saved.smc.internal}`, both: `mayor de ${saved.smc.swing} e interna de ${saved.smc.internal}` }[saved.smc.scope] || `mayor de ${saved.smc.swing}`} velas${saved.smc.break !== 'any' ? `, solo ${saved.smc.break === 'bos' ? 'BOS' : 'CHoCH'}` : ''}` : ''}`
     + `${saved.bwf?.alligator ? ` · ${{ awake: 'Alligator despierto a favor', side: 'cierre del lado de los dientes', sleeping: 'Alligator dormido' }[saved.bwf.alligator]}` : ''}`
     + `${saved.bwf?.zone ? ' · zona de Williams a favor' : ''}`
     + `${saved.bwf?.ao ? ` · AO ${BW_MOMENTUM_TEXT[saved.bwf.ao]}` : ''}${saved.bwf?.ac ? ` · AC ${BW_MOMENTUM_TEXT[saved.bwf.ac]}` : ''}`
@@ -581,8 +624,10 @@ const usdShort = (usd) => (usd >= 1e6 ? `${(usd / 1e6).toFixed(1)}M` : `${Math.r
  * Lo que la regla vio en un trade, para dibujarlo al elegirlo (MiniChart, getTradeBands): las zonas de liquidaciones
  * que había en el barrido (la barrida, resaltada), el nivel pasado y dónde estaba cada elemento de la regla.
  * Las corridas anteriores al 18/11/2026 no guardaron esto: devuelve [].
+ * context: el contexto del trade (trade_context), si llegó. Desde el motor 11 trae `liqSince`, la vela desde la que se ve
+ * cada zona del barrido (O-47).
  */
-export function tradeBands(trade, tfMinutes = 15, names = {}) {
+export function tradeBands(trade, tfMinutes = 15, names = {}, context = null) {
   if (!trade) return [];
   const tf = tfMinutes * 60000;
   const end = Math.max(trade.exit_t, trade.entry_t + tf);
@@ -590,13 +635,23 @@ export function tradeBands(trade, tfMinutes = 15, names = {}) {
   const liq = trade.liq;
   if (liq?.zones && Number.isFinite(liq.t)) {
     const start = Math.min(liq.swingT ?? liq.t, liq.t) - 30 * tf;
-    for (const [low, high, usd, side, swept] of liq.zones) {
+    // Motor 11 (O-47 del protocolo de pruebas): cada zona desde la vela en que empieza a verse, y la que ya se había
+    // barrido (y por eso no cuenta), con ese barrido. Sin el contexto, como antes: desde 30 velas antes
+    const since = Array.isArray(context?.liqSince) && context.liqSince.length === liq.zones.length ? context.liqSince : null;
+    liq.zones.forEach(([low, high, usd, side, swept, prev], k) => {
+      const done = Array.isArray(prev) && Number.isFinite(prev[0]);
       bands.push({
-        kind: side === 'long' ? 'liqLong' : 'liqShort', low, high, start, end, strong: !!swept,
-        label: `${swept ? 'Barrida · ' : ''}${usdShort(usd)} ${side === 'long' ? 'largos' : 'cortos'} liquidados`
+        kind: side === 'long' ? 'liqLong' : 'liqShort', low, high, start: Number.isFinite(since?.[k]) ? since[k] : start, end, strong: !!swept,
+        label: `${swept ? 'Barrida · ' : done ? 'Ya barrida · ' : ''}${usdShort(usd)} ${side === 'long' ? 'largos' : 'cortos'} liquidados`
       });
-    }
-    bands.push({ kind: 'level', price: liq.swing, start: liq.swingT ?? start, end, label: liq.what === 'zone' ? 'Borde pasado' : 'Swing barrido' });
+      if (done) bands.push({ kind: 'level', price: prev[1], start: prev[0], end: prev[0] + 6 * tf, label: 'Barrido anterior' });
+    });
+    // El borde pasado, desde que se ve su zona (con el contexto); el swing, desde su vela
+    const sweptAt = liq.zones.findIndex(row => row[4]);
+    const sweptSince = sweptAt >= 0 && Number.isFinite(since?.[sweptAt]) ? since[sweptAt] : null;
+    // Con la zona desde que se ve, el rótulo del borde caía sobre el de la zona: va del lado de afuera de la zona
+    bands.push({ kind: 'level', price: liq.swing, start: liq.swingT ?? sweptSince ?? start, end, label: liq.what === 'zone' ? 'Borde pasado' : 'Swing barrido',
+      ...(liq.what === 'zone' && liq.extreme < liq.swing ? { labelBelow: true } : {}) });
     bands.push({ kind: 'mark', time: liq.t, price: liq.extreme, label: 'Barrido' });
   }
   if (trade.box && Number.isFinite(trade.box.low)) {
@@ -618,6 +673,14 @@ export function tradeBands(trade, tfMinutes = 15, names = {}) {
       bands.push({ kind: 'level', price: vp.low, start, end: stop, label: 'Mínimo anterior' });
     }
     if (Number.isFinite(vp.extreme)) bands.push({ kind: 'mark', time: trade.signal, price: vp.extreme, label: 'Extremo' });
+    // Motor 11 (O-48 del protocolo de pruebas): dónde abre la sesión, el primer intento del fallo y desde dónde cierra fuera
+    // la aceptación. Las corridas anteriores no lo traen
+    // Su rótulo va debajo: encima suele quedar el del POC o el del borde
+    if (Number.isFinite(vp.openPrice)) bands.push({ kind: 'level', price: vp.openPrice, start, end: start + 4 * tf, label: 'Abre la sesión', labelBelow: true });
+    if (Number.isFinite(vp.first?.ext)) bands.push({ kind: 'level', price: vp.first.ext, start: vp.first.t, end: vp.first.t + 6 * tf, label: '1.er intento' });
+    if (Array.isArray(vp.from) && Number.isFinite(vp.from[1])) {
+      bands.push({ kind: 'level', price: vp.from[1], start: vp.from[0], end: vp.from[0] + 6 * tf, label: 'Cierra fuera desde aquí' });
+    }
   }
   for (const line of trade.lines || []) {
     // Dónde estaba la línea en la vela de la señal
@@ -806,10 +869,11 @@ export function ruleIndicators(rule) {
   const wise = rule.wise || {};
   const names = new Set();
   if (WISE_CODES.some(code => codes.has(code))) names.add('Tres sabios');
-  // La barra divergente se mide contra la boca, y la ruptura de fractal (por omisión) del lado de los dientes
-  if (codes.has('WD') || (codes.has('WF') && wise.teeth !== false) || bwf.alligator) names.add('Alligator');
+  // La barra divergente se mide contra la boca, y la ruptura de fractal (por omisión) del lado de los dientes. Con el motor
+  // 10, el 2.º sigue a un 1.º: para juzgarlo hace falta ver el Alligator (O-45)
+  if (codes.has('WD') || codes.has('WA') || (codes.has('WF') && (wise.teeth !== false || wise.thirdAfterSecond !== false)) || bwf.alligator) names.add('Alligator');
   if (codes.has('WF')) names.add('Fractales');
-  if (codes.has('WA') || (codes.has('WD') && wise.requireAo !== false) || bwf.ao) names.add('AO');
+  if (codes.has('WA') || (codes.has('WD') && wise.requireAo !== false) || (codes.has('WF') && wise.thirdAfterSecond !== false) || bwf.ao) names.add('AO');
   if (bwf.ac) names.add('AC');
   if (bwf.zone) names.add('Zonas de Williams');
   if (bwf.gator) names.add('Gator');
@@ -892,11 +956,16 @@ export function ruleWilliamsConfig(rule, current = defaultWilliamsConfig()) {
     const wise = rule.wise || {};
     const entry = rule.entry || {};
     const expiry = Number(entry.expiry);
+    // Los sabios de la regla y, con el motor 10, los que ella pide antes: el 2.º sigue a un 1.º y el 3.º a los dos (O-45)
+    const chain2 = codes.has('WA') && wise.secondAfterFirst !== false;
+    const chain3 = codes.has('WF') && wise.thirdAfterSecond !== false;
     out.wise = {
       ...current.wise,
-      first: codes.has('WD'), second: codes.has('WA'), third: codes.has('WF'), // Solo los sabios de la regla
+      first: codes.has('WD') || chain2 || chain3, second: codes.has('WA') || chain3, third: codes.has('WF'),
       lookback: wise.lookback ?? base.wise.lookback, angBars: wise.angBars ?? base.wise.angBars,
       minGapAtr: wise.minGapAtr ?? base.wise.minGapAtr, requireAo: wise.requireAo !== false, alligatorFilter: wise.teeth !== false,
+      minAngle: wise.minAngle ?? base.wise.minAngle, secondAfterFirst: wise.secondAfterFirst !== false,
+      thirdClose: wise.thirdClose !== false, thirdAfterSecond: wise.thirdAfterSecond !== false,
       // Lo que espera la orden stop de la regla; a mercado, lo de fábrica
       pendingBars: entry.type === 'stop' && expiry > 0 ? expiry : base.wise.pendingBars
     };
