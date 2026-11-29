@@ -2,17 +2,29 @@
 // frase que la resume, las versiones guardadas, las velas que se mandan al motor y lo que se pinta en el gráfico.
 // Lógica pura: se prueba con node tests/kitchen.test.mjs. El cálculo de lo que se cumple está en backend/kitchen.py.
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
-import { STATE, ZONE_KINDS, ZONE_TYPES, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
+import { orderQuantity } from '../backtesting/orderPlan.js';
+import { pageSource, STATE, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
 
 export const MAX_STEPS = 4;
 export const MAX_BLOCKS = 8;
 export const MAX_PICKS = 6;                    // Zonas elegidas en la capa de zona
 export const ZONE_NEAR = { default: 0.5, min: 0.1, max: 3 };   // «Cerca de la zona», en ATR
+// «Sale de la zona» (28/11): estuvo en ella en alguna de las velas anteriores y cierra fuera, por ese lado
+export const ZONE_OUT = { bars: 5, min: 1, max: 50 };
+export const ZONE_OUT_DIRS = ['any', 'up', 'down', 'favor', 'contra'];
 export const VIEW_BARS = 1000;                 // Lo recorrido: las velas en que se pinta y se cuenta
 // Velas anteriores que calientan los indicadores: como el probador (35 días o 300 velas), con tope en los marcos finos
 export const LEAD_BARS = { '1m': 8000, '5m': 8000, '15m': 3360, '1h': 840, '4h': 300 };
 export const TF_MINUTES = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240 };
 export const SIDE_NAMES = { short: 'Solo cortos', long: 'Solo largos', both: 'Largos y cortos' };
+// La salida (paso 1.3): de dónde sale el stop de una señal, el objetivo en R y el tamaño de la orden
+export const EXIT_STOPS = ['atr', 'candle', 'zone', 'swing'];
+export const EXIT_LIMITS = { atr: [1.5, 0.2, 10], buf: [0.1, 0, 2], rr: [2, 0.2, 20], amount: [10, 0.01, 1e9] };
+export const MIN_STOP_ATR = 0.25;              // Un stop más cerca que esto de la entrada se lleva hasta aquí
+export const SIGNAL_LATE_MAX = 3;              // Una señal vale hasta estas velas después de la suya
+// Pedido por adelantado (27/11): la página manda también velas que todavía no ocurrieron en la simulación y muestra
+// la respuesta recortada a la hora simulada (`asOf`). Así nada va atrás al reproducir rápido
+export const AHEAD = { min: 200, max: 2000, seconds: 30 };   // Velas adelantadas: las de unos 30 s de reproducción
 const NEAR_CANDLES = 3;                        // Lo elegido en velas tan cercanas va al mismo paso
 const STORE_KEY = 'kitchen_strategies_v1';
 const MAX_VERSIONS = 30;
@@ -22,8 +34,11 @@ const newStep = (src = null) => ({ mode: 'all', min: 1, win: 5, blocks: [], src 
 /** La capa de zona vacía: sin zonas elegidas no pide nada */
 export const blankZone = () => ({ picks: [], rel: 'near', atr: ZONE_NEAR.default, when: 'first' });
 
+/** La salida de fábrica: el stop del probador (1.5 ATR desde la entrada), objetivo de 2R y 10 USDT de riesgo por trade */
+export const blankExit = () => ({ stop: 'atr', atr: EXIT_LIMITS.atr[0], buf: EXIT_LIMITS.buf[0], rr: EXIT_LIMITS.rr[0], sizeMode: 'risk', amount: EXIT_LIMITS.amount[0] });
+
 /** La cocina en blanco */
-export const blankDoc = () => ({ side: 'short', ctx: [], ctxWhen: 'first', zone: blankZone(), gat: [newStep()], links: [] });
+export const blankDoc = () => ({ side: 'short', ctx: [], ctxWhen: 'first', zone: blankZone(), gat: [newStep()], links: [], exit: blankExit() });
 
 export const isBlank = (doc) => !doc.ctx.length && !doc.zone?.picks?.length && !doc.gat.some(step => step.blocks.length);
 export const allBlocksOf = (doc) => [...doc.ctx, ...doc.gat.flatMap(step => step.blocks)];
@@ -42,6 +57,8 @@ function normalizePick(raw) {
       way: raw.way === 1 || raw.way === -1 ? raw.way : 0,
       // Qué es dentro de su tipo: un dibujo, rect o line; un nivel de un VP fijo, poc, vah, val o va (su área de valor)
       ...(raw.shape ? { shape: String(raw.shape) } : {}),
+      // Un nivel de un indicador: su nombre, como lo dice el gráfico
+      ...(raw.kind === 'ind' && raw.label ? { label: String(raw.label).slice(0, 80) } : {}),
       // Un nivel de S&R: el toque más lejano, que es el que un cierre tiene que pasar para terminarlo
       ...(raw.kind === 'sr' && finite(raw.edge) && raw.edge > 0 ? { edge: raw.edge } : {})
     };
@@ -54,13 +71,37 @@ function normalizeZone(raw) {
   const base = blankZone();
   if (!raw || typeof raw !== 'object') return base;
   const atr = Number(raw.atr);
+  const rel = raw.rel === 'in' || raw.rel === 'out' ? raw.rel : 'near';
+  const outBars = Number(raw.outBars);
   return {
     picks: (Array.isArray(raw.picks) ? raw.picks : []).map(normalizePick).filter(Boolean).slice(0, MAX_PICKS),
-    rel: raw.rel === 'in' ? 'in' : 'near',
+    rel,
     atr: Number.isFinite(atr) ? Math.max(ZONE_NEAR.min, Math.min(ZONE_NEAR.max, atr)) : base.atr,
-    when: raw.when === 'last' ? 'last' : 'first'
+    when: raw.when === 'last' ? 'last' : 'first',
+    // Solo con «sale de la zona»: una zona guardada antes queda igual (y no cuenta como versión nueva)
+    ...(rel === 'out' ? {
+      outDir: ZONE_OUT_DIRS.includes(raw.outDir) ? raw.outDir : 'any',
+      outBars: Number.isFinite(outBars) && outBars >= ZONE_OUT.min ? Math.min(ZONE_OUT.max, Math.round(outBars)) : ZONE_OUT.bars
+    } : {})
   };
 }
+
+/** La salida bien formada. Un documento guardado antes del paso 1.3 no la trae: entra con la de fábrica */
+export function normalizeExit(raw) {
+  const base = blankExit();
+  if (!raw || typeof raw !== 'object') return base;
+  const within = (key) => {
+    const [, low, high] = EXIT_LIMITS[key];
+    const value = Number(raw[key]);
+    return raw[key] !== null && raw[key] !== '' && Number.isFinite(value) ? Math.max(low, Math.min(high, value)) : base[key];
+  };
+  return {
+    stop: EXIT_STOPS.includes(raw.stop) ? raw.stop : base.stop, atr: within('atr'), buf: within('buf'), rr: within('rr'),
+    sizeMode: raw.sizeMode === 'fixed' ? 'fixed' : 'risk', amount: within('amount')
+  };
+}
+
+export const setExit = (doc, patch) => ({ ...doc, exit: normalizeExit({ ...(doc.exit || blankExit()), ...patch }) });
 
 /** Un documento guardado o a medio escribir, con todo lo que la pantalla espera */
 export function normalizeDoc(raw) {
@@ -81,7 +122,7 @@ export function normalizeDoc(raw) {
   return {
     side: ['long', 'short', 'both'].includes(raw.side) ? raw.side : 'short',
     ctx: (raw.ctx || []).map(block).filter(Boolean).slice(0, MAX_BLOCKS), ctxWhen: raw.ctxWhen === 'last' ? 'last' : 'first',
-    zone: normalizeZone(raw.zone), gat, links
+    zone: normalizeZone(raw.zone), gat, links, exit: normalizeExit(raw.exit)
   };
 }
 
@@ -91,7 +132,7 @@ export function docForEngine(doc) {
   return {
     side: doc.side, ctx: doc.ctx, ctxWhen: doc.ctxWhen, links: doc.links,
     zone: {
-      rel: zone.rel, atr: zone.atr, when: zone.when,
+      rel: zone.rel, atr: zone.atr, when: zone.when, ...(zone.rel === 'out' ? { outDir: zone.outDir, outBars: zone.outBars } : {}),
       picks: zone.picks.map(pick => (pick.type === 'one'
         ? { uid: pick.uid, type: 'one', kind: pick.kind, lo: pick.lo, hi: pick.hi, from: pick.from, way: pick.way, ...(finite(pick.edge) ? { edge: pick.edge } : {}) }
         : { uid: pick.uid, type: 'kind', kind: pick.kind, dir: pick.dir }))
@@ -142,7 +183,7 @@ export function drawnZones(shapes, now) {
 
 /**
  * Lo que ofrece como zona cada perfil de volumen de rango fijo del gráfico (VP Fixed Range): su POC, su VAH y su VAL
- * (un precio cada uno) y su área de valor (del VAL al VAH).
+ * (un precio cada uno), su área de valor (del VAL al VAH) y sus clusters de volumen (`nodes`: zonas de mucho volumen).
  * `profiles`: lo que el indicador tiene calculado a la hora simulada, solo con lo ya ocurrido
  * ({ id, label, start, end, poc, vah, val, real }). Como con un dibujo, el rango lo eligió el usuario viendo lo que ya
  * pasó: cada nivel cuenta desde `now`, la hora simulada en que se suma, con el precio que tiene en ese momento.
@@ -155,13 +196,70 @@ export function profileZones(profiles, now) {
     if (![poc, vah, val].every(value => finite(value) && value > 0)) continue;
     const [low, high] = [Math.min(val, vah), Math.max(val, vah)];
     const zone = (shape, lo, hi) => ({ id: `${profile.id}|${shape}`, type: 'one', kind: 'vp', shape, lo, hi, from: now, way: 0 });
+    // Sus clusters de volumen (28/11): cada uno, la franja de precio donde se negoció mucho más que en el resto
+    const nodes = (Array.isArray(profile.nodes) ? profile.nodes : [])
+      .filter(node => finite(node?.lo) && finite(node?.hi) && node.lo > 0 && node.hi > node.lo)
+      .map(node => ({
+        id: `${profile.id}|node|${node.lo}|${node.hi}`, type: 'one', kind: 'vp', shape: 'node', lo: node.lo, hi: node.hi, from: now, way: 0,
+        share: finite(node.share) ? node.share : null, inValue: !!node.inValue
+      }));
     out.push({
       id: profile.id, label: profile.label || '', start: profile.start, end: profile.end, real: !!profile.real,
-      zones: [zone('poc', poc, poc), zone('vah', high, high), zone('val', low, low), ...(high > low ? [zone('va', low, high)] : [])]
+      zones: [zone('poc', poc, poc), zone('vah', high, high), zone('val', low, low), ...(high > low ? [zone('va', low, high)] : []), ...nodes]
     });
   }
   return out;
 }
+
+// Lo que el gráfico dibuja como línea que cambia con cada vela: no es una franja fija sino una línea de la estrategia
+const ALLIGATOR_LINES = [['labios', 'lips'], ['dientes', 'teeth'], ['mandíbula', 'jaw']];
+
+/**
+ * La línea de la cocina que corresponde a un elegible del gráfico, o null si no es una línea: una EMA ("e50"), el VWAP
+ * o una de sus bandas ("p:vwap", "p:vwap_u1") o una del Alligator. Con ella se arman condiciones que no dependen de
+ * la vela del clic: el precio la cruza, rebota en ella, cierra de un lado o está lejos.
+ */
+export function lineOfLevel(level) {
+  if (!level) return null;
+  if (typeof level.line === 'string') return level.line;
+  const kind = String(level.kind || '');
+  if (level.source === 'VWAP') {
+    if (kind === 'VWAP') return 'p:vwap';
+    const band = /^Banda (superior|inferior) ([123])$/.exec(kind);
+    return band ? `p:vwap_${band[1] === 'superior' ? 'u' : 'l'}${band[2]}` : null;
+  }
+  if (level.source === 'Alligator') {
+    const found = ALLIGATOR_LINES.find(([word]) => kind.toLowerCase().includes(word));
+    return found ? found[1] : null;
+  }
+  return null;
+}
+
+/**
+ * Los niveles del gráfico que quedaron bajo el clic, como zonas fijas: cada uno es lo que dibuja su indicador con los
+ * ajustes de la sesión (una zona de liquidaciones, un POC, un borde de un FVG, un soporte). Como un dibujo, cuenta desde
+ * `now`, la hora simulada en que se suma, con el precio de ese momento. Las marcas, las lecturas de un panel y las
+ * líneas que cambian con cada vela no son zonas.
+ */
+export function levelZones(levels, now) {
+  if (!finite(now)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const level of levels || []) {
+    if (!level || level.mark || level.panel || level.volumeBar || lineOfLevel(level)) continue;
+    const [low, high] = finite(level.low) && finite(level.high) ? [Math.min(level.low, level.high), Math.max(level.low, level.high)] : [level.price, level.price];
+    if (!finite(low) || !finite(high) || low <= 0) continue;
+    const label = [level.kind, level.source].filter(Boolean).join(' · ').slice(0, 80);
+    const id = `ind|${level.id ?? label}|${low}|${high}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, type: 'one', kind: 'ind', label, lo: low, hi: high, from: now, way: 0 });
+  }
+  return out;
+}
+
+/** Las líneas del gráfico bajo el clic, sin repetir */
+export const levelLines = (levels) => [...new Set((levels || []).map(lineOfLevel).filter(Boolean))];
 
 /** Esas zonas como las pide el motor para ordenarlas en la vela elegida, junto a las suyas (kitchen.py, clean_offers) */
 export const offersForEngine = (groups) => (groups || []).flatMap(group => group.zones.map(zone => ({ ref: zone.id, kind: zone.kind, lo: zone.lo, hi: zone.hi })));
@@ -311,7 +409,7 @@ export function removeStep(doc, index) {
 
 /** Los mismos bloques, cada uno con su sentido al revés: para pasar una estrategia de cortos a largos */
 export function mirrored(doc) {
-  const flip = (block) => (blockDef(block.id)?.sided ? { ...block, p: { ...block.p, dir: block.p.dir === 'contra' ? 'favor' : 'contra' } } : block);
+  const flip = (block) => (blockDef(block.id)?.sided && !isAbsDir(block.p.dir) ? { ...block, p: { ...block.p, dir: block.p.dir === 'contra' ? 'favor' : 'contra' } } : block);
   const zone = doc.zone || blankZone();
   return {
     ...doc, ctx: doc.ctx.map(flip), zone: { ...zone, picks: zone.picks.map(flipPick) },
@@ -336,6 +434,15 @@ const plain = (value) => String(Math.round(value * 1e8) / 1e8);
 /** El precio de una zona fija, escrito: un número o un rango. `price` escribe cada precio (con fecha oculta, el índice) */
 export const pickRange = (pick, price = plain) => (pick.lo === pick.hi ? price(pick.lo) : `${price(pick.lo)} a ${price(pick.hi)}`);
 
+/** Por dónde sale el precio de la zona, en palabras: ' hacia arriba', ' a favor del trade (hacia abajo)'… */
+export function zoneOutWord(dir, side) {
+  if (dir === 'up') return ' hacia arriba';
+  if (dir === 'down') return ' hacia abajo';
+  if (dir !== 'favor' && dir !== 'contra') return '';
+  if (side === 'both') return dir === 'favor' ? ' a favor del trade' : ' en contra del trade';
+  return ((side === 'long') === (dir === 'favor')) ? ' hacia arriba' : ' hacia abajo';
+}
+
 /** La capa de zona en palabras, o '' si no hay zonas elegidas */
 export function zoneText(doc, price = plain) {
   const zone = doc.zone;
@@ -345,7 +452,8 @@ export function zoneText(doc, price = plain) {
     const name = pick.kind === 'draw' ? `tu ${pick.lo === pick.hi ? 'línea dibujada' : 'zona dibujada'}` : `${/a$/.test(zoneName(pick).split(' ')[0]) ? 'esta' : 'este'} ${lower(zoneName(pick))}`;
     return `${name} (${pickRange(pick, price)})`;
   });
-  const ask = zone.rel === 'in' ? 'el precio toca ' : `el precio queda a ${plain(zone.atr)} ATR o menos de `;
+  const ask = zone.rel === 'in' ? 'el precio toca ' : zone.rel === 'out' ? `el precio sale${zoneOutWord(zone.outDir, doc.side)} (hasta ${candles(zone.outBars)} después de estar en ella) de `
+    : `el precio queda a ${plain(zone.atr)} ATR o menos de `;
   return `Zona${zone.when === 'last' ? ', en la señal' : ''}: ${ask}${listOr(names)}.`;
 }
 
@@ -359,6 +467,95 @@ export function stepText(step, side) {
 }
 
 export const linkText = (link) => `${link.type === 'any' ? 'en cualquier orden' : link.type === 'same' ? 'al tiempo o después' : 'después'}, hasta ${candles(link.max)}`;
+
+/** La salida en palabras: el stop, el objetivo y el tamaño */
+export function exitText(doc) {
+  const exit = normalizeExit(doc.exit);
+  const beyond = exit.buf > 0 ? `, con ${plain(exit.buf)} ATR de aire` : '';
+  const stop = exit.stop === 'zone' ? `stop en el borde lejano de la zona${beyond}`
+    : exit.stop === 'candle' ? `stop detrás de la vela de la señal${beyond}`
+      : exit.stop === 'swing' ? `stop en el swing anterior${beyond}`
+        : `stop a ${plain(exit.atr)} ATR de la entrada`;
+  const size = exit.sizeMode === 'risk' ? `arriesgando ${plain(exit.amount)} USDT` : `con ${plain(exit.amount)} USDT`;
+  return `Salida: ${stop}, objetivo a ${plain(exit.rr)}R, ${size}.`;
+}
+
+/**
+ * La orden que propone una señal (paso 1.3): entrada, stop, objetivo y cantidad, con la salida de la estrategia.
+ * signal: { side: 1 o -1, atr: el de la vela de la señal, zone: [bajo, alto] o null }; candle: la vela de la señal;
+ * entry: el precio al que se entraría (el del momento: al cerrar la vela de la señal, la apertura de la siguiente).
+ * El stop pedido en la zona o en la vela vuelve al de ATR si no hay zona o si queda del lado equivocado de la entrada,
+ * y nunca queda a menos de MIN_STOP_ATR de ella. `from` dice de dónde salió y `note`, por qué cambió.
+ */
+export function signalPlan(exitRaw, { signal, candle, entry }) {
+  const exit = normalizeExit(exitRaw);
+  const dir = signal?.side > 0 ? 1 : -1;
+  const atr = Number(signal?.atr);
+  if (!(atr > 0) || !(entry > 0)) return { ok: false, why: 'Sin ATR en la vela de la señal: no se puede poner el stop.' };
+  let from = exit.stop;
+  let note = '';
+  let stop = null;
+  const behind = (edge) => edge - dir * exit.buf * atr;
+  if (from === 'zone') {
+    const zone = Array.isArray(signal.zone) && signal.zone.length === 2 ? signal.zone : null;
+    if (zone) stop = behind(dir > 0 ? Math.min(...zone) : Math.max(...zone));
+    else { from = 'atr'; note = 'La señal no tiene una zona cerca: el stop va en ATR.'; }
+  } else if (from === 'candle') {
+    if (candle && Number.isFinite(candle.low) && Number.isFinite(candle.high)) stop = behind(dir > 0 ? candle.low : candle.high);
+    else { from = 'atr'; note = 'Sin la vela de la señal: el stop va en ATR.'; }
+  } else if (from === 'swing') {
+    // El swing anterior (28/11): el mínimo en un largo, el máximo en un corto. signal.swing = [mínimo, máximo]
+    const level = Array.isArray(signal.swing) && signal.swing.length === 2 ? signal.swing[dir > 0 ? 0 : 1] : null;
+    if (typeof level === 'number' && Number.isFinite(level)) stop = behind(level);
+    else { from = 'atr'; note = 'La señal no tiene un swing anterior de ese lado: el stop va en ATR.'; }
+  }
+  if (stop !== null && dir * (entry - stop) <= 0) {
+    note = `${from === 'zone' ? 'El borde de la zona' : from === 'swing' ? 'El swing anterior' : 'La vela de la señal'} no queda detrás de la entrada: el stop va en ATR.`;
+    from = 'atr';
+    stop = null;
+  }
+  if (stop === null) stop = entry - dir * exit.atr * atr;
+  if (dir * (entry - stop) < MIN_STOP_ATR * atr) {
+    stop = entry - dir * MIN_STOP_ATR * atr;
+    note = `El stop quedaba a menos de ${plain(MIN_STOP_ATR)} ATR de la entrada: se llevó hasta ahí.`;
+  }
+  if (!(stop > 0)) return { ok: false, why: 'El stop queda por debajo de cero.' };
+  const risk = Math.abs(entry - stop);
+  const target = entry + dir * exit.rr * risk;
+  if (!(target > 0)) return { ok: false, why: 'El objetivo queda por debajo de cero: baja el objetivo en R.' };
+  const quantity = orderQuantity({ mode: exit.sizeMode, amount: exit.amount, entry, stopLoss: stop });
+  if (!(quantity > 0)) return { ok: false, why: 'El tamaño no da una cantidad válida.' };
+  return { ok: true, side: dir > 0 ? 'long' : 'short', entry, stop, target, risk, riskAtr: risk / atr, rr: exit.rr, quantity, from, note };
+}
+
+/**
+ * La señal que toca avisar, o null. result: la respuesta del motor; seenUntil: la hora de la última vela ya mirada
+ * (las señales hasta ahí ya se avisaron, o son anteriores a armar la estrategia); lastTime: la última vela cerrada en
+ * la hora simulada. Da la señal más reciente posterior a seenUntil, con `late` (velas que pasaron desde la suya) y
+ * `missed` si pasaron más de SIGNAL_LATE_MAX: reproduciendo rápido el cálculo va unas velas atrás. Nunca una vela
+ * posterior a lastTime.
+ */
+export function freshSignal(result, { seenUntil, lastTime, tfMs }) {
+  if (!result?.success || !Array.isArray(result.signals) || !Number.isFinite(lastTime) || !(tfMs > 0)) return null;
+  let found = null;
+  for (const signal of result.signals) {
+    const time = result.times?.[signal.i];
+    if (!Number.isFinite(time) || time > lastTime || (Number.isFinite(seenUntil) && time <= seenUntil)) continue;
+    if (!found || time > found.time || (time === found.time && signal.side > found.side)) found = { ...signal, time };
+  }
+  if (!found) return null;
+  const late = Math.round((lastTime - found.time) / tfMs);
+  return { ...found, late, missed: late > SIGNAL_LATE_MAX };
+}
+
+/** La marca de una orden nacida de la cocina: de qué estrategia y versión, y de qué señal */
+export function kitchenTag({ name, id = null, version = 0, signal, mode, from }) {
+  const title = String(name || '').trim().slice(0, 60) || 'Estrategia sin nombre';
+  return {
+    name: title, id, version, signalTime: signal.time, side: signal.side > 0 ? 'long' : 'short', late: signal.late || 0, mode, stopFrom: from,
+    note: `Cocina: «${title}»${version ? ` v${version}` : ' (sin guardar)'} · señal de ${signal.side > 0 ? 'largo' : 'corto'} · ${mode === 'auto' ? 'automática' : 'confirmada a mano'}`
+  };
+}
 
 /** La estrategia en una frase. `price` escribe los precios de las zonas fijas (con fecha oculta, el índice) */
 export function phrase(doc, price = plain) {
@@ -374,6 +571,7 @@ export function phrase(doc, price = plain) {
     steps.push(steps.length ? `${linkText(doc.links[i - 1] || { type: 'after', max: 5 })}, ${text}` : text);
   });
   if (steps.length) parts.push(`Gatillo: ${steps.join('; ')}.`);
+  if (steps.length) parts.push(exitText(doc));
   if (!parts.length) return 'Todavía está en blanco. Reproduce, pausa donde veas algo y elige en el gráfico lo que quieras usar.';
   return `${SIDE_NAMES[doc.side]}${doc.side === 'both' ? ', en espejo' : ''}. ${parts.join(' ')}`;
 }
@@ -384,17 +582,153 @@ export function phrase(doc, price = plain) {
  * Las velas ya cerradas en la hora simulada que se mandan al motor: las de lo recorrido y las anteriores que calientan
  * los indicadores. Nunca la vela en formación ni nada posterior. null si todavía no cerró ninguna.
  */
-export function closedWindow(main, tf, now, view = VIEW_BARS) {
+export function closedWindow(main, tf, now, view = VIEW_BARS, ahead = 0) {
   if (!Array.isArray(main) || !main.length || !Number.isFinite(now) || !TF_MS[tf]) return null;
   const last = lastClosedIndex(main, tf, now);
   if (last < 0) return null;
   const first = Math.max(0, last + 1 - view - (LEAD_BARS[tf] || 300));
+  // Por adelantado: hasta `ahead` velas después de la última cerrada. Son velas del histórico que la simulación
+  // todavía no vivió: van al motor para calcular antes, y lo que vuelve se recorta con `asOf` antes de mostrarse
+  const end = Math.min(main.length - 1, last + Math.max(0, Math.floor(ahead) || 0));
   const rows = [];
-  for (let i = first; i <= last; i += 1) {
+  for (let i = first; i <= end; i += 1) {
     const c = main[i];
     rows.push([c.timestamp, c.open, c.high, c.low, c.close, c.volume]);
   }
-  return { rows, view: Math.min(view, rows.length), lastTime: main[last].timestamp, firstTime: main[first].timestamp };
+  const known = last - first + 1;
+  return {
+    rows, view: Math.min(view, known) + (end - last), lastTime: main[last].timestamp, firstTime: main[first].timestamp,
+    ahead: end - last, endTime: main[end].timestamp, atEnd: end === main.length - 1
+  };
+}
+
+/** Cuántas velas conviene adelantar: las de unos 30 segundos de reproducción a esa velocidad, entre un mínimo y un tope */
+export function aheadBars(speed, tfMs) {
+  if (!(tfMs > 0)) return 0;
+  const wanted = Math.ceil(((Number(speed) > 0 ? Number(speed) : 1) * AHEAD.seconds * 1000) / tfMs);
+  return Math.max(AHEAD.min, Math.min(AHEAD.max, wanted));
+}
+
+/**
+ * Las mismas velas del pedido, sin las últimas `drop` adelantadas, y las series de la página cortadas igual. Para cuando
+ * una serie del gráfico (el interés abierto, que se carga por tramos) no llega tan lejos como las velas
+ */
+export function dropAhead(window_, page, drop) {
+  const cut = Math.max(0, Math.min(window_.ahead, Math.floor(drop) || 0));
+  if (!cut) return { window: window_, page };
+  const rows = window_.rows.slice(0, window_.rows.length - cut);
+  const trimmed = page ? { ...page } : page;
+  for (const group of ['lines', 'nums']) {
+    if (!page?.[group]) continue;
+    trimmed[group] = Object.fromEntries(Object.entries(page[group]).map(([key, values]) => [key, values.slice(0, values.length - cut)]));
+  }
+  return {
+    window: { ...window_, rows, view: window_.view - cut, ahead: window_.ahead - cut, endTime: rows[rows.length - 1][0], atEnd: false },
+    page: trimmed
+  };
+}
+
+/**
+ * Cuántas de las velas adelantadas hay que soltar para que las series de la página que usa la estrategia tengan dato:
+ * `keys` son pares [grupo, clave] ('lines' o 'nums'); cada serie trae un valor por vela de las últimas del pedido.
+ * Una serie sin ningún dato adelantado (el delta real, que sale de los footprints ya vistos) las suelta todas
+ */
+export function aheadWithoutData(window_, page, keys) {
+  let drop = 0;
+  for (const [group, key] of keys) {
+    const values = page?.[group]?.[key];
+    if (!Array.isArray(values)) continue;
+    let last = values.length - 1;
+    while (last >= 0 && (values[last] === null || values[last] === undefined)) last -= 1;
+    drop = Math.max(drop, Math.min(window_.ahead, values.length - 1 - last));
+  }
+  return drop;
+}
+
+const countUpTo = (times, limit) => {
+  let low = 0;
+  let high = times.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (times[mid] <= limit) low = mid + 1; else high = mid;
+  }
+  return low;
+};
+
+/**
+ * La respuesta de un pedido con velas adelantadas, recortada a la hora simulada: lo que el motor respondería con las
+ * velas cerradas hasta `lastTime`, en las últimas `view`. Nada posterior a `lastTime` sale de aquí: ni señales, ni
+ * filas, ni zonas que todavía no nacieron, ni cuentas. La prueba del backend
+ * (test_un_pedido_por_adelantado_recortado_a_la_hora_es_igual_al_de_ese_momento) repite este recorte y lo compara con
+ * el cálculo de ese momento: si cambia uno, cambia el otro.
+ */
+export function asOf(full, lastTime, view = VIEW_BARS) {
+  if (!full?.success || !Array.isArray(full.times) || !Number.isFinite(lastTime)) return null;
+  const times = full.times;
+  const K = countUpTo(times, lastTime);
+  if (K <= 0) return null;
+  const off = Math.max(0, K - view);
+  const tfMs = times.length > 1 ? times[1] - times[0] : 0;
+  const idx = (items) => (items || []).filter(i => i >= off && i < K).map(i => i - off);
+  const runs = (items) => {
+    const out = [];
+    for (const [a, b] of items || []) {
+      const from = Math.max(a, off);
+      const to = Math.min(b, K - 1);
+      if (from <= to) out.push([from - off, to - off]);
+    }
+    return out;
+  };
+  const total = (items) => items.reduce((sum, [a, b]) => sum + b - a + 1, 0);
+  const blocks = {};
+  for (const [uid, info] of Object.entries(full.blocks || {})) {
+    const kept = runs(info.runs);
+    blocks[uid] = { ...info, runs: kept, count: total(kept) };
+  }
+  const contextRuns = runs(full.context?.runs);
+  const steps = (full.steps || []).map(step => {
+    const chained = idx(step.chained);
+    const doneAt = idx(step.doneAt);
+    return { ...step, alone: idx(step.alone), chained, doneAt, done: doneAt.length, reached: chained.length };
+  });
+  let zone = full.zone;
+  if (zone?.has) {
+    const picks = {};
+    for (const [uid, pick] of Object.entries(zone.picks || {})) {
+      const spans = (pick.spans || []).filter(([a, b]) => a < K && b >= off);
+      picks[uid] = {
+        count: spans.length, open: spans.some(([, b]) => b >= K - 1),
+        spans: spans.map(([a, b]) => [a - off, Math.min(b, K - 1) - off]),
+        bands: (pick.bands || []).filter(([start, end]) => start <= lastTime && end > times[off])
+          .map(([start, end, low, high, way]) => [start, Math.min(end, lastTime + tfMs), low, high, way])
+      };
+    }
+    const zoneRuns = runs(zone.runs);
+    const arriveAt = idx(zone.arriveAt);
+    zone = { has: true, runs: zoneRuns, count: total(zoneRuns), arrivals: arriveAt.length, arriveAt, picks };
+  }
+  return {
+    ...full, times: times.slice(off, K), seen: K - off, bars: Number.isFinite(full.bars) ? full.bars - (times.length - K) : full.bars,
+    blocks, steps, zone, near: runs(full.near),
+    context: { ...(full.context || {}), runs: contextRuns, count: total(contextRuns) },
+    signals: (full.signals || []).filter(signal => signal.i >= off && signal.i < K).map(signal => ({ ...signal, i: signal.i - off })),
+    lines: Object.fromEntries(Object.entries(full.lines || {}).map(([name, values]) => [name, values.slice(off, K)]))
+  };
+}
+
+/**
+ * La hora en que cierra la vela de la próxima señal, en una respuesta pedida por adelantado, o null. Es donde el reloj
+ * se detiene un instante para que el aviso y la orden caigan en su vela, a cualquier velocidad. Solo la usa el reloj:
+ * no se muestra
+ */
+export function nextSignalClose(full, lastTime, tfMs) {
+  if (!full?.success || !Array.isArray(full.signals) || !Number.isFinite(lastTime) || !(tfMs > 0)) return null;
+  let best = null;
+  for (const signal of full.signals) {
+    const time = full.times?.[signal.i];
+    if (Number.isFinite(time) && time > lastTime && (best === null || time < best)) best = time;
+  }
+  return best === null ? null : best + tfMs;
 }
 
 // ==================== Lo que se pinta en el gráfico ====================
@@ -416,7 +750,7 @@ const expand = (runs, times, state = 1) => {
  * Las zonas: una zona fija («solo esta») se dibuja siempre, porque es de la estrategia y no de un indicador; las de
  * «todas las de este tipo», solo mientras su elección está abierta (`focusZone`), para no llenar el gráfico.
  */
-export function kitchenBands(result, { tf, pick = null, focus = null, focusText = '', focusZone = null } = {}) {
+export function kitchenBands(result, { tf, pick = null, focus = null, focusText = '', focusZone = null, behind = 0 } = {}) {
   const tfMs = TF_MS[tf];
   if (!result?.success || !tfMs) return [];
   const { times } = result;
@@ -441,6 +775,8 @@ export function kitchenBands(result, { tf, pick = null, focus = null, focusText 
     rows.push({ label: 'Señal', tone: TONES.signal,
       items: [...expand(result.near, times, 2), ...result.signals.map(s => [times[s.i], 1])].filter(item => item[0] !== undefined) });
   }
+  // Reproduciendo, el cálculo puede ir unas velas atrás: la última fila lo dice, para no leer un hueco como «no se cumple»
+  if (behind > 0 && rows.length) rows[rows.length - 1] = { ...rows[rows.length - 1], label: `${rows[rows.length - 1].label} · faltan ${behind}` };
   rows.forEach((row, index) => bands.push({ kind: 'ticks', tf: tfMs, rows: rows.length, row: index, label: row.label, tone: row.tone, items: row.items }));
   for (const signal of result.signals || []) {
     if (times[signal.i] !== undefined) bands.push({ kind: 'signal', tf: tfMs, time: times[signal.i], rows: rows.length, dir: signal.side, taken: true, label: '' });
@@ -476,7 +812,7 @@ export function candleVerdict(candle, doc) {
       // La zona, como el contexto, se mira en las velas en que se junta el paso 1 o el último
       const last = doc.zone.when === 'last';
       const held = last ? diag.signal : top >= 0 || passed >= 0;
-      const what = doc.zone.rel === 'in' ? 'toca la zona' : 'está cerca de la zona';
+      const what = doc.zone.rel === 'in' ? 'toca la zona' : doc.zone.rel === 'out' ? 'sale de la zona' : 'está cerca de la zona';
       if (diag.zone) lines.push({ ok: true, text: `El precio ${what} en esta vela` });
       else if (held) lines.push({ ok: true, text: `La zona se cumplió mientras se juntaba el ${last ? 'último paso' : 'paso 1'}` });
       else lines.push({ ok: false, text: `El precio no ${what} en esta vela` });
@@ -517,7 +853,20 @@ export function saveStore(store, storage = globalThis.localStorage) {
   }
 }
 
-const core = (doc) => JSON.stringify(docForEngine(normalizeDoc(doc)));
+// La salida no va al motor, pero es parte de la estrategia: cambiarla es otra versión
+const core = (doc) => { const clean = normalizeDoc(doc); return JSON.stringify([docForEngine(clean), clean.exit]); };
+
+/**
+ * A qué estrategia guardada va un guardado: a la que está abierta en la cocina si conserva su nombre; con otro nombre,
+ * o sin ninguna abierta, es una estrategia nueva (null). La cocina recuerda por moneda de cuál viene su borrador: sin
+ * esto, otra estrategia armada sobre la misma moneda se guardaba como una versión más de la anterior.
+ */
+export function saveTarget(store, id, name) {
+  const found = (store?.list || []).find(item => item.id === id);
+  if (!found) return null;
+  const title = String(name || '').trim().slice(0, 60) || 'Estrategia sin nombre';
+  return found.name === title ? found.id : null;
+}
 
 /** El almacén con una versión nueva de esa estrategia, con la fecha real en que se guardó. No repite una igual a la vigente */
 export function withVersion(store, { id, name, symbol, tf }, doc, now = Date.now()) {
@@ -532,7 +881,51 @@ export function withVersion(store, { id, name, symbol, tf }, doc, now = Date.now
   return { store: { list: found ? list.map(item => (item.id === id ? next : item)) : [...list, next] }, id: next.id, version: entry.v, saved: true };
 }
 
+/**
+ * El almacén del disco con lo del navegador que el disco no tenga: una estrategia que solo está aquí (se guardó con el
+ * backend apagado) y las versiones de más de una que está en los dos. Lo del disco manda: una versión guardada no cambia.
+ * `pending`: las estrategias que hay que subir.
+ */
+export function mergeStores(local, remote) {
+  const mine = new Map((local?.list || []).map(item => [item.id, item]));
+  const pending = [];
+  const list = (remote?.list || []).map(item => {
+    const own = mine.get(item.id);
+    mine.delete(item.id);
+    const have = new Set((item.versions || []).map(version => version.v));
+    const more = (own?.versions || []).filter(version => !have.has(version.v));
+    if (!more.length) return item;
+    const merged = { ...item, versions: [...item.versions, ...more].sort((a, b) => a.v - b.v).slice(-MAX_VERSIONS) };
+    pending.push(merged);
+    return merged;
+  });
+  for (const item of mine.values()) { list.push(item); pending.push(item); }
+  return { store: { list }, pending };
+}
+
 export const withoutStrategy = (store, id) => ({ list: (store.list || []).filter(item => item.id !== id) });
 
 /** El borrador en curso de una moneda: sigue ahí al cambiar de pestaña o recargar */
-export const draftKey = (symbol) => `kitchen_draft_v1_${symbol}`;
+export const draftKey = (symbol, scope = '') => `kitchen_draft_v1_${symbol}${scope ? `|${scope}` : ''}`;
+
+// Cómo se llama en la lista de indicadores del gráfico lo que un bloque dice que lo dibuja
+const CHART_NAMES = { Swing: 'Swing Detector', 'Delta de volumen': 'Volume Delta' };
+
+/**
+ * Los indicadores del gráfico que muestran lo que usa una estrategia (28/11, pedido del usuario): el que dibuja cada
+ * bloque, el que calcula cada serie o línea que lee del gráfico, el Alligator si mira sus líneas y el de cada tipo de
+ * zona. Las EMA de la estrategia no van: la cocina ya pinta sus líneas. Sirve para abrir un gráfico por estrategia.
+ */
+export function strategyIndicators(doc) {
+  const names = new Set();
+  const add = (name) => { if (name) names.add(CHART_NAMES[name] || name); };
+  for (const block of allBlocksOf(doc || blankDoc())) {
+    const def = blockDef(block.id);
+    add(def?.shown);
+    add(pageSource(block));
+    if (['awake', 'sleep'].includes(block.id) || ['line', 'a', 'b'].some(key => ['lips', 'teeth', 'jaw'].includes(block.p?.[key]))) add('Alligator');
+    if (block.id === 'vpam') add('Lector VPA');
+  }
+  for (const pick of doc?.zone?.picks || []) add(ZONE_TYPES[pick.kind]?.shown);
+  return [...names].sort();
+}

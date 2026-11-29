@@ -1,0 +1,293 @@
+# kitchen_auto.py - La semiautomatica de la central de estrategias (28/11/2026): el usuario deja listo un ticket por
+# estrategia armada y moneda (lados, tamano fijo o por riesgo, stop y objetivo) y, cuando el vigilante (kitchen_watch.py)
+# anota una senal, la orden va sola al bot por el mismo camino del panel de trading (bot_routes.trade_payload y
+# /api/trade/manual del bot), con origen CENTRAL.
+#
+# Un ticket vale hasta que el usuario lo quita: no vence solo. Cada senal queda anotada con lo que se hizo, se opere o no.
+#
+# Frenos (cualquiera deja la senal en "solo aviso"):
+#   - el interruptor general y el del ticket; el lado que el ticket permite;
+#   - la senal llego tarde (mas de una vela, o mas de `late_s` segundos tras el cierre), con un hueco en las velas, con
+#     el order flow atrasado o con bloques de la estrategia que no cuentan en vivo;
+#   - el precio se alejo mas de `max_move_atr` ATR del cierre de la vela de la senal;
+#   - ya hay una posicion o una orden en esa moneda (una posicion por moneda), o el bot esta en pausa o no responde;
+#   - se llego al tope de ordenes por dia (UTC).
+# Siempre con stop y objetivo. La clave de la senal viaja al bot (`client_key`): el no ejecuta dos veces la misma.
+#
+#   GET  /api/central/auto            configuracion, tickets y ordenes de hoy
+#   POST /api/central/auto/config     {"enabled", "max_per_day", "late_s", "max_move_atr"}; encender pide confirm
+#   POST /api/central/auto/ticket     {"arm", "symbol", ...ticket, "confirm": "ARMAR_SEMIAUTOMATICA"}
+#   POST /api/central/auto/ticket/off {"arm", "symbol"}: quita un ticket
+#   POST /api/central/auto/off        apaga todo: el interruptor general y cada ticket (sin palabra: frenar es libre)
+#
+# Datos en data/kitchen/auto.json. Ninguna estrategia ha pasado las tres fases del probador: de fabrica todo esta apagado
+# y el origen CENTRAL viene bloqueado en el bot.
+import json
+import logging
+import math
+import re
+import time
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException, Request
+
+import kitchen      # App 1: signal_plan, la misma cuenta de la orden que hace la cocina
+import bot_routes
+import swing_watch
+
+logger = logging.getLogger("suite.kitchen.auto")
+
+ORIGIN = "CENTRAL"
+CONFIRM = "ARMAR_SEMIAUTOMATICA"
+DEFAULTS = {"enabled": False, "max_per_day": 5, "late_s": 90, "max_move_atr": 0.5}
+LIMITS = {"max_per_day": (1, 50), "late_s": (10, 600), "max_move_atr": (0.05, 3.0)}
+SIDES = ("both", "long", "short")
+SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,20}USDT$")
+SENT = ("sent", "unknown")       # lo que cuenta para el tope del dia: una orden que salio o que pudo salir
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def _num(value, name, lo, hi, integer=False):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not lo <= value <= hi:
+        raise ValueError(f"{name} va de {lo} a {hi}")
+    return int(value) if integer else float(value)
+
+
+def clean_ticket(body: dict) -> dict:
+    """El ticket: que lados opera, el tamano y la salida (con los nombres y los rangos de la capa «Salida» de la cocina)."""
+    sides = body.get("sides", "both")
+    if sides not in SIDES:
+        raise ValueError("sides es both, long o short")
+    if body.get("stop") not in kitchen.EXIT_STOPS:
+        raise ValueError("stop es atr, candle, zone o swing")
+    if body.get("sizeMode") not in ("risk", "fixed"):
+        raise ValueError("sizeMode es risk o fixed")
+    out = {"sides": sides, "stop": body["stop"], "sizeMode": body["sizeMode"]}
+    for key, (_, lo, hi) in kitchen.EXIT_LIMITS.items():
+        out[key] = _num(body.get(key), key, lo, hi)
+    return out
+
+
+class KitchenAuto:
+    def __init__(self, folder: Path, watch, bot, price, now=None):
+        self.path = Path(folder) / "auto.json"
+        self.watch = watch
+        self._bot = bot            # async (metodo, ruta, **kw) -> dict; HTTPException si el bot dice que no o no responde
+        self._price = price        # async (moneda) -> ultimo precio
+        self._now = now or _now_ms
+        self.error = None
+        self.config, self.tickets = dict(DEFAULTS), {}
+        self._load()
+        watch.listeners.append(self.on_signal)
+
+    # --- disco ---
+    def _load(self):
+        if not self.path.exists():
+            return
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            cfg = raw.get("config") or {}
+            self.config = {"enabled": cfg.get("enabled") is True,
+                           **{k: _num(cfg.get(k, DEFAULTS[k]), k, *LIMITS[k], integer=k != "max_move_atr") for k in LIMITS}}
+            self.tickets = {k: {**clean_ticket(t), "arm": t["arm"], "symbol": t["symbol"], "on": t.get("on") is True,
+                                "created_at": t.get("created_at")}
+                            for k, t in (raw.get("tickets") or {}).items()}
+        except (ValueError, OSError, KeyError, AttributeError, TypeError) as e:
+            # Un archivo ilegible deja todo apagado: nunca se opera con una configuracion a medias
+            self.error = f"auto.json ilegible: {e}"[:200]
+            self.config, self.tickets = dict(DEFAULTS), {}
+
+    def _save(self):
+        swing_watch._write_atomic(self.path, json.dumps({"config": self.config, "tickets": self.tickets}, indent=1, ensure_ascii=False))
+        self.error = None
+
+    # --- lo que cambia el usuario ---
+    def set_config(self, body: dict) -> dict:
+        cfg = dict(self.config)
+        if "enabled" in body:
+            if not isinstance(body["enabled"], bool):
+                raise ValueError("enabled es true o false")
+            cfg["enabled"] = body["enabled"]
+        for key in LIMITS:
+            if key in body:
+                cfg[key] = _num(body[key], key, *LIMITS[key], integer=key != "max_move_atr")
+        self.config = cfg
+        self._save()
+        return cfg
+
+    def set_ticket(self, body: dict) -> dict:
+        arm, symbol = body.get("arm"), body.get("symbol")
+        entry = next((a for a in self.watch.armed if a["id"] == arm), None)
+        if entry is None:
+            raise ValueError("esa estrategia no esta armada")
+        if not isinstance(symbol, str) or not SYMBOL_RE.match(symbol) or symbol not in self.watch.symbols_of(entry):
+            raise ValueError("esa moneda no esta entre las de la estrategia armada")
+        ticket = {**clean_ticket(body), "arm": arm, "symbol": symbol, "on": body.get("on") is not False, "created_at": self._now()}
+        self.tickets[f"{arm}|{symbol}"] = ticket
+        self._save()
+        return ticket
+
+    def drop_ticket(self, arm, symbol) -> bool:
+        if self.tickets.pop(f"{arm}|{symbol}", None) is None:
+            return False
+        self._save()
+        return True
+
+    def all_off(self) -> int:
+        """El boton de desarmar todo: apaga el interruptor general y cada ticket. Los tickets quedan escritos, apagados."""
+        on = sum(1 for t in self.tickets.values() if t["on"])
+        self.config["enabled"] = False
+        for t in self.tickets.values():
+            t["on"] = False
+        self._save()
+        return on
+
+    def prune(self):
+        """Los tickets de lo que ya no esta armado se van con ello."""
+        alive = {(a["id"], s) for a in self.watch.armed for s in self.watch.symbols_of(a)}
+        gone = [k for k, t in self.tickets.items() if (t["arm"], t["symbol"]) not in alive]
+        for k in gone:
+            del self.tickets[k]
+        if gone:
+            self._save()
+        return len(gone)
+
+    # --- la senal ---
+    def sent_today(self) -> int:
+        return len(self.watch.signals_today(lambda s: any(a.get("kind") == "auto" and a.get("status") in SENT for a in s["actions"])))
+
+    def _skip(self, why, **more):
+        return {"kind": "auto", "status": "skipped", "why": why, **more}
+
+    async def on_signal(self, signal: dict):
+        """Lo que se hace con una senal recien anotada. None si no hay ticket para ella (solo se registro)."""
+        ticket = self.tickets.get(f"{signal['arm']}|{signal['symbol']}")
+        if ticket is None:
+            return None
+        side = "long" if signal["side"] > 0 else "short"
+        if not ticket["on"]:
+            return self._skip("el ticket esta apagado")
+        if not self.config["enabled"]:
+            return self._skip("la semiautomatica esta apagada")
+        if ticket["sides"] not in ("both", side):
+            return self._skip(f"el ticket solo opera {'largos' if ticket['sides'] == 'long' else 'cortos'}")
+        if signal.get("late") or signal.get("delay_ms", 0) > self.config["late_s"] * 1000:
+            return self._skip("la senal llego tarde")
+        if signal.get("gap"):
+            return self._skip("falta alguna vela reciente: hueco en los datos")
+        if signal.get("flow_late"):
+            return self._skip("el order flow de la vela no habia llegado")
+        if signal.get("unavailable"):
+            return self._skip("la estrategia tiene bloques que no cuentan en vivo")
+        if self.sent_today() >= self.config["max_per_day"]:
+            return self._skip(f"tope de {self.config['max_per_day']} ordenes por dia")
+        try:
+            price = float(await self._price(signal["symbol"]))
+        except Exception as e:
+            return self._skip(f"sin precio de Bybit ({type(e).__name__})")
+        atr = signal.get("atr") or 0
+        if not atr > 0:
+            return self._skip("la senal no trae ATR: no se puede poner el stop")
+        if abs(price - signal["close"]) > self.config["max_move_atr"] * atr:
+            return self._skip(f"el precio se alejo mas de {self.config['max_move_atr']} ATR del cierre de la senal", price=price)
+        plan = kitchen.signal_plan(ticket, {"side": signal["side"], "atr": atr, "zone": signal.get("zone"), "swing": signal.get("swing")},
+                                   {"low": signal.get("low"), "high": signal.get("high")}, price)
+        if not plan["ok"]:
+            return self._skip(plan["why"], price=price)
+        # Una posicion por moneda: ni posicion abierta ni orden esperando, en cualquier lado
+        try:
+            status = await self._bot("GET", "/api/status")
+            if status.get("trading_paused"):
+                return self._skip("el bot esta en pausa")
+            positions = (await self._bot("GET", "/api/positions", params={"all": "true"})).get("positions") or []
+            if any(p.get("symbol") == signal["symbol"] and float(p.get("size") or 0) > 0 for p in positions):
+                return self._skip("ya hay una posicion en esa moneda")
+            orders = (await self._bot("GET", "/api/orders/open", params={"symbol": signal["symbol"]})).get("orders") or []
+            if orders:
+                return self._skip("ya hay una orden esperando en esa moneda")
+        except HTTPException as e:
+            return self._skip(f"el bot no responde ({e.status_code}): {e.detail}"[:200])
+        label = f"{signal['name']} v{signal['v']}"[:60]
+        try:
+            payload = bot_routes.trade_payload({
+                "symbol": signal["symbol"], "side": "Buy" if side == "long" else "Sell", "order_type": "Market",
+                "quantity": plan["quantity"], "stop_loss": plan["stop"], "take_profit": plan["target"], "current_price": price})
+        except HTTPException as e:
+            return self._skip(f"la orden no es valida: {e.detail}", price=price)
+        payload.update(origin=ORIGIN, pattern=label, client_key=signal["key"])
+        sent = {"price": price, "stop": plan["stop"], "target": plan["target"], "quantity": plan["quantity"], "side": side,
+                "stop_from": plan["from"], "strategy": signal["strategy"], "v": signal["v"]}
+        try:
+            out = await self._bot("POST", "/api/trade/manual", json=payload)
+        except HTTPException as e:
+            # 4xx: el bot dijo que no y nada salio. 5xx: no se sabe; una orden pudo salir, y cuenta para el tope
+            status = "failed" if 400 <= e.status_code < 500 else "unknown"
+            return {"kind": "auto", "status": status, "why": f"{e.status_code}: {e.detail}"[:200], **sent}
+        status = out.get("status")
+        if out.get("success") and status != "unknown":
+            return {"kind": "auto", "status": "sent", "order_id": out.get("order_id"), "order_link_id": out.get("order_link_id"),
+                    "bot_status": status, **sent}
+        if status == "unknown":
+            return {"kind": "auto", "status": "unknown", "why": str(out.get("message") or "resultado desconocido")[:200], **sent}
+        return {"kind": "auto", "status": "failed", "why": str(out.get("message") or status or "el bot no la acepto")[:200], **sent}
+
+    def view(self) -> dict:
+        return {"success": True, "config": self.config, "limits": LIMITS, "tickets": list(self.tickets.values()),
+                "sent_today": self.sent_today(), "origin": ORIGIN, "error": self.error,
+                "exit_limits": {k: {"default": d, "min": lo, "max": hi} for k, (d, lo, hi) in kitchen.EXIT_LIMITS.items()}}
+
+
+def make_router(auto: KitchenAuto) -> APIRouter:
+    router = APIRouter()
+
+    async def _body(request: Request) -> dict:
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "el cuerpo debe ser JSON")
+        if not isinstance(body, dict):
+            raise HTTPException(400, "el cuerpo debe ser un objeto")
+        return body
+
+    def _need(body):
+        if body.get("confirm") != CONFIRM:
+            raise HTTPException(400, f'se necesita "confirm": "{CONFIRM}"')
+
+    @router.get("/api/central/auto")
+    async def auto_view():
+        auto.prune()
+        return auto.view()
+
+    @router.post("/api/central/auto/config")
+    async def auto_config(request: Request):
+        body = await _body(request)
+        if body.get("enabled") is True:
+            _need(body)       # encender puede mover dinero: con la palabra. Apagar o bajar un limite, no
+        try:
+            return {"success": True, "config": auto.set_config(body)}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @router.post("/api/central/auto/ticket")
+    async def auto_ticket(request: Request):
+        body = await _body(request)
+        if body.get("on") is not False:
+            _need(body)
+        try:
+            return {"success": True, "ticket": auto.set_ticket(body)}
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @router.post("/api/central/auto/ticket/off")
+    async def auto_ticket_off(request: Request):
+        body = await _body(request)
+        return {"success": True, "removed": auto.drop_ticket(body.get("arm"), body.get("symbol"))}
+
+    @router.post("/api/central/auto/off")
+    async def auto_off():
+        return {"success": True, "turned_off": auto.all_off(), "config": auto.config}
+
+    return router

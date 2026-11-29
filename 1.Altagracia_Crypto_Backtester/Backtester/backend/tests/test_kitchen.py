@@ -45,6 +45,8 @@ def every_block():
     """Un bloque de cada clase, con sus valores de fábrica y los dos sentidos."""
     out = []
     for bid in kitchen.STATE_IDS + kitchen.LINE_EVENT_IDS + kitchen.EVENT_CODES:
+        if bid in kitchen.PAGE_IDS:
+            continue   # Lo que manda la página tiene sus propias pruebas
         for way in ("favor", "contra"):
             block = kitchen.clean_block({"uid": bid + way, "id": bid, "p": {"dir": way}}, "step")
             out.append(block)
@@ -218,8 +220,8 @@ def test_la_capa_de_zona_queda_dentro_de_rango_y_sin_zonas_desconocidas():
     assert len(many["picks"]) == kitchen.MAX_PICKS and many["picks"][0]["dir"] == "any"
     doc = kitchen.clean_doc({"gat": [{"blocks": [{"id": "ztoca", "p": {"dir": "contra"}}, {"id": "zrech"}, {"id": "ST"}, {"id": "cvd", "p": {"n": 999}}]}]})
     assert [b["id"] for b in doc["gat"][0]["blocks"]] == ["ztoca", "zrech", "ST", "cvd"]
-    assert doc["gat"][0]["blocks"][0]["p"] == {} and doc["gat"][0]["blocks"][2]["p"] == {"dir": "favor"}
-    assert doc["gat"][0]["blocks"][3]["p"] == {"n": 100, "dir": "favor"} and doc["gat"][0]["blocks"][3]["conv"] == "during"
+    assert doc["gat"][0]["blocks"][0]["p"] == {} and doc["gat"][0]["blocks"][2]["p"] == {"dir": "favor", "vol": 2.0, "min": 3}
+    assert doc["gat"][0]["blocks"][3]["p"] == {"n": 100, "min": 0.0, "dir": "favor"} and doc["gat"][0]["blocks"][3]["conv"] == "during"
     assert kitchen.uses_flow(doc) and not kitchen.uses_flow(kitchen.clean_doc({"gat": [{"blocks": [{"id": "zrech"}, {"id": "VH"}]}]}))
 
 
@@ -233,7 +235,7 @@ def test_lo_que_se_ofrece_en_una_vela_se_cumple_en_esa_vela():
     for i in range(300, 900, 7):
         found = facts.candidates(i)
         for item in found["states"] + found["events"]:
-            block = kitchen.clean_block({"uid": "x", "id": item["id"], "p": {**item["p"], "dir": "favor"}}, "step")
+            block = kitchen.clean_block({"uid": "x", "id": item["id"], "p": {"dir": "favor", **item["p"]}}, "step")
             side = item["d"] or 1
             assert facts.truth(block, side)[i + item.get("late", 0)], f"{item} no se cumple en la vela {i}"
             offered += 1
@@ -436,7 +438,32 @@ def test_solo_esta_zona_es_una_franja_fija_que_cuenta_desde_que_se_conoce():
     zone = zone_doc({"uid": "z", "type": "one", "kind": "draw", "lo": 105.0, "hi": 107.0, "from": 40 * MS}, rel="in")
     result = kitchen.evaluate("TEST", 60, rows(bars), {"side": "short", "zone": zone, "gat": [{"blocks": [{"uid": "g", "id": "zrech"}]}]}, view=80)
     assert [s["i"] for s in result["signals"]] == [50, 70]   # La vela 60 la toca, pero cierra arriba: no es un rechazo para un corto
-    assert result["zone"]["picks"]["z"] == {"count": 1, "open": True, "bands": [[40 * MS, 80 * MS, 105.0, 107.0, 0]]}
+    assert result["zone"]["picks"]["z"] == {"count": 1, "open": True, "spans": [[40, 79]], "bands": [[40 * MS, 80 * MS, 105.0, 107.0, 0]]}
+
+
+def test_cada_senal_lleva_el_atr_de_su_vela_y_la_zona_que_le_toca():
+    """Paso 1.3: de ahí sale el stop de la caja. Solo con la vela de la señal: nada posterior lo cambia."""
+    bars = flat(80)
+    for i in (50, 70):
+        bars[i].update(h=106.0)              # Tocan la franja de 105 a 107 y cierran abajo: un rechazo para un corto
+    zone = zone_doc({"uid": "z", "type": "one", "kind": "draw", "lo": 105.0, "hi": 107.0, "from": 40 * MS},
+                    {"uid": "y", "type": "one", "kind": "draw", "lo": 90.0, "hi": 91.0, "from": 40 * MS}, rel="in")
+    doc = {"side": "short", "zone": zone, "gat": [{"blocks": [{"uid": "g", "id": "zrech"}]}]}
+    result = kitchen.evaluate("TEST", 60, rows(bars), doc, view=80)
+    facts = kitchen.facts_for("TEST", 60, kitchen.bars_of(rows(bars)))
+    assert [s["i"] for s in result["signals"]] == [50, 70]
+    for s in result["signals"]:
+        assert s["zone"] == [105.0, 107.0]                     # La que tocó, no la otra, que queda lejos
+        assert s["atr"] == float(facts.atr[s["i"]]) and s["atr"] > 0
+    # Con menos velas, la señal de la vela 50 dice lo mismo: no mira a la derecha
+    short = kitchen.evaluate("TEST", 60, rows(bars[:60]), doc, view=60)
+    assert short["signals"] == [result["signals"][0]]
+    # Sin capa de zona no hay zona; y una zona a más de 3 ATR de la vela no es la de esa señal
+    plain = kitchen.evaluate("TEST", 60, rows(walk(400)), {"side": "both", "gat": [{"blocks": [{"uid": "g", "id": "VH"}]}]}, view=200)
+    assert plain["signals"] and all(s["zone"] is None and s["atr"] > 0 for s in plain["signals"])
+    far = kitchen.Facts("TEST", 60, flat(80))
+    layer = far.zone_layer(zone_doc({"uid": "z", "type": "one", "kind": "draw", "lo": 150.0, "hi": 151.0, "from": 0}), -1)
+    assert far.zone_by(layer, 60) is None
 
 
 def mask(n, cells):
@@ -502,6 +529,71 @@ def test_la_respuesta_pinta_y_cuenta_la_capa_de_zona():
     assert blank["candle"]["diag"][0]["zone"] is None and not [e for e in blank["candle"]["events"] if e["id"] in kitchen.ZONE_EVENT_IDS]
 
 
+# ==================== Pedido por adelantado (27/11) ====================
+
+def as_of(full, last_time, view):
+    """La respuesta de un pedido con velas adelantadas, recortada a la hora simulada: lo mismo que hace `asOf` de
+    kitchenDoc.js en la página. Si cambia una, cambia la otra."""
+    times = full["times"]
+    K = sum(1 for t in times if t <= last_time)
+    off = max(0, K - view)
+    tf = times[1] - times[0]
+    idx = lambda items: [i - off for i in items if off <= i < K]
+    runs = lambda items: [[max(a, off) - off, min(b, K - 1) - off] for a, b in items if max(a, off) <= min(b, K - 1)]
+    total = lambda items: sum(b - a + 1 for a, b in items)
+    out = {"times": times[off:K], "seen": K - off, "near": runs(full["near"]),
+           "signals": [{**s, "i": s["i"] - off} for s in full["signals"] if off <= s["i"] < K],
+           "lines": {name: values[off:K] for name, values in full["lines"].items()},
+           "blocks": {uid: {"runs": runs(b["runs"]), "count": total(runs(b["runs"]))} for uid, b in full["blocks"].items()},
+           "context": {"has": full["context"]["has"], "runs": runs(full["context"]["runs"]), "count": total(runs(full["context"]["runs"]))},
+           "steps": [{"step": s["step"], "alone": idx(s["alone"]), "chained": idx(s["chained"]), "doneAt": idx(s["doneAt"]),
+                      "done": len(idx(s["doneAt"])), "reached": len(idx(s["chained"]))} for s in full["steps"]]}
+    zone = full["zone"]
+    if not zone["has"]:
+        out["zone"] = zone
+        return out
+    picks = {}
+    for uid, pick in zone["picks"].items():
+        spans = [[a, b] for a, b in pick["spans"] if a < K and b >= off]
+        bands = [[s, min(e, last_time + tf), lo, hi, way] for s, e, lo, hi, way in pick["bands"] if s <= last_time and e > times[off]]
+        picks[uid] = {"count": len(spans), "open": any(b >= K - 1 for a, b in spans),
+                      "spans": [[a - off, min(b, K - 1) - off] for a, b in spans], "bands": bands}
+    out["zone"] = {"has": True, "runs": runs(zone["runs"]), "count": total(runs(zone["runs"])), "arrivals": len(idx(zone["arriveAt"])),
+                   "arriveAt": idx(zone["arriveAt"]), "picks": picks}
+    return out
+
+
+def test_un_pedido_por_adelantado_recortado_a_la_hora_es_igual_al_de_ese_momento():
+    """La página pide con velas que todavía no ocurrieron en la simulación y muestra solo hasta la hora simulada.
+    Recortada ahí, la respuesta tiene que ser la misma que daría el motor con las velas de ese momento: señales, pasos,
+    contexto, zonas, líneas y cuentas. Si algo mirara a la derecha, aquí se vería."""
+    bars = walk(1500)
+    zone = {"picks": [{"uid": "s", "type": "kind", "kind": "sr", "dir": "any"}, {"uid": "f", "type": "kind", "kind": "fvg", "dir": "any"},
+                      {"uid": "o", "type": "kind", "kind": "ob", "dir": "any"}], "rel": "near", "atr": 1.5}
+    doc = {"side": "both", "ctx": [{"uid": "c", "id": "side", "p": {"line": "e50"}}], "zone": zone,
+           "gat": [{"blocks": [{"uid": "g", "id": "VH"}, {"uid": "t", "id": "ztoca"}], "mode": "any"}, {"blocks": [{"uid": "h", "id": "HM"}, {"uid": "e", "id": "EN"}], "mode": "any"}],
+           "links": [{"type": "same", "max": 30}]}
+    view, ahead_bars = 300, 400
+    ahead = kitchen.evaluate("TEST", 60, rows(bars[:1400]), doc, view=view + ahead_bars)
+    assert ahead["signals"] and ahead["zone"]["count"] and ahead["context"]["count"]
+    checked = 0
+    for k in (1000, 1001, 1100, 1250, 1399, 1400):
+        direct = kitchen.evaluate("TEST", 60, rows(bars[:k]), doc, view=view)
+        cut = as_of(ahead, bars[k - 1]["t"], view)
+        assert cut["times"] == direct["times"] and cut["seen"] == direct["seen"]
+        assert cut["signals"] == direct["signals"], f"las señales cambian con velas adelantadas (k={k})"
+        assert cut["near"] == direct["near"] and cut["lines"] == direct["lines"]
+        assert cut["context"] == direct["context"]
+        assert cut["blocks"] == {uid: {"runs": b["runs"], "count": b["count"]} for uid, b in direct["blocks"].items()}
+        assert cut["steps"] == direct["steps"]
+        for key in ("runs", "count", "arrivals", "arriveAt"):
+            assert cut["zone"][key] == direct["zone"][key], key
+        for uid, pick in direct["zone"]["picks"].items():
+            assert cut["zone"]["picks"][uid] == pick, f"la zona {uid} cambia con velas adelantadas (k={k})"
+        checked += len(direct["signals"])
+    assert checked > 5
+
+
 def test_las_zonas_de_la_vela_elegida_y_cada_una_sola_es_la_misma_franja():
     """Lo que se ofrece al elegir una vela: zonas que cuentan en ella, la más cercana al clic primero. Y elegida «solo
     esta», la franja toca esa vela igual que la zona de donde salió."""
@@ -542,9 +634,9 @@ def test_un_nivel_de_un_vp_fijo_es_una_zona_fija_que_cuenta_desde_que_se_suma_y_
     doc = {"side": "short", "zone": zone_doc(poc, rel="in"), "gat": [{"blocks": [{"uid": "g", "id": "zrech"}]}]}
     result = kitchen.evaluate("TEST", 60, rows(bars), doc, view=80)
     assert [s["i"] for s in result["signals"]] == [50, 70]      # La vela 60 lo toca, pero cierra arriba: no es un rechazo
-    assert result["zone"]["picks"]["p"] == {"count": 1, "open": True, "bands": [[40 * MS, 80 * MS, 105.5, 105.5, 0]]}
+    assert result["zone"]["picks"]["p"] == {"count": 1, "open": True, "spans": [[40, 79]], "bands": [[40 * MS, 80 * MS, 105.5, 105.5, 0]]}
     zones = kitchen.catalog()["zones"]
-    assert set(zones["user"]) == set(kitchen.USER_KINDS) == {"draw", "vp"} and set(zones["user"]) < set(zones["fixed"])
+    assert set(zones["user"]) == set(kitchen.USER_KINDS) == {"draw", "vp", "ind"} and set(zones["user"]) < set(zones["fixed"])
 
 
 def test_los_niveles_de_los_vp_fijos_se_ordenan_con_las_zonas_de_la_vela_elegida():
@@ -580,16 +672,19 @@ class FakeFlow:
     def delta(t):
         return float((t // MS * 37) % 11 - 5)
 
-    def __call__(self, symbol, tf, start, end, known, target, band_days, vol_filter, live=False):
+    def __call__(self, symbol, tf, start, end, known, target, band_days, vol_filter, live=False, absorb_bars=10, overrides=None):
         if self.hold is not None:
             self.hold.wait(10)
         self.calls.append((start, end, known))
+        own = tuple(sorted((code, tuple(sorted(fields.items()))) for code, fields in (overrides or {}).items()))
+        self.params = getattr(self, "params", set()) | {(target, vol_filter, absorb_bars, own)}
         bars, events = [], []
         t = -(-start // MS) * MS
         while t <= end and t + MS <= known:
             k = t // MS
             if k not in self.missing:
-                bars.append({"t": t, "delta": self.delta(t), "vol": 100.0})
+                d = self.delta(t)
+                bars.append({"t": t, "delta": d, "vol": 100.0, "cum": d * 2, "maxd": max(0.0, d) + 1.0, "mind": min(0.0, d) - 1.0})
                 if k % 7 == 0:
                     events.append({"code": "ST", "t": t, "known": t + MS, "dir": 1 if k % 2 else -1})
                 if k % 11 == 0 and t + 2 * MS <= known:
@@ -689,7 +784,7 @@ def test_el_delta_y_el_cvd_salen_del_almacen_con_la_cuenta_del_probador(flow):
     block = kitchen.clean_block({"uid": "c", "id": "cvd", "p": {"n": 6}}, "ctx")
     assert np.array_equal(facts.truth(block, 1), run > 0) and np.array_equal(facts.truth(block, -1), run < 0)
     # Lo que se ofrece al elegir una vela: la 301 (7 × 43, impar) trae un «ST» alcista; la 300, un delta de −4 sobre 100
-    assert {"id": "ST", "p": {}, "d": 1, "late": 0} in facts.candidates(301)["events"]
+    assert {"id": "ST", "p": {"vol": 2.0, "min": 3}, "d": 1, "late": 0} in facts.candidates(301)["events"]
     found = facts.candidates(300)
     assert delta[300] == -4 and {"id": "delta", "p": {}, "d": -1, "obs": {"share": 4.0}} in found["states"]
     assert [s["d"] for s in found["states"] if s["id"] == "cvd"] == [1 if delta[281:301].sum() > 0 else -1]
@@ -744,7 +839,7 @@ def test_la_pagina_conoce_los_mismos_bloques_que_el_motor():
     ids = set(re.findall(r"\bid: '([A-Za-z]+)'", text)) | set(re.findall(r"^\s{2}([A-Z]{2}): ", text, flags=re.M))
     listed = lambda name: set(re.findall(r"'([A-Za-z]+)'", (re.search(name + r" = \[(.*?)\]", text, flags=re.S) or [None, ""])[1]))
     ids |= listed("OF_ELEMENTS")
-    wanted = set(kitchen.STATE_IDS + kitchen.LINE_EVENT_IDS + kitchen.ZONE_EVENT_IDS + kitchen.EVENT_CODES)
+    wanted = set(kitchen.STATE_IDS + kitchen.LINE_EVENT_IDS + kitchen.ZONE_EVENT_IDS + kitchen.PAGE_EVENT_IDS + kitchen.EVENT_CODES)
     assert wanted <= ids, f"La página no conoce: {sorted(wanted - ids)}"
     catalog = kitchen.catalog()
     assert {b["id"] for b in catalog["states"] + catalog["events"]} == wanted
@@ -753,3 +848,603 @@ def test_la_pagina_conoce_los_mismos_bloques_que_el_motor():
     assert listed("USER_ZONE_KINDS") == set(kitchen.USER_KINDS) == set(catalog["zones"]["user"])
     assert listed("OF_ELEMENTS") == set(kitchen.OF_CODES) == set(catalog["flow"]["events"])
     assert listed("FLOW_STATES") == set(kitchen.FLOW_STATE_IDS)
+
+
+# ==================== Variables de VPA, Williams, SMC y order flow (27/11) ====================
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="sin node")
+def test_los_campos_de_cada_evento_son_los_mismos_en_la_pagina_y_en_el_motor():
+    """La página tiene su propia lista de campos por bloque (kitchenCatalog.js). Tiene que ser la del motor: los mismos
+    campos, el mismo valor de fábrica, el mismo rango y las mismas opciones. Si no, un valor que la pantalla deja
+    escribir se recortaría sin aviso, o un campo no haría nada."""
+    run = subprocess.run(["node", str(HERE / "kitchen_fields.mjs")], capture_output=True, text=True, timeout=60, encoding="utf-8")
+    assert run.returncode == 0, run.stderr[-600:]
+    page = json.loads(run.stdout)
+    assert set(page) == set(kitchen.EVENT_CODES)
+    for code in kitchen.EVENT_CODES:
+        wanted_p, nums, opts = {}, {}, {}
+        for _, field, default, low, high, options in kitchen.event_fields(code):
+            wanted_p[field] = default
+            if options is None:
+                nums[field] = [low, high]
+            else:
+                opts[field] = options
+        assert page[code]["p"] == wanted_p, f"{code}: valores de fábrica distintos"
+        assert page[code]["nums"] == nums, f"{code}: rangos distintos"
+        assert page[code]["opts"] == opts, f"{code}: opciones distintas"
+
+def test_cada_variable_de_un_evento_queda_en_rango_y_llega_a_la_regla_del_probador():
+    """Cada campo que la cocina deja cambiar en un elemento de VPA, Williams o SMC entra a la regla del probador con su
+    nombre y dentro del rango de clean_rule; una opción desconocida vuelve a la de fábrica, y un sí o no llega como tal."""
+    facts = kitchen.Facts("TEST", 60, walk(700))
+    seen = 0
+    for code in kitchen.EVENT_CODES:
+        if code in kitchen.OF_CODES:
+            continue
+        for rule_key, field, default, low, high, options in kitchen.event_fields(code):
+            wild = {field: "nada" if options else 1e9}
+            block = kitchen.clean_block({"uid": "x", "id": code, "p": wild}, "step")
+            assert block["p"][field] == (default if options else high), f"{code}.{field} fuera de rango"
+            other = options[1] if options else (low if default != low else high)
+            block = kitchen.clean_block({"uid": "x", "id": code, "p": {field: other}}, "step")
+            assert block["p"][field] == other
+            asked = {}
+            real = facts.family
+            facts.family = lambda name, extra=None: (asked.update(extra or {}), real(name, extra))[1]
+            facts.events_of(code, block["p"])
+            facts.family = real
+            want = (other == "si") if options in (kitchen.YES_NO, kitchen.NO_YES) else other
+            assert asked[rule_key][field] == want, f"{code}.{field} no llegó a la regla"
+            # Y la regla que arma el probador lo conserva: el rango de la cocina es el suyo
+            rule = facts.rule((code,), {rule_key: {field: want}})
+            assert rule[rule_key][field] == want, f"{code}.{field}: el probador lo cambia"
+            seen += 1
+    assert seen >= 40
+    assert not list(kitchen.event_fields("WA"))   # El AO de tres barras no tiene nada que cambiar
+
+
+def test_una_variable_cambia_lo_que_detecta_el_bloque():
+    bars = walk(1500)
+    facts = kitchen.Facts("TEST", 60, bars)
+    count = lambda code, **p: len(facts.events_of(code, kitchen.clean_block({"uid": "x", "id": code, "p": p}, "step")["p"]))
+    # El medidor VPA cruza su umbral más veces con un umbral bajo que con uno alto
+    assert count("QE", meter=0.3) > count("QE", meter=2.5)
+    # Un elemento del lector cuenta desde un grado: con el grado al máximo quedan menos
+    assert count("QA", fire=0.1) >= count("QA", fire=1.0) and count("QV", fire=0.1) > count("QV", fire=1.0)
+    # La estructura interna rompe más veces que la mayor, y pedir solo los cambios de carácter deja menos
+    assert count("BS", scope="internal") > count("BS", scope="swing")
+    assert count("BS", scope="internal", **{"break": "choch"}) < count("BS", scope="internal")
+    # Los iguales: con más tolerancia hay más barridos; sin pedir el cierre de vuelta, al menos los mismos
+    assert count("EQ", eqThreshold=1.5) > count("EQ", eqThreshold=0.02)
+    assert count("EQ", reclaim="no") >= count("EQ", reclaim="si")
+    # La barra divergente sin pedir el AO en contra sale al menos tantas veces
+    assert count("WD", requireAo="no") >= count("WD", requireAo="si")
+
+
+def test_las_variables_de_patrones_cajas_respuesta_y_canal_cambian_lo_que_detectan():
+    """28/11: patrones de vela, cambio de carácter, cajas, Volumen de Respuesta y canal gaussiano, con sus campos."""
+    bars = walk(3000)
+    facts = kitchen.Facts("TEST", 60, bars)
+    count = lambda code, **p: len(facts.events_of(code, kitchen.clean_block({"uid": "x", "id": code, "p": p}, "step")["p"]))
+    # Un patrón sin pedir tamaño ni swing sale al menos tantas veces; sin tendencia previa, también
+    for code in ("HM", "EN", "DJ"):
+        assert count(code, minPart=0, swingBefore=0, swingAfter=0) >= count(code)
+        assert count(code, trend="no") >= count(code)
+    assert count("HM", minPart=0, swingBefore=0, swingAfter=0, wick=0.5) > count("HM", minPart=0, swingBefore=0, swingAfter=0, wick=6)
+    # El cambio de carácter: con swings de más velas hay menos
+    assert count("CC", swing=2) > count("CC", swing=12)
+    # La flecha del Volumen de Respuesta: con más volumen pedido quedan menos, y «como sea» da al menos las de «a favor»
+    assert count("RF", spike=1.2, arrow="any") > count("RF", spike=6, arrow="any")
+    assert count("RF", arrow="any") >= count("RF", arrow="with")
+    # El canal gaussiano: sin pedir el canal a favor, al menos las mismas; otro periodo es otro canal
+    assert count("GC", trend="no") >= count("GC", trend="si")
+    asked = {}
+    real = facts.family
+    facts.family = lambda name, extra=None: (asked.update(extra or {}), real(name, extra))[1]
+    facts.events_of("GC", {"period": 50, "poles": 2, "mult": 2.0, "trend": "no"})
+    assert asked["gc"] == {"period": 50, "poles": 2, "mult": 2.0, "trend": False}
+    # Las cajas: 0 es «de cualquier alto» (la regla lo lleva como sin tope), y un tope deja a lo sumo las mismas
+    facts.events_of("BX", {"maxHeight": 0})
+    assert facts.rule(("BX",), {"bx": asked["bx"]})["bx"]["maxHeight"] is None
+    facts.family = real
+    assert count("BX", maxHeight=1.0) <= count("BX", maxHeight=0)
+    assert count("BE", share=0.4, maxBody=0, rejection=0) >= count("BE")
+    # El filtro de volumen del patrón: 0 es sin filtro (la regla lo lleva como None), y pedir volumen deja a lo sumo los mismos
+    loose = dict(minPart=0, swingBefore=0, swingAfter=0)
+    facts.family = lambda name, extra=None: (asked.update(extra or {}), real(name, extra))[1]
+    facts.events_of("EN", {"minZ": 0})
+    assert asked["pat"]["minZ"] is None
+    facts.events_of("EN", {"minZ": 1.5})
+    assert asked["pat"]["minZ"] == 1.5
+    # El borde de caja con patrón de rechazo: viene apagado, y pedirlo deja a lo sumo los mismos
+    facts.events_of("BE", {})
+    assert asked["be"]["pattern"] is False and "pattern" not in facts.rule(("BE",), {"be": asked["be"]})["be"]
+    facts.events_of("BE", {"pattern": "si"})
+    assert asked["be"]["pattern"] is True and facts.rule(("BE",), {"be": asked["be"]})["be"]["pattern"] is True
+    facts.family = real
+    for code in ("HM", "EN", "DJ"):
+        assert count(code, minZ=2, **loose) <= count(code, **loose)
+    assert count("EN", minZ=2, **loose) < count("EN", **loose)
+    assert count("BE", share=0.4, maxBody=0, rejection=0, pattern="si") <= count("BE", share=0.4, maxBody=0, rejection=0)
+
+
+def test_un_campo_de_fabrica_deja_mandar_al_ajuste_del_modal_y_uno_cambiado_manda():
+    facts = kitchen.Facts("TEST", 60, walk(700))
+    facts.session = kitchen.clean_session({"vpa": {"meter": 2.0, "decay": 0.5}})
+    asked = {}
+    real = facts.family
+    facts.family = lambda name, extra=None: (asked.update(extra or {}), real(name, extra))[1]
+    facts.events_of("QE", {"meter": 1.0, "decay": 0.75})          # Los dos de fábrica: valen los del modal
+    assert (asked["vpa"]["meter"], asked["vpa"]["decay"]) == (2.0, 0.5)
+    facts.events_of("QE", {"meter": 0.4, "decay": 0.75})          # El umbral cambiado en el bloque manda; la memoria, la del modal
+    assert (asked["vpa"]["meter"], asked["vpa"]["decay"]) == (0.4, 0.5)
+    facts.family = real
+
+
+def test_un_elemento_of_con_sus_variables_tiene_su_propia_deteccion(flow):
+    """Cada juego de valores de un Elemento OF es otra detección sobre los trades: en su propio libro, en segundo plano,
+    con su propio estado. Dos bloques con los valores de fábrica, o con los mismos, comparten una."""
+    assert kitchen.Facts.flow_params("ST", {"vol": 3.5, "target": 9, "min": 5}) == ("ST", (("min", 5), ("vol", 3.5)))   # El ST no tiene `target`
+    assert kitchen.Facts.flow_params("EX", {"target": 8}) == ("EX", (("target", 0.08),))
+    assert kitchen.Facts.flow_params("RL", {"absorb": 25, "cell": 2, "target": 9}) == ("RL", (("absorb", 25), ("cell", 0.02)))
+    assert kitchen.Facts.flow_params("OP", {"margin": 0.5, "bars": 5}) == ("OP", (("margin", 0.5),))    # Lo que sigue de fábrica no viaja
+    assert kitchen.Facts.flow_params("GR", {"usd": 2e6}) == ("GR", (("usd", 2e6),))
+    assert kitchen.Facts.flow_params("ST", {"vol": 2, "min": 3}) == kitchen.OF_FACTORY                  # Todo de fábrica: la detección de siempre
+    assert kitchen.Facts.flow_params("VA", {"vol": 9, "target": 9, "absorb": 9}) == kitchen.OF_FACTORY   # La VA no tiene variables
+    block = kitchen.clean_block({"uid": "x", "id": "RL", "p": {"cell": 99, "absorb": 0}}, "step")
+    assert (block["p"]["cell"], block["p"]["absorb"]) == (30.0, 1)
+    bars = walk(400, ms=MS)
+    doc = {"side": "both", "gat": [{"mode": "any", "blocks": [{"uid": "a", "id": "ST"}, {"uid": "b", "id": "ST", "p": {"vol": 3.5}},
+                                                              {"uid": "c", "id": "ST", "p": {"vol": 3.5, "dir": "contra"}}]}]}
+    first = kitchen.evaluate("FLOW", 60, rows(bars), doc, view=200)
+    assert first["success"]
+    result = ask("FLOW", 60, rows(bars), doc, view=200)
+    # Dos detecciones: la de fábrica y la del bloque, que lleva lo suyo como valores propios de su elemento
+    assert flow.params == {(0.05, 2.0, 10, ()), (0.05, 2.0, 10, (("ST", (("vol", 3.5),)),))}
+    assert all("pending" not in result["blocks"][uid] for uid in "abc")
+    assert result["blocks"]["a"]["count"] == result["blocks"]["b"]["count"] > 0   # El almacén de mentira no mira el filtro
+    # Mientras su detección no llega, ese bloque lo dice y los demás ya cuentan
+    import threading
+    flow.hold = threading.Event()
+    slow = {"side": "both", "gat": [{"mode": "any", "blocks": [{"uid": "a", "id": "ST"}, {"uid": "d", "id": "ST", "p": {"vol": 5}}]}]}
+    waiting = kitchen.evaluate("FLOW", 60, rows(bars), slow, view=200)
+    assert waiting["pending"] and waiting["blocks"]["d"].get("pending") == "loading" and "pending" not in waiting["blocks"]["a"]
+    assert waiting["blocks"]["a"]["count"] > 0
+    flow.hold.set()
+    done = ask("FLOW", 60, rows(bars), slow, view=200)
+    assert "pending" not in done["blocks"]["d"] and done["blocks"]["d"]["count"] > 0
+
+
+# ==================== Lo que calcula el gráfico, con los ajustes de la sesión (27/11) ====================
+
+def test_una_linea_del_grafico_sirve_como_cualquier_linea():
+    """El VWAP que manda la página (un valor por vela cerrada) se usa en «cierra de un lado», «lejos», «cruza» y «rebota»."""
+    bars = walk(600)
+    closes = [b["c"] for b in bars]
+    line = [c * 0.99 for c in closes[-300:]]          # Siempre por debajo del cierre: el precio está encima
+    doc = {"side": "long", "ctx": [{"uid": "a", "id": "side", "p": {"line": "p:vwap"}}], "gat": []}
+    result = kitchen.evaluate("TEST", 60, rows(bars), doc, view=300, page={"lines": {"vwap": line}})
+    assert result["success"] and result["blocks"]["a"]["count"] == 300
+    assert result["lines"]["p:vwap"][0] == pytest.approx(line[0])
+    # Sin la línea en el pedido, el bloque no se cumple nunca
+    empty = kitchen.evaluate("TEST", 60, rows(bars), doc, view=300)
+    assert empty["blocks"]["a"]["count"] == 0
+    # Y otra línea da otro resultado con las mismas velas: los cálculos no se mezclan
+    above = kitchen.evaluate("TEST", 60, rows(bars), doc, view=300, page={"lines": {"vwap": [c * 1.01 for c in closes[-300:]]}})
+    assert above["blocks"]["a"]["count"] == 0
+
+
+def test_una_linea_del_grafico_solo_cuenta_donde_la_pagina_la_mando():
+    bars = walk(600)
+    line = [b["c"] * 0.99 for b in bars[-100:]]
+    doc = {"side": "long", "ctx": [{"uid": "a", "id": "side", "p": {"line": "p:vwap"}}], "gat": []}
+    result = kitchen.evaluate("TEST", 60, rows(bars), doc, view=300, page={"lines": {"vwap": line}})
+    assert result["blocks"]["a"]["count"] == 100 and result["blocks"]["a"]["runs"] == [[200, 299]]
+
+
+def test_una_serie_de_un_panel_sube_o_esta_sobre_cero():
+    bars = walk(400)
+    series = [float(i) for i in range(-100, 100)]     # Sube siempre; pasa de negativa a positiva en la mitad
+    doc = {"side": "long", "ctx": [{"uid": "up", "id": "psube", "p": {"s": "oi", "n": 5}}, {"uid": "pos", "id": "ppos", "p": {"s": "oi"}}], "gat": []}
+    result = kitchen.evaluate("TEST", 60, rows(bars), doc, view=200, page={"nums": {"oi": series}})
+    assert result["blocks"]["up"]["count"] == 195      # Las 5 primeras no tienen con qué comparar
+    assert result["blocks"]["pos"]["count"] == 99      # De 1 a 99
+    short = kitchen.evaluate("TEST", 60, rows(bars), {**doc, "side": "short"}, view=200, page={"nums": {"oi": series}})
+    assert short["blocks"]["up"]["count"] == 0 and short["blocks"]["pos"]["count"] == 100
+
+
+def test_una_marca_del_grafico_es_un_evento_en_la_vela_con_que_se_conoce():
+    bars = walk(400)
+    marks = [[bars[-50]["t"], 1], [bars[-20]["t"], -1], [bars[-10]["t"], 0], [123, 1]]
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "m", "id": "pmark", "p": {"s": "swing"}}]}]}
+    result = kitchen.evaluate("TEST", 60, rows(bars), doc, view=200, pick=bars[-50]["t"], page={"marks": {"swing": marks}})
+    assert result["blocks"]["m"]["runs"] == [[150, 150], [190, 190]]     # La alcista y la que no tiene lado
+    assert any(e["id"] == "pmark" and e["p"] == {"s": "swing"} and e["d"] == 1 for e in result["candle"]["events"])
+
+
+def test_la_vela_elegida_lista_lo_que_manda_la_pagina():
+    bars = walk(400)
+    page = {"lines": {"vwap": [b["c"] - 5 * (b["h"] - b["l"]) - 50 for b in bars[-100:]]}, "nums": {"oi": [float(i) for i in range(100)], "delta": [float(i) for i in range(-50, 50)]}}
+    result = kitchen.evaluate("TEST", 60, rows(bars), {}, view=200, pick=bars[-3]["t"], page=page)
+    states = result["candle"]["states"]
+    assert any(s["id"] == "side" and s["p"]["line"] == "p:vwap" and s["d"] == 1 for s in states)
+    assert any(s["id"] == "psube" and s["p"]["s"] == "oi" and s["d"] == 1 for s in states)
+    # «Sobre cero» solo se ofrece en una serie que cambia de signo: el interés abierto siempre es positivo
+    assert any(s["id"] == "ppos" and s["p"]["s"] == "delta" for s in states)
+    assert not any(s["id"] == "ppos" and s["p"]["s"] == "oi" for s in states)
+
+
+def test_un_bloque_del_grafico_sin_clave_valida_no_entra():
+    assert kitchen.clean_block({"uid": "a", "id": "psube", "p": {"s": "OI; drop"}}, "ctx") is None
+    assert kitchen.clean_block({"uid": "a", "id": "pmark", "p": {}}, "step") is None
+    assert kitchen.clean_line("p:vwap_u1", "e50") == "p:vwap_u1" and kitchen.clean_line("p:../x", "e50") == "e50"
+
+
+def test_un_nivel_de_un_indicador_es_una_zona_fija_como_un_dibujo():
+    """Lo que se elige con un clic en el gráfico (una zona de liquidaciones, un POC, un borde de FVG) entra como franja
+    fija: cuenta desde que se suma y no termina. Y se ordena con las zonas del motor en la vela elegida."""
+    bars = walk(400)
+    price = bars[-5]["c"]
+    offers = kitchen.clean_offers([{"ref": "liq|1", "kind": "ind", "lo": price * 0.999, "hi": price * 1.001}])
+    assert offers and offers[0]["kind"] == "ind"
+    result = kitchen.evaluate("TEST", 60, rows(bars), {}, view=200, pick=bars[-5]["t"], pick_price=price, offers=offers)
+    assert any(z.get("ref") == "liq|1" and z["under"] for z in result["candle"]["zones"])
+    pick = kitchen.clean_pick({"uid": "z", "type": "one", "kind": "ind", "lo": price * 0.999, "hi": price * 1.001, "from": bars[-30]["t"]})
+    assert pick is not None
+    doc = {"zone": {"picks": [pick], "rel": "in"}, "gat": [{"blocks": [{"uid": "t", "id": "ztoca"}]}]}
+    out = kitchen.evaluate("TEST", 60, rows(bars), doc, view=200)
+    assert out["zone"]["picks"]["z"]["count"] == 1 and out["zone"]["picks"]["z"]["open"]
+
+
+def test_los_tres_modos_del_interes_abierto_cada_uno_a_su_manera():
+    """El histograma, con un umbral frente a lo típico; el flow, cuando cruza el cero o gira (pasa un máximo y empieza a
+    bajar, o un mínimo y empieza a subir). El acumulado va con «sube o baja en N velas»."""
+    bars = walk(500)
+    hist = [1.0 if i % 2 else -1.0 for i in range(200)]
+    hist[150], hist[170] = 9.0, -9.0                       # Dos valores muy grandes, uno de cada signo
+    flow = [float(abs((i % 40) - 20) - 10) for i in range(200)]   # Dientes de sierra entre −10 y 10
+    doc = {"side": "long", "gat": [{"mode": "any", "blocks": [
+        {"uid": "big", "id": "pgrande", "p": {"s": "oi_hist", "k": 3}},
+        {"uid": "cross", "id": "pcruza", "p": {"s": "oi_flow"}},
+        {"uid": "turn", "id": "pgiro", "p": {"s": "oi_flow"}}]}]}
+    page = {"nums": {"oi_hist": hist, "oi_flow": flow}}
+    up = kitchen.evaluate("TEST", 60, rows(bars), doc, view=200, page=page)["blocks"]
+    assert up["big"]["runs"] == [[150, 150]]               # Solo la subida grande: es un largo y va a favor
+    assert up["turn"]["runs"] == [[21, 21], [61, 61], [101, 101], [141, 141], [181, 181]]   # Tras cada mínimo
+    assert up["cross"]["count"] == 5                       # Cada vez que pasa de negativo a positivo
+    down = kitchen.evaluate("TEST", 60, rows(bars), {**doc, "side": "short"}, view=200, page=page)["blocks"]
+    assert down["big"]["runs"] == [[170, 170]]
+    assert down["turn"]["runs"] == [[41, 41], [81, 81], [121, 121], [161, 161]]     # Tras cada máximo
+    # Lo típico sale de las velas anteriores: un valor grande no cambia lo que se dijo antes de él
+    longer = kitchen.evaluate("TEST", 60, rows(bars), doc, view=200, page={"nums": {"oi_hist": hist[:160] + [50.0] * 40, "oi_flow": flow}})["blocks"]
+    assert longer["big"]["runs"][0] == [150, 150]
+
+
+def test_el_volumen_es_una_serie_del_motor_con_su_umbral_y_su_ventana():
+    """El volumen (27/11) no viene de la página: el motor lo tiene. Una vela con `k` veces lo típico de las `w`
+    anteriores, de cualquier color o del color pedido; y el promedio de N velas contra las N anteriores, que no depende
+    del lado del trade."""
+    bars = walk(500)
+    for b in bars:
+        b["vol"] = 10.0
+    for i in range(420, 440):
+        bars[i]["vol"] = 10.0 + (i - 419) * 2.0             # Crece 20 velas seguidas
+    bars[460]["vol"] = 80.0
+    bars[460]["o"], bars[460]["c"] = bars[460]["l"], bars[460]["h"]   # Alcista
+    block = lambda uid, bid, p: {"uid": uid, "id": bid, "p": {"s": "vol", **p}}
+    doc = {"side": "short", "ctx": [block("crece", "psube", {"n": 5, "how": "avg", "dir": "up"}),
+                                    block("seguidas", "psube", {"n": 4, "how": "steps", "dir": "up"}),
+                                    block("mucho", "psube", {"n": 5, "how": "avg", "dir": "up", "min": 50, "unit": "pct"})],
+           "gat": [{"mode": "any", "blocks": [block("big", "pgrande", {"k": 5, "dir": "any"}),
+                                              block("verde", "pgrande", {"k": 5, "dir": "up"}),
+                                              block("roja", "pgrande", {"k": 5, "dir": "down"}),
+                                              block("corta", "pgrande", {"k": 5, "w": 20, "dir": "any"})]}]}
+    out = kitchen.evaluate("TEST", 60, rows(bars), doc, view=500)["blocks"]
+    assert [460, 460] in out["big"]["runs"] and [460, 460] in out["verde"]["runs"] and [460, 460] not in out["roja"]["runs"]
+    assert [460, 460] in out["corta"]["runs"]
+    assert any(a <= 430 <= b for a, b in out["crece"]["runs"])
+    assert [423, 439] in out["seguidas"]["runs"]            # Desde la 4.ª subida seguida hasta la última
+    assert 0 < out["mucho"]["count"] < out["crece"]["count"]   # El mínimo quita las subidas chicas
+    # No depende del lado: en un largo dice lo mismo, y sin la página
+    again = kitchen.evaluate("TEST", 60, rows(bars), {**doc, "side": "long"}, view=500)["blocks"]
+    assert again["crece"]["runs"] == out["crece"]["runs"] and again["verde"]["runs"] == out["verde"]["runs"]
+    assert not kitchen.uses_page(kitchen.clean_block(block("a", "psube", {}), "ctx"))
+    # Y sin futuro: lo dicho con 470 velas no cambia con 500
+    short = kitchen.evaluate("TEST", 60, rows(bars[:470]), doc, view=470)["blocks"]
+    assert short["big"]["runs"] == [r for r in out["big"]["runs"] if r[1] < 470]
+
+
+def test_una_serie_sube_con_un_minimo_y_el_delta_con_su_peso():
+    """«Sube en N velas» deja pedir cuánto: en veces el cambio típico o en % del valor de partida. Sin mínimo queda
+    como antes. Un valor desconocido de `how` o `unit` vuelve al de fábrica."""
+    bars = walk(400)
+    oi = [1000.0 + (i % 7) for i in range(300)]
+    oi[250:] = [1000.0 + (i - 249) * 30 for i in range(250, 300)]      # Desde la 250 sube 3 % por vela
+    doc = {"side": "long", "ctx": [{"uid": "a", "id": "psube", "p": {"s": "oi", "n": 5}},
+                                   {"uid": "x", "id": "psube", "p": {"s": "oi", "n": 5, "min": 3, "unit": "x"}},
+                                   {"uid": "p", "id": "psube", "p": {"s": "oi", "n": 5, "min": 5, "unit": "pct"}}], "gat": []}
+    out = kitchen.evaluate("TEST", 60, rows(bars), doc, view=300, page={"nums": {"oi": oi}})["blocks"]
+    assert out["a"]["count"] > out["x"]["count"] > 0 and out["a"]["count"] > out["p"]["count"] > 0
+    assert all(a >= 250 for a, _ in out["p"]["runs"])
+    clean = kitchen.clean_block({"id": "psube", "p": {"s": "oi", "how": "raro", "unit": "kg", "min": -4}}, "ctx")["p"]
+    assert clean["how"] == "ends" and clean["unit"] == "x" and clean["min"] == 0.0
+    assert kitchen.clean_block({"id": "side", "p": {"dir": "up"}}, "ctx")["p"]["dir"] == "favor"   # El sentido fijo es solo de las series
+
+
+def test_las_casillas_de_la_tabla_de_la_vela_son_series_con_umbral(flow):
+    """La tabla de la vela de Elementos OF (27/11): delta, Δ/Vol, Máx Δ, Mín Δ y acumulado salen del almacén de trades
+    y cada una acepta un umbral: al menos, o no más de, tal cual o en % del volumen. Sin almacén no cuentan."""
+    bars = walk(400)
+    block = lambda uid, p: {"uid": uid, "id": "pumbral", "p": p}
+    doc = {"side": "long", "gat": [], "ctx": [
+        block("dv", {"s": "of_dvol", "op": "ge", "u": 4, "unit": "abs", "dir": "up"}),
+        block("max", {"s": "of_maxd", "op": "ge", "u": 5, "unit": "vol", "dir": "up"}),
+        block("min", {"s": "of_mind", "op": "le", "u": 1, "unit": "vol"}),
+        block("favor", {"s": "of_delta", "op": "ge", "u": 3, "unit": "abs"})]}
+    out = ask("FLOW", 60, rows(bars), doc, view=300)
+    times = out["times"]
+    hit = lambda uid: {times[i] for a, z in out["blocks"][uid]["runs"] for i in range(a, z + 1)}
+    delta = FakeFlow.delta
+    assert hit("dv") == {t for t in times if delta(t) >= 4}                  # Volumen 100: el Δ/Vol en % es el delta
+    assert hit("max") == {t for t in times if max(0.0, delta(t)) + 1 >= 5}
+    assert hit("min") == {t for t in times if abs(min(0.0, delta(t)) - 1) <= 1}   # El Mín Δ casi no se movió
+    assert hit("favor") == {t for t in times if delta(t) >= 3}               # A favor de un largo: positivo
+    short = ask("FLOW", 60, rows(bars), {**doc, "side": "short"}, view=300)
+    assert {times[i] for a, z in short["blocks"]["favor"]["runs"] for i in range(a, z + 1)} == {t for t in times if delta(t) <= -3}
+    # La tarjeta de la vela ofrece sus casillas con el umbral que cumple justo
+    i = next(k for k, t in enumerate(times) if delta(t) == 5)
+    states = ask("FLOW", 60, rows(bars), doc, view=300, pick=times[i])["candle"]["states"]
+    offered = {s["p"]["s"]: s["p"] for s in states if s["id"] == "pumbral"}
+    assert offered["of_dvol"]["u"] == 5.0 and offered["of_maxd"]["u"] == 6.0 and offered["of_mind"]["dir"] == "down"
+    # Sin almacén de trades no cuentan, y no rompen nada
+    none = kitchen.evaluate("TEST", 60, rows(bars), doc, view=300)
+    assert all(none["blocks"][uid]["count"] == 0 for uid in ("dv", "max", "min", "favor"))
+
+
+def test_los_detectores_calculan_con_los_ajustes_de_la_sesion():
+    """Los ajustes del modal de cada indicador llegan al motor (27/11): cambian lo que cuenta, y sin ellos, o con los
+    de fábrica, todo queda como antes. Dos ajustes distintos no se mezclan en lo guardado."""
+    bars = walk(900)
+    doc = {"side": "long", "zone": {"picks": [{"kind": "sr", "mode": "type"}]},
+           "gat": [{"mode": "any", "blocks": [{"uid": code, "id": code} for code in ("EQ", "WD", "QA")]}]}
+    def count(settings=None):
+        out = kitchen.evaluate("TEST", 60, rows(bars), doc, view=600, settings=settings)
+        return {**{uid: block["count"] for uid, block in out["blocks"].items()}, "zone": json.dumps(out.get("zone"), sort_keys=True)}
+    base = count()
+    assert count({}) == base and count({"sr": {"bars": 5, "cluster": 0.3}}) == base
+    for name, settings, moves in (("smc", {"internal": 12, "swing": 60, "eqLength": 8}, "EQ"), ("wise", {"requireAo": False, "lookback": 3}, "WD"),
+                                  ("vpa", {"legAtr": 4, "fire": 0.8}, "QA"), ("sr", {"bars": 12, "cluster": 1.5}, "zone")):
+        moved = count({name: settings})
+        assert moved[moves] != base[moves], name                                  # Cada familia toma los suyos
+        assert all(moved[key] == base[key] for key in base if key != moves), name  # Y no toca a las demás
+    assert count() == base                                          # Lo de fábrica no quedó contaminado
+    clean = kitchen.clean_session({"smc": {"internal": 9, "x": [1]}, "otra": {"a": 1}, "sr": {"bars": 99, "cluster": "x"}})
+    assert clean["smc"] == {"internal": 9} and "otra" not in clean and clean["sr"] == {"bars": 15, "cluster": 0.3}
+
+
+# ==================== Cómo va ahora (la central en vivo de la suite, 28/11) ====================
+
+def live_doc():
+    """Contexto, dos pasos con plazo y largos y cortos: lo que mira el estado en vivo."""
+    return {"side": "both", "ctx": [{"uid": "c", "id": "side", "p": {"line": "e50"}}],
+            "gat": [{"blocks": [{"uid": "a", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}], "win": 3},
+                    {"blocks": [{"uid": "b", "id": "cross", "p": {"line": "e20"}}], "win": 3}],
+            "links": [{"type": "same", "max": 12}]}
+
+
+def test_el_estado_vela_a_vela_es_igual_al_calculo_de_una_sola_vez():
+    """Sin futuro: lo que la central dice al cierre de cada vela, con las velas de ese momento, es lo mismo que se lee
+    en esa vela con todas las velas ya conocidas. Y las señales anotadas vela a vela son las de la corrida entera."""
+    bars = walk(700, seed=11)
+    doc = kitchen.clean_doc(live_doc())
+    full = kitchen.Facts("TEST", 60, bars)
+    whole = {sd: full.side(doc, sd) for sd in (1, -1)}
+    seen, stages = set(), set()
+    for end in range(560, 701):
+        out = kitchen.status("TEST", 60, rows(bars[:end]), live_doc(), back=5)
+        assert out["success"] and out["t"] == bars[end - 1]["t"] and not out["unavailable"]
+        for now in out["sides"]:
+            assert now == kitchen.side_now(full, doc, whole[now["side"]], end - 1)
+            stages.add((now["stepsLive"], now["signal"], now["armed"]))
+        for sig in out["signals"]:
+            if sig["t"] == bars[end - 1]["t"]:
+                seen.add((sig["t"], sig["side"]))
+    expected = {(bars[i]["t"], sd) for sd in (1, -1) for i in whole[sd]["signals"] if i >= 559}
+    assert seen == expected and expected            # Cada señal sale justo al cerrar su vela, y ninguna de más
+    assert {live for live, _, _ in stages} >= {0, 1, 2}   # La prueba pasó por todas las etapas
+
+
+def test_el_estado_dice_el_paso_vigente_y_las_velas_que_le_quedan():
+    facts = stub(200, {"e1": [50], "e2": [54], "s": range(40, 60)})
+    doc = doc_of(ctx=["s"], steps=[(["e1"],), (["e2"],)], links=[{"type": "after", "max": 6}])
+    side = facts.side(doc, 1)
+    before, mid, late, hit = (kitchen.side_now(facts, doc, side, i) for i in (49, 52, 57, 54))
+    assert before["stepsLive"] == 0 and before["armed"] and before["context"] == {"has": True, "ok": True, "bars": 10}
+    assert mid["stepsLive"] == 1 and mid["steps"][0]["left"] == 4 and mid["near"] and not mid["signal"]
+    assert hit["signal"] and hit["stepsLive"] == 2 and hit["rank"] > mid["rank"] > before["rank"]
+    assert late["stepsLive"] == 0 and late["steps"][0]["left"] == -1    # El plazo del paso 1 ya venció
+    assert kitchen.side_now(facts, doc, side, 70)["context"]["ok"] is False
+
+
+def test_lo_que_calcula_la_pagina_sale_como_no_disponible_y_no_da_senales():
+    bars = walk(400, seed=3)
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "v", "id": "cross", "p": {"line": "p:vwap"}}]}]}
+    out = kitchen.status("TEST", 60, rows(bars), doc)
+    assert [u["why"] for u in out["unavailable"]] == ["page"] and out["signals"] == []
+    series = {"oi": [None] * 400}
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "o", "id": "psube", "p": {"s": "oi", "n": 5}}]}]}
+    assert kitchen.status("TEST", 60, rows(bars), doc)["unavailable"][0]["why"] == "page"
+    assert kitchen.status("TEST", 60, rows(bars), doc, page={"nums": series})["unavailable"] == []
+    # El volumen y las EMA los tiene el motor: no dependen de la página
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}]}]}
+    assert kitchen.status("TEST", 60, rows(bars), doc)["unavailable"] == []
+
+
+def test_el_order_flow_en_vivo_solo_lo_enciende_quien_lo_pide(monkeypatch):
+    calls = []
+
+    def fake(symbol, tf, start, end, known, target, band, vol, live=False, absorb_bars=0, overrides=None):
+        calls.append(live)
+        return {"bars": [], "events": []}
+
+    monkeypatch.setattr(kitchen.oe, "detect", fake)
+    book = kitchen.FlowBook("TEST", 60)
+    book._detect(0, 10 * MS)
+    monkeypatch.setattr(kitchen, "LIVE", True)
+    book._detect(0, 10 * MS)
+    assert calls == [False, True]     # App 1 lee solo los días oficiales; la suite, también la nube y el PC
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="sin node")
+def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
+    """La semiautomática de la suite arma la orden en el servidor (kitchen.signal_plan) con la cuenta que la cocina hace
+    en la página (signalPlan): entrada, stop, objetivo y cantidad, y de dónde salió el stop."""
+    rnd = random.Random(21)
+    cases = []
+    for _ in range(300):
+        entry = rnd.choice([0.0123, 1.7, 98.4, 65000.0]) * (1 + rnd.random())
+        atr = entry * rnd.choice([0.002, 0.01, 0.05])
+        side = rnd.choice([1, -1])
+        zone = None if rnd.random() < 0.3 else sorted(entry + side * atr * rnd.uniform(-4, 2) + atr * x for x in (0, rnd.random()))
+        candle = None if rnd.random() < 0.1 else {"low": entry - atr * rnd.uniform(-0.5, 2), "high": entry + atr * rnd.uniform(-0.5, 2)}
+        swing = rnd.choice([None, [entry - atr * rnd.uniform(0.2, 6), entry + atr * rnd.uniform(0.2, 6)], [None, entry + atr], [entry + atr, None]])
+        exit_ = {"stop": rnd.choice(["atr", "candle", "zone", "swing", "otro"]), "atr": rnd.choice([0.1, 1.5, 3, 40]), "buf": rnd.choice([0, 0.1, 5]),
+                 "rr": rnd.choice([0.1, 2, 3.5, 60]), "sizeMode": rnd.choice(["risk", "fixed"]), "amount": rnd.choice([0, 10, 250.5])}
+        cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone, "swing": swing}, "candle": candle, "entry": entry})
+    run = subprocess.run(["node", str(HERE / "kitchen_plan.mjs")], input=json.dumps(cases), capture_output=True, text=True, timeout=60, encoding="utf-8")
+    assert run.returncode == 0, run.stderr[-600:]
+    page = json.loads(run.stdout)
+    kinds = set()
+    for case, want in zip(cases, page):
+        got = kitchen.signal_plan(case["exit"], case["signal"], case["candle"], case["entry"])
+        assert got["ok"] == want["ok"], (case, got, want)
+        if not got["ok"]:
+            continue
+        kinds.add((got["from"], bool(got["note"])))
+        assert got["side"] == want["side"] and got["from"] == want["from"] and bool(got["note"]) == bool(want["note"]), (case, got, want)
+        for key in ("entry", "stop", "target", "risk", "riskAtr", "rr", "quantity"):
+            assert got[key] == pytest.approx(want[key], rel=1e-12), (key, case, got, want)
+    assert {kind for kind, _ in kinds} == {"atr", "candle", "zone", "swing"} and (("atr", True) in kinds)   # Pasó por cada camino del stop
+
+
+def test_con_el_vivo_encendido_una_moneda_sin_almacen_oficial_usa_sus_dias_en_vivo(monkeypatch):
+    """En la suite (LIVE) una moneda que solo tiene trades grabados en vivo sirve para los bloques de order flow, y se
+    dice con cuántos días se calibra. En App 1 (sin LIVE) sigue la condición del probador."""
+    days = {"VIVA": 17, "POCA": 2, "NADA": 0}
+    monkeypatch.setattr(kitchen.rt, "has_store", lambda symbol: symbol == "OFICIAL")
+    monkeypatch.setattr(kitchen, "live_days", lambda symbol: days.get(symbol, 0))
+    monkeypatch.setattr(kitchen, "_stores", {})
+    assert [kitchen.has_store(s) for s in ("OFICIAL", "VIVA", "POCA", "NADA")] == [True, False, False, False]   # App 1
+    monkeypatch.setattr(kitchen, "_stores", {})
+    monkeypatch.setattr(kitchen, "LIVE", True)
+    assert kitchen.store_info("OFICIAL") == (True, None)        # Con almacén oficial nada cambia
+    assert kitchen.store_info("VIVA") == (True, 17)
+    assert kitchen.store_info("POCA") == (False, 2)             # Menos de LIVE_MIN_DAYS: todavía no
+    assert kitchen.store_info("NADA") == (False, 0)
+    # Y el estado en vivo lo dice cuando la estrategia tiene un bloque de order flow
+    monkeypatch.setattr(kitchen.oe, "detect", lambda *a, **k: {"bars": [], "events": []})
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "s", "id": "ST", "p": {}}]}]}
+    out = kitchen.status("VIVA", 60, rows(walk(300, seed=4)), doc, wait=2.0)
+    assert out["flowLiveDays"] == 17
+    plain = {"side": "long", "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}]}]}
+    assert kitchen.status("VIVA", 60, rows(walk(300, seed=4)), plain)["flowLiveDays"] is None
+
+
+def test_el_swing_anterior_de_una_senal_es_el_ultimo_confirmado_de_cada_lado_y_no_mira_despues():
+    """El stop «en el swing anterior»: el mínimo confirmado más reciente bajo el cierre de la vela de la señal y el
+    máximo confirmado más reciente sobre él. Un swing pide 5 velas a cada lado ya cerradas: nada posterior a la señal."""
+    price = [100.0] * 60
+    for k, value in ((10, 90.0), (20, 112.0), (30, 95.0), (40, 108.0), (48, 93.0)):
+        price[k] = value
+    bars = [candle(i, 100.0, max(100.5, price[i]), min(99.5, price[i]), 100.0) for i in range(60)]
+    facts = kitchen.Facts("TEST", 60, bars)
+    assert facts.swing_before(59) == [93.0, 108.0]
+    assert facts.swing_before(53) == [93.0, 108.0]            # El mínimo de la vela 48 se confirma al cerrar la 53
+    assert facts.swing_before(52) == [95.0, 108.0]            # Antes de eso, todavía es el de la vela 30
+    assert facts.swing_before(44) == [95.0, 112.0]            # Y el máximo de la 40 aún no se conoce
+    assert facts.swing_before(12) == [None, None]
+    # Con más velas después, lo de cada vela no cambia
+    more = kitchen.Facts("TEST", 60, bars + [candle(60 + i, 100.0, 130.0, 70.0, 100.0) for i in range(30)])
+    assert all(more.swing_before(i) == facts.swing_before(i) for i in range(60))
+    # Un swing del lado equivocado del cierre no sirve de stop: se busca el siguiente hacia atrás
+    bars[55] = candle(55, 100.0, 100.5, 94.0, 94.0)
+    assert kitchen.Facts("TEST", 60, bars).swing_before(55)[0] == 93.0
+    # Y cada señal lo trae, en el estado en vivo y en la cocina
+    walk_bars = walk(400, seed=9)
+    doc = {"side": "both", "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}]}]}
+    out = kitchen.status("TEST", 60, rows(walk_bars), doc, back=200)
+    ev = kitchen.evaluate("TEST", 60, rows(walk_bars), doc, view=200)
+    assert out["signals"] and all(len(s["swing"]) == 2 for s in out["signals"] + ev["signals"])
+    lows = [s["swing"][0] for s in out["signals"] if s["swing"][0] is not None]
+    assert lows and all(low < s["close"] for s in out["signals"] for low in [s["swing"][0]] if low is not None)
+    plan = kitchen.signal_plan({"stop": "swing", "buf": 0.1, "rr": 2, "sizeMode": "risk", "amount": 10},
+                               {"side": 1, "atr": 2.0, "swing": [95.0, 108.0]}, None, 100.0)
+    assert plan["from"] == "swing" and plan["stop"] == pytest.approx(94.8) and plan["target"] == pytest.approx(110.4)
+    short = kitchen.signal_plan({"stop": "swing", "buf": 0.0}, {"side": -1, "atr": 2.0, "swing": [95.0, 108.0]}, None, 100.0)
+    assert short["from"] == "swing" and short["stop"] == 108.0
+    none = kitchen.signal_plan({"stop": "swing"}, {"side": 1, "atr": 2.0, "swing": [None, 108.0]}, None, 100.0)
+    assert none["from"] == "atr" and "swing" in none["note"] and none["stop"] == pytest.approx(97.0)
+
+
+def test_salir_de_la_zona_es_una_condicion_de_la_capa_estuvo_en_ella_y_cierra_fuera():
+    """«Sale de la zona» (28/11, pedido del usuario): alguna de las velas anteriores, dentro del plazo, tocó la zona, y
+    esta cierra fuera de ella por el lado pedido. Vale vela tras vela mientras dure el plazo: no es un gatillo. Nada
+    mira a la derecha, y una zona sin esa relación queda como antes."""
+    bars = flat(80)                                   # Quietas en 100: lejos de la zona de 105 a 106
+    bars[40].update(h=105.5, c=105.2)                 # Entra y cierra dentro
+    bars[41].update(o=105.2, h=107.5, l=105.1, c=107.0)   # La toca y cierra por encima: la 40 ya había estado en ella
+    for i in (42, 43, 44):
+        bars[i].update(o=107.0, h=107.3, l=106.8, c=107.0)    # Sigue arriba, sin tocarla
+    bars[60].update(h=105.4, c=100.0)                 # La toca y vuelve abajo en la misma vela: es un rechazo, no una salida
+    bars[61].update(c=99.9)                           # La siguiente cierra abajo: salió hacia abajo
+    area = kitchen.clean_pick({"uid": "a", "type": "one", "kind": "draw", "lo": 105.0, "hi": 106.0, "from": 0, "way": 0})
+    facts = kitchen.Facts("TEST", 60, bars)
+    plain = kitchen.clean_zone({"picks": [area], "rel": "in"})
+    assert "outDir" not in plain and "outBars" not in plain                       # Sin «sale», la zona no cambia
+    out = lambda **more: facts.zone_layer(kitchen.clean_zone({"picks": [area], "rel": "out", **more}), 1)
+    assert kitchen.clean_zone({"picks": [area], "rel": "out", "outBars": 999, "outDir": "raro"})["outBars"] == 50
+    assert where(out(outBars=3)["ok"]) == [41, 42, 43, 44, 61, 62, 63]            # Cualquier lado, hasta 3 velas después de la última que la tocó (la 41 y la 60)
+    assert where(out(outBars=3, outDir="up")["ok"]) == [41, 42, 43, 44]
+    assert where(out(outBars=3, outDir="down")["ok"]) == [61, 62, 63]
+    assert where(out(outBars=1)["ok"]) == [41, 42, 61]
+    # A favor del trade: hacia arriba en un largo y hacia abajo en un corto
+    favor = kitchen.clean_zone({"picks": [area], "rel": "out", "outBars": 3, "outDir": "favor"})
+    assert where(facts.zone_layer(favor, 1)["ok"]) == [41, 42, 43, 44] and where(facts.zone_layer(favor, -1)["ok"]) == [61, 62, 63]
+    # No mira a la derecha: con las velas cortadas en la 42 da lo mismo hasta ahí
+    short = kitchen.Facts("TEST", 60, bars[:43])
+    assert where(short.zone_layer(kitchen.clean_zone({"picks": [area], "rel": "out", "outBars": 3}), 1)["ok"]) == [41, 42]
+    # Como capa: un paso cualquiera da señal solo donde la zona se cumple, y el estado en vivo lo dice
+    doc = {"side": "long", "zone": {"picks": [area], "rel": "out", "outBars": 3, "outDir": "down"},
+           "gat": [{"blocks": [{"uid": "g", "id": "pausa", "p": {"n": 2, "atr": 50}}]}]}
+    now = kitchen.status("TEST", 60, rows(bars[:63]), doc)["sides"][0]["zone"]
+    assert now["rel"] == "out" and now["left"] is True and now["ok"] is True
+    assert kitchen.status("TEST", 60, rows(bars[:61]), doc)["sides"][0]["zone"]["left"] is False     # En la 60 la toca, pero antes no estuvo
+
+
+def test_salir_de_una_zona_que_termina_al_salir_tambien_cuenta():
+    """Un soporte fijo termina con el cierre que lo rompe: esa vela es justo la que sale de la zona hacia abajo, y cuenta,
+    con las del plazo que siguen."""
+    bars = flat(80)
+    bars[40].update(l=94.9, c=95.5, o=96.0, h=96.2)        # Toca el soporte de 95 y cierra encima
+    for i in range(41, 80):
+        bars[i].update(o=93.0, h=93.2, l=92.8, c=93.0)     # Desde la 41 cierra por debajo: el soporte termina en la 40
+    support = kitchen.clean_pick({"uid": "s", "type": "one", "kind": "sr", "lo": 95.0, "hi": 95.0, "from": 0, "way": 1})
+    facts = kitchen.Facts("TEST", 60, bars)
+    layer = facts.zone_layer(kitchen.clean_zone({"picks": [support], "rel": "out", "outBars": 3, "outDir": "down"}), -1)
+    assert layer["picks"]["s"][0]["b"] == 40
+    assert where(layer["ok"]) == [41, 42, 43]
+    assert where(facts.zone_layer(kitchen.clean_zone({"picks": [support], "rel": "out", "outBars": 3, "outDir": "up"}), -1)["ok"]) == []
+
+
+def test_el_estado_dice_cuantos_bloques_de_un_paso_estan_juntos():
+    """Para que el semáforo se vea avanzar: de un paso sin cumplir, cuántos de sus bloques ya están dentro de sus velas."""
+    bars = walk(300)
+    doc = kitchen.clean_doc({"side": "long", "gat": [{"mode": "min", "min": 3, "win": 15, "blocks": [{"uid": "a", "id": "VH"}, {"uid": "b", "id": "FV"}, {"uid": "c", "id": "IM"}]}]})
+    facts = kitchen.Facts("TEST", 60, bars)
+    s = facts.side(doc, 1)
+    step = s["steps"][0]
+    for i in (120, 200, 299):
+        now = kitchen.side_now(facts, doc, s, i)["steps"][0]
+        assert (now["need"], now["of"], now["win"]) == (3, 3, 15)
+        assert now["have"] == int(step["count"][i]) and 0 <= now["have"] <= 3
+        assert now["done"] == bool(step["done"][i]) and (not now["done"] or now["have"] >= 3)

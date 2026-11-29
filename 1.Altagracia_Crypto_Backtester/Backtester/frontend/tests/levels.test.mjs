@@ -120,6 +120,38 @@ test('lista: la de antes, que juntaba lo elegido para todos los trades, no se ca
   assert.deepEqual(levels.knownLevels(name, 2), []);
 });
 
+test('estrategia: lo resaltado de cada estrategia es aparte del análisis del trade y de las demás', () => {
+  const coin = 'ESTRAT1USDT';
+  const a = levels.strategyLevelsKey(coin, 'k_a');
+  const b = levels.strategyLevelsKey(coin, 'k_b');
+  const draft = levels.strategyLevelsKey(coin, null);
+  assert.ok(levels.isStrategyList(a) && !levels.isStrategyList(coin));
+  assert.notEqual(a, b);
+  assert.notEqual(draft, levels.strategyLevelsKey(coin, null, 'k_av2'));
+  assert.equal(levels.strategyLevelsKey(coin, 'k_a', 'k_av2'), a, 'una guardada tiene la misma lista en todas sus versiones y pestañas');
+  levels.toggleLevel(a, { id: 'POC|1', source: 'VP', kind: 'POC', price: 100 }, 1000, '15m', 90);
+  levels.toggleLevel(coin, { id: 'VAL|2', source: 'VP', kind: 'VAL', price: 80 }, 1000, '15m', 90);
+  assert.deepEqual(levels.knownLevels(a, 2000).map(l => l.id), ['POC|1']);
+  assert.deepEqual(levels.knownLevels(b, 2000), []);
+  assert.deepEqual(levels.knownLevels(coin, 2000).map(l => l.id), ['VAL|2']);
+  // La orden se lleva solo la lista del trade: lo resaltado de la estrategia sigue
+  assert.deepEqual(levels.takeLevels(coin, 2000).map(l => l.id), ['VAL|2']);
+  assert.deepEqual(levels.knownLevels(a, 2000).map(l => l.id), ['POC|1']);
+  // Sobrevive a recargar: está en el almacén con su propia clave
+  assert.ok(stored.get(`analysis_levels_v2_${a}`).includes('POC|1'));
+});
+
+test('estrategia: al guardar el borrador como estrategia, lo resaltado va con ella sin repetirse', () => {
+  const coin = 'ESTRAT2USDT';
+  const draft = levels.strategyLevelsKey(coin, null);
+  const saved = levels.strategyLevelsKey(coin, 'k_n');
+  levels.toggleLevel(draft, { id: 'S|1', source: 'S&R', kind: 'Soporte', price: 50 }, 1000, '1h', 60);
+  assert.equal(levels.copyLevels(draft, saved), 1);
+  assert.equal(levels.copyLevels(draft, saved), 0);
+  assert.deepEqual(levels.knownLevels(saved, 2000).map(l => l.id), ['S|1']);
+  assert.equal(levels.knownLevels(saved, 2000)[0].role, 'support');
+});
+
 test('trade: lo elegido pasa a la orden y la lista queda vacía', () => {
   const name = symbol();
   levels.toggleLevel(name, level(100), 1000, '15m');
@@ -494,7 +526,7 @@ test('indicadores: los rangos fijos que se dibujan dan sus niveles a la cocina; 
 
   assert.deepEqual(manager.getFixedRangeLevels(), []);                 // Antes del primer dibujo no hay nada a la vista
   draw(1000);
-  assert.deepEqual(manager.getFixedRangeLevels(), [{ id: 'a', label: 'A', start: 100, end: 900, poc: 105, vah: 107, val: 103, real: true }]);
+  assert.deepEqual(manager.getFixedRangeLevels(), [{ id: 'a', label: 'A', start: 100, end: 900, poc: 105, vah: 107, val: 103, real: true, nodes: [] }]);
   draw(3000);                                                          // La hora simulada ya pasó el final del rango b
   assert.deepEqual(manager.getFixedRangeLevels().map(item => item.id), ['a', 'b']);
 });

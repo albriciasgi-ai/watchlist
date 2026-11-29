@@ -86,7 +86,10 @@ export function recordOrder(order, context) {
     indicators: context.indicators,
     ranges: context.ranges,
     drawings: context.drawings,
-    levels: context.levels
+    levels: context.levels,
+    // La cuenta (28/11, etapa 4): la de su estrategia o «manual». Una orden de antes no la trae: es «manual»
+    account: typeof order.account === 'string' && order.account ? order.account : 'manual',
+    strategy: order.kitchen ? { id: order.kitchen.id || null, name: order.kitchen.name, version: order.kitchen.version || 0 } : null
   });
 }
 
@@ -268,9 +271,10 @@ async function read(path) {
 
 export const fetchOrders = () => read('orders').then(data => data.orders);
 
-export function fetchReport({ symbol, blind, includeRewound }) {
+export function fetchReport({ symbol, blind, includeRewound, account = '' }) {
   const params = new URLSearchParams({ blind, include_rewound: String(includeRewound) });
   if (symbol) params.append('symbol', symbol);
+  if (account) params.append('account', account);
   return read(`report?${params}`);
 }
 
@@ -278,9 +282,10 @@ export const fetchBlindStart = (symbol, first, last) => read(`blind-start/${symb
 
 export const fetchMeasures = (symbol) => read(`measures/${symbol}`);
 
-export function fetchPatterns({ symbol, blind, includeRewound, until }) {
+export function fetchPatterns({ symbol, blind, includeRewound, until, account = '' }) {
   const params = new URLSearchParams({ blind, include_rewound: String(includeRewound) });
   if (until) params.append('until', until);
+  if (account) params.append('account', account);
   return read(`patterns/${symbol}?${params}`);
 }
 

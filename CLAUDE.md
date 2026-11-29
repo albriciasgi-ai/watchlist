@@ -155,6 +155,601 @@ Y para el BOS: «me parece mejor hacerlo al retraerse luego del rompimiento». L
 
 ---
 
+### App 1 - 28 Noviembre 2026: «Comparar» las Cuentas y el Observador por Cuenta (etapa 4 de varias estrategias a la vez)
+
+**Pedido:** la última etapa: comparar las estrategias armadas en una sola vista y separar el Observador por cuenta.
+
+**Cambios** (`CompareAccounts.jsx`, `accounts.js`, `observer.py`, `patterns.py`):
+1. **«Comparar las cuentas»** sobre el dashboard: las curvas de todas las cuentas en un gráfico y una tabla con trades, acierto, P&L, R por trade, caída mayor, peor racha y señales de cada estrategia (con cuántas no abrieron por tener ya una posición).
+2. **El Observador anota la cuenta** de cada orden, y su informe tiene un selector de cuenta. «Qué te hace entrar» también se filtra.
+3. **Pruebas:** `accounts.test.mjs` (9) y `test_observer.py` (una más). Pasan `runner`, `focus`, `observer`, `kitchen` y `levels`, `test_patterns.py` y `test_kitchen.py`, y la página compila.
+
+**IMPORTANTE:**
+- **Hay que reiniciar el backend de App 1 (9000)** para el filtro del Observador (el suyo se recarga solo al llegar el código), y recargar la página.
+- **El R por trade incluye las comisiones:** con el stop mínimo de la cocina (0.25 ATR), una pérdida en el stop da cerca de −1.6 R, no −1 R.
+- Las órdenes de estrategias registradas antes de este cambio quedan como «Manual» en el Observador.
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): «Comparar» con tres cuentas, y el informe del Observador filtrado a una estrategia (4 órdenes y sus 4 entradas contra 40 momentos sin entrada).
+- **Con esto quedan las cuatro etapas** en la rama, sin unir a main. Lo que se dejó fuera: cambiar el foco con un clic en la tira o con teclas, y «Ver en su ventana» para una estrategia armada.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "«Comparar» y el Observador por cuenta (etapa 4, 28/11)"
+
+---
+
+### App 1 - 28 Noviembre 2026: El Foco del Gráfico y la Tira de Señales (etapa 3 de varias estrategias a la vez)
+
+**Pedido:** que varias estrategias en el mismo gráfico no lo vuelvan ilegible. Concepto aceptado por el usuario: el gráfico muestra completa solo la estrategia en foco y, del resto, una tira de señales.
+
+**Cambios** (`focus.js`):
+1. **El foco:** la cuenta elegida en la barra de cuentas (ahora también en «Trading»), o la estrategia de la pestaña Cocina si está abierta. El gráfico muestra sus filas, sus trades (las cajas de las demás cuentas se ocultan, sin borrarse), sus resaltados y sus indicadores.
+2. **La tira de señales** bajo las velas: una línea por estrategia armada, con su color: fuerte donde dio señal, clara donde estuvo en posición. La del foco lleva «▸».
+3. **La barra de cuentas** muestra las estrategias armadas aunque todavía no tengan trades.
+4. **Pruebas:** `focus.test.mjs` (4). Pasan `runner`, `accounts`, `kitchen` y `levels`, y la página compila.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1.
+- **Corregido al probar:** la página no abría (una variable usada antes de declararla) y la estrategia armada sin trades no salía en la barra.
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x, estilo Oscuro): la tira con dos estrategias, el foco en «Manual» sin las cajas de la estrategia y el foco en la estrategia con sus filas, sus trades, su resaltado y su indicador.
+- **Sin hacer:** cambiar el foco con un clic en la tira o con las teclas 1 a 4, y «Ver en su ventana» para una estrategia armada. **Falta la etapa 4:** «Comparar» en el dashboard y el Observador por cuenta.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "El foco del gráfico y la tira de señales (etapa 3, 28/11)"
+
+---
+
+### App 1 - 28 Noviembre 2026: Varias Estrategias Armadas a la Vez en la Simulación Manual (etapa 2)
+
+**Pedido:** la etapa 2 de «varias estrategias en una sola reproducción»: que operen varias a la vez, sin depender de la pestaña Cocina.
+
+**Cambios** (`kitchenRunner.js`, `ArmControls.jsx`):
+1. **«Armar en esta simulación»** bajo cada estrategia guardada de la pestaña Cocina: versión y modo («Automática» o «Solo avisa»). Hasta 4 a la vez.
+2. **Un corredor por estrategia armada:** la cocina sin pantalla, con las mismas cuentas. Abre la orden en la cuenta de su estrategia, con la pestaña abierta o cerrada.
+3. **La parada del reloj es compartida:** el reloj se detiene en el cierre de la vela de la próxima señal de cualquiera; cada una la atiende y la reproducción sigue.
+4. **Sin doble orden:** si la estrategia abierta en la pestaña está armada, la pestaña solo pinta.
+5. **La sesión** guarda lo armado y lo vuelve a armar al cargarla.
+6. **Pruebas:** `runner.test.mjs` (7). Pasan `accounts`, `journal`, `orders`, `kitchen`, `levels` y `clock`, y la página compila.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1.
+- **Corregido al probar:** al abrir la pestaña Cocina, la reproducción podía arrancar sola (tomaba una parada vieja del reloj como suya).
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): dos estrategias armadas, cada una con sus trades en su cuenta al cierre exacto de su vela, con la pestaña cerrada y abierta, sin órdenes dobles, y la sesión guardada con las dos.
+- **Sin ver en pantalla:** cargar esa sesión, «Solo avisa», y estrategias distintas en marcos distintos.
+- **Falta** (etapas 3 y 4): el foco y la tira de señales en el gráfico, «Comparar» y el Observador por cuenta.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Varias estrategias armadas a la vez: corredores (etapa 2, 28/11)"
+
+---
+
+### App 1 - 28 Noviembre 2026: Una Cuenta por Estrategia en la Simulación Manual (etapa 1 de varias estrategias a la vez)
+
+**Pedido:** varias estrategias en una sola reproducción, cada una con sus trades, su historial y su dashboard. El usuario eligió esa forma (no ventanas en paralelo) y, para no saturar el gráfico, el «foco» con «Ver en su ventana ↗» como opción. Pidió empezar por la etapa 1.
+
+**Cambios** (`accounts.js`, `AccountsBar.jsx`):
+1. **Cada orden dice su cuenta:** la de la cocina, la de su estrategia; la del panel de trading, «Manual».
+2. **Barra de cuentas** sobre métricas, historial y dashboard, con los trades, el P&L y el acierto de cada una: la elegida decide lo que muestran. Con solo «Manual» no aparece.
+3. **Una posición a la vez, por cuenta:** una orden manual abierta no frena a la estrategia.
+4. **Pruebas:** `accounts.test.mjs` (7). Pasan `journal`, `orders`, `kitchen` y `levels`, y la página compila.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1. Una sesión guardada antes se abre igual: todo es «Manual».
+- Un solo gestor de órdenes, como antes: el reloj y las órdenes no cambian. El saldo de inicio es el mismo para todas las cuentas.
+- **Falta** (etapas 2 a 4): varias estrategias armadas a la vez, el foco y la tira de señales en el gráfico, «Comparar» y el Observador por cuenta. Hoy solo opera la estrategia abierta en la cocina.
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): una compra a mano abierta y «Prueba A» con 2 trades en su cuenta, cada una con sus métricas, su historial y su dashboard, y la sesión guardada con la cuenta de cada orden.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Varias estrategias en una sola reproducción: cuentas (etapa 1, 28/11)"
+
+---
+
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Lo Resaltado, Propio de Cada Estrategia, y lo de Hoy También en App 1
+
+**Pedido:** «en cada estrategia necesitamos que sea distinto lo que se muestre como importante», y que los cambios del día estén también en App 1.
+
+**Cambios:**
+1. **Una lista de resaltados por estrategia** (`strategyLevelsKey` en `analysisLevels.js`): con la pestaña «Cocina» abierta, el clic en un nivel dice «Resaltar en esta estrategia» y el número sobre el gráfico es el de la estrategia que muestra la cocina. Lo de las demás estrategias no se ve.
+   - La lista del análisis del trade (panel de trading, journal, Observador) no cambia: vuelve al salir de la cocina y es la única que pasa a una orden;
+   - una guardada tiene su lista en todas sus versiones y pestañas; un borrador, la suya, que pasa a la estrategia al guardarla;
+   - la cocina suma la capa «Resaltado» con la lista, sus papeles y sus notas.
+2. **El gráfico de una estrategia en App 1:** bajo cada estrategia guardada, «Ver su gráfico» (la abre y enciende los indicadores que usa) y «2.º gráfico ↗» (otra pestaña que sigue la reproducción, con esos indicadores y lo resaltado de ella).
+3. **Suite:** el gráfico usa la lista de la estrategia con la cocina a la vista, también en la pestaña abierta con «Ver su gráfico ↗».
+4. **Pruebas:** `levels.test.mjs` suma 2 (58). Pasan `kitchen.test.mjs` (46), `test_kitchen.py` (65), `central.test.mjs` (14) y `kitchen_checks.py` (45), y las dos páginas compilan.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1; la suite se reinicia sola al abrirla. No cambió el backend.
+- **Decisión mía, por confirmar:** los bloques y las zonas de la estrategia no se resaltan solos (la cocina ya los pinta): lo resaltado es lo que se marca a mano. Queda en el navegador, no en el disco, y no cuenta como versión nueva.
+- **Visto en pantalla en App 1** (copia aislada, backend 9330, página 9331, BTC 15m): dos estrategias con lo suyo sin mezclarse, «Trading» sin los números de la cocina, «Ver su gráfico», el 2.º gráfico de una estrategia con «Soltar», y lo de la suite de hoy (la ventana de la vela, también arrastrada y en Oscuro; «En firme»; el lado de los bloques; el buscador; «sale de» la zona).
+- **Sin ver en pantalla:** los clusters del VP fijo en App 1, el panel en ventana aparte, el botón del 2.º gráfico abriendo la ventana (se probó con la dirección) y nada de esto en la pantalla de la suite.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Lo resaltado de cada estrategia y su gráfico en App 1 (28/11)", y `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
+### Altagracia Trading Suite + App 1 - 28 Noviembre 2026: Un Gráfico por Estrategia y Semáforos que Dicen Cuánto Lleva Cada Paso
+
+**Pedido:** con dos estrategias armadas, las luces no se encendían (solo el cuadro azul del contexto): saber si funciona o hay errores. Y un gráfico en una pestaña aparte por estrategia, con la cocina, sus indicadores y sus capas.
+
+**Lo hallado** (leyendo el servidor del usuario, sin tocar nada): no había errores. Las dos estrategias se evaluaban en cada vela, sin bloques sin contar. Estaban lejos de su zona (a 5.96 y 1.75 ATR, y piden 0.5 y 1), y la segunda pide 3 de 4 elementos en 15 velas. El semáforo no decía cuánto llevaba un paso.
+
+**Cambios:**
+1. **«Ver su gráfico ↗»** en cada fila de los semáforos: abre en la primera pestaña libre (2 a 5) el gráfico de esa moneda y ese marco, con la cocina en esa versión de la estrategia, sus filas bajo las velas y los indicadores que usa encendidos (`strategyIndicators`). Sin pestaña libre, lo abre en la misma.
+   - La cocina usa ahí un borrador propio de esa estrategia: el borrador de siempre de la moneda no se toca. «Soltar» vuelve a él.
+   - En las pestañas 2 a 5 quedan solo los indicadores de la estrategia; en la 1 se suman a los que hay.
+2. **Cuánto lleva cada paso:** el motor dice cuántos bloques de un paso están juntos y cuántos pide (`have`, `need`, `of` en `side_now`). El cuadro de un paso a medias va claro, y «Cómo va» lo dice: «el paso 1 lleva 2 de 3 bloques juntos», o que sus bloques ya están y falta lo anterior.
+3. **Pruebas:** `test_kitchen.py` (65), `kitchen.test.mjs` (46) y `central.test.mjs` (14).
+
+**IMPORTANTE:**
+- Hay que reiniciar la suite; el backend de App 1 se recarga solo.
+- Las EMA de una estrategia no encienden el indicador EMA: la cocina ya pinta sus líneas.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales): la pestaña 3 abierta con ETH 15m, la cocina en la estrategia guardada con su borrador propio y sus filas; el botón en los semáforos y el texto de los pasos.
+- **Sin ver en pantalla:** el botón abriendo de verdad otra ventana (el panel de pruebas no abre ventanas; se probó con la dirección), una estrategia con indicadores que encender, Electron y el estilo Oscuro.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Clusters del VP Fijo, Salir de la Zona, Vela Elegida en una Ventana y Monedas a Elegir
+
+**Pedido:** nueve puntos tras probar la cocina y los semáforos en la suite: clusters de volumen del VP fijo como zona; que el precio salga de la zona; qué son armar, desarmar y ticket; elegir monedas al armar; el indicador EMA en la suite; si «Paso 1» sirve de zona; confirmar que un elemento quedó en firme; un solo bloque por elemento con su lado; y no llenar el panel al elegir una vela.
+
+**Cambios** (la pestaña «Cocina» es la misma en App 1 y en la suite):
+1. **Clusters del VP fijo** (`volumeNodes.js`): las zonas de más volumen de cada perfil, dentro o fuera del área de valor, hasta 5 por perfil, cada una con su parte del volumen. Se suman como zona fija desde «Tus VP fijos» o desde la vela elegida.
+2. **«El precio sale de» la zona** (capa 2): estuvo en ella en alguna de las N velas anteriores (5 de fábrica) y cierra fuera, por cualquier lado, hacia arriba, hacia abajo, o a favor o en contra del trade. Es una condición de la zona, no un gatillo.
+   - Vale también si la zona termina justo al salir (un soporte roto con un cierre, un FVG que se llena).
+   - Los semáforos lo dicen: lleno al salir, claro mientras sigue dentro.
+3. **Vela elegida en una ventana flotante:** se abre sobre el gráfico, a la izquierda del panel, con pestañas (Zonas, Eventos, Estados y, si hubo, Líneas). Se arrastra por su título. El panel queda como estaba.
+4. **«En firme»:** bajo la frase, lo que tiene la estrategia por capa y lo recién agregado («quedó en el paso 2»). En la ventana de la vela, lo ya sumado dice dónde está. Cada bloque abierto lo aclara.
+5. **Un bloque por elemento, con su lado:** en cada bloque, «▲ Alcista» o «▼ Bajista» (con largos y cortos, a favor o en contra) en lugar de «Dar vuelta». El borde y la marca cambian de color: verde o rojo. El buscador tiene el mismo selector para lo que se agregue.
+6. **Semáforos:**
+   - «Qué significa cada cosa»: guardar, armar, desarmar, ticket y semiautomática;
+   - «elegir monedas…» al armar (`CoinPicker.jsx`): las de la suite y las que el scanner tiene ahora en sus listas, con casillas. También en la pestaña «Cocina», en lugar de la lista escrita.
+7. **Indicador EMA en la suite:** en el gráfico, con su modal, y en la Watchlist.
+8. **Pruebas:** `test_kitchen.py` (64), `kitchen.test.mjs` (45), `levels.test.mjs` (56) y `central.test.mjs` (13).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página y reiniciar la suite.
+- Una estrategia guardada antes se abre igual, y no cuenta como versión nueva.
+- **«Contexto» o «Paso N» no vuelven zona a un elemento:** el contexto lo pide como condición previa y el paso, como parte del gatillo. Las zonas van en la capa 2, desde la pestaña «Zonas» de la vela elegida.
+- **Las monedas del scanner que no están en la suite no se graban:** armada en ellas, una estrategia no cuenta sus bloques de order flow, y los semáforos lo dicen.
+- Sin CSS nuevo: la ventana usa la clase del menú de niveles, y los colores van en la pieza.
+- **Visto en pantalla** en una copia aislada de la suite (servidor 13400, página 13401, sin bot, velas reales de Bybit, a 1366×768, estilo Nítido): la ventana de la vela con sus pestañas y el aviso «quedó en firme»; «sale de» con sus opciones y su cuenta; los clusters de un VP fijo; el selector de lado y el buscador con «bajistas»; el EMA en la lista y en el gráfico; las explicaciones y el menú de monedas.
+- **Sin ver en pantalla:** App 1, arrastrar la ventana, el estilo Oscuro, Electron, las listas del scanner con monedas (estaban vacías en la copia) y armar de verdad con monedas elegidas.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Tras la prueba en la suite (28/11)", y `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Una Estrategia Nueva sobre la Misma Moneda se Guarda Aparte
+
+**Problema:** en la cocina, con una estrategia ya guardada (y armada) en una moneda, no se podía guardar otra estrategia nueva sobre esa moneda.
+
+**Causa:** la cocina recuerda, por moneda, de qué estrategia guardada viene su borrador. «Guardar versión» guardaba siempre sobre esa: la estrategia nueva quedaba como una versión más de la anterior, con el nombre cambiado, o decía «sin cambios».
+
+**Cambios** (`KitchenPanel.jsx`, `kitchenDoc.js`; la pestaña es la misma en App 1 y en la suite):
+1. **Con otro nombre, es una estrategia nueva** (`saveTarget`): la que estaba abierta queda como está, y el aviso dice «Guardada como estrategia nueva».
+2. **Botón «Guardar como nueva»,** junto a «Guardar versión», cuando hay una estrategia abierta: guarda aparte aunque el nombre sea el mismo.
+3. **Con el mismo nombre,** «Guardar versión» sigue sumando una versión a la abierta.
+4. **Pruebas:** `kitchen.test.mjs` suma 1 (43).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1; la suite se reinicia sola al abrirla.
+- **Cambiar el nombre ya no renombra** una estrategia guardada: crea otra. La anterior se borra con su botón.
+- Lo armado no cambia: apunta a una versión exacta de su estrategia.
+- **Sin ver en pantalla:** la prueba pasa y el archivo compila. El botón usa la clase de los demás.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)"
+
+---
+
+### Altagracia Trading Suite - 28 Noviembre 2026: Semáforo de Cuadros en la Pestaña de Semáforos
+
+**Pedido:** ver en la pestaña de semáforos los cuadros de cada capa de la estrategia, como los que la cocina pinta bajo las velas: que de verdad se vea como un semáforo, uno por estrategia y moneda.
+
+**Cambios** (`CentralView.jsx`, `central.js`):
+1. **Una fila por estrategia y moneda,** con la columna «Semáforo»: una pila de cuadros por lado (largo, corto), con los colores de las filas de la cocina:
+   - arriba, el triángulo de la señal: hacia arriba un largo y hacia abajo un corto;
+   - el contexto (azul), la zona (verde) y un cuadro por paso del gatillo (naranja);
+   - una capa que la estrategia no tiene no lleva cuadro.
+2. **Tres estados:** lleno, se cumple; claro, cerca, a medias o el paso que se espera (en la señal, «a punto»); vacío, no.
+3. **«Cómo va»:** al lado, cada lado en una línea con el texto de siempre. Al pasar el mouse, el semáforo dice cada capa.
+4. **Pruebas:** `central.test.mjs` suma 1 (11).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva.
+- Sin CSS nuevo: los cuadros llevan su estilo en la misma pieza.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales de Bybit): estrategias de uno y de dos pasos en BTC, ETH y SOL, en 1m y 15m, con «a punto» y el paso que se espera. Con el estilo Nítido; no con Oscuro ni en Electron, y sin una estrategia con zona a la vista (solo con la prueba).
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
+### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Stop en el Swing Anterior y Estrategias Guardadas en los Semáforos
+
+**Pedido:** tras probar la central: poder poner el stop en el swing alto o bajo anterior, y una estrategia guardada que no aparecía en la pestaña de semáforos.
+
+**Cambios:**
+1. **Stop «en el swing anterior»** en la capa 4 · Salida de la cocina (App 1 y la suite) y en el ticket de la semiautomática:
+   - en un largo, bajo el último swing bajo ya confirmado que queda por debajo del cierre de la vela de la señal; en un corto, sobre el último swing alto por encima;
+   - un swing pide 5 velas a cada lado, ya cerradas: nada posterior a la señal. Se busca en las últimas 300 velas;
+   - con el aire en ATR de siempre. Sin un swing de ese lado, el stop vuelve al de ATR y el aviso lo dice.
+2. **Motor:** cada señal trae `swing` ([mínimo, máximo], `Facts.swing_before`), en `evaluate` y en `status`. `signal_plan` (servidor) y `signalPlan` (página) hacen la misma cuenta.
+3. **Semáforos, «Estrategias guardadas»:** la pestaña muestra solo lo armado, y guardar una estrategia no la arma: por eso no aparecía. Ahora lista todas las guardadas, dice cuáles están sin armar y deja armarlas ahí (versión, marco, y su moneda o todas las de la suite).
+4. **Pruebas:** `test_kitchen.py` (62), `kitchen.test.mjs` (42), `kitchen_auto_checks.py` (48) y `central.test.mjs` (10).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página y reiniciar la suite.
+- Una estrategia guardada antes se abre igual: su stop sigue como estaba.
+- **Armada desde los semáforos,** una estrategia usa los ajustes de fábrica del VWAP, del interés abierto y del CVD (o los que ya tenía). Para que tome los del gráfico, o para una lista de monedas, se arma desde la pestaña «Cocina».
+- **Sin ver en pantalla:** nada de esta entrada. Las pruebas pasan y los archivos compilan.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)", y `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)"
+
+---
+
+### App 1 - 28 Noviembre 2026: Las Cajas TP/SL Vuelven al Cargar una Sesión Guardada
+
+**Problema:** en la simulación manual, al cargar una sesión guardada volvían el registro, el historial y el dashboard, y en el gráfico las dos líneas verticales de cada trade, pero no sus cajas TP/SL.
+
+**Causa:** las líneas verticales salen de las órdenes. La caja de cada trade es un dibujo del gráfico, y al cargar la sesión los dibujos del gráfico son los de ahora: la caja pudo borrarse o no estar entre ellos.
+
+**Cambios:**
+1. **Las cajas salen de las órdenes** cuando su dibujo no está (`missingOrderBoxes` en `tradeJournal.js`): entrada, stop, objetivo, desde la ejecución hasta la salida. Las dibuja el gráfico por `getTradeBoxes`, como las del 2.º gráfico.
+2. **Sin repetir:** una orden cuya caja sigue dibujada no se dibuja dos veces.
+3. **Solo las órdenes que volvieron con la sesión.** Las de la corrida en curso siguen con su caja como dibujo; si se borra, no vuelve.
+4. **Sin futuro:** si la simulación retrocede, una caja no aparece antes de empezar ni pasa de la hora simulada.
+5. **Pruebas:** `journal.test.mjs` suma 1 (46).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: no cambió el backend.
+- Una caja recuperada así no es un dibujo: no se puede mover ni borrar, como las del 2.º gráfico.
+- **Sin ver en pantalla:** la prueba pasa y el archivo compila.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "JOURNAL DE TRADES", "Cajas al cargar una sesión (28/11)"
+
+---
+
+### Altagracia Trading Suite + App 1 + TradingBot - 28 Noviembre 2026: Central de Estrategias en Vivo (pasos 1 a 4)
+
+**Pedido:** adelantar el vivo: llevar la cocina de App 1 a la suite antes del paso 1.4. Decidido por el usuario:
+- el servidor evalúa y la página dibuja, con un solo motor;
+- estrategias por moneda y por lista de monedas;
+- la semiautomática vale hasta que él la quite;
+- las mismas filas de colores de App 1 y una pestaña de semáforos de proximidad.
+
+**Cambios:**
+1. **Estrategias en disco** (`kitchen_store.py`, App 1): pasan del navegador a `OrderFlowData/strategies/strategies.json`, con la misma forma. La pestaña Cocina sube lo que había en el navegador y lo deja como copia. Las leen App 1 y la suite.
+2. **Vigilante en el servidor de la suite** (`kitchen_watch.py`): una estrategia se arma apuntando a una versión exacta y a un marco, para unas monedas o para todas las de la suite. Al cierre de cada vela la evalúa con `kitchen.py` de App 1 y anota sus señales en `data/kitchen`. Solo registra.
+3. **«Cómo va ahora»** (`kitchen.status`, App 1): en la última vela cerrada, por lado: contexto (se cumple, hace cuántas velas), zona (cerca, tocando, distancia en ATR), el paso cumplido y vigente con las velas que le quedan, «a punto» y señal. No cambia lo que da `evaluate`.
+4. **Cocina en la suite:** pestaña «Cocina» junto al panel de trading, con la pestaña de App 1 importada sin copiarla y las mismas filas bajo las velas, en vivo. Cada estrategia guardada trae «Armar» y «Desarmar».
+5. **Módulo «Semáforos»:** una fila por estrategia, moneda y lado con tres luces por etapas (contexto; zona: lejos, cerca, tocando; gatillo: paso k de n y su plazo), lo más avanzado primero. Abajo, las señales con lo que se hizo con cada una. Aviso de Windows por señal y, con la puerta móvil encendida, al celular.
+6. **Semiautomática** (`kitchen_auto.py`): un ticket por estrategia armada y moneda (lados, tamaño por riesgo o fijo, stop y objetivo). Con la señal, la orden va sola al bot por el camino del panel, con origen `CENTRAL`. Apagada de fábrica.
+7. **Bot:** `/api/trade/manual` acepta `origin`, `pattern` y `client_key`. El origen `CENTRAL` viene bloqueado y se permite en «Orígenes de alertas».
+8. **Pruebas:**
+   - App 1: `test_kitchen.py` (60), `test_kitchen_store.py` (6) y `kitchen.test.mjs` (40);
+   - suite: `kitchen_checks.py` (45), `kitchen_auto_checks.py` (46), `kitchen_page_checks.py` (33) y `central.test.mjs` (9);
+   - bot: `central_checks.py` (10).
+
+**IMPORTANTE:**
+- **Ninguna estrategia ha pasado las tres fases del probador:** la semiautomática no se probó con dinero real ni contra Bybit, solo contra un bot falso.
+- **Para que opere hacen falta cuatro cosas a la vez:** el origen `CENTRAL` permitido en el bot, la semiautomática encendida, un ticket listo y una señal que pase los frenos. Encender y dejar un ticket piden confirmación en la página y la palabra `ARMAR_SEMIAUTOMATICA` en el servidor.
+- **Frenos** (cualquiera deja la señal en «solo avisó»):
+  - la señal llegó tarde, con una vela faltante, con el order flow atrasado o con bloques que no cuentan en vivo;
+  - el precio se alejó más de 0.5 ATR del cierre de la vela;
+  - ya hay una posición o una orden en la moneda, el bot está en pausa o no responde;
+  - se llegó al tope de órdenes del día (5 de fábrica).
+- **Sin futuro:** una prueba compara el estado vela a vela con el cálculo de una sola vez, y otra, las señales anotadas vela a vela con las del motor.
+- **Lo anterior a armar no cuenta,** y tras un reinicio solo cuenta lo que cierra desde que arrancó: no se repite ni se dispara una señal vieja.
+- **Lo que en la cocina calcula el gráfico, lo arma el servidor** (pedido después, el mismo día: «se usan en las estrategias»): el VWAP y sus bandas, el interés abierto en sus tres modos, el CVD, el delta de volumen y el Swing (`kitchen_page.py`).
+  - Con la cuenta de cada indicador, sobre las últimas 1,000 velas cerradas, y con los ajustes del gráfico al armar (tipo de VWAP, suavizado del flow, reinicio del CVD), que quedan guardados con lo armado.
+  - Una prueba corre la función de la página en node y compara serie por serie.
+  - El delta es siempre el estimado de las velas: la página usa el real cuando todas las velas a la vista tienen su footprint. Para el delta real están los bloques «Delta de la vela» y «CVD de N velas».
+  - Si una serie no se puede armar (Bybit no da el interés abierto), ese bloque no se cumple y los semáforos dicen por qué.
+- **Order flow en vivo:** la suite enciende `kitchen.LIVE` y el motor lee también los días de la nube y el PC. El vigilante espera hasta 170 s a que el almacén tenga la vela.
+- **Monedas con solo días en vivo** (pedido después: «usa los días en vivo para las monedas que lo tengan»): en la suite, una moneda sin almacén oficial sirve para los bloques de order flow con 3 días grabados o más. Sus umbrales se calibran con los días que haya (lo normal son 30), y la cocina y los semáforos lo dicen. App 1 no cambia.
+  - Medido con los trades reales, solo leyendo (3 días, AVAX, BNB e INJ, con 17 días en vivo): en 15m y 1h los elementos relativos marcan una parte de las velas parecida a la de BTC (mediana de 2.8 a 4.5 %, contra 4.2 y 2.8 % de BTC).
+  - En 4h todavía no marcan: hacen falta 100 velas anteriores, unos 17 días completos.
+- **Gatillo con todos los bloques** (después, tras la primera prueba del usuario): cada paso del gatillo tiene «+ Agregar un bloque a este paso», que abre el buscador con todos los bloques (order flow, volumen alto, velas, VPA…). Antes solo se ofrecía lo ocurrido en la vela del clic, y el buscador estaba al final de la pestaña. Vale en App 1 y en la suite.
+- **Llega al usuario al unir esta rama a main.** Hay que reiniciar el backend de App 1 (9000), la suite y el bot.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, sin bot, velas reales de Bybit, a 1366×768):
+  - los semáforos de BTC, ETH y SOL en 1 minuto, y una señal real de ETH anotada 5 s después del cierre de su vela;
+  - la pestaña Cocina con sus fichas, una estrategia guardada abierta desde el disco (51 señales en BTC 15m), las filas bajo las velas y la vela elegida con un clic;
+  - el editor del ticket y «Encender…», con sus confirmaciones;
+  - una estrategia que lee las cinco series del gráfico, armada en BTC y ETH en 1m y 15m: ningún bloque sin contar y ningún error, con el interés abierto real de Bybit.
+- **Sin ver en pantalla:** armar desde la pestaña Cocina (se armó por la ruta), una orden de la semiautomática, el aviso de Windows, el celular, los estilos oscuros, Electron y la pestaña Cocina de App 1 con el guardado en disco.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo (28/11)", `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)", y `docs/PLAN_CENTRAL_ESTRATEGIAS.md`
+
+---
+
+### App 1 - 28 Noviembre 2026: Variables en los Demás Bloques de la Cocina y Umbral Propio por Elemento OF
+
+**Pedido:** lo que había quedado fuera al dar variables a los bloques: los patrones de vela, el cambio de carácter, las cajas, el Volumen de Respuesta y el canal gaussiano, y un umbral propio por Elemento OF, que pedía cambiar el motor de order flow.
+
+**Cambios:**
+1. **Patrones de vela** (martillo o estrella, envolvente, doji): si piden un movimiento previo y de cuántas velas, el tamaño mínimo en ATR, las velas del swing antes y después y el volumen mínimo de su vela (z-score; 0 = sin filtro). El martillo, además, su mecha mínima.
+2. **Cambio de carácter:** las velas de cada swing, los máximos y mínimos seguidos de la tendencia, qué swing se rompe y si la tendencia se confirma con cierres.
+3. **Cajas:** el alto máximo de la caja en la ruptura y en la compresión (0 = cualquiera). En el borde, la parte de la caja que cuenta como borde, el cuerpo máximo de la vela, dónde tiene que cerrar y si pide además un patrón de rechazo a favor (apagado de fábrica).
+4. **Volumen de Respuesta:** en la flecha, el volumen pedido, el tramo y si va a favor del tramo, en contra o como sea. En el rombo, el tramo y si se lee como giro o como continuación.
+5. **Canal gaussiano:** periodo, polos, ancho de las bandas y si pide el canal a favor.
+6. **Motor de order flow** (`of_elements.detect`, parámetro nuevo `overrides`): cada elemento puede llevar sus propios valores. En la cocina:
+   - los relativos: su parte de las velas, ahora propia de cada uno;
+   - los que piden mucho volumen: su propio filtro;
+   - el mínimo de niveles de Stacked, Volume Imbalance, Sequencing, Sweep, Vertical Liquidity e Inverse Imbalance;
+   - la absorción: sus velas y qué parte de las celdas cuenta como «mucho volumen»;
+   - el Open POC: cuánto fuera del rango queda el POC y de cuántas velas es ese rango;
+   - el barrido real y la orden grande: un tamaño mínimo en USD.
+7. **Pruebas:** `test_kitchen.py` (55), `test_of_elements.py` (20) y `kitchen.test.mjs` (39).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página. Llega a la app del usuario al unir esta rama a main.
+- **Sin valores propios, el motor de order flow da lo de siempre:** el probador, la suite, el indicador y los setups no cambian. Una prueba lo compara con todos los campos en su valor de fábrica.
+- **Medido con los trades reales de BTC** (15m, del 1 al 6 de octubre, solo leyendo):
+  - Stacked con 5 niveles: de 34 a 11; con 2, 56; con filtro de volumen 4, 16;
+  - Exhaustion Print con el 15 % de las velas: de 17 a 59;
+  - Open POC con 1 ATR de margen: de 31 a 5;
+  - la absorción con el 15 % de las celdas: de 6 a 30;
+  - en cada caso, los demás elementos quedaron iguales.
+- **Corregido de la entrada anterior:** el campo «parte de las velas» de la absorción no hacía nada (su umbral es de celdas, no de velas). Ahora tiene el suyo, «celdas que cuentan como mucho volumen».
+- **Cada bloque de order flow con algo cambiado es otra lectura de los trades,** solo para ese elemento. Dos bloques del mismo elemento con los mismos valores la comparten; los de fábrica comparten la de siempre.
+- **El tamaño mínimo en USD se suma al umbral relativo:** en BTC, 3 millones no quitó ninguna orden grande, porque el umbral relativo ya estaba por encima.
+- **Sin ver en pantalla:** nada de esta entrada. Los campos usan los mismos controles de los bloques que se vieron el 27/11, y una prueba compara la lista de la página con la del motor, campo por campo.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Las demás variables y el umbral propio por Elemento OF (28/11)"
+
+---
+
+### App 1 - 27 Noviembre 2026: Variables en los Bloques de VPA, Williams, SMC y Order Flow de la Cocina
+
+**Pedido:** antes del paso 1.4, dar variables a los bloques de VPA, Williams, SMC y order flow, que tenían pocas o ninguna. El usuario quiere cada variable de cada indicador editable junto a su bloque.
+
+**Cambios:**
+1. **Lector VPA:** el grado desde el que cuenta el elemento y el tramo en ATR. En las rupturas, las velas y el alto máximo del rango que se rompe; en el retroceso, sus velas; en el medidor (cruza y gira), su umbral y su memoria.
+2. **Sabios de Williams:** en la barra divergente, las velas anteriores que supera, la angulación, la distancia mínima a la mandíbula y si pide el AO en contra. En la ruptura de fractal, si exige el lado correcto de los dientes. El AO de tres barras no tiene nada que cambiar.
+3. **Estructura SMC:**
+   - ruptura de estructura: la mayor o la interna, BOS o CHoCH, y las velas de cada estructura;
+   - order block y breaker: además, qué vela se toma, cuerpo o vela entera y con qué se da por roto;
+   - barrido de iguales: las velas por lado, qué tan iguales y si pide el cierre de vuelta.
+4. **Elementos OF:**
+   - los 15 relativos: qué parte de las velas los marcan (5 % de fábrica);
+   - los 7 que piden mucho volumen: el filtro de volumen (2 veces de fábrica; 0 lo apaga);
+   - la absorción: además, las velas del segundo intento.
+5. **Un bloque con un valor cambiado lo dice:** «(con ajustes propios)» en su texto y en la frase de la estrategia.
+6. **Pruebas:** `test_kitchen.py` (54) y `kitchen.test.mjs` (39).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página. Llega a la app del usuario al unir esta rama a main.
+- **Son los campos de la regla del probador,** con sus mismos rangos: lo que se afine aquí tiene equivalente directo en el backtesting global (paso 1.4). Una prueba compara la lista de la página con la del motor, campo por campo.
+- **Un documento guardado antes se abre igual:** cada campo nuevo entra con su valor de fábrica.
+- **VPA, Williams y SMC con el modal del indicador:** un campo que sigue en su valor de fábrica usa el ajuste del modal, si se cambió ahí; uno cambiado en el bloque manda.
+- **Order flow:** cada juego distinto de valores es otra lectura de los trades, en segundo plano. El bloque dice «detectando…» mientras tanto y los demás siguen contando. Dos bloques con los mismos valores comparten la lectura.
+- **Probado en pantalla** en una copia aislada con BTC 15m:
+  - el umbral del medidor VPA de 1 a 0.4: de 23 a 117 veces;
+  - el filtro de volumen del Stacked Imbalance de 2 a 4: «detectando…» y después de 83 a 41 veces, sin mover los otros bloques;
+  - la ruptura de estructura de la mayor a la interna: de 10 a 57 veces;
+  - las opciones de cada bloque, con su texto de ayuda, y la frase con «(con ajustes propios)».
+- **Sin ver en pantalla:** Williams, order block, breaker e iguales, la parte de las velas de un elemento relativo, las velas de la absorción y el ajuste del modal mandando sobre un campo de fábrica (todo con sus pruebas).
+- **Lo que sigue sin variables en su bloque:** los patrones de vela, el cambio de carácter, las cajas, el Volumen de Respuesta y el canal gaussiano. Sus campos existen en el probador; no se pidieron ahora.
+- **De los Elementos OF no hay un umbral por elemento:** el motor de order flow acepta esos tres valores para todos. Un mínimo propio de cada elemento (niveles apilados, tamaño de la orden) pediría cambiar `of_elements.py`.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Variables de VPA, Williams, SMC y order flow (27/11)"
+
+---
+
+### App 1 - 27 Noviembre 2026: Footprints y Elementos OF por Adelantado al Reproducir
+
+**Pedido:** tras adelantar la cocina, el usuario pidió lo mismo para los footprints y los Elementos OF del gráfico: son claves en sus estrategias y no pueden ir atrás al reproducir rápido.
+
+**Cambios:**
+1. **Footprints** (`OrderFlowIndicator.js`): en reproducción, los de las velas que vienen se piden antes (300 por pedido, hasta 1,200 si la reproducción se los come) a un depósito que el dibujo no lee. Cada uno pasa a la vista cuando su vela cierra en la hora simulada. La vela en formación se sigue pidiendo en vivo.
+2. **Elementos OF** (`OrderFlowElementsIndicator.js`): los elementos, la tabla de la vela y los setups de las velas que vienen se piden antes (400 por pedido, hasta 1,600). Cada evento ya traía la hora en que se conoce y el dibujo ya filtraba por ella: no hubo que cambiar el dibujo.
+3. **Cocina:** el delta de volumen del gráfico también va adelantado cuando es el estimado de las velas, que es lo usual con mil velas. Si es el real de los footprints ya vistos, sigue vela por vela.
+4. **Pruebas:** `orderflow.test.mjs` (42), `ofahead.test.mjs` (5, nuevo) y una más en `test_of_elements.py` (19).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: no cambió el backend. Llega a la app del usuario al unir esta rama a main.
+- **Solo en reproducción.** La suite, en vivo, pide como siempre.
+- **La prueba que lo sostiene** (backend): el footprint, los elementos y la tabla de una vela cerrada son iguales pedidos en su momento o con la hora más adelante, también con el filtro de volumen relativo y pidiendo solo el tramo que viene.
+- **Nada del futuro a la vista:** lo adelantado de los footprints vive en un depósito aparte (`ahead.map`), que no leen el dibujo, el delta real ni la escala de precios. Al retroceder la hora o cambiar una regla se vacía.
+- **Probado en pantalla** en una copia aislada con BTC 15m, a 50000x con los dos indicadores encendidos: 6 días en 10 segundos, con 3 pedidos adelantados de footprints (unos 170 velas y 30 ms cada uno) y 2 de elementos (unas 230 velas y 0.4 s). Al pausar, el panel de delta decía «trades reales» (todas las velas a la vista tenían su footprint), y con zoom se veían las celdas, el delta y la tabla de las últimas velas.
+- **Sin ver en pantalla:** los setups adelantados, retroceder la hora, cambiar de marco reproduciendo, 1m, 5m, 1h y 4h, el 2.º gráfico y el delta estimado adelantado en la cocina (este, sin prueba propia: solo compila).
+- **Lo que sigue pidiéndose con cada vela:** el footprint parcial de la vela en formación, uno a la vez. A velocidad alta casi no se alcanza a ver.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` secciones "ORDER FLOW SOBRE LAS VELAS", "Por adelantado al reproducir (27/11)", y "ELEMENTOS DE ORDER FLOW", "Por adelantado al reproducir (27/11)"
+
+---
+
+### App 1 - 27 Noviembre 2026: La Cocina Calcula por Adelantado y No se Atrasa al Reproducir Rápido
+
+**Pedido:** a 50000x la cocina no alcanzaba: las filas iban atrás y las señales se perdían. La idea fue del usuario: calcular antes lo de los próximos segundos de reproducción y, al avanzar, solo mostrar, sin enseñar nada del futuro. Pidió incluir el VWAP, el interés abierto, el delta y el CVD.
+
+**Cambios:**
+1. **Pedido por adelantado:** la cocina manda al motor también las velas de los próximos 30 segundos de reproducción (entre 200 y 2,000 velas, según la velocidad). Guarda la respuesta entera y muestra solo el recorte a la hora simulada (`asOf`). Pide otro tramo al pasar la mitad.
+2. **Nada del futuro a la vista:** filas, triángulos, zonas, líneas, cuentas, aviso y orden salen del recorte. Una zona que todavía no nació no se dibuja, y una que sigue viva llega hasta ahora.
+3. **El reloj se detiene en la vela de la señal:** como la cocina ya sabe dónde cae la próxima, el reloj para justo en el cierre de esa vela (`TimeController.stopAt`), la cocina avisa y abre o propone la orden, y sigue solo si no toca pausar.
+4. **Series del gráfico por adelantado:** el VWAP y sus bandas, el interés abierto (sus tres modos) y el CVD.
+5. **Lo que no se adelanta:** el delta de volumen del gráfico (puede ser el real de los footprints ya vistos) y el Swing. Una estrategia que los lee se calcula vela por vela, como antes, y la pestaña lo dice.
+6. **Motor:** la respuesta trae lo que hace falta para recortar (`doneAt`, `arriveAt`, `spans`). No cambia lo que calcula.
+7. **Pruebas:** `test_kitchen.py` (49), `kitchen.test.mjs` (37) y `clock.test.mjs` (34).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página. Llega a la app del usuario al unir esta rama a main.
+- **La prueba que lo sostiene:** con zonas, contexto, dos pasos y largos y cortos, la respuesta adelantada y recortada es igual, campo por campo, a la calculada con las velas de ese momento.
+- **Probado en pantalla** en una copia aislada con BTC 15m, a 50000x:
+  - una estrategia de un bloque, en automático: más de 100 órdenes, cada una en el cierre exacto de su vela (antes entraban unos minutos después), y la pestaña «Al día»;
+  - «Preguntar» con pausa: el reloj quedó en 07:15 para la señal de la vela de 07:00, con su caja; «Descartar» quitó la caja;
+  - una estrategia con el cruce del VWAP: un minuto seguido, del 2 de febrero al 17 de marzo, sin pedidos al backend durante 10 segundos de reproducción.
+- **Lo que frena a esa velocidad no es la cocina:** cada orden detiene el reloj unos 150 ms para su imagen. Con órdenes automáticas, 50000x en 15m rinde cerca de la mitad.
+- **Visto al probar, sin tocar:** con muchas órdenes por segundo, el backend rechaza parte de las imágenes de los trades (error 429, su límite de pedidos). Las órdenes quedan bien; a esos trades les falta la imagen.
+- **En 1 minuto, a 50000x, no alcanza:** son 833 velas por segundo y el tope adelantado es de 2,000. Va bien hasta unos 10000x.
+- **Sin ver en pantalla:** el interés abierto y el CVD adelantados (solo con las pruebas del recorte), una estrategia con el delta o el Swing y su aviso, 1m, 5m, 1h y 4h, retroceder la simulación con lo adelantado, y cambiar la velocidad en plena reproducción.
+- **Los footprints y los Elementos OF del gráfico** se adelantaron después, el mismo día (entrada de arriba).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Pedido por adelantado (27/11)"
+
+---
+
+### App 1 - 27 Noviembre 2026: La Señal de la Cocina Avisa, Dibuja la Caja TP/SL y Abre el Trade (paso 1.3 de la central)
+
+**Pedido:** al probar la cocina, el usuario dijo que «cuando se cumplen todas las condiciones, no está abriendo el trade ni dibujando la caja de takeprofit/stoploss». Eso no estaba construido: es el paso 1.3 de la central.
+
+**Cambios:**
+1. **Capa 4 · Salida** en la pestaña «Cocina», con su ficha con imagen. Es parte de la estrategia: entra en la frase y en las versiones guardadas.
+   - **stop:** a una distancia en ATR de la entrada (1.5 de fábrica, el del probador), detrás de la vela de la señal o en el borde lejano de la zona, con un aire en ATR;
+   - **objetivo:** en R (2 de fábrica);
+   - **tamaño:** por riesgo (10 USDT de fábrica) o monto fijo, con la cuenta del panel de trading (`orderQuantity`).
+2. **Aviso al reproducir:** cuando cierra una vela con señal, la cocina lo dice arriba de la pestaña y, si está marcado (de fábrica sí), pausa la reproducción.
+3. **Caja de la señal:** una caja TP/SL de las de siempre (`TPSLBox`) en la vela que empieza, con la entrada al precio del momento, el stop y el objetivo de la salida.
+4. **La orden, de dos maneras:**
+   - «Preguntar» (de fábrica): la caja queda propuesta, se puede mover, y «Abrir la orden» la manda con la confirmación de siempre;
+   - «Automática»: la orden se abre sola.
+
+   Pasa por `OrderManager` como una orden manual: historial, imágenes, sesión y Observador. Queda marcada en su nota y en `order.kitchen` con el nombre y la versión de la estrategia.
+5. **Una posición a la vez:** con una abierta o una orden esperando, la señal solo avisa.
+6. **Motor:** cada señal trae el ATR de su vela y, con capa de zona, la zona que le toca (`Facts.zone_by`).
+7. **Pruebas:** `test_kitchen.py` (48) y `kitchen.test.mjs` (33). Pasan también `levels`, `orders`, `journal`, `replay` y `observer`.
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo al llegar el código; hay que recargar su página. Llega a la app del usuario al unir esta rama a main.
+- **Un documento guardado antes se abre igual:** entra con la salida de fábrica, y no cuenta como versión nueva.
+- **Sin futuro:** avisa solo por velas ya cerradas en la hora simulada. Al armar o cambiar la estrategia, lo que ya pasó no avisa: cuenta desde la próxima vela que cierre.
+- **Solo con la pestaña «Cocina» abierta.** En otra pestaña no avisa ni abre órdenes.
+- **Decisiones mías, por confirmar al probar:**
+  - el stop de fábrica va en ATR desde la entrada, lo más ancho de los tres;
+  - un stop que no se puede poner (sin zona, o del lado equivocado de la entrada) vuelve al de ATR y el aviso lo dice; uno a menos de 0.25 ATR de la entrada se lleva hasta ahí;
+  - reproduciendo rápido, el cálculo va unas velas atrás: una señal vale hasta 3 velas después de la suya, con la entrada al precio de ese momento. Más tarde solo avisa;
+  - una propuesta sin abrir vence a las 3 velas, y su caja se quita;
+  - al pausar por una señal, la hora queda unos minutos dentro de la vela siguiente (a 3000x en 15m, 5 minutos).
+- **Probado en pantalla** en una copia aislada con BTC 15m desde el 01/01/2023:
+  - la capa nueva, su ficha y la frase con la salida;
+  - el aviso, la pausa y la caja al cerrar una vela con señal, a 3000x;
+  - «Abrir la orden» con su confirmación (trade #1) y tres órdenes automáticas (#2 a #4), cada una al cerrarse la anterior;
+  - el trade cerrado en el historial, con su nota «Cocina: «Prueba 1.3» (sin guardar) · señal de corto · confirmada a mano», y sus imágenes guardadas;
+  - el stop cambiado a 10 ATR sin rearmar la estrategia, y una señal con la posición abierta, que solo avisó.
+- **Sin ver en pantalla:** el stop detrás de la vela y en la zona (solo con las pruebas), «Descartar», la propuesta vencida, la señal que llega tarde o se pierde, mover la caja antes de abrir, una orden que queda esperando su precio, la fecha oculta, largos o cortos solos, el Observador con estas órdenes, el panel en ventana aparte y los estilos Oscuro, Personalizado y Muhammad.
+- **Falta del paso 1.3 del plan:** «Mis casos». El paso 1.4 (pasar la estrategia al backtesting global) sigue sin construir.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Salida, aviso y orden de una señal (paso 1.3, 27/11)"
+
+---
+
+### App 1 - 27 Noviembre 2026: Volumen, Umbrales y Tabla de la Vela en la Cocina, y Filas al Día al Reproducir
+
+**Pedido:** tras probar la cocina, el usuario pidió:
+- el volumen como elemento: muy alto en una vela, o creciendo en las últimas N velas;
+- que cada variable de un bloque se pueda cambiar junto a él (velas, cuánto tiene que subir, umbrales);
+- las casillas de la tabla de la vela de Elementos OF (Máx Δ, Mín Δ, Δ/Vol…) como elementos, cada una con su umbral;
+- que las filas bajo las velas no queden atrás al reproducir.
+
+**Cambios:**
+1. **Volumen:** serie del motor (`vol`), sin encender ningún indicador. «Marca N veces lo típico», de cualquier color o del que se elija, y «sube o baja», de fábrica con el promedio de 5 velas contra las 5 anteriores.
+2. **Tabla de la vela:** delta, Δ/Vol, Máx Δ, Mín Δ y delta acumulado del día (`of_*`), del almacén de trades. Bloque nuevo «un valor pasa un umbral» (`pumbral`): al menos o no más de, tal cual, en % del volumen de la vela o en veces lo típico. La tarjeta de la vela ofrece cada casilla con el umbral que cumple justo; un clic en la tabla lleva a esa tarjeta por el menú de siempre.
+3. **Más variables por bloque:**
+   - «sube o baja»: cómo se mide (contra hace N velas, promedio contra promedio, N velas seguidas) y un mínimo, en veces lo típico o en %;
+   - «un valor muy grande»: el umbral y la ventana de lo típico;
+   - delta y CVD reales: peso mínimo sobre el volumen.
+4. **Sentido fijo** (`up`, `down`, `any`): una serie puede ir hacia arriba o hacia abajo sin depender del lado del trade. No se da vuelta al espejar.
+5. **Opciones a la vista:** botón «Opciones» en cada bloque, y un bloque recién sumado queda abierto.
+6. **Filas al día:** reproduciendo va un pedido a la vez, y el siguiente sale al terminar. Antes cada vela nueva cortaba el pedido en curso y a velocidad alta ninguno terminaba. Mientras vaya atrás, la última fila dice «faltan N» y el panel, hasta qué vela está calculado.
+7. **La frase de la estrategia** se repite junto a la cuenta de señales.
+8. **Pruebas:** `test_kitchen.py` (47) y `kitchen.test.mjs` (28).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo; hay que recargar su página.
+- Un documento guardado antes se abre igual: los parámetros nuevos entran con el valor que deja todo como estaba.
+- **Sin ver en pantalla:** nada de esta entrada. Las pruebas pasan y la pestaña compila.
+- **Lo que la cocina sigue sin hacer** (paso 1.3): no abre el trade ni dibuja la caja TP/SL al darse la señal.
+- Los elementos de VPA, Williams, SMC y order flow siguen con pocas o ninguna variable en su bloque.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Volumen, umbrales y tabla de la vela (27/11)"
+
+---
+
+### Altagracia Trading Suite - 27 Noviembre 2026: Dos Semanas del Libro, el Ancla del Minuto y la Medición de las Zonas Corregidas
+
+**Pedido:** dos semanas después de montar el heatmap y el price ladder, revisar cómo va la recolección del libro y si
+ya hay patrones o indicadores útiles para estrategias, con un concepto profesional. Tras el concepto: «Sí, corrígelos»
+(los dos defectos hallados).
+
+**Cambios:**
+1. **Estudio de 14 días** (13 al 27/11, 23 monedas; sin cambios en las apps), en `OrderFlowData/research/libro/2026-11-27/`:
+   - la grabación cubre el 99.8% de los minutos en las 20 monedas que también graba la nube (RUNE, MUBARAK y ALGO, solo
+     en el PC: 77 a 84%), y es coherente por dentro y con los trades;
+   - el perfil del día anterior y los FVG no aguantan más que un precio al azar del mismo ancho, y la liquidez que espera
+     no lo cambia;
+   - los muros sostenidos casi nunca se retiran cerca del precio: se retiran lejos (85%) o se consumen, y aguantan menos
+     que el azar;
+   - el desequilibrio junto al precio predice segundos (0.1 a 0.4 bps), no 15 minutos a 4 horas;
+   - AB, BL y LD de Elementos OF no dan dirección contra el azar.
+2. **El ancla del minuto** (`book_recorder.py`, `book_store.py` y sus copias en `5.Order_flow/cloud_collector`):
+   - cada lado del libro se guardaba desde el precio al abrir el minuto hacia afuera, y si el precio se movía dentro del
+     minuto, lo que lo seguía no se grababa hasta el minuto siguiente;
+   - ahora cada lado guarda también los cubos que pasan ese precio, al final de cada bloque (`"v": 2` con `"m"`). Los
+     lectores de antes leen lo mismo que antes, y los de ahora leen los bloques viejos;
+   - los lectores (`book_levels`, `book_heatmap`, `book_measures` y `book_study`) usan `book_store.side_len` y `side_k`.
+3. **La medición de las zonas** (`book_study.py`):
+   - un FVG terminaba al empezar la vela que lo llenaba, y quedaban fuera justo las llegadas que lo cruzan. Ahora vale
+     hasta el final del minuto en que se llena, y después de la primera visita que lo atraviesa no cuenta otra;
+   - la diferencia contra el azar se mide tipo por tipo: juntas, la mezcla de tipos la inflaba.
+4. **Pruebas:** `book_checks.py` (81) y `book_heatmap_checks.py` (27). Pasan también `book_cloud_checks` (16),
+   `book_levels_checks` (16), `book_defense_checks` (21), `book_events_checks` (18), `ladder_checks` (24),
+   `journal_checks` (89), `run_checks` (48) y `test_book_reading.py` de App 1 (4).
+
+**IMPORTANTE:**
+- **Probado en vivo** con Bybit real, 13 minutos y 7 monedas en una carpeta aparte, contra lo que grabó la suite del
+  usuario en los mismos minutos:
+  - segundos con un lado sin grabar junto al precio: de 62.4% a 0%;
+  - la parte de siempre de cada bloque, igual a la de la suite: los minutos, 84 de 84; los segundos, 70 de 84, y los
+    otros 14 son los del proceso de prueba detenido (abajo);
+  - el lector de antes lee los bloques nuevos;
+  - el peso sube un 6%; la CPU, 1.8% de un núcleo para las 7.
+- **Lo grabado hasta el 27/11 queda con el defecto:** cada lado se ve completo solo desde el precio al abrir cada
+  minuto. Eso no se recupera.
+- **La suite graba así cuando corra este código.** La nube, al desplegar sus dos copias en la rama `deploy` de
+  `footprint-collector`. Mientras tanto, lo que baja de la nube sigue con el defecto.
+- **Lo que cambia la medición:** los +8 puntos de la primera lectura del 13/11 venían del sesgo de los FVG. Con 13 días
+  y 23 monedas: perfil 46.7% contra 47.0% del azar, FVG de 15m 59.8% contra 60.4% y de 1h 68.5% contra 66.8%; tipo por
+  tipo, −0.2 puntos.
+- **Visto en la prueba, sin corregir:** si el proceso del grabador se detiene más de 1.5 s, el reloj de respaldo toma
+  esos segundos con el libro sin los cambios que esperaban en cola. Afecta solo a los segundos, no a los minutos. Pasó
+  una vez en el proceso de prueba (unos 5 s).
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Libro completo (13/11)" y `OrderFlowData/research/libro/2026-11-27/`
+
+---
+
+### App 1 - 27 Noviembre 2026: Indicador EMA, y la Cocina Lee lo que Calcula el Gráfico con los Ajustes de la Sesión
+
+**Pedido:** al probar los pasos 1.1 y 1.2, el usuario encontró que:
+- el VWAP y el interés abierto se dejaban elegir en el gráfico pero no aparecían en la cocina;
+- una zona de liquidaciones elegida en el gráfico no salía en la lista de la vela;
+- todo quedaba atado a la vela del clic, también una línea que cambia con cada vela.
+
+Pidió que la cocina tenga todos los indicadores de App 1, con los valores de la sesión, y un indicador EMA con varios periodos a la vez.
+
+**Cambios:**
+1. **Indicador «EMA»** (`EMAIndicator.js`, modal `EMASettings.jsx`): hasta 6 líneas, cada una con su periodo (2 a 400), color y grosor. Es la EMA del cierre del backtesting global. En la simulación manual, el 2.º gráfico y el backtesting global.
+2. **Un nivel de cualquier indicador como zona** (tipo `ind`): el clic sobre un nivel manda a la cocina lo que dibuja el indicador con los ajustes de la sesión. Sale en la tarjeta como «bajo tu clic · cuenta desde ahora» y entra como zona fija, igual que un dibujo.
+3. **Líneas del gráfico** (`p:<clave>`): el VWAP y sus tres bandas por lado sirven en «cierra de un lado», «lejos», «cruza» y «rebota».
+4. **«Línea bajo tu clic»:** un clic sobre el VWAP, una EMA o el Alligator ofrece esas cuatro condiciones sin atarlas a la vela.
+5. **Series de un panel:** interés abierto, delta de volumen y CVD del gráfico, como «sube o baja en N velas» y «sobre o bajo cero».
+   - **Los tres modos del interés abierto, cada uno a su manera** (pedido después): el histograma, «un valor muy grande» (N veces lo típico de las 100 velas anteriores, 3 de fábrica); el acumulado, «sube o baja en N velas»; el flow, «cruza el cero» y «gira» (pasa un máximo y empieza a bajar, o un mínimo y empieza a subir, como el AO).
+   - **Los ajustes del modal en el motor:** SMC (longitudes de la estructura, order block e iguales), los sabios de Williams, el Lector VPA, el tramo del Volumen de Respuesta y S&R v2 (velas por lado y % de agrupación) calculan con lo que tiene la sesión.
+6. **Marcas:** las señales del Swing Detector como evento.
+7. **Aviso:** si un bloque lee un indicador que está apagado, la cocina dice cuál encender.
+8. **Pruebas:** `test_kitchen.py` (44), `kitchen.test.mjs` (28) y `ema.test.mjs` (4).
+
+**IMPORTANTE:**
+- El backend de App 1 (9000) se recarga solo al llegar el código; hay que recargar su página.
+- **La causa de la zona que no salía:** el indicador dibuja las zonas de ahora a lo largo de todo el gráfico, y la cocina buscaba las que había en la vela del clic.
+- **Lo que manda la página no se puede probar en el backtesting global:** sale del gráfico, con los ajustes de la sesión. Tampoco los ajustes del modal: allá cada elemento va con los de su regla.
+- **Falta para «todos los indicadores con los valores de la sesión»:**
+  - los ajustes que no tienen equivalente en el motor: el FVG (el modal mide en % y el motor en ATR), las longitudes del Alligator, los Rangos y los patrones de vela;
+  - las marcas de Double Top/Bottom, Rejection, Volumen de Respuesta y Lector VPA con los ajustes de la sesión;
+  - AO, AC, Gator y MFI como series;
+  - el indicador EMA en la suite.
+- **Probado en pantalla** en una copia aislada con BTC 15m desde el 01/01/2023: las tres EMA y su modal, el clic sobre la zona de liquidaciones, el clic sobre la EMA 200 y una banda del VWAP, y una estrategia con el interés abierto y un cruce de la banda (4 señales).
+- **Sin ver en pantalla:** los tres modos del interés abierto y los ajustes del modal (solo con las pruebas), el Swing como marca, el aviso del indicador apagado, la fecha oculta con estos bloques, el 2.º gráfico y el backtesting global con el EMA.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Lo que calcula el gráfico (27/11)"
+
+---
+
 ### App 1 + Altagracia Trading Suite - 27 Noviembre 2026: Motor 9, la Segunda Revisión de la Galería de Order Flow
 
 **Pedido:** el usuario volvió a revisar la galería 4 con el motor 8: 114 Sí, 5 No y 1 No sé de 120. Los nueve elementos

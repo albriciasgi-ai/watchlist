@@ -17,6 +17,7 @@ const ORIGINS = [
   ['ANALIZADOR', 'Analizador (App 4/8)'],
   ['WATCHLIST', 'Watchlist (App 2/7)'],
   ['ORDERFLOW', 'Order Flow (App 5/9)'],
+  ['CENTRAL', 'Central de estrategias (semiautomática de la suite)'],
 ];
 const DIRECTIONS = ['DISABLED', 'LONG', 'SHORT', 'BOTH'];
 

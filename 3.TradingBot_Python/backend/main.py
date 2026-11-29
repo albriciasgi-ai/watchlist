@@ -55,7 +55,9 @@ ALERT_RECEIVED_LOG = ALERT_LOG_DIR / "alerts_received.log"
 # Aplicaciones autorizadas a enviar alertas automaticas. Cualquier otro origen,
 # o una alerta sin origen, se rechaza. Solo el Analizador arranca habilitado.
 # OJO: el origen lo declara quien envia; es un filtro de enrutamiento, no una autenticacion.
-DEFAULT_ALLOWED_ORIGINS = {"ANALIZADOR": True, "WATCHLIST": False, "ORDERFLOW": False}
+# CENTRAL (28/11/2026): la semiautomatica de la central de estrategias de la suite. Entra por /api/trade/manual con su
+# origen, bloqueado de fabrica como los demas
+DEFAULT_ALLOWED_ORIGINS = {"ANALIZADOR": True, "WATCHLIST": False, "ORDERFLOW": False, "CENTRAL": False}
 
 # Campos que se guardan de cada moneda. Nada propio de una alerta (SL/TP, precio) se guarda.
 CONFIG_FIELDS = ("symbol", "category", "risk_amount", "stop_loss_percent", "take_profit_percent",
@@ -145,6 +147,11 @@ class ManualTradeRequest(BaseModel):
     limit_price: Optional[Decimal] = None  # Required if order_type is "Limit"
     custom_stop_loss: Optional[Decimal] = None  # Alias for stopLoss (compatibility)
     custom_take_profit: Optional[Decimal] = None  # Alias for takeProfit (compatibility)
+    # Una orden que no viene del panel sino de un origen automatico (hoy, CENTRAL): pasa por el filtro de origenes,
+    # exige stop, no se repite (client_key) y no entra con una posicion abierta en la moneda
+    origin: Optional[str] = None
+    pattern: Optional[str] = None      # De que nacio (la estrategia y su version): queda en el historial y en el journal
+    client_key: Optional[str] = None   # La clave de la senal: la misma no se ejecuta dos veces
 
 
 class ConfigUpdateRequest(BaseModel):
@@ -2488,6 +2495,21 @@ async def manual_trade(req: ManualTradeRequest):
         take_profit_value = req.custom_take_profit or req.takeProfit
         given_price = req.current_price or req.currentPrice or req.price
 
+        origin = str(req.origin or "MANUAL").strip().upper()
+        automatic = origin != "MANUAL"
+        pattern_label = str(req.pattern or "").strip()[:60]
+        if automatic:
+            if origin not in DEFAULT_ALLOWED_ORIGINS:
+                raise HTTPException(status_code=400, detail=f"Unknown origin: {origin}")
+            if state.allowed_origins.get(origin) is not True:
+                log_received_alert(symbol, side, pattern_label or origin, float(given_price or 0), 100, f"BLOCKED_ORIGIN:{origin}", origin, origin)
+                state.log("warning", f"[{origin}] orden bloqueada: el origen {origin} no esta permitido en Alert Origins")
+                raise HTTPException(status_code=403, detail=f"Origen {origin} bloqueado: se permite en Alert Origins")
+            if not stop_loss_value or not take_profit_value:
+                raise HTTPException(status_code=400, detail=f"Una orden de {origin} va siempre con stop y objetivo")
+            if req.client_key and _seen_recently(f"{origin}|MANUAL|{req.client_key}", DEDUP_TTL_S):
+                raise HTTPException(status_code=409, detail="Orden repetida: esa senal ya se ejecuto")
+
         # Determine order type and limit price
         order_type = (req.order_type or "Market").capitalize()
         is_limit = order_type == "Limit"
@@ -2508,6 +2530,8 @@ async def manual_trade(req: ManualTradeRequest):
             pos = await client.get_position(symbol)
             if not pos.get("success"):
                 raise HTTPException(status_code=500, detail=f"Failed to check position: {pos.get('error')}")
+            if automatic and any(p.get("side") and _to_float(p.get("size")) for p in pos.get("positions", [])):
+                raise HTTPException(status_code=409, detail=f"Ya hay una posicion abierta en {symbol}: {origin} va con una por moneda")
             if client._position_mode != "hedge":
                 for p in pos.get("positions", []):
                     if p.get("side") and p.get("side") != side:
@@ -2615,7 +2639,8 @@ async def manual_trade(req: ManualTradeRequest):
         if status != "failed":
             state.add_order_to_history(_history_entry(
                 symbol, side, result, qty, ref_price, "custom" if stop_loss_value else "default",
-                f"MANUAL_{order_type.upper()}", 100, "MANUAL_TRADE", "MANUAL", order_type))
+                (pattern_label or origin) if automatic else f"MANUAL_{order_type.upper()}", 100,
+                "ESTRATEGIA" if automatic else "MANUAL_TRADE", origin, order_type))
 
         if result.get("success"):
             state.log("success", f"[MANUAL TRADE] ✅ {order_type.upper()} {status}: {symbol} {side} qty={result.get('qty')} "

@@ -14,6 +14,7 @@ import SwingDetectorSettings from '@app1/components/SwingDetectorSettings';
 import OIVolumeConfluenceSettings from '@app1/components/OIVolumeConfluenceSettings';
 import OrderFlowSettings from '@app1/components/OrderFlowSettings';
 import FVGSettings from '@app1/components/FVGSettings';
+import EMASettings from '@app1/components/EMASettings';
 import HorizontalRangesSettings from '@app1/components/HorizontalRangesSettings';
 import LiquidationsSettings from '@app1/components/LiquidationsSettings';
 import OrderFlowElementsSettings from '@app1/components/OrderFlowElementsSettings';
@@ -29,6 +30,9 @@ import { Icon } from '@app1/components/uiIcons.jsx';
 import '@app1/components/drawing/DrawingToolbar.css';
 import '@app1/components/drawing/DrawingSidebar.css';
 import TradingPanel from './TradingPanel.jsx';
+import KitchenLive from './KitchenLive.jsx';
+import { TF_MS as KITCHEN_TF } from './central.js';
+import { strategyIndicators } from '@app1/components/kitchen/kitchenDoc.js';
 import OffscreenCapture from './OffscreenCapture.jsx';
 import { openDecisionLevels } from './openDecision.js';
 import { getJson, postJson } from './api.js';
@@ -102,7 +106,7 @@ function closeFrame(start, end, preferred) {
 
 const DEFAULT_STATES = {
   'Volume Delta': true, 'Volume Profile': false, 'CVD': false, 'Open Interest': false, 'OI-Volume Confluence': false,
-  'Order Flow': true, 'FVG': false, 'VP Periodic': false, 'Volumen de Respuesta': false, 'Lector VPA': false, 'Liquidaciones': false,
+  'Order Flow': true, 'FVG': false, 'EMA': false, 'VP Periodic': false, 'Volumen de Respuesta': false, 'Lector VPA': false, 'Liquidaciones': false,
   'Liquidaciones Hyperliquid': false,
   'Elementos OF': false, 'VWAP': false, 'Range Detection': false, 'Rangos horizontales': false, 'Rejection Patterns': false, 'Double Top/Bottom': false,
   'Support & Resistance': false, 'S&R v2': false, 'Swing Detector': false,
@@ -111,7 +115,7 @@ const DEFAULT_STATES = {
 };
 const WITH_SETTINGS = new Set([
   'Volume Profile', 'Range Detection', 'Rejection Patterns', 'Support & Resistance', 'S&R v2', 'VWAP', 'Double Top/Bottom',
-  'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'VP Periodic', 'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF',
+  'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'EMA', 'VP Periodic', 'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF',
   'Rangos horizontales', 'Estructura SMC', ...WILLIAMS_NAMES,
 ]);
 const DEFAULT_VP_CONFIG = {
@@ -222,7 +226,7 @@ function StatusDots({ onOpenBot }) {
 }
 
 export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpenWatchlist = null, onModule = null, focusTrade = null, focusSymbol = null,
-  onBackToJournal = null }) {
+  onBackToJournal = null, onOpenLights = null }) {
   const saved = useMemo(loadSettings, []);
   const chartRefs = useRef({});
   const [symbols, setSymbols] = useState([saved.symbol || 'BTCUSDT']);
@@ -271,6 +275,33 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [showTrading, setShowTrading] = useState(saved.showTrading !== false);
+  // Central de estrategias (28/11/2026): el panel derecho muestra el panel de trading o la cocina de App 1, en vivo.
+  // La cocina pinta sus filas bajo las velas y un clic en una vela le dice cuál mirar, solo mientras está a la vista
+  const [sidePanel, setSidePanel] = useState(saved.sidePanel === 'kitchen' || focusSymbol?.strategy ? 'kitchen' : 'trading');
+  // El gráfico de una estrategia guardada (28/11, pedido del usuario): la cocina abre esa versión en un borrador propio
+  // y el gráfico enciende los indicadores que usa. `strategyView` es cuál ({ id, v }); `strategyDoc`, ya leída del disco
+  const [strategyView, setStrategyView] = useState(focusSymbol?.strategy || saved.strategyView || null);
+  const [strategyDoc, setStrategyDoc] = useState(null);
+  const strategyFreshRef = useRef(null);   // La que acaba de pedirse: al llegar su documento se encienden sus indicadores
+  const kitchenBandsRef = useRef([]);
+  const [kitchenPick, setKitchenPick] = useState(null);
+  // La función es siempre la misma: en vivo el gráfico se redibuja con cada precio desde un dibujo ya armado, que no
+  // vería una función nueva. Con la cocina fuera de la vista no devuelve nada
+  const kitchenOnRef = useRef(false);
+  const [kitchenLevelsKey, setKitchenLevelsKey] = useState(null);   // Lo resaltado de la estrategia en la cocina (28/11): el gráfico lo usa con la pestaña abierta
+  const getKitchenBands = useCallback(() => (kitchenOnRef.current ? kitchenBandsRef.current : []), []);
+  const handleKitchenBands = useCallback((bands) => {
+    kitchenBandsRef.current = bands || [];
+    chartRefs.current[activeTfRef.current]?.redraw?.();
+  }, []);
+  const handleKitchenPick = useCallback((time, price, levels = null) => setKitchenPick({
+    time, price, nonce: Date.now(),
+    levels: (levels || []).map(level => ({
+      id: level.id, kind: level.kind, source: level.source, price: level.price, low: level.low, high: level.high,
+      line: level.line, mark: !!level.mark, panel: !!level.panel, volumeBar: !!level.volumeBar
+    }))
+  }), []);
+  const getActiveChart = useCallback(() => chartRefs.current[activeTfRef.current] || null, []);
   // Un precio elegido en el ladder (pestaña Mapa) abre el panel de trading si estaba oculto (14/11/2026). Solo la
   // pestaña que muestra esa moneda; el panel prepara la Limit y la confirma como siempre
   useEffect(() => onPick((pick) => { if (pick.symbol === symbolRef.current) setShowTrading(true); }), []);
@@ -645,7 +676,37 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     if (!focusSymbol?.symbol) return;
     if (focusSymbol.symbol !== symbolRef.current) setSymbol(focusSymbol.symbol);
     if (TIMEFRAMES.includes(focusSymbol.tf)) setActiveTimeframe(focusSymbol.tf);
+    if (focusSymbol.strategy) {
+      strategyFreshRef.current = `${focusSymbol.strategy.id}|${focusSymbol.strategy.v}`;
+      setStrategyView(focusSymbol.strategy);
+      setSidePanel('kitchen');
+      setShowTrading(true);
+    }
   }, [focusSymbol]);
+
+  // La versión guardada se lee del disco. Recién pedida, enciende los indicadores que usa: en las pestañas 2 a 5 quedan
+  // solo esos (son los propios de la pestaña); en la 1 se suman a los que hay, sin apagar ninguno
+  useEffect(() => {
+    if (!strategyView) { setStrategyDoc(null); return undefined; }
+    let alive = true;
+    getJson('/api/kitchen/strategies').then(d => {
+      if (!alive) return;
+      const item = (d.list || []).find(s => s.id === strategyView.id);
+      const version = item?.versions?.find(v => v.v === strategyView.v);
+      if (!item || !version) { setStrategyDoc({ ...strategyView, missing: true }); return; }
+      setStrategyDoc({ id: item.id, v: version.v, name: item.name, doc: version.doc });
+      if (strategyFreshRef.current !== `${item.id}|${version.v}`) return;
+      strategyFreshRef.current = null;
+      const names = strategyIndicators(version.doc).filter(name => name in DEFAULT_STATES);
+      const wanted = Object.fromEntries(names.map(name => [name, true]));
+      const base = takeOwnIndicators();
+      const from = TAB === 1 ? null : Object.fromEntries(Object.keys(DEFAULT_STATES).map(name => [name, false]));
+      if (base.mode === 'coin') setCoinStates(prev => ({ ...prev, [symbolRef.current]: { ...(from || prev[symbolRef.current] || base.shared), ...wanted } }));
+      else setSharedStates(prev => ({ ...(from || prev), ...wanted }));
+    }).catch(() => { if (alive) setStrategyDoc({ ...strategyView, missing: true }); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [strategyView]);
 
   const readSymbols = useCallback(() => getJson('/api/suite/symbols').then(d => setSymbols(d.symbols)).catch(() => {}), []);
   useEffect(() => onSymbolsChanged(list => setSymbols(list)), []);
@@ -655,14 +716,14 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     try {
       const tabs = Object.fromEntries(TIMEFRAMES.map(tf => [tf, { vpConfig: tabStates[tf].vpConfig, oiMode: tabStates[tf].oiMode }]));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        symbol, timeframe: activeTimeframe, tabs, showTrading, swingVisual,
+        symbol, timeframe: activeTimeframe, tabs, showTrading, sidePanel, swingVisual, strategyView,
         indicators: sharedStates, indicatorMode, coinIndicators: coinStates,
         ...(TAB > 1 ? { indicatorsCustom: ownIndicators } : {}),
       }));
     } catch {
       // Sin almacenamiento la eleccion dura hasta cerrar la pagina
     }
-  }, [symbol, activeTimeframe, tabStates, showTrading, swingVisual, sharedStates, indicatorMode, coinStates, ownIndicators]);
+  }, [symbol, activeTimeframe, tabStates, showTrading, sidePanel, swingVisual, sharedStates, indicatorMode, coinStates, ownIndicators, strategyView]);
 
   // Solo en desarrollo: acceso a los graficos desde la consola para revisarlos
   useEffect(() => {
@@ -1035,6 +1096,15 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
             onClose={closeSettings}
           />
         );
+      case 'EMA':
+        return (
+          <EMASettings
+            symbol={symbol}
+            indicator={current.getEMAIndicator()}
+            onApply={(settings) => applyToAll(m => m.getEMAIndicator().updateConfig(settings))}
+            onClose={closeSettings}
+          />
+        );
       case 'Rangos horizontales':
         return (
           <HorizontalRangesSettings
@@ -1108,6 +1178,8 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   const enabledCount = Object.values(states).filter(Boolean).length;
   const newTheme = isNewTheme();
 
+  const kitchenOn = showTrading && sidePanel === 'kitchen' && !!KITCHEN_TF[activeTimeframe];
+  kitchenOnRef.current = kitchenOn;
   return (
     <div className="backtesting-container">
       <DrawingSidebar
@@ -1324,10 +1396,13 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                   onToolChange={setCurrentTool}
                   getTradeBoundaries={noTrades}
                   getTradeBoxes={getTradeBoxes}
+                  getTradeBands={getKitchenBands}
+                  onPickCandle={kitchenOn && activeTimeframe === tf && !analysis ? handleKitchenPick : null}
                   getPositionLines={getPositionLines}
                   onPositionAction={handlePositionAction}
                   chosenStyle="numbers"
                   chosenItems={analysisItems}
+                  levelsKey={kitchenOn && !analysis ? kitchenLevelsKey : null}
                   drawingsSource={analysisSource}
                   onRequestPause={noop}
                   onRequestTimeChange={noop}
@@ -1386,8 +1461,26 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
           )}
         </div>
 
-        <div className={`backtesting-sidebar ${showTrading ? '' : 'hidden'}`} style={{ width: showTrading ? 340 : 0 }}>
-          <TradingPanel symbol={symbol} shapes={shapes} onClose={() => setShowTrading(false)} onDecision={handleDecision} />
+        <div className={`backtesting-sidebar ${showTrading ? '' : 'hidden'}`} style={{ width: showTrading ? (sidePanel === 'kitchen' ? 380 : 340) : 0 }}>
+          <div className="sidebar-tabs">
+            <button className={`tab-btn ${sidePanel === 'trading' ? 'active' : ''}`} onClick={() => setSidePanel('trading')}>Panel de trading</button>
+            <button className={`tab-btn ${sidePanel === 'kitchen' ? 'active' : ''}`} onClick={() => setSidePanel('kitchen')}
+              title="La cocina de estrategias de App 1, en vivo: armar una estrategia con clics en el gráfico, guardarla y armarla en el servidor">Cocina</button>
+          </div>
+          <div style={{ display: sidePanel === 'trading' ? 'contents' : 'none' }}>
+            <TradingPanel symbol={symbol} shapes={shapes} onClose={() => setShowTrading(false)} onDecision={handleDecision} />
+          </div>
+          {sidePanel === 'kitchen' && showTrading && (
+            <div className="sidebar-content">
+              {KITCHEN_TF[activeTimeframe]
+                ? (strategyView && !strategyDoc
+                  ? <div className="price-hint" style={{ margin: 10 }}>Leyendo la estrategia guardada…</div>
+                  : <KitchenLive symbol={symbol} timeframe={activeTimeframe} getChart={getActiveChart} picked={kitchenPick}
+                      onBands={handleKitchenBands} shapes={shapes} onOpenLights={onOpenLights}
+                      strategy={strategyDoc} onDropStrategy={() => setStrategyView(null)} onLevelsKey={setKitchenLevelsKey} />)
+                : <div className="price-hint" style={{ margin: 10 }}>La cocina trabaja en 1m, 5m, 15m, 1h y 4h: elige uno de esos marcos.</div>}
+            </div>
+          )}
         </div>
       </div>
 

@@ -37,14 +37,14 @@ const PatternTable = ({ result, first, second, empty }) => {
 };
 
 /** Qué distingue tus entradas de los momentos sin entrada, y las ganadoras de las perdedoras */
-const ObserverPatterns = ({ symbol, blind, includeRewound, until }) => {
+const ObserverPatterns = ({ symbol, blind, includeRewound, until, account = '' }) => {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let active = true;
     let timer = null;
-    const load = () => fetchPatterns({ symbol, blind, includeRewound, until })
+    const load = () => fetchPatterns({ symbol, blind, includeRewound, until, account })
       .then(result => {
         if (!active) return;
         setData(result);
@@ -57,7 +57,7 @@ const ObserverPatterns = ({ symbol, blind, includeRewound, until }) => {
       active = false;
       clearTimeout(timer);
     };
-  }, [symbol, blind, includeRewound, until]);
+  }, [symbol, blind, includeRewound, until, account]);
 
   if (error) return <p className="observer-report-warning">No se pudieron leer los patrones: {error}</p>;
   if (!data) return <p className="observer-report-note">Buscando patrones...</p>;

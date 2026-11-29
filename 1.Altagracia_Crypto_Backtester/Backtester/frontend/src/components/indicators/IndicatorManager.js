@@ -20,6 +20,8 @@ import SwingDetectorIndicator from "./SwingDetectorIndicator"; // 🎯 Swing Hig
 import OIVolumeConfluenceIndicator from "./OIVolumeConfluenceIndicator"; // 🎯 OI-Volume Confluence
 import OrderFlowIndicator from "./OrderFlowIndicator"; // 🎯 Order Flow (Footprints)
 import FVGIndicator from "./FVGIndicator";
+import EMAIndicator from "./EMAIndicator";
+import { volumeNodes } from "../volumeNodes.js";
 import HorizontalRangesIndicator from "./HorizontalRangesIndicator";
 import VolumeProfilePeriodicIndicator from "./VolumeProfilePeriodicIndicator";
 import ResponseVolumeIndicator from "./ResponseVolumeIndicator";
@@ -95,6 +97,7 @@ class IndicatorManager {
     // 🎯 Crear indicador de Order Flow con fecha de inicio de simulación
     this.orderFlowIndicator = new OrderFlowIndicator(this.symbol, this.interval, this.days, backtestingMode, simulationStartTime);
     this.fvgIndicator = new FVGIndicator(this.symbol, this.interval, this.days);
+    this.emaIndicator = new EMAIndicator(this.symbol, this.interval, this.days);
     this.horizontalRangesIndicator = new HorizontalRangesIndicator(this.symbol, this.interval, this.days);
     const sessionProfiles = new SessionProfiles(this.symbol);
     this.vpPeriodicIndicator = new VolumeProfilePeriodicIndicator(this.symbol, this.interval, this.days, sessionProfiles);
@@ -154,6 +157,7 @@ class IndicatorManager {
       new SwingDetectorIndicator(this.symbol, this.interval, this.days), // 🎯 Swing High/Low
       this.orderFlowIndicator, // 🎯 Order Flow (Footprints)
       this.fvgIndicator,
+      this.emaIndicator,
       this.vpPeriodicIndicator,
       this.responseVolumeIndicator,
       this.vpaIndicator,
@@ -735,7 +739,9 @@ class IndicatorManager {
       .map(indicator => ({
         id: indicator.rangeId, label: indicator.rangeLabel || '', start: indicator.startTimestamp, end: indicator.endTimestamp,
         poc: indicator.profile.poc.price, vah: indicator.profile.valueArea.vahPrice, val: indicator.profile.valueArea.valPrice,
-        real: !!indicator.profile.isReal
+        real: !!indicator.profile.isReal,
+        // Sus clusters de volumen: las zonas de más volumen, dentro o fuera del área de valor (28/11)
+        nodes: volumeNodes(indicator.profile.levels)
       }));
   }
 
@@ -1424,6 +1430,145 @@ class IndicatorManager {
 
   getFVGIndicator() {
     return this.fvgIndicator;
+  }
+
+  /**
+   * Cocina de estrategias (27/11): lo que calculan los indicadores encendidos, con los ajustes de la sesión, en esas velas
+   * ya cerradas (`timestamps`, en orden). Un valor por vela, o null:
+   * - lines: líneas sobre el precio (el VWAP y sus bandas);
+   * - nums: series de un panel (interés abierto, delta de volumen, CVD);
+   * - marks: marcas, como pares [hora de la vela con que se conoce, lado].
+   * Solo lee: cada indicador ya calcula sin mirar más allá de la hora simulada.
+   */
+  /**
+   * Los ajustes del modal de cada indicador, con los nombres de la regla del probador (27/11): con ellos calculan los
+   * detectores de la cocina en lugar de sus valores de fábrica. Valen aunque el indicador esté apagado: son los de la sesión.
+   */
+  getKitchenSettings() {
+    const out = {};
+    const attempt = (fn) => { try { fn(); } catch { /* Un indicador sin ajustes deja los de fábrica */ } };
+    attempt(() => {
+      const cfg = this.smcIndicator.config;
+      out.smc = {
+        internal: cfg.internal.length, swing: cfg.swing.length, pick: cfg.ob.pick, area: cfg.ob.area, mitigation: cfg.ob.mitigation,
+        eqLength: cfg.equal.length, eqThreshold: cfg.equal.threshold
+      };
+    });
+    attempt(() => {
+      const cfg = this.williamsHub.config.wise;
+      out.wise = { lookback: cfg.lookback, angBars: cfg.angBars, minGapAtr: cfg.minGapAtr, requireAo: !!cfg.requireAo };
+    });
+    attempt(() => {
+      const p = this.vpaIndicator.config.params;
+      out.vpa = { legAtr: p.legAtr, fire: p.fire, meter: p.meter, decay: p.decay, rangeBars: p.rangeBars, maxRangeAtr: p.maxRangeAtr, pullBars: p.pullBars };
+    });
+    attempt(() => { out.rv = { leg: this.responseVolumeIndicator.config.legAtr }; });
+    attempt(() => {
+      const sr = this.supportResistance2Indicator;
+      out.sr = { bars: sr.swingBars, cluster: sr.clusterDistancePct };
+    });
+    return out;
+  }
+
+  /**
+   * `known`: cuántas de esas velas ya ocurrieron en la hora simulada; las demás van por adelantado (27/11), para que la
+   * cocina calcule antes de que lleguen. Solo es una lectura: nada de lo adelantado se dibuja ni cambia un indicador.
+   * El VWAP (calculado una vez con todo el histórico), el interés abierto (cargado por tramos, que aquí se piden hasta
+   * la última vela) y el CVD (sale de las velas) dan valor en las adelantadas. El delta también, cuando es el estimado
+   * de las velas; si es el real de los footprints ya vistos, solo en las ocurridas. El Swing, solo en las ocurridas.
+   */
+  /**
+   * Los ajustes del gráfico que la suite guarda al armar una estrategia en vivo (28/11): con ellos el servidor arma el
+   * VWAP, el flow del interés abierto y el CVD como los dibuja el gráfico. `session`: los del modal (getKitchenSettings).
+   */
+  getKitchenLiveSettings() {
+    const page = {};
+    const find = (name) => this.indicators.find(indicator => indicator.name === name);
+    const attempt = (fn) => { try { fn(); } catch { /* Un indicador que no está deja sus ajustes de fábrica */ } };
+    attempt(() => {
+      const vwap = find('VWAP');
+      if (!vwap) return;
+      page.vwap = {
+        type: vwap.vwapType, resetHour: vwap.resetHour, rollingPeriod: vwap.rollingPeriod, bandMultipliers: [...(vwap.bandMultipliers || [])],
+        anchorTimestamp: vwap.anchorTimestamp ?? null, applyCryptoAdjustment: vwap.applyCryptoAdjustment !== false
+      };
+    });
+    attempt(() => { const oi = find('Open Interest'); if (oi) page.oi = { smoothing: oi.smoothing }; });
+    attempt(() => { const cvd = find('CVD'); if (cvd) page.cvd = { resetPeriod: cvd.resetPeriod }; });
+    return { page, session: this.getKitchenSettings() };
+  }
+
+  getKitchenSeries(candles, known = candles?.length) {
+    const out = { lines: {}, nums: {}, marks: {}, settings: this.getKitchenSettings() };
+    if (!Array.isArray(candles) || !candles.length) return out;
+    const lived = Number.isFinite(known) ? Math.max(0, Math.min(candles.length, known)) : candles.length;
+    const past = lived < candles.length ? candles.slice(0, lived) : candles;
+    const on = (name) => this.indicators.find(indicator => indicator.name === name && indicator.enabled);
+    const attempt = (fn) => { try { fn(); } catch { /* Un indicador sin datos no detiene a los demás */ } };
+    const number = (value) => (Number.isFinite(value) ? value : null);
+    attempt(() => {
+      const vwap = on('VWAP');
+      if (!vwap?.dataMap?.size) return;
+      const points = candles.map(candle => vwap.dataMap.get(candle.timestamp));
+      if (!points.some(Boolean)) return;
+      out.lines.vwap = points.map(point => number(point?.vwap));
+      if (vwap.showBands === false) return;
+      for (const band of [1, 2, 3]) {
+        out.lines[`vwap_u${band}`] = points.map(point => number(point?.bands?.[`upper_${band}`]));
+        out.lines[`vwap_l${band}`] = points.map(point => number(point?.bands?.[`lower_${band}`]));
+      }
+    });
+    attempt(() => {
+      const oi = on('Open Interest');
+      if (!oi?.dataMap?.size) return;
+      // Lo adelantado puede pasar del tramo cargado: se pide, y llega para el pedido siguiente
+      if (lived < candles.length && oi._rangeTo !== null && oi._rangeTo !== undefined && candles[candles.length - 1].timestamp > oi._rangeTo) {
+        oi._loadVisibleRange?.(candles);
+      }
+      // Los tres modos del indicador, se muestre el que se muestre: el cambio por vela (histograma), su suma
+      // (acumulado) y el flow, con el suavizado del modal
+      const series = (rows, field) => { const map = new Map((rows || []).map(row => [row.timestamp, row[field]])); return candles.map(candle => number(map.get(candle.timestamp))); };
+      const histogram = oi.calculateHistogramMode(candles);
+      if (!histogram?._hasOICoverage) return;
+      out.nums.oi_hist = series(histogram, 'delta');
+      out.nums.oi = series(oi.calculateCumulativeMode(candles), 'closeCumulative');
+      out.nums.oi_flow = series(oi.calculateFlowMode(candles), 'oiFlow');
+    });
+    const byTime = (rows, field) => {
+      const map = new Map((rows || []).map(row => [row.timestamp, row[field]]));
+      return candles.map(candle => number(map.get(candle.timestamp)));
+    };
+    attempt(() => {
+      const volume = on('Volume Delta');
+      if (!volume?.calculateVolumeDelta) return;
+      // El delta real sale de los footprints ya vistos, y no los hay de las velas que vienen: ahí no se adelanta. El
+      // estimado (el volumen con el signo de la vela, lo usual con mil velas) sale de las velas, y sí
+      const real = volume.deltaSource?.realDeltas?.(past) ?? null;
+      if (real || past === candles) {
+        out.nums.delta = byTime(volume.calculateVolumeDelta(past), 'volumeDelta');
+        return;
+      }
+      const shown = volume.usesRealDelta; // Lo que dice el panel no cambia por esta lectura
+      out.nums.delta = byTime(volume.calculateVolumeDelta(candles), 'volumeDelta');
+      volume.usesRealDelta = shown;
+    });
+    attempt(() => {
+      const cvd = on('CVD');
+      if (cvd?.calculateCVD) out.nums.cvd = byTime(cvd.calculateCVD(candles), 'closeCVD');
+    });
+    attempt(() => {
+      const swing = on('Swing Detector');
+      const frame = candles.length > 1 ? candles[candles.length - 1].timestamp - candles[candles.length - 2].timestamp : 0;
+      if (!swing?.signals?.length || !(frame > 0)) return;
+      // Un swing se conoce al cerrar la última vela de su derecha
+      const bars = Number.isFinite(swing.swingBars) ? swing.swingBars : 5;
+      out.marks.swing = swing.signals.map(signal => [signal.timestamp + bars * frame, signal.type === 'SWING_LOW' ? 1 : -1]);
+    });
+    return out;
+  }
+
+  getEMAIndicator() {
+    return this.emaIndicator;
   }
 
   getLiquidationsIndicator() {

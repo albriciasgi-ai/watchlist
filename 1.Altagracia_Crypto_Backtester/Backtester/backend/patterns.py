@@ -212,8 +212,10 @@ def _ended(trade):
     return trade.get("status") in ("closed", "cancelled")
 
 
-def _scope(symbol, blind, include_rewound):
+def _scope(symbol, blind, include_rewound, account=None):
     group = [trade for trade in observer.trades().values() if trade.get("symbol") == symbol and _ended(trade)]
+    if account:   # 28/11: solo las ordenes de una cuenta (la de una estrategia de la cocina o «manual»)
+        group = [trade for trade in group if (trade.get("account") or "manual") == account]
     if not include_rewound:
         group = [trade for trade in group if not trade.get("rewound")]
     if blind == "only":
@@ -306,9 +308,9 @@ def _labels():
     return labels
 
 
-def report(symbol, blind="all", include_rewound=False, until=None):
+def report(symbol, blind="all", include_rewound=False, until=None, account=None):
     """Que distingue tus entradas de los momentos sin entrada, y las ganadoras de las perdedoras."""
-    group = _scope(symbol, blind, include_rewound)
+    group = _scope(symbol, blind, include_rewound, account)
     table = measures.table_for(symbol, max((trade["time"] for trade in group), default=None))
     if table is None:
         return {"status": measures.status(symbol)}

@@ -7,7 +7,7 @@ import { installOwnSettings } from '@app1/components/backtesting/secondaryStorag
 import { scannerTabNumber } from './tabChoice.js';
 
 export const MAX_TABS = 5;
-export const MODULES = ['chart', 'watchlist', 'journal', 'bot', 'mapa', 'monedas', 'seguimiento'];
+export const MODULES = ['chart', 'watchlist', 'journal', 'bot', 'mapa', 'monedas', 'seguimiento', 'central'];
 
 const params = (() => {
   try {
@@ -31,6 +31,12 @@ export const MODULE_PARAM = MODULES.includes(params.get('modulo')) ? params.get(
  */
 export const URL_SYMBOL = /^[A-Z0-9]{2,28}$/.test(params.get('moneda') || '') ? params.get('moneda') : null;
 export const URL_TIMEFRAME = ['1m', '5m', '15m', '1h', '4h'].includes(params.get('marco')) ? params.get('marco') : null;
+/** La estrategia guardada con que se abrió el gráfico (28/11): { id, v }, o null */
+export const URL_STRATEGY = (() => {
+  const id = params.get('estrategia') || '';
+  const v = parseInt(params.get('version'), 10);
+  return /^[A-Za-z0-9_-]{1,60}$/.test(id) && v >= 1 ? { id, v } : null;
+})();
 /** El marco para el gráfico (23/11): también 1D, 1W y 1M, que el mapa no tiene */
 export const URL_CHART_TIMEFRAME = ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '1M'].includes(params.get('marco')) ? params.get('marco') : null;
 
@@ -115,6 +121,17 @@ export function openMapTab(symbol, timeframe) {
   const n = mapTabNumber();
   if (!n) return null;
   openTab(n, 'mapa', { moneda: symbol, marco: timeframe });
+  return n;
+}
+
+/**
+ * El gráfico de una estrategia guardada en otra pestaña (28/11): la primera libre de la 2 a la 5, con esa moneda, ese
+ * marco, la cocina abierta en esa versión y los indicadores que usa. Devuelve el número de pestaña, o null si no hay libre
+ */
+export function openStrategyTab(symbol, timeframe, id, v) {
+  const n = openTabsNow().find(t => t.n >= 2 && t.n !== TAB && !t.alive)?.n ?? null;
+  if (!n) return null;
+  openTab(n, 'chart', { moneda: symbol, marco: timeframe, estrategia: id, version: v });
   return n;
 }
 

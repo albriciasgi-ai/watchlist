@@ -120,12 +120,13 @@ const ObserverReport = ({ symbol, reached, onClose }) => {
   const portalTarget = usePortalTarget(); // En la ventana aparte del Observador, si está abierta
   const [blind, setBlind] = useState('all');
   const [includeRewound, setIncludeRewound] = useState(false);
+  const [account, setAccount] = useState('');   // '' todas; «manual» o la de una estrategia (28/11, etapa 4)
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let active = true;
-    fetchReport({ symbol, blind, includeRewound })
+    fetchReport({ symbol, blind, includeRewound, account })
       .then(result => {
         if (!active) return;
         setData(result);
@@ -133,7 +134,7 @@ const ObserverReport = ({ symbol, reached, onClose }) => {
       })
       .catch(failure => active && setError(failure.message));
     return () => { active = false; };
-  }, [symbol, blind, includeRewound]);
+  }, [symbol, blind, includeRewound, account]);
 
   const marks = data?.marks.map(row => ({ ...row, label: reasonLabel(row.id) })) || [];
 
@@ -153,6 +154,12 @@ const ObserverReport = ({ symbol, reached, onClose }) => {
               <option value="only">Solo con fecha oculta</option>
               <option value="none">Solo con fecha visible</option>
             </select>
+            {(data?.accounts?.length > 1 || account) && (
+              <select value={account} onChange={(e) => setAccount(e.target.value)} title="Las órdenes de una cuenta: las tuyas a mano o las de una estrategia de la cocina">
+                <option value="">Todas las cuentas</option>
+                {(data?.accounts || []).map(item => <option key={item.id} value={item.id}>{item.name} ({item.n})</option>)}
+              </select>
+            )}
             <label>
               <input type="checkbox" checked={includeRewound} onChange={(e) => setIncludeRewound(e.target.checked)} />
               Incluir órdenes hechas tras retroceder
@@ -170,7 +177,7 @@ const ObserverReport = ({ symbol, reached, onClose }) => {
             <>
               <Summary data={data} includeRewound={includeRewound} />
 
-              <ObserverPatterns symbol={symbol} blind={blind} includeRewound={includeRewound} until={reached} />
+              <ObserverPatterns symbol={symbol} blind={blind} includeRewound={includeRewound} until={reached} account={account} />
 
               {data.agreement.length > 0 && (
                 <div className="settings-section">

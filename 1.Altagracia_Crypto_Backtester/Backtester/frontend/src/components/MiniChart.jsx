@@ -227,6 +227,8 @@ const MiniChart = forwardRef(({
   drawingsSource = null, // Otra capa de dibujos en lugar de los de la moneda (suite, 13/11: el análisis post-trade de un trade): { key, load(), save(shapes) }. Sin ella, /api/drawings/{símbolo} como siempre
   indicatorOverrides = null, // Ajustes de cálculo que reemplazan por un rato los guardados (probador, 21/11: los de la regla del trade elegido): { williams, smc, vpa, orderflow, elements }, configuraciones completas. Al quitarlos vuelven los guardados. Nadie más lo pasa
   hideLastPrice = false, // Sin la línea ni la etiqueta del último precio (probador, 22/11, O-17: su hora es el final de la fase y se leía como un nivel del trade). Nadie más lo pasa
+  getHiddenShapes = null, // Dibujos que no se dibujan por un rato (28/11: las cajas TP/SL de las cuentas que no están en foco): un Set de ids. App 1 con varias estrategias
+  levelsKey = null, // Lista de lo resaltado en lugar de la de la moneda (28/11: la cocina con una estrategia a la vista, strategyLevelsKey). Sin él, la del análisis del trade
   onPickCandle = null, // Cocina de estrategias (26/11): un clic sin arrastrar sobre una vela avisa su hora y el precio del clic. Si el clic cae en un nivel, se abre su menú, que ofrece la vela. Solo lo pasa la simulación manual con la pestaña Cocina abierta
   onOpenVpSettings,
   onOpenRangeDetectionSettings,
@@ -269,6 +271,11 @@ const MiniChart = forwardRef(({
   liveRedrawMsRef.current = liveRedrawMs;
   const viewOnlyRef = useRef(viewOnly);
   viewOnlyRef.current = viewOnly;
+  const getHiddenShapesRef = useRef(getHiddenShapes);
+  getHiddenShapesRef.current = getHiddenShapes;
+  const levelsKeyRef = useRef(levelsKey);
+  levelsKeyRef.current = levelsKey;
+  const listKey = levelsKey || symbol; // La lista que tocan el menú de niveles y el dibujo
   const chosenItemsRef = useRef(chosenItems);
   chosenItemsRef.current = Array.isArray(chosenItems) ? chosenItems : null;
   const drawingsSourceRef = useRef(drawingsSource);
@@ -403,6 +410,8 @@ const MiniChart = forwardRef(({
     getPositionTargets: () => positionTargetsRef.current,
     // Velas cargadas: la suite espera a tenerlas antes de tomar una imagen con un gráfico armado fuera de la pantalla
     candleCount: () => candlesRef.current?.length ?? 0,
+    // Las velas cargadas (en vivo, la última puede estar en curso): la cocina de la suite manda las cerradas al motor
+    getCandles: () => candlesRef.current || [],
     // Velas dibujadas en el último cuadro: el entrenador (/entrenar) lee lo que el usuario está mirando
     getVisibleCandles: () => visibleCandlesRef.current,
     // 🎯 NUEVO: Obtener el IndicatorManager (para acceso directo desde BacktestingApp)
@@ -501,6 +510,18 @@ const MiniChart = forwardRef(({
       box.entryPrice = entryPrice;
 
       drawingManagerRef.current.saveToHistory();
+      saveDrawings();
+      drawChartRef.current?.(candlesRef.current, lastPriceRef.current, null, null);
+      return true;
+    },
+    // Quita un dibujo por su id (la caja propuesta por una señal de la cocina que se descarta o vence)
+    removeDrawing: (shapeId) => {
+      const manager = drawingManagerRef.current;
+      const index = manager ? manager.shapes.findIndex(shape => shape.id === shapeId) : -1;
+      if (index === -1) return false;
+      if (manager.selectedShape?.id === shapeId) manager.selectedShape = null;
+      manager.shapes.splice(index, 1);
+      manager.saveToHistory();
       saveDrawings();
       drawChartRef.current?.(candlesRef.current, lastPriceRef.current, null, null);
       return true;
@@ -1440,7 +1461,7 @@ const MiniChart = forwardRef(({
       const area = { priceToY, timeToX, candleX, left: marginLeft, right: marginLeft + chartWidth, top: marginTop, bottom: marginTop + priceChartHeight };
       // Al tomar la imagen de una orden, lo elegido para ella. Con números, cada uno lleva el suyo (su lugar en la lista).
       // Con chosenItems (análisis post-trade de la suite), lo de ese trade en lugar de la lista del panel
-      const chosen = captureItemsRef.current ?? chosenItemsRef.current ?? knownLevels(symbol, simulatedNowRef.current ?? priceContext.knownUntil);
+      const chosen = captureItemsRef.current ?? chosenItemsRef.current ?? knownLevels(levelsKeyRef.current || symbol, simulatedNowRef.current ?? priceContext.knownUntil);
       const shownStyle = captureItemsRef.current ? (captureChosenStyle ?? chosenStyle) : chosenStyle;
       const chosenNumberMap = shownStyle === 'numbers' ? chosenNumbers(chosen) : null;
       const levelBadges = drawChosenLevels(ctx, chosen, area, { numbers: chosenNumberMap, bare: shownStyle === 'lines' });
@@ -1771,6 +1792,7 @@ const MiniChart = forwardRef(({
         scaleConverterRef.current = scaleConverter;
 
         if (scaleConverter) {
+          drawingManagerRef.current.hidden = getHiddenShapesRef.current?.() || null;
           drawingManagerRef.current.render(ctx, scaleConverter);
 
           // Renderizar herramienta de medición
@@ -2637,10 +2659,13 @@ const MiniChart = forwardRef(({
   }, []);
 
   // Un nivel elegido o quitado en otro marco o en el panel de órdenes se ve de una vez
-  useEffect(() => subscribeLevels(symbol, () => {
-    setLevelVersion(version => version + 1);
+  useEffect(() => {
     if (candlesRef.current?.length > 0) drawChartRef.current?.(candlesRef.current, lastPriceRef.current, null, null);
-  }), [symbol]);
+    return subscribeLevels(levelsKey || symbol, () => {
+      setLevelVersion(version => version + 1);
+      if (candlesRef.current?.length > 0) drawChartRef.current?.(candlesRef.current, lastPriceRef.current, null, null);
+    });
+  }, [symbol, levelsKey]);
 
   // Igual con una vela fijada de Liquidaciones, también al soltarla desde su modal
   useEffect(() => subscribePins(symbol, () => {
@@ -4555,13 +4580,13 @@ const MiniChart = forwardRef(({
         {levelMenu && (
           <div ref={levelMenuRef} className="level-menu" style={{ left: levelMenu.x, top: levelMenu.y }} onMouseDown={(e) => e.stopPropagation()}>
             <div className="level-menu-title">
-              Incluir en el análisis
+              {levelsKey ? 'Resaltar en esta estrategia' : 'Incluir en el análisis'}
               <button type="button" title="Cerrar" onClick={() => setLevelMenu(null)}>×</button>
             </div>
             {levelMenu.levels.map(level => {
               // Un elegible con su propia lista (las velas fijadas de Liquidaciones) no pasa a la orden ni lleva papel
               const own = level.choice;
-              const chosen = own ? own.chosen(simulatedNowRef.current ?? Infinity) : chosenLevel(symbol, level.id, simulatedNowRef.current ?? Infinity);
+              const chosen = own ? own.chosen(simulatedNowRef.current ?? Infinity) : chosenLevel(listKey, level.id, simulatedNowRef.current ?? Infinity);
               return (
                 <div className="level-menu-item" key={level.id}>
                   <label>
@@ -4570,7 +4595,7 @@ const MiniChart = forwardRef(({
                       checked={!!chosen}
                       onChange={() => (own
                         ? own.toggle(simulatedNowRef.current ?? Date.now(), interval)
-                        : toggleLevel(symbol, level, simulatedNowRef.current ?? Date.now(), interval, lastPriceRef.current))}
+                        : toggleLevel(listKey, level, simulatedNowRef.current ?? Date.now(), interval, lastPriceRef.current))}
                     />
                     <strong>{level.kind}</strong>
                     <span>{level.source}</span>
@@ -4581,7 +4606,7 @@ const MiniChart = forwardRef(({
                       <select
                         value={chosen.role ?? ''}
                         title="Papel en el trade"
-                        onChange={(e) => updateLevel(symbol, level.id, { role: e.target.value })}
+                        onChange={(e) => updateLevel(listKey, level.id, { role: e.target.value })}
                       >
                         {!level.mark && (chosen.role ?? null) === null && <option value="" disabled>Elige su papel</option>}
                         {roleOptions(level).map(role => <option key={role.value} value={role.value}>{role.label}</option>)}
@@ -4590,7 +4615,7 @@ const MiniChart = forwardRef(({
                         rows={2}
                         placeholder="¿Por qué es importante?"
                         value={chosen.note ?? ''}
-                        onChange={(e) => updateLevel(symbol, level.id, { note: e.target.value })}
+                        onChange={(e) => updateLevel(listKey, level.id, { note: e.target.value })}
                       />
                     </div>
                   )}
@@ -4601,7 +4626,7 @@ const MiniChart = forwardRef(({
               <div className="level-menu-item">
                 <button type="button" className="btn-quick" style={{ width: '100%' }}
                   title="Cocina de estrategias: lista lo que se cumple en la vela de este clic y las zonas que hay en ese precio, para sumarlo a la estrategia"
-                  onClick={() => { onPickCandle(levelMenu.time, levelMenu.price); setLevelMenu(null); }}>
+                  onClick={() => { onPickCandle(levelMenu.time, levelMenu.price, levelMenu.levels); setLevelMenu(null); }}>
                   Usar en la estrategia: ¿qué hay en esta vela?
                 </button>
               </div>
