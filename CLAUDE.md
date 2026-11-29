@@ -55,6 +55,26 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 28 Noviembre 2026: Una Cuenta por Estrategia en la Simulación Manual (etapa 1 de varias estrategias a la vez)
+
+**Pedido:** varias estrategias en una sola reproducción, cada una con sus trades, su historial y su dashboard. El usuario eligió esa forma (no ventanas en paralelo) y, para no saturar el gráfico, el «foco» con «Ver en su ventana ↗» como opción. Pidió empezar por la etapa 1.
+
+**Cambios** (`accounts.js`, `AccountsBar.jsx`):
+1. **Cada orden dice su cuenta:** la de la cocina, la de su estrategia; la del panel de trading, «Manual».
+2. **Barra de cuentas** sobre métricas, historial y dashboard, con los trades, el P&L y el acierto de cada una: la elegida decide lo que muestran. Con solo «Manual» no aparece.
+3. **Una posición a la vez, por cuenta:** una orden manual abierta no frena a la estrategia.
+4. **Pruebas:** `accounts.test.mjs` (7). Pasan `journal`, `orders`, `kitchen` y `levels`, y la página compila.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1. Una sesión guardada antes se abre igual: todo es «Manual».
+- Un solo gestor de órdenes, como antes: el reloj y las órdenes no cambian. El saldo de inicio es el mismo para todas las cuentas.
+- **Falta** (etapas 2 a 4): varias estrategias armadas a la vez, el foco y la tira de señales en el gráfico, «Comparar» y el Observador por cuenta. Hoy solo opera la estrategia abierta en la cocina.
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): una compra a mano abierta y «Prueba A» con 2 trades en su cuenta, cada una con sus métricas, su historial y su dashboard, y la sesión guardada con la cuenta de cada orden.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Varias estrategias en una sola reproducción: cuentas (etapa 1, 28/11)"
+
+---
+
 ### App 1 + Altagracia Trading Suite - 28 Noviembre 2026: Lo Resaltado, Propio de Cada Estrategia, y lo de Hoy También en App 1
 
 **Pedido:** «en cada estrategia necesitamos que sea distinto lo que se muestre como importante», y que los cambios del día estén también en App 1.

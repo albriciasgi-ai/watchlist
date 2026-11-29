@@ -281,6 +281,7 @@ export default function KitchenPanel({
   live = false,   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
   scope = '', preset = null,  // La suite: el borrador propio de un gráfico abierto para una estrategia guardada
   onViewStrategy = null,      // App 1 (28/11): «Ver su gráfico» de una estrategia guardada. ({ id, v, name, indicators, where: 'main' | 'second' })
+  onAccount = null,           // App 1 (28/11): la estrategia abierta, para su cuenta aunque todavía no tenga órdenes ({ strategyId, name })
   onLevelsKey = null          // Lo resaltado en el gráfico es lo de esta estrategia (28/11): la lista que el gráfico usa mientras la pestaña está abierta
 }) {
   const draft = useMemo(() => loadDraft(symbol, scope, preset), [symbol, scope]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -365,6 +366,7 @@ export default function KitchenPanel({
   const levelsKey = strategyLevelsKey(symbol, savedAs.id, scope);
   useEffect(() => { onLevelsKey?.(levelsKey); }, [onLevelsKey, levelsKey]);
   useEffect(() => () => onLevelsKey?.(null), [onLevelsKey]);
+  useEffect(() => { onAccount?.({ strategyId: savedAs.id, name: savedAs.id ? (name || 'Estrategia sin nombre') : 'Borrador de la cocina' }); }, [onAccount, savedAs.id, name]);
 
   // El borrador sigue ahí al cambiar de pestaña o recargar
   useEffect(() => {
@@ -596,7 +598,7 @@ export default function KitchenPanel({
     if (byStop) hitRef.current = hit.nonce;
     const resume = () => { if (byStop) onPlay?.(); };
     if (signal.missed) { setAlert({ ...base, status: 'missed' }); resume(); return; }
-    if (isBusy?.()) { setAlert({ ...base, status: 'busy' }); resume(); return; }
+    if (isBusy?.(live.savedAs.id)) { setAlert({ ...base, status: 'busy' }); resume(); return; }   // Una a la vez, en la cuenta de esta estrategia
     const index = lastClosedIndex(live.main, live.timeframe, signal.time + live.tfMs);
     const bar = index >= 0 && live.main[index].timestamp === signal.time ? live.main[index] : null;
     const plan = signalPlan(live.exit, { signal, candle: bar, entry: live.currentPrice });
@@ -894,7 +896,7 @@ export default function KitchenPanel({
           {alert.status === 'opened' && (
             <div className="ok">✓ Orden abierta{alert.order?.tradeNumber ? ` (trade #${alert.order.tradeNumber})` : alert.order?.status === 'pending' ? ', esperando su precio' : ''}: está en el historial, marcada como nacida de la cocina.</div>
           )}
-          {alert.status === 'busy' && <div className="no">Ya hay una posición abierta o una orden esperando: va una a la vez, así que esta señal solo avisa.</div>}
+          {alert.status === 'busy' && <div className="no">Esta estrategia ya tiene una posición abierta o una orden esperando en su cuenta: va una a la vez, así que esta señal solo avisa.</div>}
           {alert.status === 'missed' && <div className="no">Pasaron {candles(alert.signal.late)} desde esa vela (la reproducción iba más rápido que el cálculo): ya no se propone la orden. Vale hasta {candles(SIGNAL_LATE_MAX)} después.</div>}
           {alert.status === 'expired' && <div className="no">La propuesta venció sin abrirse: pasaron más de {candles(SIGNAL_LATE_MAX)}. Su caja se quitó del gráfico.</div>}
           {alert.message && <div className="no">{alert.message}</div>}

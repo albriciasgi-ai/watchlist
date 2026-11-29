@@ -1294,6 +1294,24 @@ Pedido del usuario: «al definir una estrategia necesitamos resaltar diferentes 
 
 **Sin ver en pantalla:** los clusters de un VP fijo en App 1 (los dos modales del VP fijo se abren encimados, sin tocar: no se armó un rango; tienen sus pruebas), el panel en ventana aparte, el botón del 2.º gráfico abriendo la ventana (el panel de pruebas no abre ventanas; se probó con la dirección) y la suite en pantalla.
 
+### Varias estrategias en una sola reproducción: cuentas (etapa 1, 28/11)
+
+Pedido del usuario: varias estrategias a la vez, cada una con sus trades, su historial y su dashboard. Eligió una sola reproducción con una cuenta por estrategia, y para el gráfico, el «foco» (la estrategia elegida completa y una tira de señales de todas) con «Ver en su ventana ↗» como opción.
+
+**Etapas:** 1, cuentas (hecha); 2, varias estrategias armadas a la vez, con un corredor sin pantalla por estrategia y la parada del reloj compartida; 3, el foco y la tira de señales en el gráfico; 4, «Comparar» en el dashboard y el filtro por cuenta en el Observador.
+
+**Decisiones** (propuestas por mí, aceptadas): el mismo saldo de inicio para todas (10,000); las órdenes a mano siempre en «Manual»; un tope de 4 estrategias armadas al empezar (etapa 2); al retroceder, lo hecho queda como hoy.
+
+- **Un solo `OrderManager`,** como siempre: el reloj, el precio y las órdenes no cambian. Cada orden dice su cuenta (`order.account`, `accounts.js`): la cocina pone la de su estrategia (`accountForTag`: `k:<id>`, o `k:borrador` sin guardar); lo demás es «Manual» (`MANUAL`). Una sesión de antes no trae cuentas: todo es «Manual».
+- **`accountView(gestor, cuenta)`:** lo que reciben `PerformancePanel`, `TradeHistory` y `TradingDashboard`. Cada lectura sale de la cuenta en ese momento (`accountBook`, un `OrderManager` con solo sus órdenes, el mismo saldo de inicio y su saldo propio); cerrar, cancelar y escuchar eventos van al gestor de verdad. «Manual» con todo «Manual» da lo mismo que el gestor.
+- **Una posición a la vez, por cuenta** (`accountBusy`): la cocina no espera a que cierre una orden manual ni de otra estrategia.
+- **`AccountsBar`:** sobre métricas, historial y dashboard, un botón por cuenta con sus trades, su P&L, su acierto y ● si tiene algo abierto. Con solo «Manual» no aparece. La cuenta de la estrategia abierta en la cocina sale aunque no tenga órdenes (`onAccount` de `KitchenPanel`).
+- **La sesión** guarda la cuenta en cada orden, sin nada más: las cuentas salen de las órdenes (`listAccounts`).
+- **Todavía no:** la pestaña «Trading» (órdenes esperando y el panel) y el gráfico muestran todas las órdenes; el Observador no separa por cuenta; solo opera la estrategia abierta en la cocina, con la pestaña abierta.
+- Pruebas: `tests/accounts.test.mjs` (7).
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): con una compra a mano abierta, «Prueba A» en automático abrió y cerró 2 trades en su cuenta; la barra mostró «Manual · 0 trades · ●» y «Prueba A · 2 trades · −47.58 · 0 %»; métricas, historial y dashboard de cada una con solo lo suyo; la sesión guardada con la cuenta en cada orden. **Sin ver:** cargar esa sesión de nuevo (con su prueba) y el estilo Oscuro de la barra (se vio, pero sin mirarlo de cerca).
+
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
 
 ### Flujo

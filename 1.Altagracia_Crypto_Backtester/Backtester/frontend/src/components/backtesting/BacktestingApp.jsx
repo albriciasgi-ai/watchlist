@@ -54,6 +54,8 @@ import { autoOrderType, boxesFollowOrders, latestFreeBox, orderQuantity } from '
 import { installCoach } from './coachState.js';
 import { drawingsForOrder } from './tradeContext.js';
 import { restoreLevels, takeLevels } from '../indicators/analysisLevels.js';
+import { MANUAL, accountBusy, accountForTag, accountView, strategyAccount } from './accounts.js';
+import AccountsBar from './AccountsBar.jsx';
 import SessionLoadModal from './SessionLoadModal';
 import { API_BASE_URL } from '../../config';
 import '../../backtesting_styles.css';
@@ -1658,10 +1660,8 @@ const BacktestingApp = () => {
   // orden por el camino de las órdenes manuales (OrderManager, imágenes, sesión y Observador). Una posición a la vez
   latestRef.current.currentPrice = currentPrice;
   latestRef.current.currentTime = currentTime;
-  const kitchenBusy = useCallback(() => {
-    const manager = orderManagerRef.current;
-    return !manager || manager.getOpenOrders().length + manager.getPendingOrders().length > 0;
-  }, []);
+  // Una posición a la vez, en la cuenta de la estrategia (28/11): lo de «Manual» o de otra estrategia no la frena
+  const kitchenBusy = useCallback((strategyId = null) => accountBusy(orderManagerRef.current, strategyAccount(strategyId)), []);
   const kitchenBox = useCallback(
     (plan) => miniChartRefs.current[activeTimeframeRef.current]?.addTPSLBox?.(plan.entry, plan.time, plan.side, plan.stop, plan.target, 8) ?? null, []
   );
@@ -1671,7 +1671,7 @@ const BacktestingApp = () => {
     const price = latestRef.current.currentPrice;
     const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
     if (!manager || !(price > 0) || !Number.isFinite(now)) return { ok: false, why: 'La simulación todavía no tiene precio ni hora.' };
-    if (kitchenBusy()) return { ok: false, why: 'Ya hay una posición abierta o una orden esperando: va una a la vez.' };
+    if (kitchenBusy(plan.tag?.id || null)) return { ok: false, why: 'Esta estrategia ya tiene una posición abierta o una orden esperando: va una a la vez.' };
     // Como el panel en «Automática»: junto al precio entra a mercado; si la caja se movió lejos, espera su precio
     const type = autoOrderType(plan.entry, price, plan.side);
     const fill = type === 'market' ? price : plan.entry;
@@ -1682,6 +1682,7 @@ const BacktestingApp = () => {
       stopLoss: plan.stop, takeProfit: plan.target, notes: plan.tag?.note || ''
     });
     order.kitchen = plan.tag || null;   // De qué estrategia y versión nació: va con la orden a la sesión
+    order.account = accountForTag(plan.tag);   // Y en qué cuenta cuenta (28/11): la de su estrategia, aparte de «Manual»
     order.tpslBoxId = plan.boxId ?? null;
     afterOrderCreated(order);
     return { ok: true, order };
@@ -1808,6 +1809,11 @@ const BacktestingApp = () => {
   // El gráfico de una estrategia de la cocina (28/11, como «Ver su gráfico» de la suite). En el principal se suman los
   // indicadores que usa, en los cinco marcos, sin apagar ninguno; en el 2.º gráfico, otra pestaña con esos indicadores
   const [kitchenLevelsKey, setKitchenLevelsKey] = useState(null);   // Lo resaltado de la estrategia de la cocina
+  // Cuentas (28/11, etapa 1): métricas, historial y dashboard muestran la cuenta elegida; la cocina dice cuál es la suya
+  const [viewAccount, setViewAccount] = useState(MANUAL);
+  const [kitchenAccount, setKitchenAccount] = useState(null);
+  const handleKitchenAccount = useCallback(({ strategyId, name }) => setKitchenAccount({ id: strategyAccount(strategyId), name }), []);
+  const accountOrders = useMemo(() => accountView(orderManagerRef.current, viewAccount), [viewAccount, orderManagerRef.current]);   // eslint-disable-line react-hooks/exhaustive-deps
   const handleKitchenView = useCallback(({ id, v, indicators, where }) => {
     if (where === 'second') {
       const tab = window.open(strategyChartUrl(id, v), 'app1-grafico2');
@@ -2686,9 +2692,13 @@ const BacktestingApp = () => {
         </>
       )}
 
+      {['performance', 'history', 'dashboard'].includes(activePanel) && (
+        <AccountsBar orderManager={orderManagerRef.current} selected={viewAccount} onSelect={setViewAccount} extra={kitchenAccount} />
+      )}
+
       {activePanel === 'performance' && (
         <PerformancePanel
-          orderManager={orderManagerRef.current}
+          orderManager={accountOrders}
           currentPrice={currentPrice}
           currentTime={currentTime}
         />
@@ -2696,14 +2706,14 @@ const BacktestingApp = () => {
 
       {activePanel === 'history' && (
         <TradeHistory
-          orderManager={orderManagerRef.current}
+          orderManager={accountOrders}
           onNavigateToTrade={handleNavigateToTrade}
         />
       )}
 
       {activePanel === 'dashboard' && (
         <TradingDashboard
-          orderManager={orderManagerRef.current}
+          orderManager={accountOrders}
           symbol={symbol}
         />
       )}
@@ -2758,6 +2768,7 @@ const BacktestingApp = () => {
           stopHit={kitchenStop}
           onViewStrategy={handleKitchenView}
           onLevelsKey={setKitchenLevelsKey}
+          onAccount={handleKitchenAccount}
         />
       )}
 
