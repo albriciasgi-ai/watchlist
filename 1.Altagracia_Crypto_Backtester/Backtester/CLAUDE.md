@@ -1326,6 +1326,18 @@ Pedido del usuario: varias estrategias a la vez, cada una con sus trades, su his
 
 **Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): «Prueba A» y «Prueba B» armadas en automático. Con la pestaña Cocina cerrada, cada una abrió sus trades en su cuenta, al cierre exacto de su vela (02:30 y 08:45). Con la pestaña abierta en «Prueba A», su aviso de «armada» y sin órdenes dobles (8 y 8 trades). La sesión guardada con las dos armadas. **Sin ver:** cargar esa sesión (que vuelvan a armarse), «Solo avisa», dos estrategias distintas en marcos distintos (las dos eran de 15m y la B, copia de la A) y una estrategia que lee una serie del gráfico de otro marco.
 
+### El foco del gráfico y la tira de señales (etapa 3, 28/11)
+
+- **El foco** es la cuenta que se ve completa en el gráfico: con la pestaña Cocina abierta, la de su estrategia; si no, la elegida en la barra de cuentas, que ahora sale también en la pestaña «Trading». La barra lista además las estrategias armadas aunque no tengan órdenes (`listAccounts` acepta varias extra).
+- **Con el foco en una estrategia armada:** sus filas bajo las velas (`kitchenBands` de lo calculado por su corredor, recortado a la hora: `runner.fresh(now)`), sus resaltados (`strategyLevelsKey`) y los indicadores que usa, que se suman al elegirla.
+- **Sus trades y nada más:** con más de una cuenta, las líneas verticales salen solo de las órdenes de la cuenta en foco y las cajas TP/SL de las demás se ocultan (`hiddenBoxIds`; `MiniChart` recibe `getHiddenShapes` y `DrawingToolManager.render` salta los ids de `hidden`). Las cajas siguen guardadas: no se borran.
+- **La tira** (`focus.js`): bajo las filas del foco, una línea por estrategia armada, con su nombre y su color (`STRIP_TONES`, por orden de armado): fuerte donde dio señal y clara donde estuvo en posición (`stripRow`, `positionSpans`). La del foco lleva «▸». Solo señales ya cerradas y posiciones hasta la hora simulada. `withStrip` la pone debajo y mueve con ella lo que se ubica por filas.
+- **El gráfico siempre recibe `getTradeBands`** (`getFocusBands`), con un caché por minuto simulado, corredor, órdenes y franjas de la pestaña: no recalcula en cada cuadro.
+- **Sin hacer:** cambiar el foco con un clic en la tira o con las teclas 1 a 4 (se cambia en la barra de cuentas), y «Ver en su ventana ↗» para una estrategia armada (existe «2.º gráfico ↗» en la pestaña Cocina).
+- Pruebas: `tests/focus.test.mjs` (4).
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x), con «Prueba A» en automática y «Prueba B» en «Solo avisa»: con el foco en «Manual», la tira con las dos (A con señales y posiciones, B solo con señales) y sin las cajas de A; con el foco en «Prueba A», sus filas, sus 2 trades con sus cajas y líneas, su resaltado ① y el FVG encendido; «Prueba B» en la barra sin trades. **Sin ver:** el estilo Nítido con la tira (se vio en Oscuro), 1m y 4h, y una estrategia que lee una serie del gráfico en foco.
+
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
 
 ### Flujo

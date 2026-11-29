@@ -55,6 +55,26 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 28 Noviembre 2026: El Foco del Gráfico y la Tira de Señales (etapa 3 de varias estrategias a la vez)
+
+**Pedido:** que varias estrategias en el mismo gráfico no lo vuelvan ilegible. Concepto aceptado por el usuario: el gráfico muestra completa solo la estrategia en foco y, del resto, una tira de señales.
+
+**Cambios** (`focus.js`):
+1. **El foco:** la cuenta elegida en la barra de cuentas (ahora también en «Trading»), o la estrategia de la pestaña Cocina si está abierta. El gráfico muestra sus filas, sus trades (las cajas de las demás cuentas se ocultan, sin borrarse), sus resaltados y sus indicadores.
+2. **La tira de señales** bajo las velas: una línea por estrategia armada, con su color: fuerte donde dio señal, clara donde estuvo en posición. La del foco lleva «▸».
+3. **La barra de cuentas** muestra las estrategias armadas aunque todavía no tengan trades.
+4. **Pruebas:** `focus.test.mjs` (4). Pasan `runner`, `accounts`, `kitchen` y `levels`, y la página compila.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1.
+- **Corregido al probar:** la página no abría (una variable usada antes de declararla) y la estrategia armada sin trades no salía en la barra.
+- **Visto en pantalla** en una copia aislada (BTC 15m, 3000x, estilo Oscuro): la tira con dos estrategias, el foco en «Manual» sin las cajas de la estrategia y el foco en la estrategia con sus filas, sus trades, su resaltado y su indicador.
+- **Sin hacer:** cambiar el foco con un clic en la tira o con las teclas 1 a 4, y «Ver en su ventana» para una estrategia armada. **Falta la etapa 4:** «Comparar» en el dashboard y el Observador por cuenta.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "El foco del gráfico y la tira de señales (etapa 3, 28/11)"
+
+---
+
 ### App 1 - 28 Noviembre 2026: Varias Estrategias Armadas a la Vez en la Simulación Manual (etapa 2)
 
 **Pedido:** la etapa 2 de «varias estrategias en una sola reproducción»: que operen varias a la vez, sin depender de la pestaña Cocina.

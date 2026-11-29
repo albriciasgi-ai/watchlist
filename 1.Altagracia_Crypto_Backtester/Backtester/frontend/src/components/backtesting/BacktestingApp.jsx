@@ -58,6 +58,10 @@ import { MANUAL, accountBusy, accountForTag, accountView, strategyAccount } from
 import AccountsBar from './AccountsBar.jsx';
 import ArmControls from '../kitchen/ArmControls.jsx';
 import { KitchenRunner, MAX_ARMED } from '../kitchen/kitchenRunner.js';
+import { kitchenBands, strategyIndicators } from '../kitchen/kitchenDoc.js';
+import { strategyLevelsKey } from '../indicators/analysisLevels.js';
+import { STRIP_TONES, hiddenBoxIds, positionSpans, stripRow, withStrip } from './focus.js';
+import { accountOf, listAccounts } from './accounts.js';
 import { evaluateKitchen } from '../kitchen/kitchenApi.js';
 import SessionLoadModal from './SessionLoadModal';
 import { API_BASE_URL } from '../../config';
@@ -1828,6 +1832,11 @@ const BacktestingApp = () => {
   // El gráfico de una estrategia de la cocina (28/11, como «Ver su gráfico» de la suite). En el principal se suman los
   // indicadores que usa, en los cinco marcos, sin apagar ninguno; en el 2.º gráfico, otra pestaña con esos indicadores
   const [kitchenLevelsKey, setKitchenLevelsKey] = useState(null);   // Lo resaltado de la estrategia de la cocina
+  // Cuentas (28/11, etapa 1): métricas, historial y dashboard muestran la cuenta elegida; la cocina dice cuál es la suya
+  const [viewAccount, setViewAccount] = useState(MANUAL);
+  const [kitchenAccount, setKitchenAccount] = useState(null);
+  const handleKitchenAccount = useCallback(({ strategyId, name }) => setKitchenAccount({ id: strategyAccount(strategyId), name }), []);
+  const accountOrders = useMemo(() => accountView(orderManagerRef.current, viewAccount), [viewAccount, orderManagerRef.current]);   // eslint-disable-line react-hooks/exhaustive-deps
   latestRef.current.kitchenOpen = kitchenLevelsKey !== null;
   latestRef.current.playbackSpeed = playbackSpeed;   // La pestaña Cocina está abierta: da su lista mientras lo está
   // Estrategias armadas en la simulación (28/11, etapa 2): un corredor sin pantalla por estrategia, cada una en su cuenta
@@ -1892,15 +1901,63 @@ const BacktestingApp = () => {
   // Otra moneda: los corredores eran de la anterior
   useEffect(() => () => { runnersRef.current.forEach(runner => runner.stop()); runnersRef.current.clear(); setArmed([]); }, [symbol]);
   const armedIds = useMemo(() => armed.map(entry => entry.id), [armed]);
+
+  // ==================== El foco del gráfico (28/11, etapa 3) ====================
+  // Con la pestaña Cocina abierta, el foco es su estrategia; si no, la cuenta elegida en la barra. El gráfico muestra
+  // completa solo esa cuenta (sus filas, sus trades, sus resaltados) y, bajo las velas, la tira de las estrategias armadas
+  const kitchenTabActive = activePanel === 'kitchen';
+  const focusAccount = kitchenTabActive ? (kitchenAccount?.id || MANUAL) : viewAccount;
+  latestRef.current.focusAccount = focusAccount;
+  latestRef.current.kitchenTabActive = kitchenTabActive;
+  const focusLevelsKey = kitchenTabActive ? kitchenLevelsKey
+    : focusAccount === MANUAL ? null : strategyLevelsKey(symbol, focusAccount === 'k:borrador' ? null : focusAccount.slice(2));
+  const focusCacheRef = useRef({ key: null, bands: [] });
+  latestRef.current.focusBands = () => {
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    const focus = latestRef.current.focusAccount;
+    const list = latestRef.current.armed || [];
+    const orders = orderManagerRef.current?.orders || [];
+    const tab = latestRef.current.kitchenTabActive;
+    const runner = !tab && focus.startsWith('k:') ? runnersRef.current.get(focus.slice(2)) : null;
+    const key = [focus, tab, Math.floor((now || 0) / 60000), latestRef.current.runnersTick, orders.length, orders.filter(o => o.status === 'closed').length,
+      list.map(arm => arm.id).join(','), tab ? kitchenBandsRef.current : '', runner?.result ? runner.result.baseTime : ''].join('|');
+    const cached = focusCacheRef.current;
+    if (cached.key === key && (!tab || cached.tabBands === kitchenBandsRef.current)) return cached.bands;
+    const base = tab ? kitchenBandsRef.current : runner ? kitchenBands(runner.fresh(now), { tf: runner.tf }) : [];
+    const strip = list.map((arm, index) => {
+      const each = runnersRef.current.get(arm.id);
+      if (!each) return null;
+      return stripRow({
+        label: `${focus === strategyAccount(arm.id) ? '▸ ' : ''}${arm.name}`, tone: STRIP_TONES[index % STRIP_TONES.length], tfMs: TF_MS[each.tf],
+        signals: each.signalTimes(now), spans: positionSpans(orders, strategyAccount(arm.id), now)
+      });
+    }).filter(Boolean);
+    const bands = withStrip(base, strip);
+    focusCacheRef.current = { key, bands, tabBands: kitchenBandsRef.current };
+    return bands;
+  };
+  latestRef.current.runnersTick = runnersTick;
+  const getFocusBands = useCallback(() => latestRef.current.focusBands(), []);
+  // Con más de una cuenta, las cajas TP/SL y las líneas de los trades son solo las de la cuenta en foco
+  const severalAccounts = () => listAccounts(orderManagerRef.current?.orders || []).length > 1;
+  const getHiddenShapes = useCallback(
+    () => (severalAccounts() ? hiddenBoxIds(orderManagerRef.current?.orders, latestRef.current.focusAccount) : null), []   // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const focusOrders = () => {
+    const orders = orderManagerRef.current?.orders || [];
+    return severalAccounts() ? orders.filter(order => accountOf(order) === latestRef.current.focusAccount) : orders;
+  };
+  // Al cambiar el foco, el gráfico se dibuja ya; y una estrategia armada en foco enciende los indicadores que usa
+  useEffect(() => { miniChartRefs.current[activeTimeframeRef.current]?.redraw?.(); }, [focusAccount, runnersTick]);
+  useEffect(() => {
+    if (kitchenTabActive || !viewAccount.startsWith('k:')) return;
+    const arm = (latestRef.current.armed || []).find(entry => strategyAccount(entry.id) === viewAccount);
+    if (arm) handleKitchenView({ indicators: strategyIndicators(arm.doc), where: 'main' });
+  }, [viewAccount]);   // eslint-disable-line react-hooks/exhaustive-deps
   const kitchenSavedExtra = useCallback((item) => (
     <ArmControls item={item} armed={armed.find(entry => entry.id === item.id)} runner={runnersRef.current.get(item.id)} count={armed.length}
       onArm={armStrategy} onDisarm={disarmStrategy} />
   ), [armed, runnersTick, armStrategy, disarmStrategy]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // Cuentas (28/11, etapa 1): métricas, historial y dashboard muestran la cuenta elegida; la cocina dice cuál es la suya
-  const [viewAccount, setViewAccount] = useState(MANUAL);
-  const [kitchenAccount, setKitchenAccount] = useState(null);
-  const handleKitchenAccount = useCallback(({ strategyId, name }) => setKitchenAccount({ id: strategyAccount(strategyId), name }), []);
-  const accountOrders = useMemo(() => accountView(orderManagerRef.current, viewAccount), [viewAccount, orderManagerRef.current]);   // eslint-disable-line react-hooks/exhaustive-deps
   const handleKitchenView = useCallback(({ id, v, indicators, where }) => {
     if (where === 'second') {
       const tab = window.open(strategyChartUrl(id, v), 'app1-grafico2');
@@ -2783,8 +2840,9 @@ const BacktestingApp = () => {
         </>
       )}
 
-      {['performance', 'history', 'dashboard'].includes(activePanel) && (
-        <AccountsBar orderManager={orderManagerRef.current} selected={viewAccount} onSelect={setViewAccount} extra={kitchenAccount} />
+      {['trading', 'performance', 'history', 'dashboard'].includes(activePanel) && (
+        <AccountsBar orderManager={orderManagerRef.current} selected={viewAccount} onSelect={setViewAccount}
+          extra={[kitchenAccount, ...armed.map(arm => ({ id: strategyAccount(arm.id), name: arm.name }))]} />
       )}
 
       {activePanel === 'performance' && (
@@ -3406,11 +3464,12 @@ const BacktestingApp = () => {
                   rejectionPatternConfig={tabStates[tf]?.rejectionPatternConfig}
                   currentTool={currentTool}
                   onToolChange={setCurrentTool}
-                  getTradeBoundaries={() => [...tradeBoundaries(orderManagerRef.current?.orders), ...registryLines()]}
+                  getTradeBoundaries={() => [...tradeBoundaries(focusOrders()), ...registryLines()]}
+                  getHiddenShapes={getHiddenShapes}
                   getTradeBoxes={getRegistryBoxes}
-                  getTradeBands={activePanel === 'kitchen' ? getKitchenBands : null}
+                  getTradeBands={getFocusBands}
                   onPickCandle={activePanel === 'kitchen' && activeTimeframe === tf ? handleKitchenPick : null}
-                  levelsKey={activePanel === 'kitchen' ? kitchenLevelsKey : null}
+                  levelsKey={focusLevelsKey}
                   onRequestPause={handlePause}
                   onRequestTimeChange={(newTime) => {
                     // 🎯 FIX: Permitir navegación a cualquier timestamp del playback

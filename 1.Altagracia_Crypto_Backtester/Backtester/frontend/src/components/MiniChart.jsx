@@ -227,6 +227,7 @@ const MiniChart = forwardRef(({
   drawingsSource = null, // Otra capa de dibujos en lugar de los de la moneda (suite, 13/11: el análisis post-trade de un trade): { key, load(), save(shapes) }. Sin ella, /api/drawings/{símbolo} como siempre
   indicatorOverrides = null, // Ajustes de cálculo que reemplazan por un rato los guardados (probador, 21/11: los de la regla del trade elegido): { williams, smc, vpa, orderflow, elements }, configuraciones completas. Al quitarlos vuelven los guardados. Nadie más lo pasa
   hideLastPrice = false, // Sin la línea ni la etiqueta del último precio (probador, 22/11, O-17: su hora es el final de la fase y se leía como un nivel del trade). Nadie más lo pasa
+  getHiddenShapes = null, // Dibujos que no se dibujan por un rato (28/11: las cajas TP/SL de las cuentas que no están en foco): un Set de ids. App 1 con varias estrategias
   levelsKey = null, // Lista de lo resaltado en lugar de la de la moneda (28/11: la cocina con una estrategia a la vista, strategyLevelsKey). Sin él, la del análisis del trade
   onPickCandle = null, // Cocina de estrategias (26/11): un clic sin arrastrar sobre una vela avisa su hora y el precio del clic. Si el clic cae en un nivel, se abre su menú, que ofrece la vela. Solo lo pasa la simulación manual con la pestaña Cocina abierta
   onOpenVpSettings,
@@ -270,6 +271,8 @@ const MiniChart = forwardRef(({
   liveRedrawMsRef.current = liveRedrawMs;
   const viewOnlyRef = useRef(viewOnly);
   viewOnlyRef.current = viewOnly;
+  const getHiddenShapesRef = useRef(getHiddenShapes);
+  getHiddenShapesRef.current = getHiddenShapes;
   const levelsKeyRef = useRef(levelsKey);
   levelsKeyRef.current = levelsKey;
   const listKey = levelsKey || symbol; // La lista que tocan el menú de niveles y el dibujo
@@ -1789,6 +1792,7 @@ const MiniChart = forwardRef(({
         scaleConverterRef.current = scaleConverter;
 
         if (scaleConverter) {
+          drawingManagerRef.current.hidden = getHiddenShapesRef.current?.() || null;
           drawingManagerRef.current.render(ctx, scaleConverter);
 
           // Renderizar herramienta de medición

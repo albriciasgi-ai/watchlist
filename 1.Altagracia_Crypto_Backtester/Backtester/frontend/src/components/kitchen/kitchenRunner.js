@@ -67,6 +67,19 @@ export class KitchenRunner {
     return index >= 0 ? main[index].timestamp : null;
   }
 
+  /** Lo calculado, recortado a la última vela cerrada en esa hora simulada: lo único que se muestra (etapa 3) */
+  fresh(now) {
+    const last = this.lastTime(now);
+    if (last === null || !this.result || this.result.symbol !== this.deps.symbol) return null;
+    return asOf(this.result, last, VIEW_BARS);
+  }
+
+  /** Las horas de sus señales ya cerradas, para la tira del gráfico */
+  signalTimes(now) {
+    const fresh = this.fresh(now);
+    return fresh ? (fresh.signals || []).map(signal => fresh.times?.[signal.i]).filter(Number.isFinite) : [];
+  }
+
   /** La hora en que el reloj se detiene por esta estrategia: el cierre de la vela de su próxima señal, o null */
   nextStop(now) {
     const last = this.lastTime(now);

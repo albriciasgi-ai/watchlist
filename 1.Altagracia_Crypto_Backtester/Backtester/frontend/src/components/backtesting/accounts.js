@@ -34,7 +34,8 @@ export function listAccounts(orders = [], extra = null) {
     if (id === MANUAL) continue;
     add(id, id === DRAFT ? 'Borrador de la cocina' : order.kitchen?.name);
   }
-  if (extra?.id) add(extra.id, extra.name);
+  // extra: una cuenta o varias (la estrategia abierta en la cocina y las armadas, aunque todavía no tengan órdenes)
+  for (const item of Array.isArray(extra) ? extra : [extra]) if (item?.id) add(item.id, item.name);
   return list;
 }
 
