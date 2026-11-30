@@ -449,9 +449,15 @@ async def bot_positions():
     return await _bot("GET", "/api/positions", params={"all": "true"})
 
 
+ALERTS_ALL_MINUTES = 3650 * 1440   # diez anos: «todo el historial» de alertas del bot
+
+
 @app.get("/api/bot/alerts")
 async def bot_alerts(minutes: int = 240):
-    return await _bot("GET", "/api/alerts/recent", params={"minutes": max(1, min(minutes, 10_080))})
+    """Alertas recibidas por el bot en los ultimos `minutes` minutos; 0, todas (29/11, pedido del usuario: hasta 6 meses
+    o todo el historial; antes, hasta 7 dias). El bot las lee de su registro (logs/alerts_received.log)."""
+    minutes = ALERTS_ALL_MINUTES if minutes <= 0 else min(minutes, ALERTS_ALL_MINUTES)
+    return await _bot("GET", "/api/alerts/recent", params={"minutes": minutes})
 
 
 @app.post("/api/bot/pause")

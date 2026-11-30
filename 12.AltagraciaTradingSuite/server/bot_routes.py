@@ -12,6 +12,7 @@
 #   MOVER_STOP       mover el SL o el TP de una posicion (el SL nunca se quita)
 #   CANCELAR_ORDEN   cancelar una orden de entrada pendiente
 import re
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, HTTPException, Request
@@ -84,6 +85,31 @@ def trade_payload(b: dict) -> dict:
     if order_type == "Limit":
         payload["limit_price"] = ref
     return payload
+
+
+HISTORY_MAX_DAYS = 3650   # lo mas que se pide hacia atras: diez anos (en la practica, todo el historial)
+
+
+def order_time(order):
+    """La hora de una orden del historial del bot, como hora local sin zona (asi la escribe el bot: datetime.now()), o
+    None si no se puede leer. Una hora con zona se pasa a la hora local."""
+    text = order.get("timestamp") if isinstance(order, dict) else None
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when.astimezone().replace(tzinfo=None) if when.tzinfo else when
+
+
+def orders_in_window(orders, days, now=None):
+    """Las ordenes de los ultimos `days` dias (las que no tienen una hora que se lea quedan fuera); con 0, todas."""
+    orders = [o for o in (orders or []) if isinstance(o, dict)]
+    if not days:
+        return orders
+    cutoff = (now or datetime.now()) - timedelta(days=min(int(days), HISTORY_MAX_DAYS))
+    return [o for o in orders if (order_time(o) or datetime.min) >= cutoff]
 
 
 def make_router(bot, journal_store=None) -> APIRouter:
@@ -299,6 +325,21 @@ def make_router(bot, journal_store=None) -> APIRouter:
         if not ORDER_ID_RE.match(order_id):
             raise HTTPException(status_code=400, detail="order_id invalido")
         return await bot("POST", "/api/orders/cancel", json={"symbol": _symbol(b.get("symbol")), "order_id": order_id})
+
+    # ---------- historial de ordenes (29/11, pedido del usuario: ver hasta 6 meses o todo, no solo las ultimas 50) ----------
+    @r.get("/orders/history")
+    async def orders_history(days: int = 7):
+        """Las ordenes del bot de los ultimos `days` dias, las mas nuevas primero; con days=0, todo su historial. El bot
+        las guarda todas (config/order_history.json): se piden enteras y se cortan aqui."""
+        if days < 0:
+            raise HTTPException(status_code=400, detail="days debe ser 0 (todo) o un numero de dias")
+        data = await bot("GET", "/api/orders/history", params={"limit": 0})
+        orders = data.get("orders") if isinstance(data, dict) else None
+        if not isinstance(orders, list):
+            raise HTTPException(status_code=502, detail="el bot no dio su historial de ordenes")
+        shown = orders_in_window(orders, days)
+        return {"success": True, "orders": shown, "count": len(shown), "total": data.get("total", len(orders)),
+                "days": min(days, HISTORY_MAX_DAYS)}
 
     # ---------- journal de trades reales (paso 4) ----------
     @r.get("/journal")
