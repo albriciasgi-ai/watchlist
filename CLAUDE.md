@@ -99,6 +99,133 @@ construirlo por fases, cada una probada, y verlo al final listo para commit y PR
 
 ---
 
+### App 1 - 29 Noviembre 2026: Una Sola Pared, el Azar, en el Tablero y en la Búsqueda Genética
+
+**Pedido:** tras la prueba de la misma vela (entrada de abajo), el usuario pidió que el azar del trimestre y lado y el tramo dejaran de ser una pared: «sí, hazlo pero cambia también la búsqueda genética. es una buena decisión que da aire a las búsquedas».
+
+**Cambios** (`rule_tester.py`, `strategy_board.py`, `rule_search.py`, `StrategiesTab.jsx`, `RuleSearchTab.jsx`, `RuleTesterApp.jsx`):
+1. **Pasa** con R por trade positivo, 30 trades o más y ventaja con margen sobre el azar general.
+2. **El margen** agrupa los trades por la semana y por el mes de su salida, y usa el más ancho (`period_se`). Vale en el tablero, en «Resumen», en «Todas» y en la búsqueda. Una corrida guardada antes se muestra con este margen (`public_run`).
+3. **El azar del trimestre y lado y el tramo, como información:** en el tablero, «· trim» y «· tend» cuando una fase que pasa además les gana. Si no les gana a ninguno de los dos, la lectura dice «gana lo que da el mercado».
+4. **La búsqueda genética nueva** (`controls: "azar"`) elige y juzga sus candidatas contra el azar; los otros dos controles se muestran. Con «constancia», cada trimestre se mide contra el azar de la moneda. Las búsquedas de antes siguen con su criterio al retomarlas.
+5. **El resumen de cada corrida** del tablero pasa a `run_stats_v5.json`, con los meses. La primera vez se arma otra vez en segundo plano.
+6. **Pruebas:** `test_strategy_board.py` (7), `test_controles_b07_b08.py` (6), `test_rule_search.py` (11) y `test_search_funnel.py` (una nueva). Todas las del backend de App 1: pasan 1,073 y fallan las 13 de siempre (11 de `tests/audit/test_oraculo_a_casos.py` y las 2 de siempre).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: el backend se recarga solo.
+- **Con la pared nueva,** el Impulso es la única de las siete del consolidado que pasa todas sus comprobaciones: las fases 1 y 2 de los dos grupos. Las demás caen en la fase 1 de las nuevas, y las que ya habían mirado la fase 3 siguen cayendo ahí. Medido solo en fases ya vistas; la tabla está en `docs/PLAN_CONTROL_MISMA_VELA.md`.
+- **La fase 3 del Impulso** (nunca mirada) se corrió después, una sola vez, con este criterio fijado antes: **no pasa.** Gana +0.06 y +0.09 R por trade, pero su ventaja sobre el azar (+0.04 y +0.12) no tiene margen en ninguno de los dos grupos. La ponen los cortos. Cae en la fase 3 como lo demás de seguir el movimiento de 4 horas. Su registro en vivo en la suite sigue.
+- **El margen por mes** fue más ancho que el de la semana en 6 de 34 celdas, todas con pocos trades, y no cambió ningún veredicto. Lo que cambió es que el trimestre y el tramo dejaron de frenar.
+- **Visto en pantalla** en una página de prueba con datos inventados pasados por `strategy_board`. Sin ver dentro del backtesting global, y sin correr una búsqueda nueva.
+- Reemplaza los dos niveles de esa misma mañana (dos entradas más abajo).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Tablero de estrategias (19/11)", "Una sola pared: el azar (29/11)", y "BÚSQUEDA GENÉTICA DE REGLAS (18/11/2026)", "El azar como pared (29/11)"
+
+---
+
+### Control de la Misma Vela - 29 Noviembre 2026: el Lado Contrario y el Lado al Azar, en la Fase 1 (sin Código en las Apps)
+
+**Pedido:** dos ideas del usuario. Cuando la estrategia entra, abrir también el lado contrario; y abrir en su momento con el lado al azar. Aprobó probarlas («Sí, hazlo así»). Después planteó dos cosas:
+- **una duda:** el azar de su trimestre y lado podría descartar estrategias buenas, porque con tendencia cualquier trade del lado del mercado gana;
+- **una propuesta:** probar solo contra ese azar.
+
+**Cambios:** ninguno en el código de las apps.
+1. **Plan,** con las hipótesis y el criterio fijados antes de correr: `docs/PLAN_CONTROL_MISMA_VELA.md`.
+2. **La prueba:** fase 1 de las siete estrategias del consolidado, en los dos grupos de monedas, con el motor de hoy.
+   - Para cada trade, en la misma vela y con el mismo stop y la misma salida: el gemelo (su lado) y el espejo (el contrario).
+   - Además, velas al azar con los dos lados.
+   - El lado al azar no se sortea: sale exacto, como el promedio del gemelo y el espejo.
+   - Script y datos en `OrderFlowData/research/misma_vela/2026-11-29/`.
+
+**IMPORTANTE:**
+- **Ninguna gana operada al revés:** los espejos pierden, varios con margen.
+- **B5 acierta el lado** en los dos grupos (+0.18 y +0.09 R por trade).
+- **El Impulso tiene buenas velas:** sirven para su objetivo de 3R, vaya el precio hacia donde vaya (+0.09 y +0.06).
+- **El lado de las siete es el del tramo:** van contra el tramo en el 1 % al 11 % de sus velas. Su dirección es positiva en las 14 celdas (con margen en 7) y se repite en los trimestres.
+- **La comisión casi no pesa:** de 0.001 a 0.006 R de diferencia con velas al azar.
+- **Sobre la propuesta del usuario:** para el Impulso y la ruptura con volumen el control exigente es el azar de su trimestre y lado, no el general. Probar solo contra ese azar no los ayudaría.
+- **Sobre la duda:** el mérito que quita ese control es seguir la tendencia. El margen del azar general no se ensancha al agruparlo por mes (Impulso en las nuevas: borde bajo de +0.043 por semana, +0.078 por mes).
+- **Lo que se propuso** (pasar contra el azar general, con el margen más ancho entre semana y mes, y el trimestre y el tramo como información) **se hizo después, el mismo día** (entrada de arriba).
+
+**Ver:** `docs/PLAN_CONTROL_MISMA_VELA.md`
+
+---
+
+### App 1 - 29 Noviembre 2026: El Tablero de Estrategias Separa «Gana» de «Gana más que la Tendencia»
+
+**Reemplazado el mismo día** por una sola pared, el azar general (dos entradas más arriba). Lo que sigue es lo que se hizo primero.
+
+**Pedido:** el usuario dudó del control «seguir el tramo al azar»: seguir la tendencia es deseable, y el tablero marcaba igual una regla que gana como seguidora de tendencia y una que pierde. Aceptó separar el veredicto («sí, sepáralo»).
+
+**Cambios** (`strategy_board.py`, `StrategiesTab.jsx`):
+1. **Tres marcas por celda:**
+   - ✓ **gana más que la tendencia:** lo que antes era «pasa»;
+   - ≈ **gana:** R por trade positivo, 30 trades o más, y ventaja con margen sobre el azar y sobre el azar de su trimestre y lado, pero no sobre seguir el tramo;
+   - ✗ **no gana**, con lo primero que le falta.
+2. **Veredicto y orden:** una regla cae solo si en una comprobación no gana. «Las más sólidas» pone primero las que ganan más que la tendencia en más comprobaciones.
+3. **El informe** («Resumen» y «Todas») explica los dos niveles.
+4. **Corregido de paso:** en «Las más sólidas», los trimestres a favor salían de otra estrategia.
+5. **Pruebas:** `test_strategy_board.py` suma 3 (7), y pasa `test_controles_b07_b08.py`.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: el backend se recarga solo.
+- **Ahora el tablero pide 30 trades** para ganar; antes no lo pedía.
+- **Ningún veredicto cambia** en las 40 celdas del consolidado (motores 6 y 7: B5, Impulso, FVG nuevo, B1, ruptura con volumen y cajas). Donde falla el tramo, también falla el azar de su trimestre y lado: ese es el control que frena, no el del tramo.
+- **Visto en pantalla** en una página de prueba, con datos inventados que pasan por `strategy_board`: las tres marcas, sus colores, el motivo al pasar el mouse, la lectura y el orden. Sin ver dentro del backtesting global.
+- **El control de la misma vela,** a partir de dos ideas del usuario, se probó después el mismo día (entrada de arriba).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Tablero de estrategias (19/11)", "Una sola pared: el azar (29/11)"
+
+---
+
+### Libros de Grimes, Little y Teo - 29 Noviembre 2026: Lectura, Análisis y Seis Pruebas en la Fase 1 (sin Código en las Apps)
+
+**Pedido:** tras cerrar las ondas de Elliott, leer y analizar los otros tres libros de `Backtester/libros trading`. Después: «probemos las 6 cosas que podríamos medir. En orden y vamos descartando».
+
+**Cambios:** ninguno en el código de las apps.
+1. **Análisis:** `docs/PLAN_GRIMES_LITTLE_TEO.md`, con lo que trae cada libro, lo que la app ya probó, lo nuevo y medible en orden, las seis pruebas fijadas antes de correrlas y sus resultados.
+2. **Lectura:** el libro de Teo es de imágenes y se leyó con el OCR de Windows. Notas por libro, textos y las pruebas (`libros_bt.py`) en `OrderFlowData/research/libros_tecnico/2026-11-29/`.
+3. **Las seis pruebas, en la fase 1, con la simulación y los controles del probador y réplica en los dos grupos de monedas: ninguna pasa.**
+   - Fuerza relativa entre monedas: +0.10 % por semana neto, sin margen, negativa en dos de tres tramos.
+   - Tres cierres seguidos en el extremo: no anuncian un giro (−1.7 a +0.8 puntos).
+   - Ruptura confirmada por volumen (Little): no le gana al azar; en 1h pierde menos que la sospechosa, pero pierde.
+   - Vela ancha no superada en seis velas: +0.04 a +0.05 R en 4h, negativa en 1h.
+   - Moneda tendencial o reversora: el impulso rinde más en las «reversoras» (al revés de lo esperado).
+   - Filtros del impulso y el FVG: el obstáculo sale al revés; el «estirado» mejora en las cuatro celdas pero solo con margen en las monedas nuevas.
+
+**IMPORTANTE:**
+- **Ninguno trae estadísticas de sus setups.** Grimes es el único que mide, y lo que reporta que no funciona coincide con lo que la app ya halló: soportes y resistencias al azar se comportan igual que los «buenos», las medias no tienen ventaja, el volumen «ayuda tanto como estorba» y la mayoría de las rupturas fallan.
+- **Casi todo ya está probado** (soportes, patrones de vela, falsos rompimientos, rupturas tras acumulación, retrocesos, filtros de media y de régimen).
+- **Lo visto de paso no es una ventaja confirmada:** con unas 75 comparaciones en el día (Elliott y estos libros), algunas diferencias con margen salen por azar. Seguir alguna sería una hipótesis nueva, fijada antes. Las fases 2 y 3 no se tocaron.
+
+**Ver:** `docs/PLAN_GRIMES_LITTLE_TEO.md`
+
+---
+
+### Ondas de Elliott - 29 Noviembre 2026: Lectura de los Cinco Libros, Fase 0 y Prueba Rápida en la Fase 1 (sin Código en las Apps)
+
+**Pedido:** analizar los cinco libros de `Backtester/libros trading/elliot waves` y encontrar qué sirve para la app, atendiendo lo que el usuario considera clave: el conteo de ondas es subjetivo y los indicadores de Elliott que usó fueron erráticos. Después: probar esos primeros indicios como con Byko y Dale, antes de construir nada.
+
+**Cambios:** ninguno en el código de las apps.
+1. **Plan:** `docs/PLAN_ONDAS_ELLIOTT.md`, con lo que trae cada libro, por qué los conteos son erráticos, el principio para que no lo sean, las opciones, la prueba rápida y sus resultados.
+2. **Lectura:** el libro de Neely es escaneado y se leyó con el OCR de Windows. Notas por libro, textos, la fase 0 y la prueba en `OrderFlowData/research/elliott/2026-11-29/`.
+3. **Fase 0** (solo la identificación; fase 1 de las 7 monedas, 4h y 1h, pivotes de 2, 4 y 8 ATR sin repintar, reglas duras y estructura 5-3 por subtramos):
+   - quedan de 3 a 5 conteos válidos por pivote, y todos coinciden en lo que viene en el 4 % al 15 % de los pivotes;
+   - un conteo único (el que cumple más guías) cambia la etiqueta de un pivote en el 75 % al 78 % de los casos con el pivote siguiente, y en el 97 % al 99 % con tres más;
+   - la regla de similitud y equilibrio de Neely casi no lo cambia.
+4. **Prueba rápida en la fase 1** (`bt.py`, hipótesis y criterio fijados en el plan antes de correrla): onda 3, fin de C y fin de impulso (los dos con la confirmación en dos etapas de Neely), en 4h y 1h, con 4 y 2 ATR, en las 7 de siempre y las 43 nuevas, con la simulación, los costos y los controles del probador más un control propio (la misma geometría sin Elliott). Y la predicción unánime de los conteos.
+
+**IMPORTANTE:**
+- **Ninguna hipótesis pasa.** En las celdas con 30 trades o más, el R por trade queda entre −0.18 y +0.11, y ninguna celda le gana con margen al azar, al tramo ni al azar de su trimestre y lado. La onda 3 le gana a «cualquier mínimo más alto» en 2 de 8 celdas (solo en las nuevas), pero queda en cero: Elliott quita trades malos, no da ventaja.
+- **La predicción unánime parecía predecir** («el tramo siguiente no pasará el extremo anterior»: 58-72 % contra 52-55 %), pero contra pivotes con el último tramo del mismo tamaño el exceso queda en cero o negativo: era el tamaño del tramo, no Elliott.
+- **Cerrado:** el usuario decidió no avanzar más con las ondas de Elliott; no se construye el motor ni el indicador. Las fases 2 y 3 no se tocaron.
+- **Dos de los cinco PDF no son lo que dicen:** el de Gorman y Kennedy es solo su apéndice A (18 páginas, sin los capítulos de cómo operar cada patrón) y «Secrets on Fibonacci Trading: Trading Plan» es una plantilla de diario en blanco. Ningún libro trae estadísticas.
+- **Lo errático es de la teoría, no del indicador:** un conteo único cambia con casi cada pivote nuevo.
+
+**Ver:** `docs/PLAN_ONDAS_ELLIOTT.md`
+
+---
+
 ### App 1 - 29 Noviembre 2026: Motor 11, lo que Decidió el Usuario en la Galería del Perfil y las Liquidaciones
 
 **Pedido:** el usuario revisó la galería 5 del protocolo de pruebas (perfil por sesión y liquidaciones): 11 Sí y 13 No de

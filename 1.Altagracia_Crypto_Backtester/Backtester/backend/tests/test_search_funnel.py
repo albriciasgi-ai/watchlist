@@ -170,7 +170,7 @@ def test_la_puerta_solo_la_miran_las_finalistas_con_cupo_y_a_la_fase_2_van_pocas
     assert state["evaluated"]["r08"]["hold"].get("pending"), "la novena sigue sin mirarla"
     assert state["evaluated"]["r00"]["hold"]["n"] == 150, "la finalista queda con su puerta"
     by_key = {f["key"]: f for f in report["finalists"]}
-    assert by_key["r01"]["verdict"].startswith("No les gana a los tres controles en la puerta")
+    assert by_key["r01"]["verdict"].startswith("No le gana al azar en la puerta")
     assert by_key["r02"]["verdict"].startswith("Pocos trades en la puerta (10)")
     # Pasan r00, r03, r04, r05, r06 y r07; a la fase 2 solo las tres mejores
     assert [k for k, f in by_key.items() if f["candidate"]] == ["r00", "r03", "r04"]
@@ -187,6 +187,19 @@ def test_la_puerta_solo_la_miran_las_finalistas_con_cupo_y_a_la_fase_2_van_pocas
     rs._finish(state, gate, {})
     assert state["report"]["finalists"] == [] and gate.asked == [] and state["report"]["gate"]["looked"] == 0
     assert state["report"]["gate"]["best"] == 0.0
+
+
+def test_en_la_puerta_la_pared_es_el_azar_y_con_tres_controles_los_tres(monkeypatch, tmp_path):
+    """Desde el 29/11 una búsqueda nueva pasa la puerta si le gana al azar; el tramo y el azar del trimestre y lado se
+    muestran. Una búsqueda de tres controles (23/11 al 29/11) sigue pidiendo los tres."""
+    hold = {"n": 150, "edge": 0.12, "se": 0.05, "avgR": 0.2, "three": {**three(0.12), "quarterEdge": three(-0.02)["quarterEdge"]}}
+    state = _state(monkeypatch, tmp_path, {"r00": hold})
+    rs._finish(state, Gate({"r00": hold}), {})
+    assert state["config"]["controls"] == "azar" and state["report"]["finalists"][0]["candidate"]
+    state = _state(monkeypatch, tmp_path, {"r00": hold}, controls="tres")
+    rs._finish(state, Gate({"r00": hold}), {})
+    found = state["report"]["finalists"][0]
+    assert not found["candidate"] and found["verdict"].startswith("No les gana a los tres controles en la puerta")
 
 
 def test_pidiendo_el_margen_la_puerta_usa_el_de_todas_las_miradas_tambien_las_de_antes(monkeypatch, tmp_path):
