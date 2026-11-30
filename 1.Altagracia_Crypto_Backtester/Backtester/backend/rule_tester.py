@@ -3075,6 +3075,30 @@ def clustered_se(groups, mean, n, iid_se):
     return max(iid_se or 0.0, math.sqrt(spread * count / (count - 1)) / n)
 
 
+def month_of(ms):
+    """Mes UTC de una hora en ms, contado desde el año 0 (año × 12 + mes): los trades que salen el mismo mes."""
+    d = dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc)
+    return d.year * 12 + d.month - 1
+
+
+def period_se(values, times, mean, iid_se):
+    """
+    El error de un promedio para su margen, desde el 29/11/2026 (pedido del usuario): con los valores agrupados por la
+    semana de su salida (B-08) y por el mes, el más ancho de los dos. El mes capta una tendencia de varias semanas, que
+    es lo que cuidaba el azar del trimestre y lado (B-07) quitándole a la regla el mérito de ir con ella; desde ese día
+    ese azar es información y no una pared (ver strategy_board). Devuelve (el más ancho, por semana, por mes).
+    """
+    n = len(values)
+    weeks, months = {}, {}
+    for value, t in zip(values, times):
+        for groups, key in ((weeks, week_of(t)), (months, month_of(t))):
+            cell = groups.setdefault(key, [0, 0.0])
+            cell[0] += 1
+            cell[1] += value
+    by_week, by_month = clustered_se(weeks, mean, n, iid_se), clustered_se(months, mean, n, iid_se)
+    return max(by_week, by_month), by_week, by_month
+
+
 def quarter_control(baseline, t):
     """El azar del trimestre y el lado de un trade (B-07); el de toda la corrida si su trimestre tiene pocas entradas."""
     quarters, fallback = (baseline or {}).get("quarters") or {}, (baseline or {}).get("avgR") or 0.0
@@ -3084,8 +3108,9 @@ def quarter_control(baseline, t):
 
 def edges(rows, s, base, leg):
     """
-    Las tres ventajas de unos trades, con el margen agrupado por semanas (B-08):
-    - edge: contra el azar de toda la fase;
+    Las tres ventajas de unos trades, con el margen agrupado por semanas (B-08) y, desde el 29/11, también por meses:
+    el más ancho de los dos (period_se).
+    - edge: contra el azar de toda la fase. Es la pared del tablero desde el 29/11;
     - legEdge: contra seguir el tramo al azar (solo con `leg`);
     - quarterEdge: cada trade contra el azar de su trimestre y su lado (B-07 del protocolo de pruebas, 22/11/2026). La
       regla suele operar donde y cuando el azar también gana: con el azar de toda la fase, la Flecha con VWAP ganaba
@@ -3096,20 +3121,14 @@ def edges(rows, s, base, leg):
     n = len(rows)
     if not n or not s.get("n"):
         return {}
-    mean_d = sum(d for _, d, _ in rows) / n
-    by_r, by_d = {}, {}
-    for r, d, t in rows:
-        cell = by_r.setdefault(week_of(t), [0, 0.0])
-        cell[0] += 1
-        cell[1] += r
-        cell = by_d.setdefault(week_of(t), [0, 0.0])
-        cell[0] += 1
-        cell[1] += d
-    mean_r = sum(r for r, _, _ in rows) / n
-    iid_d = math.sqrt(sum((d - mean_d) ** 2 for _, d, _ in rows) / (n - 1) / n) if n > 1 else 0.0
-    se_r = clustered_se(by_r, mean_r, n, s.get("seR") or 0.0)
-    se_d = clustered_se(by_d, mean_d, n, iid_d)
-    out = {"seWeeks": round(se_r, 4), "weeks": len(by_r)}
+    times = [t for _, _, t in rows]
+    rs, ds = [r for r, _, _ in rows], [d for _, d, _ in rows]
+    mean_r, mean_d = sum(rs) / n, sum(ds) / n
+    iid_d = math.sqrt(sum((d - mean_d) ** 2 for d in ds) / (n - 1) / n) if n > 1 else 0.0
+    se_r, se_week, se_month = period_se(rs, times, mean_r, s.get("seR") or 0.0)
+    se_d = period_se(ds, times, mean_d, iid_d)[0]
+    out = {"seWeeks": round(se_week, 4), "seMonths": round(se_month, 4), "seMargin": round(se_r, 4),
+           "weeks": len({week_of(t) for t in times})}
     if base and base.get("n") is not None and base.get("avgR") is not None:
         out["edge"] = _edge(s, {"n": base.get("n") or 1, **base}, se_r)
         se = math.sqrt(se_d ** 2 + (base.get("seR") or 0.0) ** 2)
@@ -3360,10 +3379,14 @@ def load_run(run_id):
 
 
 def public_run(result):
-    """La corrida sin las medidas de cada trade, que se piden por trade."""
+    """La corrida sin las medidas de cada trade, que se piden por trade. Las ventajas se calculan otra vez con los trades
+    guardados: una corrida de antes del 29/11 se muestra con el margen de hoy (por semana y por mes), como en el tablero."""
     if result is None:
         return None
     out = dict(result)
+    s, b, leg = out.get("summary") or {}, out.get("baseline") or {}, out.get("legBaseline")
+    if s.get("n") and b.get("n") and result.get("trades"):
+        out.update(edges(trade_rows(result), s, b, leg if leg and leg.get("n") else None))
     out["trades"] = [{k: v for k, v in t.items() if k != "measures"} for t in result["trades"]]
     return out
 
@@ -4006,7 +4029,7 @@ def consolidated(raw_rule, phase_number, group="base"):
         total = sum(n for n, _ in leg_weights)
         pooled_leg = {"n": total, "avgR": sum(n * b["avgR"] for n, b in leg_weights) / total,
                       "seR": math.sqrt(sum((n * b["seR"]) ** 2 for n, b in leg_weights)) / total}
-        out["legEdge"] = _edge(out["summary"], pooled_leg, out.get("seWeeks"))
+        out["legEdge"] = _edge(out["summary"], pooled_leg, out.get("seMargin"))
         out["legBaseline"] = {"avgR": round(pooled_leg["avgR"], 3), "seR": round(pooled_leg["seR"], 4), "leg": leg_weights[0][1].get("leg"),
                               "winRate": round(sum(n * b["winRate"] for n, b in leg_weights) / total, 1)}
     # El control propio (sin liquidaciones, o sin la firma de Byko) de todas las monedas juntas: sus trades se juntan

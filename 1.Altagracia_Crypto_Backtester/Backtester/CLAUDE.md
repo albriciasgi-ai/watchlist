@@ -2234,6 +2234,20 @@ Pedido del usuario: "no recuerdo cómo salieron las anteriores y dependo de Clau
 - **Resumen de cada corrida** en `cache/run_stats_v2.json` (con sus años). La primera vez se arma en segundo plano y la pestaña muestra el avance: con 430 corridas tardó unos 4 minutos, sobre todo por las viejas que reciben ahí el control del tramo. Después responde en décimas de segundo.
 - Pruebas: `tests/test_strategy_board.py` (4). Probado en la copia aislada con una copia del registro real: tabla, orden, detalle, ancho del panel (sin barra horizontal) y nota guardada.
 
+**Una sola pared: el azar (29/11).** Pedido del usuario, en dos pasos el mismo día:
+- **Primero,** dos niveles con el trimestre en la pared: «gana» (azar y azar de su trimestre y lado) y «gana más que la tendencia» (además el tramo). En las 40 celdas del consolidado ningún veredicto cambió: donde fallaba el tramo, también fallaba el del trimestre.
+- **Después,** tras la prueba de la misma vela (`docs/PLAN_CONTROL_MISMA_VELA.md`): lo que quitaba el azar del trimestre era seguir la tendencia, y en las estrategias que llegaron lejos ese mérito se repetía en los trimestres. El usuario pidió una sola pared («sí, hazlo pero cambia también la búsqueda genética»).
+
+Lo que quedó:
+- **Pasa** (`pass`, ✓): R medio positivo, 30 trades o más y ventaja con margen sobre el azar de toda la fase. Antes del 29/11 no se pedían los 30 trades.
+- **El margen** (`rule_tester.period_se`): los trades agrupados por la semana de su salida (B-08) y por el mes, el más ancho de los dos. El mes capta una tendencia de varias semanas. Vale para las tres ventajas, en el tablero, en «Resumen» y «Todas» (`edges`, y `public_run` las calcula otra vez para una corrida guardada antes) y en la búsqueda. Las celdas traen `seWeeks`, `seMonths` y `seMargin` (el usado).
+- **Información, no una pared:** `beatsQuarter` (le gana con margen al azar de su trimestre y lado) y `beatsLeg` (a seguir el tramo al azar); None sin ese control. En la etiqueta, «· trim» y «· tend».
+- **No pasa** (✗): `lacks` dice lo primero que le falta (los trades, ganar o el azar). Ojo: `short` de una celda son sus cortos.
+- **Veredicto:** cae si en una comprobación no pasa. Si pasa, dice en cuántas les gana también a su trimestre y a la tendencia, o que «gana lo que da el mercado» si en ninguna. «Las más sólidas» ordena por comprobaciones caídas, pasadas y cuántas veces les gana además a esos dos.
+- **El resumen de cada corrida** pasó a `cache/run_stats_v5.json`, con los meses: la primera vez se arma otra vez en segundo plano.
+- **Corregido de paso:** en «Las más sólidas», «N de M trimestres a favor» salía de la última estrategia revisada, no de la propia.
+- Pruebas: `test_strategy_board.py` (7) y `test_controles_b07_b08.py` (6, una del margen por mes). Visto en una página de prueba con datos inventados pasados por `strategy_board`: las marcas, «trim» y «tend», el motivo al pasar el mouse, la lectura y el orden.
+
 ### Monedas nuevas y búsqueda con todas las piezas (19/11)
 
 Pedido del usuario tras caer en la fase 3 la Ruptura de caja con EMA 200 y CVD: unas 50 monedas, para tener datos frescos, y que la búsqueda genética combine los elementos, el régimen, el trailing y las dos órdenes nuevas.
@@ -2864,6 +2878,18 @@ OrderFlowData/observer/tester/search/{id}.json   (RULE_SEARCH_DIR cambia la carp
   - Una búsqueda de antes (sin `controls`) sigue con el suyo, también al retomarla.
   - Pruebas: `test_rule_search.py` suma 3 (9). Probado en pantalla con una copia aislada: la casilla y una búsqueda corta
     de 10 reglas en 4h con sus 4 finalistas (las cuatro, "No les gana a los tres controles en la validación").
+
+- **El azar como pared (29/11, pedido del usuario: «cambia también la búsqueda genética… da aire a las búsquedas»):** una
+  búsqueda nueva (`controls: "azar"`) elige y juzga con la pared del tablero (ver "Tablero de estrategias", "Una sola
+  pared: el azar").
+  - La ventaja con que elige es la del azar con el mismo stop y salida (`against: "edge"`), con el margen por semana y por
+    mes, el más ancho (`_three` usa `rule_tester.period_se`). El tramo y el azar del trimestre y lado se calculan y se
+    muestran, pero no eligen (`_walls`).
+  - Con "constancia", cada trimestre se mide contra el azar de la moneda, no contra el de su trimestre y lado.
+  - Candidata: en la validación, o en la puerta del embudo, le gana al azar y sus vecinas aguantan. Con `holdMargin`, con
+    margen y R positivo. Los veredictos dicen "le gana al azar" (`_wall_words`).
+  - Una búsqueda de tres controles (del 23/11 al 29/11) sigue con su criterio al retomarla, y una de antes, con el suyo.
+  - Pruebas: `test_rule_search.py` (11: dos nuevas) y `test_search_funnel.py` (una nueva). No se corrió una búsqueda.
 
 ### Noche de búsquedas y fase 2 (20/11)
 
@@ -3604,7 +3630,7 @@ Pedido del usuario, del análisis de LuxAlgo Quant: su "bucle de backtest" prueb
 - **Aptitud por el peor tramo** (`fitness`): la búsqueda trabaja en los dos primeros y la nota de cada regla es la menor de las dos. Cada tramo pide la mitad de los trades mínimos. Una regla que gana en un tramo y no en el otro queda con la nota del malo. `train` sigue siendo los dos tramos juntos, y `parts` trae cada uno.
 - **La puerta** es el tercer tramo. Mientras se busca no se calcula para ninguna regla (`evaluate(..., gate=False)`: queda `hold.pending`). Antes, la validación se calculaba para todas, aunque no eligiera nada.
   - Al terminar la miran solo las `gateQuota` mejores por aptitud (10; de 5 a 20), distintas entre sí, y solo si su aptitud pasa de cero: la que no ganó en sus dos tramos no gasta una mirada. Si ninguna ganó, nadie mira la puerta y el informe lo dice.
-  - **Pasa la puerta** la que ahí les gana a los tres controles del tablero, con al menos 30 trades y con vecinas que aguantan.
+  - **Pasa la puerta** la que ahí les gana a los tres controles del tablero, con al menos 30 trades y con vecinas que aguantan. Desde el 29/11, en una búsqueda nueva, la que le gana al azar (ver "El azar como pared (29/11)").
   - **Con margen** (`strong`): les gana por más de `z` errores, donde `z` reparte el 5% entre todas las miradas a la puerta (`_gate_z`): 1.64 con una, 2.58 con 10, 2.81 con 20. Con "pedir también el margen" (`holdMargin`), sin él no pasa.
   - **A la fase 2** quedan como candidatas a lo sumo `phase2Quota` (5; de 3 a 5): las que más le sacan a su control más exigente. Las demás quedan "fuera del cupo".
 - **Lo ya gastado cuenta** (`_before`): las miradas a la puerta de búsquedas anteriores con el mismo corte suben `z` (el viaje de vuelta, buscar otra vez tras fallar, también gasta). Y el umbral de suerte se da además con todas las reglas probadas en las búsquedas guardadas (`luckAllR`), y por tramo (`luckParts`).

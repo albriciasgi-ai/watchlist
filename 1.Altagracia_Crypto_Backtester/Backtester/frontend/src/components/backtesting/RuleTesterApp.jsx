@@ -2171,7 +2171,7 @@ const RuleTesterApp = () => {
                   Contra el azar de su trimestre y lado: <R value={result.quarterEdge.r} digits={3} /> R por trade (entre {fmtR(result.quarterEdge.low, 3)} y {fmtR(result.quarterEdge.high, 3)}).{' '}
                   {result.quarterEdge.clear ? 'El margen no incluye el cero.' : 'No se distingue de ese azar.'}{' '}
                   Cada trade contra las entradas al azar de su mismo trimestre y su mismo lado: la regla suele operar cuando el azar también gana, y el azar de toda la fase no lo sabe.
-                  Para pasar hay que ganarles a los tres. Los márgenes cuentan juntos los trades que salen la misma semana, que se mueven juntos.
+                  La regla pasa si le gana con margen al azar, con R por trade positivo y 30 trades o más. Este azar y el del tramo dicen si además le gana al mercado de su trimestre y a la tendencia: son información, no una pared. Los márgenes agrupan los trades por la semana y por el mes de su salida, que se mueven juntos, y usan el más ancho.
                 </div>
               )}
             </div>
@@ -2478,7 +2478,7 @@ const RuleTesterApp = () => {
                   Contra el azar de su trimestre y lado: <R value={allReport.quarterEdge.r} digits={3} /> R por trade (entre {fmtR(allReport.quarterEdge.low, 3)} y {fmtR(allReport.quarterEdge.high, 3)}).{' '}
                   {allReport.quarterEdge.clear ? 'El margen no incluye el cero.' : 'No se distingue de ese azar.'}{' '}
                   Cada trade contra las entradas al azar de su mismo trimestre y su mismo lado: la regla suele operar cuando el azar también gana, y el azar de toda la fase no lo sabe.
-                  Para pasar hay que ganarles a los tres. Los márgenes cuentan juntos los trades que salen la misma semana, que se mueven juntos.
+                  La regla pasa si le gana con margen al azar, con R por trade positivo y 30 trades o más. Este azar y el del tramo dicen si además le gana al mercado de su trimestre y a la tendencia: son información, no una pared. Los márgenes agrupan los trades por la semana y por el mes de su salida, que se mueven juntos, y usan el más ancho.
                 </div>
               )}
               {allReport.control && (

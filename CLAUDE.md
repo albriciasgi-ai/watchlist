@@ -55,6 +55,85 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 29 Noviembre 2026: Una Sola Pared, el Azar, en el Tablero y en la Búsqueda Genética
+
+**Pedido:** tras la prueba de la misma vela (entrada de abajo), el usuario pidió que el azar del trimestre y lado y el tramo dejaran de ser una pared: «sí, hazlo pero cambia también la búsqueda genética. es una buena decisión que da aire a las búsquedas».
+
+**Cambios** (`rule_tester.py`, `strategy_board.py`, `rule_search.py`, `StrategiesTab.jsx`, `RuleSearchTab.jsx`, `RuleTesterApp.jsx`):
+1. **Pasa** con R por trade positivo, 30 trades o más y ventaja con margen sobre el azar general.
+2. **El margen** agrupa los trades por la semana y por el mes de su salida, y usa el más ancho (`period_se`). Vale en el tablero, en «Resumen», en «Todas» y en la búsqueda. Una corrida guardada antes se muestra con este margen (`public_run`).
+3. **El azar del trimestre y lado y el tramo, como información:** en el tablero, «· trim» y «· tend» cuando una fase que pasa además les gana. Si no les gana a ninguno de los dos, la lectura dice «gana lo que da el mercado».
+4. **La búsqueda genética nueva** (`controls: "azar"`) elige y juzga sus candidatas contra el azar; los otros dos controles se muestran. Con «constancia», cada trimestre se mide contra el azar de la moneda. Las búsquedas de antes siguen con su criterio al retomarlas.
+5. **El resumen de cada corrida** del tablero pasa a `run_stats_v5.json`, con los meses. La primera vez se arma otra vez en segundo plano.
+6. **Pruebas:** `test_strategy_board.py` (7), `test_controles_b07_b08.py` (6), `test_rule_search.py` (11) y `test_search_funnel.py` (una nueva). Todas las del backend de App 1: pasan 1,073 y fallan las 13 de siempre (11 de `tests/audit/test_oraculo_a_casos.py` y las 2 de siempre).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: el backend se recarga solo.
+- **Con la pared nueva,** el Impulso es la única de las siete del consolidado que pasa todas sus comprobaciones: las fases 1 y 2 de los dos grupos. Las demás caen en la fase 1 de las nuevas, y las que ya habían mirado la fase 3 siguen cayendo ahí. Medido solo en fases ya vistas; la tabla está en `docs/PLAN_CONTROL_MISMA_VELA.md`.
+- **La fase 3 del Impulso** (nunca mirada) se corrió después, una sola vez, con este criterio fijado antes: **no pasa.** Gana +0.06 y +0.09 R por trade, pero su ventaja sobre el azar (+0.04 y +0.12) no tiene margen en ninguno de los dos grupos. La ponen los cortos. Cae en la fase 3 como lo demás de seguir el movimiento de 4 horas. Su registro en vivo en la suite sigue.
+- **El margen por mes** fue más ancho que el de la semana en 6 de 34 celdas, todas con pocos trades, y no cambió ningún veredicto. Lo que cambió es que el trimestre y el tramo dejaron de frenar.
+- **Visto en pantalla** en una página de prueba con datos inventados pasados por `strategy_board`. Sin ver dentro del backtesting global, y sin correr una búsqueda nueva.
+- Reemplaza los dos niveles de esa misma mañana (dos entradas más abajo).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Tablero de estrategias (19/11)", "Una sola pared: el azar (29/11)", y "BÚSQUEDA GENÉTICA DE REGLAS (18/11/2026)", "El azar como pared (29/11)"
+
+---
+
+### Control de la Misma Vela - 29 Noviembre 2026: el Lado Contrario y el Lado al Azar, en la Fase 1 (sin Código en las Apps)
+
+**Pedido:** dos ideas del usuario. Cuando la estrategia entra, abrir también el lado contrario; y abrir en su momento con el lado al azar. Aprobó probarlas («Sí, hazlo así»). Después planteó dos cosas:
+- **una duda:** el azar de su trimestre y lado podría descartar estrategias buenas, porque con tendencia cualquier trade del lado del mercado gana;
+- **una propuesta:** probar solo contra ese azar.
+
+**Cambios:** ninguno en el código de las apps.
+1. **Plan,** con las hipótesis y el criterio fijados antes de correr: `docs/PLAN_CONTROL_MISMA_VELA.md`.
+2. **La prueba:** fase 1 de las siete estrategias del consolidado, en los dos grupos de monedas, con el motor de hoy.
+   - Para cada trade, en la misma vela y con el mismo stop y la misma salida: el gemelo (su lado) y el espejo (el contrario).
+   - Además, velas al azar con los dos lados.
+   - El lado al azar no se sortea: sale exacto, como el promedio del gemelo y el espejo.
+   - Script y datos en `OrderFlowData/research/misma_vela/2026-11-29/`.
+
+**IMPORTANTE:**
+- **Ninguna gana operada al revés:** los espejos pierden, varios con margen.
+- **B5 acierta el lado** en los dos grupos (+0.18 y +0.09 R por trade).
+- **El Impulso tiene buenas velas:** sirven para su objetivo de 3R, vaya el precio hacia donde vaya (+0.09 y +0.06).
+- **El lado de las siete es el del tramo:** van contra el tramo en el 1 % al 11 % de sus velas. Su dirección es positiva en las 14 celdas (con margen en 7) y se repite en los trimestres.
+- **La comisión casi no pesa:** de 0.001 a 0.006 R de diferencia con velas al azar.
+- **Sobre la propuesta del usuario:** para el Impulso y la ruptura con volumen el control exigente es el azar de su trimestre y lado, no el general. Probar solo contra ese azar no los ayudaría.
+- **Sobre la duda:** el mérito que quita ese control es seguir la tendencia. El margen del azar general no se ensancha al agruparlo por mes (Impulso en las nuevas: borde bajo de +0.043 por semana, +0.078 por mes).
+- **Lo que se propuso** (pasar contra el azar general, con el margen más ancho entre semana y mes, y el trimestre y el tramo como información) **se hizo después, el mismo día** (entrada de arriba).
+
+**Ver:** `docs/PLAN_CONTROL_MISMA_VELA.md`
+
+---
+
+### App 1 - 29 Noviembre 2026: El Tablero de Estrategias Separa «Gana» de «Gana más que la Tendencia»
+
+**Reemplazado el mismo día** por una sola pared, el azar general (dos entradas más arriba). Lo que sigue es lo que se hizo primero.
+
+**Pedido:** el usuario dudó del control «seguir el tramo al azar»: seguir la tendencia es deseable, y el tablero marcaba igual una regla que gana como seguidora de tendencia y una que pierde. Aceptó separar el veredicto («sí, sepáralo»).
+
+**Cambios** (`strategy_board.py`, `StrategiesTab.jsx`):
+1. **Tres marcas por celda:**
+   - ✓ **gana más que la tendencia:** lo que antes era «pasa»;
+   - ≈ **gana:** R por trade positivo, 30 trades o más, y ventaja con margen sobre el azar y sobre el azar de su trimestre y lado, pero no sobre seguir el tramo;
+   - ✗ **no gana**, con lo primero que le falta.
+2. **Veredicto y orden:** una regla cae solo si en una comprobación no gana. «Las más sólidas» pone primero las que ganan más que la tendencia en más comprobaciones.
+3. **El informe** («Resumen» y «Todas») explica los dos niveles.
+4. **Corregido de paso:** en «Las más sólidas», los trimestres a favor salían de otra estrategia.
+5. **Pruebas:** `test_strategy_board.py` suma 3 (7), y pasa `test_controles_b07_b08.py`.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: el backend se recarga solo.
+- **Ahora el tablero pide 30 trades** para ganar; antes no lo pedía.
+- **Ningún veredicto cambia** en las 40 celdas del consolidado (motores 6 y 7: B5, Impulso, FVG nuevo, B1, ruptura con volumen y cajas). Donde falla el tramo, también falla el azar de su trimestre y lado: ese es el control que frena, no el del tramo.
+- **Visto en pantalla** en una página de prueba, con datos inventados que pasan por `strategy_board`: las tres marcas, sus colores, el motivo al pasar el mouse, la lectura y el orden. Sin ver dentro del backtesting global.
+- **El control de la misma vela,** a partir de dos ideas del usuario, se probó después el mismo día (entrada de arriba).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Tablero de estrategias (19/11)", "Una sola pared: el azar (29/11)"
+
+---
+
 ### Libros de Grimes, Little y Teo - 29 Noviembre 2026: Lectura, Análisis y Seis Pruebas en la Fase 1 (sin Código en las Apps)
 
 **Pedido:** tras cerrar las ondas de Elliott, leer y analizar los otros tres libros de `Backtester/libros trading`. Después: «probemos las 6 cosas que podríamos medir. En orden y vamos descartando».

@@ -18,18 +18,22 @@ Búsqueda genética de reglas para el probador, solo en la fase 1.
 - Nada lee las fases 2 y 3. Las reglas probadas no se anotan en el registro del probador (runs.jsonl): la búsqueda
   lleva su propia cuenta, que el informe muestra junto con el umbral de suerte que da probar tantas.
 
-Aptitud, en el tramo de búsqueda y con las monedas juntas (desde el 23/11, con los tres controles del tablero):
-  ventaja = la del control que más le exige a la regla, de los tres del tablero (strategy_board._pool): entradas al
-  azar con el mismo stop y salida, seguir el tramo al azar y el azar del trimestre y el lado de cada trade (B-07 del
-  protocolo de pruebas), cada una con el margen agrupado por la semana de la salida (B-08) y el error del control.
-  "Más le exige": la menor ventaja menos su error;
+Aptitud, en el tramo de búsqueda y con las monedas juntas (desde el 29/11, "controls": "azar", con la pared del tablero):
+  ventaja = contra las entradas al azar con el mismo stop y salida (strategy_board._pool), con el margen agrupado por la
+  semana y por el mes de la salida, el más ancho (rule_tester.period_se), y el error del control. Los otros dos
+  controles del tablero (seguir el tramo al azar y el azar del trimestre y el lado de cada trade, B-07) se calculan y
+  se muestran, pero no eligen: lo que quitaba el del trimestre era seguir la tendencia (docs/PLAN_CONTROL_MISMA_VELA.md);
   aptitud = esa ventaja − su error − 0.02 R por cada pieza más allá de la primera − 0.05 R por cada moneda que falte
   para `minCoins` monedas a favor. Con menos de `minTrades` trades queda por debajo de cualquier regla que los tenga.
-  Una búsqueda de antes (sin "controls" en su configuración) sigue con la de entonces, también al retomarla: R medio
-  − el mejor de dos controles en cada moneda (el azar y seguir el tramo), con el error de trades independientes.
-Candidata a la fase 2: en la validación les gana a los tres controles y sus vecinas aguantan. Con `holdMargin`, además
-con margen y con R medio positivo, como "pasa" en el tablero. De fábrica no: en la validación hay pocos trades, y
-descartaría reglas que podrían mejorarse; el margen lo pide después el tablero en la fase 2.
+  Con "constancia", la ventaja de cada trimestre es contra el azar de cada moneda.
+  Una búsqueda guardada antes sigue con su criterio, también al retomarla:
+  - del 23/11 al 29/11 ("controls": "tres"): la ventaja del control que más le exigía de los tres (la menor menos su
+    error), con el margen por semanas; con "constancia", contra el azar de su trimestre y lado;
+  - antes (sin "controls"): R medio − el mejor de dos controles en cada moneda (el azar y seguir el tramo), con el
+    error de trades independientes.
+Candidata a la fase 2: en la validación (o en la puerta del embudo) le gana al azar y sus vecinas aguantan ("tres": a
+los tres controles). Con `holdMargin`, además con margen y con R medio positivo, como "pasa" en el tablero. De fábrica
+no: en la validación hay pocos trades, y descartaría reglas que podrían mejorarse; el margen lo pide después el tablero.
 """
 import hashlib
 import json
@@ -189,9 +193,10 @@ def clean_config(raw):
         "checkStocks": raw.get("checkStocks") is not False,
         # Cómo se elige: "promedio" (ventaja media menos su error) o "constancia" (mediana de la ventaja de cada trimestre)
         "fitness": raw.get("fitness") if raw.get("fitness") in ("promedio", "constancia") else "promedio",
-        # Desde el 23/11 (protocolo de pruebas): los tres controles del tablero, con el margen por semanas, en la aptitud y
-        # en la validación. holdMargin: la candidata pide además el margen en la validación (de fábrica no)
-        "controls": "tres", "holdMargin": raw.get("holdMargin") is True,
+        # Desde el 29/11 (pedido del usuario): el azar como pared, como el tablero, con el margen por semana y por mes; el
+        # tramo y el azar del trimestre y lado se muestran. Del 23/11 al 29/11 era "tres" (los tres controles del tablero).
+        # holdMargin: la candidata pide además el margen en la validación o en la puerta (de fábrica no)
+        "controls": "azar", "holdMargin": raw.get("holdMargin") is True,
         # Embudo: tramos, hueco entre ellos (lo que miran atrás las medidas), cupo de la puerta y cupo para la fase 2
         "funnel": raw.get("funnel") is not False, "split1": split1,
         "gapDays": int(rt._num(raw.get("gapDays"), 30, 0, 60)),
@@ -534,6 +539,9 @@ class Evaluator:
                     raw_r[name].extend(rs)
                     coin_ctrls[name].append({"n": len(rs), "random": (rnd["avgR"], rnd.get("se") or 0.0) if rnd else None,
                                              "leg": (leg["avgR"], leg.get("se") or 0.0) if leg else None})
+                # La constancia de cada trimestre: contra el azar de la moneda con la pared del azar ("azar", 29/11); con
+                # "tres", contra el azar de su trimestre y lado
+                wall = rnd["avgR"] if self.cfg.get("controls") == "azar" and rnd else None
                 for t in picked:
                     q = rt.quarter_of(t["entry_t"])
                     mean, n = by_q.get((q, t["dir"]), (None, 0))
@@ -541,7 +549,7 @@ class Evaluator:
                         cell = quarters[name].setdefault(q, [0, 0.0, 0.0])
                         cell[0] += 1
                         cell[1] += t["r"]
-                        cell[2] += t["r"] - (mean if n >= rt.QUARTER_MIN_RANDOM else ctrl)
+                        cell[2] += t["r"] - (wall if wall is not None else mean if n >= rt.QUARTER_MIN_RANDOM else ctrl)
                         # El azar del trimestre y el lado; con pocas entradas, el de la moneda (como rt.quarter_control)
                         rows3[name].append((t["r"], mean if n >= rt.QUARTER_MIN_RANDOM else (rnd["avgR"] if rnd else None), t["exit_t"]))
                     if detail:
@@ -570,12 +578,13 @@ class Evaluator:
             three = _three(rows3[segment], coin_ctrls[segment])
             if three:
                 out[segment]["three"] = three
-                if self.cfg.get("controls") == "tres":
-                    # La ventaja con que elige y que se muestra: la del control que más le exige (la menor menos su error).
-                    # La de dos controles queda como edgeTwo, seTwo
-                    name = min(three, key=lambda k: three[k]["r"] - three[k]["se"])
+                walls = _walls(self.cfg, three) if self.cfg.get("controls") in ("tres", "azar") else None
+                if walls:
+                    # La ventaja con que elige y que se muestra: la del azar ("azar"), o la del control que más le exige de
+                    # los tres ("tres": la menor menos su error). La de dos controles queda como edgeTwo, seTwo
+                    name = min(walls, key=lambda k: walls[k]["r"] - walls[k]["se"])
                     seg = out[segment]
-                    seg.update(edgeTwo=seg["edge"], seTwo=seg["se"], edge=three[name]["r"], se=three[name]["se"], against=name)
+                    seg.update(edgeTwo=seg["edge"], seTwo=seg["se"], edge=walls[name]["r"], se=walls[name]["se"], against=name)
         if self.funnel:
             out["parts"] = {name: out[name] for name in PARTS}
             if not gate:
@@ -593,21 +602,17 @@ def _three(rows, coins):
     """
     Las tres ventajas del tablero (strategy_board._pool) para los trades de un tramo, con las monedas juntas: contra el
     azar, contra seguir el tramo y contra el azar del trimestre y el lado de cada trade (B-07), con el margen agrupado
-    por la semana de la salida (B-08) más el error del control. rows: (R, azar de su trimestre y lado, salida).
-    coins: por moneda, sus trades y (promedio, error) de cada control. Un control que falta en una moneda con trades no
-    da su ventaja, como en el tablero.
+    por la semana de la salida (B-08) y, desde el 29/11, también por el mes, el más ancho (rule_tester.period_se), más
+    el error del control. rows: (R, azar de su trimestre y lado, salida). coins: por moneda, sus trades y (promedio,
+    error) de cada control. Un control que falta en una moneda con trades no da su ventaja, como en el tablero.
     """
     n = len(rows)
     if n < 2:
         return None
     values = [r for r, _, _ in rows]
+    times = [exit_t for _, _, exit_t in rows]
     mean = sum(values) / n
-    weeks = {}
-    for r, _, exit_t in rows:
-        cell = weeks.setdefault(rt.week_of(exit_t), [0, 0.0])
-        cell[0] += 1
-        cell[1] += r
-    se_r = rt.clustered_se(weeks, mean, n, _se(values))
+    se_r = rt.period_se(values, times, mean, _se(values))[0]
     traded = [c for c in coins if c["n"]]
 
     def edge(value, se):
@@ -623,14 +628,27 @@ def _three(rows, coins):
         if key == "random" and all(q is not None for _, q, _ in rows):
             diffs = [r - q for r, q, _ in rows]
             mean_d = sum(diffs) / n
-            groups = {}
-            for d, (_, _, exit_t) in zip(diffs, rows):
-                cell = groups.setdefault(rt.week_of(exit_t), [0, 0.0])
-                cell[0] += 1
-                cell[1] += d
-            se_d = rt.clustered_se(groups, mean_d, n, _se(diffs))
+            se_d = rt.period_se(diffs, times, mean_d, _se(diffs))[0]
             out["quarterEdge"] = edge(mean_d, math.sqrt(se_d ** 2 + ctrl_se ** 2))
     return out or None
+
+
+def _walls(cfg, three):
+    """Los controles que una regla tiene que superar para elegirla y para ser candidata. Con "azar" (desde el 29/11), solo
+    el azar con el mismo stop y salida, la pared del tablero; con "tres" (del 23/11 al 29/11), los tres del tablero. None
+    sin ellos."""
+    if not three:
+        return None
+    if cfg.get("controls") == "azar":
+        return {"edge": three["edge"]} if "edge" in three else None
+    return three
+
+
+def _wall_words(cfg):
+    """Cómo dice el veredicto que la regla supera o no su pared: (le gana, no le gana)."""
+    if cfg.get("controls") == "azar":
+        return "Le gana al azar", "No le gana al azar"
+    return "Les gana a los tres controles", "No les gana a los tres controles"
 
 
 def _exit_at(rule, span):
@@ -845,15 +863,18 @@ def _finish_funnel(state, evaluator, job):
         result = evaluator.evaluate(record["rule"], gate=True, detail=True)
         hold = result["hold"]
         record["hold"], record["coins"] = hold, result["coins"]
-        three = hold.get("three")
-        wins = bool(three) and len(three) == 3 and all(e["r"] > 0 for e in three.values())
-        strong = wins and all(e["r"] - z * e["se"] > 0 for e in three.values()) and (hold.get("avgR") or 0) > 0
+        walls = _walls(cfg, hold.get("three"))
+        # Con "tres" hacen falta los tres controles; con "azar", el azar (los otros dos se muestran)
+        whole = bool(walls) and (cfg.get("controls") == "azar" or len(walls) == 3)
+        wins = whole and all(e["r"] > 0 for e in walls.values())
+        strong = wins and all(e["r"] - z * e["se"] > 0 for e in walls.values()) and (hold.get("avgR") or 0) > 0
+        beats, misses = _wall_words(cfg)
         if hold["n"] < MIN_HOLD_TRADES:
             verdict = f"Pocos trades en la puerta ({hold['n']}): no se puede juzgar"
         elif not wins:
-            verdict = "No les gana a los tres controles en la puerta: descartar"
+            verdict = f"{misses} en la puerta: descartar"
         elif cfg.get("holdMargin") and not strong:
-            verdict = f"Les gana a los tres controles en la puerta, pero no con el margen de {looks} miradas: descartar"
+            verdict = f"{beats} en la puerta, pero no con el margen de {looks} miradas: descartar"
         elif not stable:
             verdict = "Pasa la puerta pero sus vecinas no aguantan: frágil"
         else:
@@ -862,9 +883,9 @@ def _finish_funnel(state, evaluator, job):
                     "parts": record["parts"], "hold": hold, "coins": record["coins"], "regimes": result.get("regimes"),
                     "neighbors": near, "neighborsUp": up, "stable": bool(stable), "passed": verdict == "Pasa la puerta",
                     "strong": bool(strong), "candidate": False, "verdict": verdict})
-    # A la fase 2, con cupo: de las que pasan la puerta, las que más le sacan a su control más exigente
+    # A la fase 2, con cupo: de las que pasan la puerta, las que más le sacan a su pared (el azar, o con "tres" el más exigente)
     passed = sorted((item for item in out if item["passed"]),
-                    key=lambda item: min(e["r"] - e["se"] for e in item["hold"]["three"].values()), reverse=True)
+                    key=lambda item: min(e["r"] - e["se"] for e in _walls(cfg, item["hold"]["three"]).values()), reverse=True)
     for place, item in enumerate(passed):
         item["candidate"] = place < cfg["phase2Quota"]
         item["verdict"] = "Candidata a la fase 2" if item["candidate"] else "Pasa la puerta, fuera del cupo de la fase 2"
@@ -903,15 +924,16 @@ def _finish(state, evaluator, job):
         up = sum(1 for x in near if x["edge"] > 0)
         hold = record["hold"]
         stable = near and up / len(near) >= 0.6
-        three = hold.get("three") if cfg.get("controls") == "tres" else None
+        walls = _walls(cfg, hold.get("three")) if cfg.get("controls") in ("tres", "azar") else None
+        beats, misses = _wall_words(cfg)
         if hold["n"] < MIN_HOLD_TRADES:
             verdict = f"Pocos trades en la validación ({hold['n']}): no se puede juzgar"
-        elif three:
-            # Les gana a los tres controles del tablero; con holdMargin, además con margen y con R positivo ("pasa")
-            if not all(e["r"] > 0 for e in three.values()):
-                verdict = "No les gana a los tres controles en la validación: descartar"
-            elif cfg.get("holdMargin") and not (all(e["low"] > 0 for e in three.values()) and (hold.get("avgR") or 0) > 0):
-                verdict = "Les gana a los tres controles en la validación, pero no con margen: descartar"
+        elif walls:
+            # Le gana a su pared (el azar; con "tres", los tres controles); con holdMargin, además con margen y con R positivo ("pasa")
+            if not all(e["r"] > 0 for e in walls.values()):
+                verdict = f"{misses} en la validación: descartar"
+            elif cfg.get("holdMargin") and not (all(e["low"] > 0 for e in walls.values()) and (hold.get("avgR") or 0) > 0):
+                verdict = f"{beats} en la validación, pero no con margen: descartar"
             elif not stable:
                 verdict = "Se sostiene en la validación pero sus vecinas no: frágil"
             else:
