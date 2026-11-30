@@ -6,6 +6,10 @@ Sistema profesional de backtesting para criptomonedas con análisis avanzado de 
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Noviembre 2026: La Cocina en el Backtesting Global (etapa 1)
+
+El backtesting global abre en la pestaña «Armar»: la cocina sobre la fase 1 entera, que cuenta sin gastar nada y, con «Probar», corre la estrategia como una regla del probador, con sus fases, sus controles y su registro (`kitchen_tester.py`). La pestaña «Regla» pasa a llamarse «Avanzado». La simulación manual y el backtesting global comparten la estrategia abierta y se la pasan. Cada versión guarda los ajustes de los indicadores que lee; el CVD y el OI acumulado de la cocina van sin ventana (decidido por el usuario), y `SIGNAL_GAP` pasa de 3 a 0 para que el Impulso de la cocina dé los mismos trades que el del probador. `kitchen_page.py` y `swing_rules.py` pasan de la suite a App 1. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En el backtesting global (etapa 1, 29/11)".
+
 ### Noviembre 2026: Las Estrategias de la Cocina en Disco y el Motor para el Vivo
 
 Las estrategias guardadas pasan del navegador a una carpeta común (`kitchen_store.py`, `OrderFlowData/strategies`), para que la suite las vigile en vivo. El motor suma `status()` («cómo va ahora» en la última vela cerrada), `signal_plan()` (la orden de una señal, con la cuenta de la página) y el interruptor `LIVE` del order flow, sin cambiar `evaluate()`. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)".

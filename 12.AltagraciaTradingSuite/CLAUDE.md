@@ -34,6 +34,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 - **Central de estrategias en vivo (28/11):** las estrategias de la cocina de App 1, armadas aquí, se evalúan en el servidor al cierre de cada vela. Pestaña «Cocina» en el gráfico, módulo «Semáforos» y semiautomática con ticket, apagada de fábrica. Ver "Central de estrategias en vivo".
 - **Bot, Journal y Semáforos rediseñados (29/11):** una barra común con la cuenta, el P&L y la salud; el Bot en Cabina, Actividad y Configuración; el Journal como módulo propio (Resumen, Trades, Días e Informes), y los Semáforos con un tablero en vivo, las estrategias como tarjetas y las señales. Ver "Bot, Journal y Semáforos (29/11)".
 - **Watchlist y Semáforos como mapa (29/11):** la Watchlist con la barra común, un mapa de calor con la línea de 24 h de cada moneda y un panel con Mercado, Scanner y Detectores; los Semáforos con un mapa en verde, amarillo y blanco de qué tan lista está cada estrategia, con el detalle de la elegida y «Si se da». Ver "Watchlist y Semáforos como mapa (29/11)".
+- **La cocina en el backtesting global de App 1 (29/11):** `kitchen_page.py` y `swing_rules.py` pasan al backend de App 1; cada versión de una estrategia lleva sus ajustes y armarla los usa; el CVD y el OI acumulado van sin ventana, y `SIGNAL_GAP` del motor pasa a 0. Ver "Central de estrategias en vivo", "Las series del gráfico, en el servidor".
 - **Falta:**
   - la app Android (fases 2 a 4 de "Puerta móvil");
   - las alertas del Swing quedan para la central de alertas de confluencia;
@@ -73,13 +74,13 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── book_measures.py   Medidas del libro de cada trade del journal (grupo "Libro"); App 1 las usa en su Observador (book_reading.py)
 │   ├── book_study.py      Medición de semanas: qué hace la liquidez al llegar el precio a tus zonas, contra zonas al azar
 │   ├── official.py        Baja los días oficiales que faltan (ingest.py y build_store.py del panel)
-│   ├── swing_rules.py     La regla del indicador Swing de App 1, en Python (sin red ni archivos)
+│   ├── (swing_rules.py)   La regla del indicador Swing de App 1, en Python: desde el 29/11 vive en el backend de App 1 y se importa
 │   ├── swing_watch.py     Swing del servidor: detecta al cierre de cada vela y anota en data/swing; nunca envía
 │   ├── wise_smc_watch.py  Sabios de Williams y estructura SMC del servidor (williams.py y smc.py de App 1): anota en data/wsmc; nunca envía
 │   ├── wise_smc_measures.py   Medidas de Williams y SMC de cada trade del journal (grupo "Williams y SMC")
 │   ├── dx_watch.py        DX en vivo: la regla del probador de App 1 sobre el almacén en vivo; anota en data/dx y nunca envía
 │   ├── kitchen_watch.py   Central de estrategias (28/11): evalúa lo armado al cierre de cada vela con kitchen.py de App 1; anota en data/kitchen y nunca envía
-│   ├── kitchen_page.py    Lo que en la cocina calcula el gráfico (VWAP, interés abierto, CVD, delta y Swing), armado en el servidor
+│   ├── (kitchen_page.py)  Lo que en la cocina calcula el gráfico, armado en el servidor: desde el 29/11 vive en el backend de App 1 y se importa
 │   ├── kitchen_auto.py    La semiautomática de la central: el ticket listo va al bot cuando llega la señal, con sus frenos; apagada de fábrica
 │   ├── rule_watch.py      Reglas en vivo (24/11): Impulso, FVG nuevo y B1 del probador de App 1 en 4h; anota en data/rules y nunca envía
 │   ├── scanner.py         Scanner de monedas (22/11): todos los perpetuos USDT de Bybit, listas y estado del mercado; anota en data/scanner y nunca envía
@@ -94,7 +95,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (54), run_checks.py (48), bot_checks.py (59), journal_checks.py (89), swing_checks.py (102), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45), kitchen_auto_checks.py (48), kitchen_page_checks.py (33) y watch_map_checks.py (28), sin conexión
+│   └── tests/             alpaca_checks.py (54), run_checks.py (48), bot_checks.py (59), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -1492,9 +1493,15 @@ Con la forma de `wise_smc_watch.py`. Solo registra.
 | `GET /api/kitchen/strategies` y demás | Las rutas de `kitchen_store` de App 1 |
 | `GET /api/kitchen/catalog`, `POST /api/kitchen/evaluate/{symbol}` | El motor, para la pestaña «Cocina» |
 
-### Las series del gráfico, en el servidor (`server/kitchen_page.py`)
+### Las series del gráfico, en el servidor (`kitchen_page.py`, en App 1 desde el 29/11)
 
 Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abierto, el CVD, el delta y el Swing «se usan en las estrategias» y tienen que estar.
+
+> **Desde el 29/11** (etapa 1 de la cocina en el backtesting global de App 1; ver `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, «COCINA DE ESTRATEGIAS», «En el backtesting global»):
+> - `kitchen_page.py` y `swing_rules.py` viven en `1.Altagracia_Crypto_Backtester/Backtester/backend`: el backtesting global arma con ellos la fase entera. La suite los importa sin copiarlos, como `kitchen.py`. `swing_watch.py` pone por su cuenta el backend de App 1 en la ruta antes de importar `swing_rules` (lo importan muchos módulos y pruebas sin pasar por `main.py`);
+> - **el CVD y el OI acumulado, sin ventana** (decidido por el usuario): el CVD es la suma del delta de las últimas N velas (N, su reinicio, 100 de fábrica) y el OI acumulado, el cambio del OI en las últimas 1,000 velas. Ya no dependen de dónde empieza la ventana, en la página ni aquí. Lo de abajo que dice lo contrario es de antes;
+> - **los ajustes viajan con cada versión** de la estrategia (los que lee: VWAP, flow del interés abierto, CVD, Swing y los del modal), y armarla los usa (`fromVersion` en lo armado). Las reglas del Swing de la versión van sobre las de la moneda (su filtro VWAP y sus zonas). Una versión guardada antes no los trae: van los del gráfico al armar, como antes;
+> - **`SIGNAL_GAP` del motor pasó de 3 a 0:** dos señales del mismo lado ya pueden salir en velas seguidas, también en los semáforos y en la semiautomática (que igual pide no tener una posición ni una orden en la moneda).
 
 - **Qué arma,** con las claves que la página manda al motor (`IndicatorManager.getKitchenSeries` de App 1):
   - `lines`: `vwap` y sus bandas `vwap_u1`…`vwap_l3`, con `vwap_calculator` de App 1, como `/api/vwap`;

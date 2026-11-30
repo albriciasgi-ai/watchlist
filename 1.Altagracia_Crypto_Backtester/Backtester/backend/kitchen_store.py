@@ -4,9 +4,10 @@
 # estar donde las lean los dos: una carpeta común junto a los demás datos (OrderFlowData/strategies), fuera del
 # repositorio. ORDERFLOW_STRATEGIES la cambia (las pruebas y las copias aisladas usan una temporal).
 #
-# La forma es la del navegador: {"list": [{id, name, symbol, tf, versions: [{v, at, doc}]}]}. Una versión guardada no
-# cambia: una estrategia armada en la suite apunta a una versión exacta. Guardar otra vez una estrategia suma las
-# versiones nuevas a las que ya había.
+# La forma es la del navegador: {"list": [{id, name, symbol, tf, seen?, versions: [{v, at, doc, settings?}]}]}. Una
+# versión guardada no cambia: una estrategia armada en la suite apunta a una versión exacta. Guardar otra vez una
+# estrategia suma las versiones nuevas a las que ya había. Desde el 29/11 cada versión lleva los ajustes que lee
+# (`settings`) y la estrategia, las fases que tocó al cocinarse (`seen`).
 #
 #   GET    /api/kitchen/strategies              todas
 #   PUT    /api/kitchen/strategies/{id}         guarda una (suma sus versiones nuevas)
@@ -50,7 +51,14 @@ def _write_atomic(path: Path, text: str):
     os.replace(tmp, path)
 
 
+MAX_SETTINGS_BYTES = 20_000
+PHASES = (1, 2, 3)
+
+
 def clean_version(raw):
+    """Una versión: {v, at, doc} y, desde el 29/11, `settings`: los ajustes de los indicadores que lee la estrategia
+    ({page, session, swing}, kitchen_page.settings_for), con los que se cocinó. Viajan con la versión: cambiarlos es otra.
+    Una versión guardada antes no los trae."""
     if not isinstance(raw, dict) or not isinstance(raw.get("doc"), dict):
         return None
     try:
@@ -59,7 +67,18 @@ def clean_version(raw):
         return None
     if v < 1 or len(json.dumps(raw["doc"])) > MAX_DOC_BYTES:
         return None
-    return {"v": v, "at": at, "doc": raw["doc"]}
+    out = {"v": v, "at": at, "doc": raw["doc"]}
+    if isinstance(raw.get("settings"), dict) and len(json.dumps(raw["settings"])) <= MAX_SETTINGS_BYTES:
+        out["settings"] = raw["settings"]
+    return out
+
+
+def clean_seen(raw):
+    """Las fases del probador que tocaron las fechas en que se cocinó la estrategia en la simulación manual (29/11):
+    {"phases": [2, 3]}. El backtesting global lo avisa al probar esas fases: no llegan limpias."""
+    phases = raw.get("phases") if isinstance(raw, dict) else None
+    found = sorted({int(p) for p in phases if isinstance(p, int) and not isinstance(p, bool) and p in PHASES}) if isinstance(phases, list) else []
+    return {"phases": found} if found else None
 
 
 def clean_item(raw):
@@ -84,7 +103,11 @@ def clean_item(raw):
     if not versions:
         raise ValueError("la estrategia no trae ninguna versión")
     versions.sort(key=lambda x: x["v"])
-    return {"id": sid, "name": name, "symbol": symbol, "tf": tf, "versions": versions[-MAX_VERSIONS:]}
+    out = {"id": sid, "name": name, "symbol": symbol, "tf": tf, "versions": versions[-MAX_VERSIONS:]}
+    seen = clean_seen(raw.get("seen"))
+    if seen:
+        out["seen"] = seen
+    return out
 
 
 def load() -> dict:
@@ -122,6 +145,10 @@ def upsert(raw) -> dict:
             for entry in item["versions"]:
                 have.setdefault(entry["v"], entry)
             item["versions"] = [have[v] for v in sorted(have)][-MAX_VERSIONS:]
+            # Una fase vista mientras se cocinaba no se olvida: se suman las que ya tenía
+            seen = sorted(set((clean_seen(found.get("seen")) or {}).get("phases", [])) | set((item.get("seen") or {}).get("phases", [])))
+            if seen:
+                item["seen"] = {"phases": seen}
             items[items.index(found)] = item
         _save(items)
     return item
@@ -206,6 +233,17 @@ def make_router() -> APIRouter:
         except OSError as e:
             _fail(e)
         return {"success": True, "item": item}
+
+    @router.post("/api/kitchen/settings-for")
+    async def kitchen_settings_for(request: Request):
+        """De los ajustes del gráfico ({page, session, swing}), los que lee una estrategia (29/11): los que guarda cada
+        versión. La misma cuenta que usan el backtesting global y la suite (kitchen_page.settings_for)."""
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise HTTPException(400, "pedido inválido")
+        import kitchen
+        import kitchen_page
+        return {"success": True, "settings": kitchen_page.settings_for(kitchen.clean_doc(body.get("doc")), body.get("settings"))}
 
     @router.delete("/api/kitchen/strategies/{sid}")
     def strategies_delete(sid: str):

@@ -44,6 +44,7 @@ import SessionManager from './SessionManager';
 import SessionSaveModal from './SessionSaveModal';
 import ObserverPanel from './ObserverPanel';
 import KitchenPanel from '../kitchen/KitchenPanel.jsx';
+import { handoffFor, openChannel, readHandoff } from '../kitchen/kitchenSync.js';
 import PopupWindow, { openPopup } from './PopupWindow';
 import { HEARTBEAT_MS, SECONDARY_GONE_MS, openReplayChannel, secondaryChartUrl, stepTimeframes, strategyChartUrl } from './replayChannel.js';
 import { ruleTesterUrl } from './ruleTester.js';
@@ -1594,6 +1595,17 @@ const BacktestingApp = () => {
     (candles, known) => miniChartRefs.current[activeTimeframeRef.current]?.getIndicatorManager?.()?.getKitchenSeries?.(candles, known) || null, []
   );
   const getKitchenCandles = useCallback(() => marketDataRef.current?.timeframes?.[activeTimeframeRef.current]?.main || [], []);
+  // Los ajustes de los indicadores del gráfico a la vista (29/11): viajan con cada versión de una estrategia, para que el
+  // backtesting global y la suite la prueben con ellos
+  const getKitchenSettings = useCallback(
+    () => miniChartRefs.current[activeTimeframeRef.current]?.getIndicatorManager?.()?.getKitchenLiveSettings?.() || null, []
+  );
+  // Una estrategia que manda el backtesting global («Verla en la simulación manual ↗»): se abre la pestaña «Cocina», que la toma
+  useEffect(() => {
+    if (handoffFor(readHandoff(), 'sim')) setActivePanel('kitchen');
+    const channel = openChannel((message) => { if (message?.type === 'open' && message.to === 'sim') setActivePanel('kitchen'); });
+    return () => channel.close();
+  }, []);
   // Los dibujos del gráfico a la vista: un rectángulo o una línea horizontal puede ser una zona de la estrategia
   const getKitchenShapes = useCallback(() => miniChartRefs.current[activeTimeframeRef.current]?.getDrawings?.() || [], []);
   // Y sus perfiles de rango fijo, con los niveles que tienen a la hora simulada: también pueden ser una zona
@@ -2946,6 +2958,7 @@ const BacktestingApp = () => {
           onAccount={handleKitchenAccount}
           armedIds={armedIds}
           savedExtra={kitchenSavedExtra}
+          getSettings={getKitchenSettings}
         />
       )}
 

@@ -336,8 +336,12 @@ def _num(value, default, low, high):
 
 
 def clean_rule(raw):
-    """Regla válida con valores dentro de rango; None si no tiene elementos conocidos."""
+    """Regla válida con valores dentro de rango; None si no tiene elementos conocidos.
+    Una estrategia de la cocina (29/11, con `kitchen`) tiene su propia limpieza: kitchen_tester.clean_rule."""
     raw = raw or {}
+    if isinstance(raw, dict) and raw.get("kitchen"):
+        import kitchen_tester  # Aquí y no arriba: kitchen_tester importa este módulo
+        return kitchen_tester.clean_rule(raw)
     name = str(raw.get("name") or "Regla")[:60]
     recipe = os_.clean_recipe({**(raw.get("recipe") or {}), "id": name}, EXTRA_CODES, MAX_WINDOW)
     if recipe is None:
@@ -945,8 +949,9 @@ def _tp_trail(exit_, target_r):
 
 
 def rule_hash(symbol, rule):
-    """Identidad de la regla exacta: el nombre no cuenta, lo demás sí."""
-    body = {k: v for k, v in rule.items() if k != "name"}
+    """Identidad de la regla exacta: el nombre no cuenta, lo demás sí. De una estrategia de la cocina tampoco cuenta de
+    qué estrategia y versión viene (`kitchenRef`): cuentan su documento, su salida y sus ajustes."""
+    body = {k: v for k, v in rule.items() if k not in ("name", "kitchenRef")}
     body["recipe"] = {k: v for k, v in rule["recipe"].items() if k != "id"}
     text = json.dumps([symbol, body], sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
@@ -1190,6 +1195,9 @@ def _stop_price(rule, ctx, k, side, zone, entry_hint):
     buffer = stop["buffer"] * atr
     lows, highs = ctx["L"], ctx["H"]
     kind = stop["type"]
+    if kind == "kitchen":
+        # Una estrategia de la cocina (29/11): su capa «Salida», con la cuenta de la página (kitchen_tester.stop_function)
+        return ctx["kitchenStop"](k, side, entry_hint)
     if kind == "atr":
         return entry_hint - side * stop["atr"] * atr
     if kind == "zone" and zone is not None:
@@ -2369,12 +2377,17 @@ def _fs_events(rule, span):
 
 def _sided(rule):
     """La regla tiene filtros que miran el lado del trade: línea (VWAP, EMA), CVD, OI, funding, Williams, SMC o VPA.
-    La línea desde el motor 6 (H1 del protocolo de pruebas): antes el azar no la copiaba y la ventaja incluía lo que ponía."""
-    return bool(rule.get("lines") or rule.get("flow") or rule.get("bwf") or rule.get("smcf") or rule.get("vpaf"))
+    La línea desde el motor 6 (H1 del protocolo de pruebas): antes el azar no la copiaba y la ventaja incluía lo que ponía.
+    Una estrategia de la cocina (29/11), con contexto o zona: el azar entra solo donde dejan los dos."""
+    doc = (rule.get("kitchen") or {}).get("doc")
+    kitchen_filters = bool(doc and (doc["ctx"] or doc["zone"]["picks"]))
+    return bool(rule.get("lines") or rule.get("flow") or rule.get("bwf") or rule.get("smcf") or rule.get("vpaf") or kitchen_filters)
 
 
 def _side_ok(rule, ctx, k, side):
     """Los filtros que miran el lado en la vela k, para los controles al azar: entran solo donde la regla podría."""
+    if rule.get("kitchen") and ctx.get("kitchenOK") is not None and not ctx["kitchenOK"][side][k]:
+        return False
     if rule.get("lines") and not _lines_ok(rule["lines"], ctx, k, side):
         return False
     if rule.get("flow") and not _flow_ok(rule["flow"], ctx, k, side):
@@ -2579,7 +2592,15 @@ def run(symbol, rule, span, phase, table=None, base=True, control=False, vp_shif
         zones.setdefault((e["code"], e["dir"], e["known"]), []).append((e["lo"], e["hi"], e["t"]))
     # Primera vela de los elementos de varias velas (el FVG: sus tres velas), para el stop por la vela del elemento (H16)
     firsts = {(e["code"], e["dir"], e["known"]): e["first"] for e in events if "first" in e}
-    matches = os_.match_recipes(bars, events, [rule["recipe"]], tf)
+    if rule.get("kitchen"):
+        # Una estrategia de la cocina (29/11): sus señales salen del motor de la cocina en la fase entera, sobre estas
+        # mismas velas; desde aquí todo sigue igual que con una receta
+        import kitchen_tester
+        matches = kitchen_tester.prepare(symbol, rule, span, ctx, phase)
+        if trace is not None:
+            trace["kitchenDoc"] = rule["kitchen"]["doc"]
+    else:
+        matches = os_.match_recipes(bars, events, [rule["recipe"]], tf)
     matches.sort(key=lambda m: m["known"])
     if since is not None:
         matches = [m for m in matches if m["known"] >= since]
@@ -2703,7 +2724,12 @@ def run(symbol, rule, span, phase, table=None, base=True, control=False, vp_shif
         # La espera propia de la orden stop del 3.er sabio (hasta que el precio pasa su fractal)
         ctx["entryInfo"] = next((wise_info[(code, m["dir"], t + tf_ms)] for code, t in m["votes"] if (code, m["dir"], t + tf_ms) in wise_info), None)
         steps = [] if trace is not None else None
+        ctx["kplan"] = m.get("kplan")   # La zona y el swing de una señal de la cocina, para su stop
         trade = simulate(rule, ctx, k, side, zone, known_at if straddle else known_at[-side], sides=sides, path=steps)
+        if rule.get("kitchen") and trade is not None and "skip" not in trade:
+            # De dónde salió el stop de la cocina (la zona, la vela, el swing o el ATR) y por qué, si volvió al de ATR
+            plan, kplan = ctx.pop("kitchenLast", None) or {}, m.get("kplan") or {}
+            trade["kitchen"] = {"from": plan.get("from"), "note": plan.get("note") or None, "zone": kplan.get("zone"), "swing": kplan.get("swing")}
         if steps is not None and trade is not None and "skip" not in trade:
             trade["_path"] = steps
         if trade is None:
@@ -3338,6 +3364,12 @@ def with_quarter_baseline(result):
 def _random_rule(rule, trades):
     """La regla que usan las entradas al azar: a mercado, y sin lo que depende del elemento."""
     stop = rule["stop"]
+    if stop["type"] == "kitchen":
+        # La salida de la cocina: en ATR, el mismo múltiplo (con el mínimo de la cocina); en la zona, la vela o el swing,
+        # que al azar no existen, la distancia mediana de los trades de la estrategia
+        exit_ = rule["kitchen"]["exit"]
+        atr = max(0.25, stop["atr"]) if exit_["stop"] == "atr" else max(0.1, float(np.median([t["stop_atr"] for t in trades])))
+        stop = {**stop, "type": "atr", "atr": atr}
     if stop["type"] in ("zone", "candle"):
         # Ese stop depende del elemento, que al azar no existe: se usa la distancia mediana de los trades de la regla
         stop = {**stop, "type": "atr", "atr": max(0.1, float(np.median([t["stop_atr"] for t in trades])))}
@@ -3916,6 +3948,14 @@ def trade_context(run_id, number, before=CONTEXT_BEFORE, after=CONTEXT_AFTER):
                  else " · ".join(f"{labels.get(f['key'], (f['key'],))[0]} {_num_text(seen.get(f['key']))}" for f in rule["filters"]))
         out["rows"].append(row("filters", f"Medidas: {text}", measured, value))
 
+    if rule.get("kitchen"):
+        # Una estrategia de la cocina (29/11): una fila por capa y por bloque, del lado del trade. La página les pone el
+        # nombre de cada bloque (las claves llevan su lugar en el documento), y su stop dice de dónde salió
+        import kitchen_tester
+        out["rows"] += kitchen_tester.context_rows(trace, side, lo, hi, k)
+        out["kitchen"] = {"doc": rule["kitchen"]["doc"], "exit": rule["kitchen"]["exit"], "plan": trade.get("kitchen"),
+                          "pageErrors": ctx.get("kitchenErrors") or {}}
+
     codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
     # Con elementos de order flow, el step de análisis del día de la señal: el gráfico dibuja el footprint con esas celdas,
     # las de los elementos, y no con su step automático (O-39 del protocolo de pruebas, 25/11/2026)
@@ -4050,6 +4090,11 @@ def start(symbol, raw_rule, phase_number, confirm=False):
                    else "En 1 día la regla corre sobre velas" if rule["tf"] == DAILY else f"{symbol} no tiene almacén de trades")
             return {"success": False, "message": f"{why}: aquí solo se pueden usar {_labels(sorted(allowed))}. "
                                                  f"Quita {_labels(sorted(codes - allowed))} de la regla"}
+    if rule.get("kitchen"):
+        import kitchen_tester
+        reasons = kitchen_tester.unsupported(symbol, rule)
+        if reasons:
+            return {"success": False, "message": "Esta estrategia no se puede probar aquí: " + "; ".join(reasons) + "."}
     info = gate(symbol, rule, phase_number)
     if info["blocked"]:
         return {"success": False, "message": info["blocked"], "gate": info}
@@ -4088,6 +4133,12 @@ def start(symbol, raw_rule, phase_number, confirm=False):
 # ==================== TODAS LAS MONEDAS ====================
 # La misma regla en cada moneda con velas guardadas, una tras otra, y el informe de todas juntas.
 
+def _kitchen_unsupported(symbol, rule):
+    """Por qué una estrategia de la cocina no se puede probar en esa moneda (kitchen_tester.unsupported), o []."""
+    import kitchen_tester
+    return kitchen_tester.unsupported(symbol, rule)
+
+
 def _plan(rule, phase_number, group="base"):
     """Qué pasa con cada moneda del grupo: se corre, ya tiene esa regla exacta corrida en la fase, o no se puede (y por qué)."""
     codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
@@ -4105,6 +4156,8 @@ def _plan(rule, phase_number, group="base"):
             row["reason"] = "sin velas de ese marco (candles_update.py --tf 15,5)"
         elif codes_for(symbol, rule["tf"]) is not None and codes - codes_for(symbol, rule["tf"]):
             row["reason"] = f"corre sobre velas: no puede usar {_labels(sorted(codes - codes_for(symbol, rule['tf'])))}"
+        elif rule.get("kitchen") and _kitchen_unsupported(symbol, rule):
+            row["reason"] = "; ".join(_kitchen_unsupported(symbol, rule))
         elif info["blocked"]:
             row["reason"] = "falta correr esta regla en la fase 2"
         else:
@@ -4315,6 +4368,8 @@ def sensitivity(symbol, raw_rule):
     # Con el stop en ATR el margen no se usa, salvo en el stop arrastrado al swing o a las velas: sus variantes darían la
     # misma regla y se leerían como que aguanta (O-19)
     buffer_used = rule["stop"]["type"] != "atr" or rule["exit"]["trail"] in ("swing", "bars")
+    if rule["stop"]["type"] == "kitchen":
+        buffer_used = rule["kitchen"]["exit"]["stop"] != "atr"   # La cocina usa su aire detrás de la vela, la zona o el swing
     for buffer in sorted({round(rule["stop"]["buffer"] * f, 3) for f in (0.5, 2.0)} | {0.0}) if buffer_used else []:
         if buffer != rule["stop"]["buffer"]:
             add(f"Margen del stop {buffer} ATR", {**rule, "stop": {**rule["stop"], "buffer": buffer}})

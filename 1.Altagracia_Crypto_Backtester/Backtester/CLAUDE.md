@@ -1354,6 +1354,73 @@ Pedido del usuario: varias estrategias a la vez, cada una con sus trades, su his
 
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
 
+### En el backtesting global (etapa 1, 29/11)
+
+Pedido del usuario (29/11): armar las estrategias del backtesting global con la cocina y no con el formulario de la regla. El concepto, aprobado en general, pone la cocina en las dos ventanas: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Esta es su etapa 1. Dos decisiones del usuario: el CVD y el OI acumulado sin ventana, en todos (abajo), y una versión guardada sin ajustes se prueba con los del gráfico, en una versión nueva.
+
+- **Pestaña «Armar»** del backtesting global, la primera y la que abre: el mismo `KitchenPanel`, con `global`, sobre el gráfico de la fase 1 de la moneda. La pestaña «Regla» pasa a llamarse **«Avanzado»** y no cambia.
+  - Cuenta en la fase 1 entera, en el marco del gráfico (5m, 15m, 1h o 4h; en 1m lo dice y no cuenta). Las filas bajo las velas cubren toda la fase, y un clic en una vela de la fase abre su ventana (a la derecha del panel, que aquí va a la izquierda).
+  - **Contar no gasta nada:** no queda en el registro ni cuenta como variante. Mientras se arma nunca hay R ni acierto, y las fases 2 y 3 no se ven.
+  - **El embudo:** velas con el contexto, con el contexto y la zona, cada paso encadenado, las señales y cuántas son largos.
+  - **Ayudas en palabras** (`kitchen_tester.costs`): la distancia mediana del stop en % del precio, la comisión de ida y vuelta en R, el acierto mínimo para ganar con esa salida y en cuántas señales la comisión pasa de 0.3 R (el probador no las opera). Un evento con menos de 30 veces en la fase dice «muy raro: no alcanza para 30 trades», y una estrategia con menos de 30 señales, «Muy pocas».
+  - **No ofrece** lo que solo vale en la simulación: las zonas fijas («Solo esta», tus dibujos, tus VP fijos, un nivel elegido con un clic), el resaltado, el aviso y las órdenes.
+  - **«Probar»:** guarda la versión (si cambió, con los ajustes de los indicadores de ese momento) y la corre como una regla del probador en la fase elegida arriba, o con «Probar en todas» en un grupo de monedas. El resultado sale en «Resumen» o «Todas» y queda en el tablero. Las fases 2 y 3 piden confirmar, como siempre. La capa dice en qué fases y monedas se probó cada versión (`GET /api/kitchen/global/spent/{id}`) y si la estrategia se cocinó en la simulación con fechas de la fase 2 o 3.
+  - **Desde una corrida:** el «Resumen» de una estrategia de la cocina trae «Abrir en «Armar»» y un enlace por bloque, que la abre con ese bloque a la vista; el tablero, «Abrir en «Armar»» en lugar de «Cargar en la pestaña Avanzado».
+- **El puente** (`backend/kitchen_tester.py`): una estrategia de la cocina es una regla del probador. `rule_tester.clean_rule` pasa a `kitchen_tester.clean_rule` una regla con `kitchen` (`{"kitchen": {"doc", "exit", "settings"}, "kitchenRef": {"id", "v", "name"}, "tf"}`).
+  - **Las señales:** el motor de la cocina en la fase entera (`kitchen.Facts(..., full=True)` y `kitchen.answer`), con las mismas velas de la corrida (el tramo del probador y su calentamiento) y el order flow de la detección de esa fase (`flow_source`). Un Elemento OF con valores propios se detecta aparte, por fase, y queda en disco. Entran a `run()` por donde entran las de una receta.
+  - **El trade:** a mercado en la apertura siguiente, con el stop y el objetivo de la capa «Salida» (`stop.type: "kitchen"`, con `kitchen.signal_plan`, la cuenta de la página y de la suite), sus costos, una posición a la vez y el tope de la comisión.
+  - **Los controles:** los tres de siempre, con la pared del azar de toda la fase (margen por semana y por mes). El azar entra solo donde dejan el contexto y la zona de la estrategia (`kitchenOK`), como con los filtros de lado.
+  - **Su huella:** el documento para el motor (sin los identificadores de sus bloques), su salida y sus ajustes. `kitchenRef` no entra: dos versiones iguales son la misma regla.
+  - **El trade elegido** trae las filas de la estrategia, con su valor en la vela de la señal: el contexto, cada paso y cada bloque (`context_rows`).
+  - **Lo que no se prueba, y lo dice** (`unsupported`): una zona fija; bloques de order flow en una moneda sin almacén de trades (o en 1D); el interés abierto en una moneda sin él guardado. «Correr en todas» salta esas monedas con su motivo.
+  - **Marcos:** 5m, 15m, 30m, 1h, 4h y 1D (no 45m: el motor no lo conoce). En la pestaña «Armar», los del gráfico.
+- **Paridad con el Impulso** (lo que se pidió para fijarlo): el Impulso de la cocina (un paso con el Impulso, stop de 1.5 ATR, 3R) da los mismos trades que la regla del Impulso del probador en la fase 1 de las 7 de siempre en 4h: 804 y 804.
+  - Con `SIGNAL_GAP` en 3 daba 801: tres señales a menos de 4 velas de otra, tras un trade que ya había salido (BTC 2, TRX 1).
+  - **`SIGNAL_GAP` pasó a 0,** y eso cambia también la simulación manual y la suite: dos señales del mismo lado ya pueden ir en velas seguidas. Lo que evita repetir es «una posición a la vez». Un paso final de solo estados sigue dando señal solo al empezar.
+- **Las series de los indicadores, en el servidor de App 1:** `kitchen_page.py` y `swing_rules.py` vienen de la suite, que los importa sin copiarlos. `full_series` arma en la fase entera el VWAP y sus bandas, el interés abierto en sus tres modos, el delta, el CVD y el Swing, con los ajustes de cada versión.
+  - **El CVD y el OI acumulado, sin ventana** (decidido por el usuario; vale en la página, en el global y en la suite): el CVD es la suma del delta de las últimas N velas (N, el reinicio del indicador CVD, 100 de fábrica), y el OI acumulado, el cambio del OI en las últimas 1,000 velas. Antes eran la suma desde el comienzo de las 1,000 velas a la vista, y cambiaban al correrse la ventana. Medido en BTC (fase 1, 4h y 15m): así «sobre cero» coincide en el 100 % de las velas con lo que veía la página en su última vela; acumulando desde el comienzo de la fase, en el 62 al 76 %.
+  - **A sabiendas:** el delta es siempre el estimado de las velas; el Swing de la fase entera no usa los rectángulos dibujados (su filtro VWAP).
+- **Ajustes por versión** (`kitchenDoc.withVersion`, `kitchen_store`): cada versión guarda los ajustes de los indicadores que lee su estrategia (`kitchen_page.settings_for`; la página los pide a `POST /api/kitchen/settings-for`). Con otros ajustes es otra versión. La pestaña avisa si el gráfico de ahora tiene otros. Una versión de antes, sin ajustes, se prueba con los del gráfico, guardados en una versión nueva, con aviso.
+- **Las fases que vio:** una versión guardada en la simulación manual anota las fases del probador que tocan sus fechas (la 2 desde el 01/01/2024 y la 3 desde el 01/07/2025, `seenPhases`), unidas en `seen` de la estrategia. El global lo dice en «Probar» y al confirmar esa fase.
+- **Las dos ventanas** (`kitchen/kitchenSync.js`, `BroadcastChannel('app1-kitchen-sync')`):
+  - la misma estrategia guardada, abierta en las dos, sigue igual en las dos; también una versión nueva, aunque el documento sea el mismo, y entonces la otra vuelve a leer la lista de versiones;
+  - «Probar en el backtesting global ↗» y «Verla en la simulación manual ↗» la guardan (si cambió) y la pasan a la otra ventana. Va también en el navegador (`kitchen_handoff_v1`), por si la otra se abre después: la espera 10 minutos;
+  - un backtesting global ya abierto en otra pestaña la toma y responde, y no se abre otro. Si nadie responde en 0.7 s, se abre una ventana con el global de esa moneda;
+  - la simulación manual no tiene 30m, 45m ni 1D: allí la cocina cuenta en el marco a la vista.
+
+**Costo medido** (29/11, BTC, fase 1, con un Impulso con contexto y FVG como zona; la detección de la fase del probador ya en disco):
+
+| | 4h (8,260 velas) | 15m (132,148 velas) |
+|---|---|---|
+| Contar, la primera vez | 0.3 s | 5.4 s |
+| Contar otra vez (cada cambio) | 0.1 s | 0.8 s |
+| La primera vela elegida | 3.8 s | 65 s |
+| Las siguientes | 0.1 a 0.6 s | 0.9 s |
+| «Probar», con sus controles | 0.8 s (158 trades) | 6 s (2,201 trades) |
+| Lo que responde contar | 66 KB | 1 MB |
+
+- La primera vela elegida calcula los eventos de todas las familias en la fase entera para listar los de esa vela: una vez por moneda y marco mientras el backend siga abierto. En 15m, la estructura SMC tarda unos 20 s y se calcula dos veces, para sus eventos y para las zonas de order blocks, con ajustes distintos (`smc.py` es compartido con la suite y no se tocó). La pantalla dice «Mirando esa vela…» mientras tanto.
+- La primera vez de cada fase, el probador detecta sus elementos (BTC 15m: 3 minutos), y «Armar» dice que está leyendo los trades de la fase.
+
+**Hallado al medir el costo y corregido** (BTC 15m, fase 1, 132 mil velas con su calentamiento):
+- contar otra vez la fase tardaba 12 s: la zona de cada señal (`zone_by`) recorría todas las zonas de la fase, y el order flow de la fase se rehacía en cada conteo (`span_flow`), con lo que `_set_flow` lo tomaba como otro y descartaba lo calculado de los bloques. Ahora cada lista de zonas tiene sus inicios, sus fines y sus bordes en arreglos (`Facts._bounds`) y el order flow de un tramo es siempre el mismo objeto;
+- la vela elegida tardaba 104 s la primera vez y 25 s las siguientes: armaba las zonas de liquidaciones de toda la fase (ahora, las de las 1,300 velas hasta esa, como en la simulación manual: `_liq_at`) y recorría una por una las zonas y sus bordes hacia atrás (ahora con `_bounds` y numpy);
+- una familia de eventos se calcula una vez aunque la pidan dos pedidos a la vez (`Facts.family`, un candado por familia);
+- **probado y descartado:** adelantar en segundo plano lo que lista la vela elegida. Con el GIL de Python, un conteo de 1 s pasaba a 70-90 s mientras corría.
+
+**Pruebas:** `test_kitchen_tester.py` (16, 18 con los casos del stop): la paridad con el Impulso, la fase entera igual vela a vela que con las velas de ese momento, el stop de cada trade, el azar donde deja la estrategia, la huella, lo que no se prueba, las filas del trade elegido, la zona de cada señal y las zonas de la vela elegida contra recorrerlas todas, las liquidaciones de la vela elegida contra la simulación manual, las ayudas, las series del servidor contra las de la página en la fase entera (`tests/kitchen_full_parity.mjs` corre el VWAP, el interés abierto, el CVD y el delta de la página en node), el OI de antes de la primera vela, los ajustes de S&R v2 en el global y en la simulación, y las versiones con sus ajustes y sus fases. En la página, `kitchensync.test.mjs` (11) y `kitchen.test.mjs` (46). Todas las del backend: 1,129 pasan y fallan las 13 de siempre; en la página, de 54 archivos solo falla `liquidations.test.mjs`. En la suite pasan `kitchen_page_checks.py` (35), `kitchen_checks.py` (45), `kitchen_auto_checks.py` (48), `run_checks.py` (48), `swing_checks.py` (103), `central.test.mjs` (14) y `centralboard.test.mjs` (13), y su página se arma.
+
+**Visto en pantalla** el 29/11 en una copia aislada (backend 9340, página 9341, carpetas temporales del Observador y de las estrategias, BTC 4h, a 1366×768):
+- «Armar» al abrir y «Avanzado»; un Impulso armado desde el buscador: 137 señales de cortos en la fase 1, y 303 con los dos lados (166 largos);
+- el embudo y las ayudas; la ventana de una vela, solo con «Todas»; los FVG como zona: 646 zonas y 139 señales;
+- «Probar» en la fase 1 de BTC: 216 trades y +69.57 R, lo mismo que la regla del Impulso del probador; el trade elegido con las filas de la estrategia, y «Abrir en «Armar»» con su bloque a la vista;
+- «Probar en todas» en las 7 de siempre: 453 trades, +0.051 R por trade, 5 de 7 monedas a favor; en el tablero, «Cocina · Impulso de la cocina v2», que no pasa ni en la exploración;
+- las dos ventanas: la estrategia pasó del global a la simulación manual y de vuelta, sin abrir otra ventana; un cambio del objetivo en una llegó a la otra; y una versión guardada en la simulación en marzo de 2024 llegó al global con «Se cocinó en la simulación manual con fechas de la fase 2».
+
+**Hallado al verlo y corregido:** la ventana de la vela tapaba el panel; al abrir desde una corrida se perdía el bloque elegido (el modo estricto de React corría dos veces el reinicio por moneda); el botón «Probar en el backtesting global ↗» abría otra ventana aunque ya hubiera una; y una versión nueva guardada en una ventana no llegaba a la otra si el documento era el mismo.
+
+**Sin ver en pantalla:** la confirmación de las fases 2 y 3 con el aviso de las fases vistas, una estrategia con una serie del gráfico (VWAP, interés abierto, CVD o Swing) en el global, una moneda sin almacén de trades, 5m y 15m en «Armar», los estilos Oscuro, Personalizado y Muhammad, y la suite con este código.
+
 ### Flujo
 
 ```
@@ -1420,9 +1487,11 @@ MiniChart (getTradeBands)   filas bajo las velas, señales, líneas, zonas y la 
 
 ```bash
 cd backend
-.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 55 con el paso 1.3, el pedido por adelantado y las variables
+.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 65 desde el 28/11
+.venv\Scripts\python.exe -m pytest tests/test_kitchen_tester.py   # 18: la cocina en el backtesting global (29/11)
 cd ../frontend
-node tests/kitchen.test.mjs                                  # 39 con el paso 1.3, el pedido por adelantado y las variables
+node tests/kitchen.test.mjs                                  # 46 desde el 29/11
+node tests/kitchensync.test.mjs                              # 11: las dos ventanas (29/11)
 node tests/clock.test.mjs                                    # 34: una es la parada del reloj en la vela de la señal
 node tests/levels.test.mjs                                   # 56: dos son de los VP fijos de la cocina
 ```
@@ -1497,6 +1566,8 @@ Con el paso 1.2 y los VP fijos, todas las del backend: 1,014 pasan y fallan 13, 
 ## PROBADOR DE REGLAS DEL OBSERVADOR (17/11/2026)
 
 Pedido del usuario: probar reglas sobre el histórico por fases, para que lo que se decide en la primera parte se compruebe con datos frescos en las otras dos. Sin reproducción: toda la fase en pantalla, con cada trade a la vista.
+
+> **Desde el 29/11** la ventana abre en la pestaña «Armar», la cocina de estrategias sobre la fase 1, y la pestaña «Regla» se llama «Avanzado» (lo que sigue la nombra como «Regla»). Una estrategia de la cocina corre como cualquier regla, con sus fases, sus controles y su registro: ver «COCINA DE ESTRATEGIAS», «En el backtesting global (etapa 1, 29/11)».
 
 ### Flujo
 

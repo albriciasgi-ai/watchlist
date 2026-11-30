@@ -40,6 +40,9 @@ import SMCIndicator from "./SMCIndicator.js"; // Estructura SMC con reglas propi
 import { SessionProfiles } from "./sessionProfile.js";
 import { MIN_PANEL_HEIGHT, clearPanelLayout, movePanel, orderPanels, panelLayout, savePanelLayout } from "./panelLayout.js";
 
+// El OI acumulado de la cocina: el cambio desde la vela de hace tantas (las últimas 1,000). El mismo de kitchen_page.OI_BACK
+const KITCHEN_OI_BACK = 999;
+
 
 class IndicatorManager {
   constructor(symbol, interval, days = 30) {
@@ -1495,7 +1498,14 @@ class IndicatorManager {
     });
     attempt(() => { const oi = find('Open Interest'); if (oi) page.oi = { smoothing: oi.smoothing }; });
     attempt(() => { const cvd = find('CVD'); if (cvd) page.cvd = { resetPeriod: cvd.resetPeriod }; });
-    return { page, session: this.getKitchenSettings() };
+    // Las reglas del Swing que cambian sus marcas (29/11): viajan con la versión de una estrategia que las lee. Su filtro
+    // VWAP (dentro de los rectángulos) y sus zonas de precio no: se dibujan sabiendo lo que pasó
+    let swing = null;
+    attempt(() => {
+      const found = find('Swing Detector');
+      if (found) swing = { swingBars: found.swingBars, direction: found.direction, volumeFilter: { ...(found.volumeFilter || {}) } };
+    });
+    return { page, session: this.getKitchenSettings(), ...(swing ? { swing } : {}) };
   }
 
   getKitchenSeries(candles, known = candles?.length) {
@@ -1531,7 +1541,11 @@ class IndicatorManager {
       const histogram = oi.calculateHistogramMode(candles);
       if (!histogram?._hasOICoverage) return;
       out.nums.oi_hist = series(histogram, 'delta');
-      out.nums.oi = series(oi.calculateCumulativeMode(candles), 'closeCumulative');
+      // El OI acumulado de la cocina (29/11, decidido por el usuario): el cambio del OI en las últimas 1,000 velas, sin
+      // depender de dónde empieza la ventana. Antes era la suma desde la primera vela a la vista, y cambiaba al correrse.
+      // kitchen_page.oi_series (backend) hace la misma cuenta: con menos velas, desde la primera que haya
+      const values = histogram.map(row => row.oiValue);
+      out.nums.oi = candles.map((candle, i) => number(values[i] - values[Math.max(0, i - KITCHEN_OI_BACK)]));
       out.nums.oi_flow = series(oi.calculateFlowMode(candles), 'oiFlow');
     });
     const byTime = (rows, field) => {
@@ -1554,7 +1568,18 @@ class IndicatorManager {
     });
     attempt(() => {
       const cvd = on('CVD');
-      if (cvd?.calculateCVD) out.nums.cvd = byTime(cvd.calculateCVD(candles), 'closeCVD');
+      if (!cvd) return;
+      // El CVD de la cocina (29/11, decidido por el usuario): la suma del delta estimado de las últimas N velas, con N su
+      // reinicio (100 de fábrica), sumadas de la más vieja a la más nueva como kitchen_page.cvd_series. Es lo que se veía en
+      // la última vela; antes el reinicio contaba desde la primera vela a la vista y cambiaba al correrse. El panel del
+      // indicador no cambia
+      const count = Math.max(1, Math.round(Number(cvd.resetPeriod) || 100));
+      const delta = candles.map(candle => (candle.close > candle.open ? candle.volume : candle.close < candle.open ? -candle.volume : 0));
+      out.nums.cvd = delta.map((_, i) => {
+        let total = 0;
+        for (let k = Math.max(0, i - count + 1); k <= i; k += 1) total += delta[k];
+        return number(total);
+      });
     });
     attempt(() => {
       const swing = on('Swing Detector');

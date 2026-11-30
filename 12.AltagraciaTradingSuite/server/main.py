@@ -63,7 +63,8 @@ import ladder  # noqa: E402  price ladder de la pestana "Mapa", del libro en mem
 import swing_watch  # noqa: E402  Swing del servidor: detecta y anota, nunca envia
 import wise_smc_watch  # noqa: E402  Sabios de Williams y estructura SMC del servidor: detecta y anota, nunca envia
 import kitchen  # noqa: E402  App 1: el motor de la cocina de estrategias
-import kitchen_page  # noqa: E402  Lo que en la cocina calcula el grafico (VWAP, OI, CVD, delta, Swing), armado en el servidor
+import kitchen_page  # noqa: E402  App 1 (29/11): lo que en la cocina calcula el grafico (VWAP, OI, CVD, delta, Swing), armado en el servidor
+import swing_rules  # noqa: E402  App 1 (29/11): las reglas del Swing Detector, en Python
 import kitchen_auto  # noqa: E402  La semiautomatica de la central: el ticket listo va al bot cuando llega la senal
 import kitchen_watch  # noqa: E402  La central de estrategias en vivo: evalua lo armado al cierre de cada vela y lo anota
 import rule_watch  # noqa: E402  Reglas en vivo (Impulso, FVG nuevo y B1 del probador de App 1): registra y nunca envia
@@ -118,9 +119,12 @@ async def _central_oi(symbol: str, minutes: int, start: int, end: int) -> list:
     return data["data"]
 
 
-async def _central_swing(symbol: str, minutes: int, rows: list):
-    """Las senales del Swing del servidor sobre esas velas cerradas, con las reglas de la moneda."""
+async def _central_swing(symbol: str, minutes: int, rows: list, own=None):
+    """Las senales del Swing del servidor sobre esas velas cerradas, con las reglas de la moneda. own (29/11): las de la
+    version armada (velas por lado, direccion y filtro de volumen), sobre las de la moneda (su filtro VWAP y sus zonas)."""
     rules = SWING.rules_for(symbol)
+    if own:
+        rules = swing_rules.clean_rules(kitchen_page.clean_swing(own), base=rules)
     signals, _ = await SWING._detect(symbol, str(minutes), [{**r, "in_progress": False} for r in rows], rules)
     return signals, rules["swingBars"]
 
