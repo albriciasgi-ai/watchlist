@@ -6,6 +6,8 @@ import { elementLabel, elementLabels } from './elementLabels.js';
 import { defaultWilliamsConfig } from '../indicators/williams.js';
 import { defaultSmcConfig } from '../indicators/smcStructure.js';
 import { OF_ELEMENTS } from '../indicators/ofElements.js';
+import { allBlocksOf, normalizeDoc, phrase, strategyIndicators } from '../kitchen/kitchenDoc.js';
+import { blockText } from '../kitchen/kitchenCatalog.js';
 
 export const TESTER_PARAM = 'probador';
 export const RULE_TIMEFRAMES = [5, 15, 30, 45, 60, 240, 1440];
@@ -503,8 +505,44 @@ export function chainText(chain) {
 export const tpTrailText = (tp) => (tp.unit === 'atr' ? `${tp.dist} ATR` : tp.unit === 'pct' ? `${tp.dist}%` : `${tp.dist}R`);
 
 /** La regla en una línea, para el historial y el encabezado del informe */
+/** El documento de la cocina de una regla del probador, con su salida (el backend la guarda aparte) */
+const kitchenDocOf = (saved) => normalizeDoc({ ...(saved?.kitchen?.doc || {}), exit: saved?.kitchen?.exit });
+
+/** Una estrategia de la cocina como regla del probador (29/11), en palabras: su nombre, su versión y su frase con la salida */
+export function kitchenRuleText(saved) {
+  const ref = saved?.kitchenRef || {};
+  return `${TF_LABEL[saved?.tf] || saved?.tf} · Cocina: «${ref.name || 'estrategia'}»${ref.v ? ` v${ref.v}` : ''} · ${phrase(kitchenDocOf(saved))}`;
+}
+
+/**
+ * Las filas de la cocina en el trade elegido, con el nombre de cada bloque: el backend las manda con su lugar en el
+ * documento (kb:g0b1) y aquí se les pone el texto del bloque, para el lado del trade
+ */
+export function kitchenContext(context) {
+  if (!context?.success || !context.kitchen?.doc) return context;
+  const side = context.side > 0 ? 'long' : 'short';
+  const byUid = new Map(allBlocksOf(kitchenDocOf({ kitchen: context.kitchen })).map(block => [block.uid, block]));
+  const rows = (context.rows || []).map(row => {
+    if (!row.kitchen || !String(row.key).startsWith('kb:')) return row;
+    const block = byUid.get(String(row.key).slice(3));
+    return block ? { ...row, label: blockText(block, side) } : row;
+  });
+  return { ...context, rows };
+}
+
+/** Los bloques de una estrategia de la cocina con su capa, en palabras: para abrirla en «Armar» con uno a la vista */
+export function kitchenBlocks(saved) {
+  const doc = kitchenDocOf(saved);
+  const side = doc.side === 'both' ? 'long' : doc.side;
+  return [
+    ...doc.ctx.map(block => ({ uid: block.uid, text: `Contexto: ${blockText(block, side)}` })),
+    ...doc.gat.flatMap((step, s) => step.blocks.map(block => ({ uid: block.uid, text: `Paso ${s + 1}: ${blockText(block, side)}` })))
+  ];
+}
+
 export function describeRule(saved) {
   const L = (text) => elementLabels(String(text).split('+'));
+  if (saved?.kitchen) return kitchenRuleText(saved);
   if (!saved?.recipe) return '';
   const recipe = saved.recipe;
   const codes = (recipe.slots || []).map(slot => L((slot.codes || []).join('|')));
@@ -862,6 +900,8 @@ export function chartTfOf(ruleTf) {
  * con elementos de order flow, el footprint y los Elementos OF
  */
 export function ruleIndicators(rule) {
+  // Una estrategia de la cocina: los indicadores que muestran lo que usa (los mismos de «Ver su gráfico» en la simulación)
+  if (rule?.kitchen) return strategyIndicators(kitchenDocOf(rule));
   if (!rule?.recipe) return [];
   const codes = ruleCodes(rule);
   const bwf = rule.bwf || {};

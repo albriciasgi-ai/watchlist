@@ -77,6 +77,35 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 + Altagracia Trading Suite - 29 Noviembre 2026: La Cocina en el Backtesting Global (etapa 1)
+
+**Pedido:** el usuario prefirió armar las estrategias del backtesting global con la cocina de la simulación manual, no con el formulario de la regla. Aprobó en general un concepto con la cocina en las dos ventanas de App 1 y pidió su etapa 1. Decidió además dos cosas que el encargo le dejaba: el CVD y el OI acumulado de la cocina «sin ventana, en todos», y que una versión guardada sin ajustes se pruebe con los del gráfico, en una versión nueva.
+
+**Cambios:**
+1. **Pestaña «Armar»** del backtesting global, la primera: la cocina sobre la fase 1 entera de la moneda.
+   - Cuenta sin gastar nada (no es una variante), con el embudo y ayudas en palabras: el stop en % del precio, la comisión en R, el acierto mínimo y «muy raro» con menos de 30;
+   - mientras se arma no hay R ni acierto, y las fases 2 y 3 no se ven;
+   - la pestaña «Regla» pasa a llamarse «Avanzado».
+2. **«Probar»** (`kitchen_tester.py`): guarda la versión y la corre como una regla del probador, en una moneda o en todas.
+   - Con sus fases y candados, los tres controles (la pared es el azar de toda la fase, y el azar entra solo donde dejan el contexto y la zona), el registro de variantes, «Resumen», «Todas», el tablero y el trade elegido con las filas de la estrategia;
+   - lo que no se puede probar lo dice: las zonas fijas, el order flow sin almacén de trades y el interés abierto donde no hay.
+3. **Las series del gráfico en el servidor:** `kitchen_page.py` y `swing_rules.py` pasan de la suite a App 1, que arma con ellos la fase entera (VWAP, interés abierto, CVD, delta y Swing). Cada versión guarda los ajustes de los indicadores que lee.
+4. **Las dos ventanas** comparten la estrategia abierta y se la pasan: «Probar en el backtesting global ↗» y «Verla en la simulación manual ↗». Lo cocinado en la simulación con fechas de las fases 2 y 3 queda anotado, y el global lo avisa.
+5. **Pruebas:** `test_kitchen_tester.py` (18) y `kitchensync.test.mjs` (11). Todas las del backend de App 1: pasan 1,129 y fallan las 13 de siempre; en la página, solo `liquidations.test.mjs`, como desde el 13/11. En la suite pasan las de la cocina, el Swing y `run_checks.py`, y su página se arma.
+
+**IMPORTANTE:**
+- Hay que reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia sola al abrirla.
+- **Paridad con el Impulso:** el Impulso de la cocina da los mismos 804 trades que la regla del Impulso (fase 1, 4h, las 7 de siempre). Para eso `SIGNAL_GAP` del motor de la cocina pasó de 3 a 0 (con 3 daba 801). **Cambia también la simulación manual y la suite:** dos señales del mismo lado ya pueden salir en velas seguidas.
+- **El CVD y el OI acumulado, sin ventana:** el CVD es la suma del delta de las últimas N velas (N, su reinicio, 100 de fábrica) y el OI acumulado, el cambio en las últimas 1,000 velas. Antes dependían de dónde empezaba la ventana de 1,000 velas. Vale en la página, el global y la suite.
+- **Costo** (BTC, fase 1): en 4h, contar tarda 0.3 s y después 0.1 s por cambio, y «Probar», 0.8 s. En 15m, contar tarda 5.4 s y después 0.8 s, «Probar» 6 s, y la primera vela elegida 65 s (una vez por moneda y marco mientras el backend siga abierto; las siguientes, menos de 1 s). Al medirlo se corrigió lo que en 15m tardaba 12 s por cambio y 104 s por vela.
+- **Visto en pantalla** en una copia aislada (BTC 4h, a 1366×768): armar, contar, la ventana de una vela, «Probar» en la fase 1 (216 trades, lo mismo que la regla del probador), «Probar en todas», el tablero, el trade elegido, «Abrir en «Armar»» y las dos ventanas en las dos direcciones, también con una versión guardada en la simulación en marzo de 2024.
+- **Sin ver en pantalla:** la confirmación de las fases 2 y 3, una estrategia que lee una serie del gráfico en el global, una moneda sin almacén, los estilos oscuros y la suite con este código.
+- Llega a la app del usuario al unir esta rama a main.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En el backtesting global (etapa 1, 29/11)", y `docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «La cocina en el backtesting global»
+
+---
+
 ### Altagracia Trading Suite - 29 Noviembre 2026: La Watchlist y los Semáforos como Mapa de Calor
 
 **Pedido:** para la Watchlist, el menú del Bot, un panel lateral más amable y prototipos para que sea «más armoniosa y bonita». El usuario eligió un híbrido de las tarjetas y el mapa de calor (cada cuadro con su línea), el panel con Mercado, Scanner y Detectores, y el detalle de la moneda elegida. Propuso un mapa igual para los Semáforos, que muestre qué tan lista está cada estrategia (anticipar el movimiento, no verlo después). Aprobó los dos con un cambio: «tonos de verdes, amarillos y blancos... un semáforo real donde el rojo lo reemplaza el blanco». Pidió construirlos por fases.

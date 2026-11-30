@@ -20,6 +20,7 @@ import json
 import logging
 import os
 import re
+import sys
 import time
 from collections import deque
 from datetime import datetime, timezone
@@ -31,8 +32,13 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 import candles
-import swing_rules
 from settings import CONFIG, REPO_DIR
+
+# swing_rules.py vive en el backend de App 1 desde el 29/11 (el backtesting global lo usa). main.py pone esa carpeta en
+# la ruta, pero muchos módulos importan este sin pasar por él (las pruebas, por ejemplo): se pone aquí también
+if CONFIG["app1_backend"] not in sys.path:
+    sys.path.insert(0, CONFIG["app1_backend"])
+import swing_rules  # noqa: E402
 
 logger = logging.getLogger("suite.swing")
 
