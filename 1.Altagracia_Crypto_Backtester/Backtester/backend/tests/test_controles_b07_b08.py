@@ -58,18 +58,21 @@ def test_contra_el_azar_de_su_trimestre_y_lado_la_ventaja_desaparece():
     assert alone["quarterEdge"]["r"] == alone["edge"]["r"] == 0.5
 
 
-def test_el_tablero_no_da_pasa_sin_ganarle_al_azar_de_su_trimestre_y_lado(monkeypatch):
+def test_el_azar_de_su_trimestre_y_lado_es_informacion_no_una_pared(monkeypatch):
+    """Hasta el 29/11 el tablero no daba «pasa» sin ganarle al azar de su trimestre y lado. Desde ese día (pedido del
+    usuario, tras la prueba de la misma vela) la pared es el azar de la fase, y el del trimestre dice si además le gana."""
     trades, quarters = trades_where_the_random_also_wins()
     result = {**result_with(trades, quarters), "legBaseline": {"n": 3000, "avgR": 0.0, "seR": 0.02}}
     monkeypatch.setattr(rt, "load_run", lambda run_id: result)
     stats = sb._run_stats("X")
     cell = sb._pool([("BTCUSDT", stats)])
     assert cell["edge"]["low"] > 0 and cell["legEdge"]["low"] > 0 and cell["avgR"] > 0
-    assert cell["quarterEdge"]["r"] == 0.0 and not cell["pass"]
-    # La misma regla con el azar de cada trimestre en 0: pasa
+    assert cell["quarterEdge"]["r"] == 0.0 and cell["pass"] and cell["beatsQuarter"] is False and cell["beatsLeg"] is True
+    # La misma regla con el azar de cada trimestre en 0: también le gana a su trimestre
     flat = {q: {side: [500, 0.0] for side in ("1", "-1")} for q in quarters}
     result["baseline"]["quarters"] = flat
-    assert sb._pool([("BTCUSDT", sb._run_stats("X"))])["pass"]
+    again = sb._pool([("BTCUSDT", sb._run_stats("X"))])
+    assert again["pass"] and again["beatsQuarter"] is True
 
 
 def test_el_margen_del_tablero_es_el_del_informe_todas(monkeypatch):
@@ -79,5 +82,25 @@ def test_el_margen_del_tablero_es_el_del_informe_todas(monkeypatch):
     monkeypatch.setattr(rt, "load_run", lambda run_id: {**result, "legBaseline": {"n": 3000, "avgR": 0.0, "seR": 0.02}})
     cell = sb._pool([("BTCUSDT", sb._run_stats("X"))])
     out = rt.edges(rt.trade_rows(result), result["summary"], result["baseline"], None)
-    assert cell["seWeeks"] == out["seWeeks"]
+    assert cell["seWeeks"] == out["seWeeks"] and cell["seMonths"] == out["seMonths"] and cell["seMargin"] == out["seMargin"]
     assert (cell["edge"]["low"], cell["quarterEdge"]["low"]) == (out["edge"]["low"], out["quarterEdge"]["low"])
+
+
+def test_el_margen_por_mes_capta_una_tendencia_de_varias_semanas():
+    """29/11: el margen usa el más ancho entre agrupar por semana y por mes. Las cuatro semanas de cada mes ganan o pierden
+    juntas (dos meses ganan todo y dos pierden todo): agrupado por mes, el error es más del doble que por semana."""
+    day = 86400000
+    rows = []
+    for month in range(4):
+        start = rt._ms(f"2024-{month * 3 + 1:02d}-01")  # Enero, abril, julio y octubre: meses distintos
+        for week in range(4):
+            for i in range(10):
+                r = (1.0 if month < 2 else -1.0) * (1 if i % 2 else 0.2)
+                rows.append((r, start + week * 7 * day + i * 3600000))
+    values, times = [r for r, _ in rows], [t for _, t in rows]
+    n = len(values)
+    mean = sum(values) / n
+    iid = math.sqrt(sum((v - mean) ** 2 for v in values) / (n - 1) / n)
+    wide, by_week, by_month = rt.period_se(values, times, mean, iid)
+    assert by_month > 2 * by_week and wide == by_month
+    assert rt.month_of(rt._ms("2024-01-31")) != rt.month_of(rt._ms("2024-02-01"))
