@@ -55,6 +55,34 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 29 Noviembre 2026: La Watchlist y los Semáforos como Mapa de Calor
+
+**Pedido:** para la Watchlist, el menú del Bot, un panel lateral más amable y prototipos para que sea «más armoniosa y bonita». El usuario eligió un híbrido de las tarjetas y el mapa de calor (cada cuadro con su línea), el panel con Mercado, Scanner y Detectores, y el detalle de la moneda elegida. Propuso un mapa igual para los Semáforos, que muestre qué tan lista está cada estrategia (anticipar el movimiento, no verlo después). Aprobó los dos con un cambio: «tonos de verdes, amarillos y blancos... un semáforo real donde el rojo lo reemplaza el blanco». Pidió construirlos por fases.
+
+**Cambios** (solo la página de la suite, y tres datos más en el estado en vivo):
+1. **Watchlist:**
+   - la barra común del Bot, con «Mapa» (de fábrica) y «Gráficos» (la cuadrícula de siempre), «Monedas ▾» y «+ Moneda»;
+   - el mapa: un cuadro por moneda con el color del cambio de 24 h (los colores del estilo) y su línea de 24 h, con escala propia o común;
+   - el panel lateral: la moneda elegida y tres pestañas, Mercado, Scanner (rehecho) y Detectores (Swing, sabios y SMC, DX y reglas en vivo).
+2. **Semáforos, vista «Mapa»** (de fábrica; «Lista por etapa» es la de antes):
+   - un cuadro por moneda (o por estrategia y moneda), lo más listo primero;
+   - **verde:** con señal, a punto o con una señal en sus últimas 10 velas (lo decidió el usuario), en ese orden; **amarillo:** con su contexto, cerca de la zona, en ella o con pasos del gatillo; **blanco:** quieta;
+   - en cada cuadro, la línea de 24 h con la franja de su zona, el triángulo de la señal y una luz por capa;
+   - al lado, el detalle del elegido: cada capa, «Si se da» (la orden que saldría con una señal ahora, con la cuenta de la cocina y su ticket), el ticket, «Ver su gráfico ↗» y las demás estrategias de esa moneda.
+   - «Lista por etapa» toma los mismos colores en su mapa de proximidad y sus grupos.
+3. **Servidor:** `/api/watch/map` (precio, cambio y línea de 24 h de cada moneda). El estado de la central trae los precios de la zona más cercana, la vela de ahora y el swing anterior (`kitchen.py` de App 1, sin cambiar lo que evalúa).
+4. **Pruebas:** `watch_map_checks.py` (28), `watchmap.test.mjs` (13), `semmap.test.mjs` (15) y dos más en `test_kitchen.py` (67). Las 16 de la página pasan y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva. App 1 no cambia a la vista.
+- **Sin cambios** en el gráfico, el panel de trading, la pestaña «Cocina», el bot, las rutas de órdenes ni los frenos de la semiautomática.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, bot falso, velas reales de Bybit), a 1366×768, en Nítido y Oscuro. En los Semáforos, las estrategias de la copia solo daban «quieta» y «con su contexto»: cada estado se vio con filas simuladas en la página.
+- **Sin ver en pantalla:** Electron, los estilos Personalizado y Muhammad, una señal real llegando mientras se mira, y nada contra el bot real ni Bybit.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Watchlist y Semáforos como mapa (29/11)"
+
+---
+
 ### Altagracia Trading Suite - 29 Noviembre 2026: Bot, Journal y Semáforos Rediseñados
 
 **Pedido:** el usuario encontró el bot, el journal y los semáforos de la suite «rudimentarios y poco intuitivos», con una

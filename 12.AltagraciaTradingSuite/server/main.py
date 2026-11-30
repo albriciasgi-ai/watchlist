@@ -70,6 +70,7 @@ import rule_watch  # noqa: E402  Reglas en vivo (Impulso, FVG nuevo y B1 del pro
 import dx_watch  # noqa: E402  DX en vivo: la regla del probador de App 1 sobre el almacen en vivo, registra y nunca envia
 import scanner  # noqa: E402  scanner de monedas (22/11): mira todos los perpetuos USDT de Bybit; nunca envia ni graba
 import scan_follow  # noqa: E402  seguimiento de los hallazgos del scanner (24/11): mide cada uno a las 24 h; nunca envia
+import watch_map  # noqa: E402  el mapa de la Watchlist (29/11): precio, cambio y linea de 24 h de cada moneda; solo lee
 import alpaca_data  # noqa: E402  acciones de EE. UU. desde Alpaca: footprints, velas y OI de opciones
 import mobile_devices  # noqa: E402  celulares emparejados y pedidos firmados
 import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos push
@@ -133,6 +134,9 @@ RULES = rule_watch.RuleWatch(Path(CONFIG["data_dir"]) / "rules")   # docs/PLAN_R
 app.include_router(rule_watch.make_router(RULES))
 SCANNER = scanner.Scanner(Path(CONFIG["data_dir"]) / "scanner", symbols_source=lambda: SYMBOLS.load())
 app.include_router(scanner.make_router(SCANNER))
+# El mapa de la Watchlist (29/11): precio, cambio y linea de 24 h de cada moneda, con los tickers del scanner si estan al dia
+WATCH_MAP = watch_map.WatchMap(ticker_source=lambda: (SCANNER.tickers, SCANNER.tickers_at))
+app.include_router(watch_map.make_router(WATCH_MAP))
 # Seguimiento de los hallazgos del scanner (24/11, docs/PLAN_SEGUIMIENTO_SCANNER.md): lee su registro y mide cada hallazgo
 # a las 24 h con la historia de Bybit. Nunca envia nada
 FOLLOW = scan_follow.FollowTracker(Path(CONFIG["data_dir"]) / "scanner",
