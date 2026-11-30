@@ -35,6 +35,7 @@ import gaussian_channel
 import candidate_review
 import kitchen
 import kitchen_store
+import kitchen_tester
 import response_volume
 import vp_sessions
 from pathlib import Path
@@ -3867,6 +3868,8 @@ def _json_response(data):
 
 # Las estrategias de la cocina, en disco (28/11): las lee también la suite, que las vigila en vivo
 app.include_router(kitchen_store.make_router())
+# La cocina en el backtesting global (29/11): contar una estrategia en la fase 1 entera y qué fases gastó cada versión
+app.include_router(kitchen_tester.make_router())
 
 
 @app.get("/api/kitchen/catalog")

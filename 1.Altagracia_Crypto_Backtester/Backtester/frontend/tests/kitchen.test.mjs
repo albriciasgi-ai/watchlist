@@ -171,7 +171,7 @@ test('en el gráfico: una fila por capa, un triángulo por señal, las líneas y
   assert.deepEqual(rows.map(band => band.label), ['Estrella fugaz', 'Contexto', 'Paso 1', 'Paso 2', 'Señal']);
   assert.ok(rows.every(band => band.rows === 5 && band.tf === H));
   assert.deepEqual(rows[1].items, [[at(0), 1], [at(1), 1], [at(2), 1], [at(3), 1]]);
-  assert.deepEqual(rows[2].items, [[at(4), 2], [at(2), 1]]);       // Solo: tono claro. Encadenado: tono fuerte
+  assert.deepEqual(rows[2].items, [[at(2), 1], [at(4), 2]]);       // Solo: tono claro. Encadenado: tono fuerte. En orden de hora (29/11)
   assert.deepEqual(rows[4].items, [[at(3), 2], [at(4), 2], [at(5), 2], [at(6), 1]]);
   assert.deepEqual(bands.filter(band => band.kind === 'signal').map(band => [band.time, band.dir, band.rows]), [[at(6), -1, 5]]);
   const line = bands.find(band => band.kind === 'line');

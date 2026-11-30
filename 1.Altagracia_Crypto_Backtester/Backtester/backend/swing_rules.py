@@ -1,6 +1,9 @@
 # swing_rules.py - Reglas del Swing Detector de App 1, en Python, para que el servidor detecte lo mismo que
 # dibuja el grafico.
 #
+# Nacio en la suite (12/11/2026, server/swing_rules.py). Desde el 29/11 vive en App 1, junto a kitchen_page.py: el
+# backtesting global arma con el las marcas del Swing de la cocina, y la suite lo importa sin copiarlo.
+#
 # Es la misma regla de detectSwings() en
 # 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/SwingDetectorIndicator.js:
 #   - swing alto: el maximo de la vela es mayor que el de las swingBars velas de cada lado (un empate no cuenta);
@@ -9,7 +12,8 @@
 #   - zonas de precio (priceZones): las que tienen hora mandan, y si hay zonas activas y ninguna coincide, no hay senal;
 #   - filtro VWAP: solo dentro de un rectangulo del grafico (los que no definen un VP Fixed), con las bandas
 #     upper_N / lower_N del VWAP. Afuera de los rectangulos la senal no cambia: no son lista blanca.
-# Un cambio en esa regla se hace en los dos archivos y se corre server/tests/swing_checks.py, que compara los dos.
+# Un cambio en esa regla se hace en los dos archivos y se corre 12.AltagraciaTradingSuite/server/tests/swing_checks.py,
+# que compara los dos.
 #
 # Aqui no hay red ni archivos: velas, VWAP y rectangulos llegan como argumentos.
 import math

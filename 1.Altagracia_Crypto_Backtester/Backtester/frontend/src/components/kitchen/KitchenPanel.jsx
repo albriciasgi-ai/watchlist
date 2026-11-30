@@ -23,9 +23,10 @@ import {
   freshSignal, kitchenTag, normalizeExit, setExit, signalPlan, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose,
   docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mergeStores, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
-  saveTarget, strategyIndicators, withSide, withVersion, withoutStrategy
+  saveTarget, strategyIndicators, withSide, withVersion, withoutStrategy, asKindPick, sameSettings, seenPhases
 } from './kitchenDoc.js';
-import { deleteStrategy, evaluateKitchen, fetchStrategies, importStrategies, putStrategy } from './kitchenApi.js';
+import { deleteStrategy, evaluateGlobal, evaluateKitchen, fetchSpent, fetchStrategies, importStrategies, putStrategy, settingsFor } from './kitchenApi.js';
+import { MODES, docJson, globalUrl, handoffFor, handoffOf, openChannel, readHandoff, takeHandoff, takesChange, windowId, writeHandoff } from './kitchenSync.js';
 import { HelpCard, HelpToggle } from './KitchenHelp.jsx';
 import AnalysisLevels from '../backtesting/AnalysisLevels.jsx';
 import { clearLevels, copyLevels, strategyLevelsKey } from '../indicators/analysisLevels.js';
@@ -35,6 +36,10 @@ const PLAYING_GAP_MS = 250;    // Mientras reproduce: a lo sumo un pedido cada t
 const PAUSED_GAP_MS = 120;
 const PENDING_GAP_MS = 900;    // Con el order flow detectándose: cada cuánto se vuelve a preguntar
 const PROFILES_GAP_MS = 1000;  // Cada cuánto se miran los VP fijos del gráfico: se crean y cambian fuera de esta pestaña
+const SETTINGS_GAP_MS = 2000;  // Cada cuánto se miran los ajustes de los indicadores del gráfico (29/11)
+const PENDING_GLOBAL_MS = 2000;   // El backtesting global, mientras lee los trades de la fase: cada cuánto vuelve a preguntar
+const SYNC_GAP_MS = 400;       // Un cambio en la estrategia abierta llega a la otra ventana tras tanto sin cambios
+const GLOBAL_ACK_MS = 700;     // Lo que se espera a que responda un backtesting global ya abierto, antes de abrir otro
 const HELP_KEY = 'kitchen_help_v1';
 const RUN_KEY = 'kitchen_run_v1';   // Qué hace la cocina al dar señal: avisar, pausar y cómo abre la orden
 const BOX_CANDLES = 8;              // Ancho de la caja propuesta, en velas
@@ -101,11 +106,37 @@ function loadHelp() {
   }
 }
 
-/** Lo que dice el motor de un bloque en lo recorrido. Un bloque de order flow que todavía no cuenta lo dice */
-function countText(block, info, seen) {
+// Lo que cambia entre los ajustes guardados con una versión y los del gráfico de ahora (29/11), en palabras
+const SETTING_NAMES = [
+  ['page', 'vwap', 'el VWAP'], ['page', 'oi', 'el interés abierto'], ['page', 'cvd', 'el CVD'], ['session', 'smc', 'la estructura SMC'],
+  ['session', 'wise', 'los sabios de Williams'], ['session', 'vpa', 'el Lector VPA'], ['session', 'rv', 'el Volumen de Respuesta'],
+  ['session', 'sr', 'S&R v2'], ['swing', null, 'el Swing']
+];
+function settingsDifferences(saved, now) {
+  if (saved === undefined) return Object.keys(now || {}).length ? null : [];   // null: la versión no guardó sus ajustes
+  return SETTING_NAMES.filter(([group, part]) => !sameSettings(part ? saved?.[group]?.[part] : saved?.[group], part ? now?.[group]?.[part] : now?.[group]))
+    .map(([, , label]) => label);
+}
+
+/** «v1 en la fase 1 (4h: BTC, ETH) · v2 en las fases 1 y 2 (…)»: lo que gastó cada versión (kitchen_tester.spent) */
+function spentText(versions) {
+  const coins = (symbols) => (symbols.length > 3 ? `${symbols.length} monedas` : symbols.map(s => s.replace(/USDT$/, '')).join(', '));
+  return Object.entries(versions || {}).sort((a, b) => Number(a[0]) - Number(b[0])).map(([v, phases]) => {
+    const parts = Object.entries(phases).sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([phase, tfs]) => `fase ${phase} (${Object.entries(tfs).map(([tf, symbols]) => `${tf}: ${coins(symbols)}`).join('; ')})`);
+    return `v${v} en la ${parts.join(', la ')}`;
+  }).join(' · ');
+}
+
+const RARE_TRADES = 30;   // Menos veces que esto en la fase 1: no alcanza para juzgar la estrategia (el «pasa» pide 30 trades)
+
+/** Lo que dice el motor de un bloque en lo recorrido. Un bloque de order flow que todavía no cuenta lo dice. En el
+ * backtesting global (`phase`, 29/11), un evento que ocurre menos de 30 veces en la fase 1 lo avisa */
+function countText(block, info, seen, phase = false) {
   if (!info) return '';
   if (info.pending) return FLOW_WAITING[info.pending] || '';
-  return kindIn(block) === STATE ? `${number(info.count)} de ${candles(seen)}` : times(info.count);
+  if (kindIn(block) === STATE) return `${number(info.count)} de ${candles(seen)}`;
+  return phase && info.count < RARE_TRADES ? `${times(info.count)} · muy raro: no alcanza para ${RARE_TRADES} trades` : times(info.count);
 }
 
 /** Lo que dice el motor de una zona elegida en lo recorrido. lastTime: la última vela cerrada; tfMs: lo que dura una vela */
@@ -119,17 +150,26 @@ function pickCount(pick, info, lastTime, tfMs) {
 }
 
 /** Una zona elegida en la capa de zona: su texto, lo que dice el motor y, abierta, lo que es. Abierta se dibuja en el gráfico */
-const ZoneChip = ({ pick, side, info, lastTime, tfMs, open, onOpen, onRemove }) => {
+const ZoneChip = ({ pick, side, info, lastTime, tfMs, open, onOpen, onRemove, phase = false, onAsKind = null }) => {
   const type = ZONE_TYPES[pick.kind];
+  // En el backtesting global (29/11) una zona fija no se prueba: se eligió viendo lo que pasó
+  const onlySim = phase && pick.type === 'one';
   return (
     <div className={`kt-chip-box${open ? ' open' : ''}`}>
       <div className="kt-chip-row">
         <button type="button" className="kt-chip zone" onClick={onOpen} title={`${type.help} Un clic la resalta en el gráfico.`}>
           {pickText(pick, side, pick.type === 'one' ? pickRange(pick, price) : '')}
         </button>
-        <span className="kt-count">{pickCount(pick, info, lastTime, tfMs)}</span>
+        <span className="kt-count">{onlySim ? 'solo en la simulación' : pickCount(pick, info, lastTime, tfMs)}</span>
         <button type="button" className="kt-x" onClick={onRemove} title="Quitar esta zona" aria-label="Quitar esta zona">×</button>
       </div>
+      {onlySim && (
+        <div className="kt-note">
+          Una zona fija se eligió viendo lo que pasó: aquí no cuenta, y «Probar» no corre mientras esté en la estrategia.
+          {onAsKind ? ' Se puede cambiar por todas las de su tipo, que el motor calcula en cualquier fecha: ' : ' Su tipo (un dibujo o un nivel elegido con un clic) no se calcula en el histórico: quítala para probar.'}
+          {onAsKind && <button type="button" className="btn-quick" onClick={onAsKind}>Usar todas las de su tipo</button>}
+        </div>
+      )}
       {open && (
         <div className="kt-chip-edit">
           <div className="kt-note">
@@ -154,8 +194,8 @@ const ZoneOffer = ({ zone, note, used, full, onAll, onOne, oneLabel = 'Solo esta
     <div className="kt-offer-actions">
       {onAll && (used.all ? <span className="kt-count">Ya están</span>
         : <button type="button" className="btn-quick kt-main" disabled={full} onClick={onAll} title="Todas las zonas de este tipo: una regla, que después se puede probar en el histórico">Todas</button>)}
-      {used.one ? <span className="kt-count">Ya está</span>
-        : <button type="button" className={`btn-quick${onAll ? '' : ' kt-main'}`} disabled={full} onClick={onOne} title="Solo esta franja de precio: una zona fija, para seguirla en la simulación manual">{oneLabel}</button>}
+      {onOne && (used.one ? <span className="kt-count">Ya está</span>
+        : <button type="button" className={`btn-quick${onAll ? '' : ' kt-main'}`} disabled={full} onClick={onOne} title="Solo esta franja de precio: una zona fija, para seguirla en la simulación manual">{oneLabel}</button>)}
     </div>
   </div>
 );
@@ -165,7 +205,7 @@ const Field = ({ label, children }) => (
 );
 
 /** Un bloque dentro de una capa: su texto, cuántas veces se cumple y, abierto, lo que se le puede cambiar */
-const Chip = ({ block, side, expressSide, info, seen, open, onOpen, onChange, onRemove }) => {
+const Chip = ({ block, side, expressSide, info, seen, open, onOpen, onChange, onRemove, phase = false }) => {
   const def = blockDef(block.id);
   const kind = kindIn(block);
   const way = wayOf(block, expressSide);
@@ -186,7 +226,7 @@ const Chip = ({ block, side, expressSide, info, seen, open, onOpen, onChange, on
           title={`${def?.help || ''} Un clic lo resalta en el gráfico y abre sus opciones.`}>
           <WayMark way={way} />{blockText(block, side)}
         </button>
-        <span className="kt-count">{countText(block, info, seen)}</span>
+        <span className="kt-count">{countText(block, info, seen, phase)}</span>
         <button type="button" className={`btn-quick kt-gear${open ? ' on' : ''}`} onClick={onOpen} title="Lo que se le puede cambiar a este bloque: velas, umbrales, sentido" aria-label="Opciones de este bloque">{open ? 'Cerrar' : 'Opciones'}</button>
         <button type="button" className="kt-x" onClick={onRemove} title="Quitar este bloque" aria-label="Quitar este bloque">×</button>
       </div>
@@ -283,7 +323,11 @@ export default function KitchenPanel({
   onViewStrategy = null,      // App 1 (28/11): «Ver su gráfico» de una estrategia guardada. ({ id, v, name, indicators, where: 'main' | 'second' })
   onAccount = null,
   armedIds = null,            // App 1 (28/11, etapa 2): las estrategias armadas en la simulación. Si la abierta lo está, la atiende su corredor y esta pestaña no           // App 1 (28/11): la estrategia abierta, para su cuenta aunque todavía no tenga órdenes ({ strategyId, name })
-  onLevelsKey = null          // Lo resaltado en el gráfico es lo de esta estrategia (28/11): la lista que el gráfico usa mientras la pestaña está abierta
+  onLevelsKey = null,         // Lo resaltado en el gráfico es lo de esta estrategia (28/11): la lista que el gráfico usa mientras la pestaña está abierta
+  getSettings = null,         // App 1 (29/11): los ajustes de los indicadores del gráfico ({ page, session, swing }), que viajan con cada versión
+  // El backtesting global (29/11): la pestaña «Armar». { phase: la fase de «Probar», probe(meta, { all }), coinGroup,
+  // setCoinGroup, groups: [[valor, texto]], busy, refresh }. Cuenta en la fase 1 entera, nunca avisa ni abre órdenes
+  global = null
 }) {
   const draft = useMemo(() => loadDraft(symbol, scope, preset), [symbol, scope]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [doc, setDoc] = useState(draft.doc);
@@ -321,7 +365,13 @@ export default function KitchenPanel({
   const requestRef = useRef({ controller: null, timer: null, lastAt: 0, serial: 0 });
   const [runPrefs, setRun] = useState(loadRun);
   const armedHere = !live && !!savedAs.id && Array.isArray(armedIds) && armedIds.includes(savedAs.id);
-  const run = useMemo(() => (live || armedHere ? { ...runPrefs, on: false } : runPrefs), [runPrefs, live, armedHere]);
+  const run = useMemo(() => (live || armedHere || global ? { ...runPrefs, on: false } : runPrefs), [runPrefs, live, armedHere, global]);
+  const mode = global ? 'global' : live ? 'live' : 'sim';
+  const [chartSettings, setChartSettings] = useState(null);   // Los ajustes del gráfico que lee esta estrategia (29/11)
+  const [spent, setSpent] = useState(null);                   // En qué fases se probó cada versión de la abierta (29/11)
+  const [incoming, setIncoming] = useState(null);             // Una estrategia que mandó la otra ventana, esperando
+  const [probing, setProbing] = useState(false);
+  const meRef = useRef(windowId());
   const [alert, setAlert] = useState(null);       // La última señal avisada: su orden propuesta o abierta, o por qué no
   const [confirm, setConfirm] = useState(null);   // La orden recién abierta a mano: su confirmación, como en el panel
   const alertRef = useRef(null);
@@ -339,6 +389,7 @@ export default function KitchenPanel({
   const lastIndex = Number.isFinite(currentTime) ? lastClosedIndex(main, timeframe, currentTime) : -1;
   const lastTime = lastIndex >= 0 ? main[lastIndex].timestamp : null;
   const engineDoc = useMemo(() => JSON.stringify(docForEngine(doc)), [doc]);
+  const exitKey = JSON.stringify(doc.exit || null);
 
   // Los perfiles de rango fijo los dibuja y los calcula el gráfico, con lo ya ocurrido: se miran cada tanto, porque se
   // crean, se mueven y se recalculan (al avanzar la hora, o al llegar su volumen real) sin pasar por esta pestaña
@@ -410,6 +461,7 @@ export default function KitchenPanel({
   const blank = isBlank(doc);
   useEffect(() => {
     const state = requestRef.current;
+    if (global) return undefined;   // El backtesting global pide la fase entera: lo hace el efecto de más abajo
     if (lastTime === null) return undefined;
     if (blank && pick === null) {
       state.controller?.abort();
@@ -519,19 +571,99 @@ export default function KitchenPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, timeframe, engineDoc, blank, lastTime, pick, pickPrice, isPlaying, retry, speed, pick !== null ? profilesKey : '']);
 
+  // Los ajustes de los indicadores del gráfico (29/11): se miran cada tanto, porque se cambian en sus modales, fuera de
+  // esta pestaña. Con ellos se cuenta en el backtesting global y se guarda cada versión
+  const [liveKey, setLiveKey] = useState('');
+  useEffect(() => {
+    if (!getSettings) return undefined;
+    const read = () => {
+      let next = '';
+      try { next = JSON.stringify(getSettings() || {}); } catch { /* Sin gráfico todavía */ }
+      setLiveKey(current => (current === next ? current : next));
+    };
+    read();
+    const timer = setInterval(read, SETTINGS_GAP_MS);
+    return () => clearInterval(timer);
+  }, [getSettings]);
+
+  // El backtesting global (29/11): lo que cuenta la estrategia en la fase 1 entera, con los ajustes del gráfico. Contar no
+  // gasta nada (no queda en el registro de variantes). Se pide al cambiar la estrategia, la vela elegida o los ajustes;
+  // la primera vez de cada marco y fase el backend lee los trades de toda la fase y responde `pending` mientras tanto
+  useEffect(() => {
+    if (!global) return undefined;
+    const state = requestRef.current;
+    if (timeframe === '1m' || !TF_MINUTES[timeframe]) {
+      state.serial += 1;
+      resultRef.current = null;
+      setResult(null);
+      setError('El backtesting global no tiene 1 minuto: elige 5M o más en el gráfico.');
+      return undefined;
+    }
+    if (blank && pick === null) {
+      state.controller?.abort();
+      clearTimeout(state.again);
+      state.serial += 1;
+      resultRef.current = null;
+      setResult(null);
+      setBusy(false);
+      setError(null);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      state.controller?.abort();
+      clearTimeout(state.again);
+      const controller = new AbortController();
+      state.controller = controller;
+      const serial = ++state.serial;
+      setBusy(true);
+      try {
+        const data = await evaluateGlobal(symbol, {
+          // Con su salida: las ayudas (el costo del stop, el acierto mínimo) se miden con ella
+          tf: TF_MINUTES[timeframe], doc: { ...JSON.parse(engineDoc), exit: JSON.parse(exitKey) }, settings: liveKey ? JSON.parse(liveKey) : {},
+          pick, pickPrice: pick !== null ? pickPrice : null
+        }, controller.signal);
+        if (serial !== state.serial) return;
+        const next = { ...data, tfName: timeframe, docKey: engineDoc, symbol };
+        resultRef.current = next;
+        setResult(next);
+        if (data.candle) {
+          candleRef.current = data.candle;
+          setCandleInfo(data.candle);
+        }
+        setError(null);
+        if (data.pending) state.again = setTimeout(() => setRetry(value => value + 1), PENDING_GLOBAL_MS);
+      } catch (problem) {
+        if (problem.name === 'AbortError' || serial !== state.serial) return;
+        setError(problem.message || 'No se pudo consultar el backend');
+      } finally {
+        if (serial === state.serial) setBusy(false);
+      }
+    }, PAUSED_GAP_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!global, symbol, timeframe, engineDoc, exitKey, liveKey, blank, pick, pickPrice, retry]);
+
   useEffect(() => () => { requestRef.current.controller?.abort(); clearTimeout(requestRef.current.again); }, []);
 
-  // Otra moneda u otro marco: lo calculado ya no vale
-  useEffect(() => { resultRef.current = null; setResult(null); setPick(null); setFocus(null); setFocusZone(null); setCandleInfo(null); candleRef.current = null; }, [symbol, timeframe]);
+  // Otra moneda u otro marco: lo calculado ya no vale. Solo al cambiar: al montarse todo está en blanco, y en desarrollo
+  // React corre dos veces los efectos al montar, lo que borraba el bloque abierto que llega desde una corrida (29/11)
+  const shownFor = useRef(`${symbol}|${timeframe}`);
+  useEffect(() => {
+    if (shownFor.current === `${symbol}|${timeframe}`) return;
+    shownFor.current = `${symbol}|${timeframe}`;
+    resultRef.current = null; setResult(null); setPick(null); setFocus(null); setFocusZone(null); setCandleInfo(null); candleRef.current = null;
+  }, [symbol, timeframe]);
 
-  // Lo único que se muestra: la respuesta recortada a la última vela cerrada en la hora simulada
-  const fresh = useMemo(
-    () => (result && result.tfName === timeframe && lastTime !== null ? asOf(result, lastTime, VIEW_BARS) : null),
-    [result, timeframe, lastTime]
-  );
+  // Lo único que se muestra: la respuesta recortada a la última vela cerrada en la hora simulada. En el backtesting
+  // global, la fase 1 entera: la respuesta llega hasta su última vela y ahí no hay hora simulada
+  const fresh = useMemo(() => {
+    if (!result || result.tfName !== timeframe) return null;
+    if (global) return Array.isArray(result.times) && result.times.length ? asOf(result, result.times[result.times.length - 1], Number.MAX_SAFE_INTEGER) : null;
+    return lastTime !== null ? asOf(result, lastTime, VIEW_BARS) : null;
+  }, [result, timeframe, lastTime, !!global]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Reproduciendo, lo calculado puede ir unas velas atrás de la última cerrada
   const evalTime = fresh?.times?.length ? fresh.times[fresh.times.length - 1] : null;
-  const behind = evalTime !== null && lastTime !== null && lastTime > evalTime ? Math.round((lastTime - evalTime) / tfMs) : 0;
+  const behind = !global && evalTime !== null && lastTime !== null && lastTime > evalTime ? Math.round((lastTime - evalTime) / tfMs) : 0;
   const focusBlock = focus ? allBlocksOf(doc).find(block => block.uid === focus) : null;
   const zone = doc.zone;
   const openZone = focusZone && zone.picks.some(item => item.uid === focusZone) ? focusZone : null;
@@ -761,24 +893,43 @@ export default function KitchenPanel({
   }, []);
   useEffect(() => { syncStore(); }, [syncStore]);
 
-  // Con otro nombre que la estrategia abierta, o con «Guardar como nueva», es una estrategia nueva: la abierta queda igual
-  const save = (asNew = false) => {
+  // Los ajustes de los indicadores que lee la estrategia, como los guarda una versión (29/11): la cuenta del servidor
+  // (kitchen_page.settings_for). Sin cómo leerlos (la suite) o sin backend, undefined: la versión se guarda sin ellos
+  const currentSettings = async () => {
+    if (!getSettings) return undefined;
+    try { return await settingsFor(JSON.parse(engineDoc), getSettings() || {}); } catch { return undefined; }
+  };
+
+  // Con otro nombre que la estrategia abierta, o con «Guardar como nueva», es una estrategia nueva: la abierta queda igual.
+  // Desde el 29/11 cada versión guarda los ajustes que lee (con otros es otra versión) y, en la simulación manual, las
+  // fases del probador que se veían a la hora simulada. quiet: sin aviso de «sin cambios» (lo usa «Probar»)
+  const save = async (asNew = false, quiet = false) => {
     const target = asNew === true ? null : saveTarget(store, savedAs.id, name);
-    const out = withVersion(store, { id: target, name, symbol, tf: timeframe }, doc);
-    if (!out.saved) { setNotice(`Sin cambios: ya está guardada como la versión ${out.version}. Para guardarla aparte, cámbiale el nombre o usa «Guardar como nueva».`); return; }
-    if (!saveStore(out.store)) { setNotice('No se pudo guardar: el navegador no tiene espacio.'); return; }
-    setStore(out.store);
-    // Una estrategia nueva se lleva lo resaltado de donde salió; desde un borrador sin guardar, lo resaltado pasa a ella
-    const nextKey = strategyLevelsKey(symbol, out.id, scope);
-    if (nextKey !== levelsKey) {
-      copyLevels(levelsKey, nextKey);
-      if (!savedAs.id) clearLevels(levelsKey);
+    const settings = await currentSettings();
+    const seen = mode === 'sim' ? seenPhases(currentTime) : [];
+    const out = withVersion(store, { id: target, name, symbol, tf: timeframe, settings, seen }, doc);
+    if (!out.saved && !out.touched) {
+      if (!quiet) setNotice(`Sin cambios: ya está guardada como la versión ${out.version}. Para guardarla aparte, cámbiale el nombre o usa «Guardar como nueva».`);
+      return { ...out, store };
     }
-    setSavedAs({ id: out.id, version: out.version });
-    setNotice(target ? `Guardada como la versión ${out.version}.` : `Guardada como estrategia nueva: «${out.store.list.find(item => item.id === out.id).name}», versión ${out.version}.`);
+    if (!saveStore(out.store)) { setNotice('No se pudo guardar: el navegador no tiene espacio.'); return null; }
+    setStore(out.store);
+    if (out.saved) {
+      // Una estrategia nueva se lleva lo resaltado de donde salió; desde un borrador sin guardar, lo resaltado pasa a ella
+      const nextKey = strategyLevelsKey(symbol, out.id, scope);
+      if (nextKey !== levelsKey) {
+        copyLevels(levelsKey, nextKey);
+        if (!savedAs.id) clearLevels(levelsKey);
+      }
+      setSavedAs({ id: out.id, version: out.version });
+      setNotice(target ? `Guardada como la versión ${out.version}.` : `Guardada como estrategia nueva: «${out.store.list.find(item => item.id === out.id).name}», versión ${out.version}.`);
+    } else if (!quiet) {
+      setNotice(`Sin cambios: ya está guardada como la versión ${out.version}.`);
+    }
     putStrategy(out.store.list.find(item => item.id === out.id))
       .then(() => { setStoreNote(null); onSaved?.(); })
       .catch(problem => setStoreNote(`La versión ${out.version} quedó solo en este navegador: el disco no respondió (${problem.message}). Se sube sola al volver a abrir la cocina.`));
+    return out;
   };
   const open = (item, version) => {
     if (!isBlank(doc) && !window.confirm('Se reemplaza lo que hay en la cocina por la estrategia guardada. ¿Seguir?')) return false;
@@ -817,6 +968,157 @@ export default function KitchenPanel({
     setFocus(null);
   };
 
+  // ==================== Los ajustes de cada versión, «Probar» y las dos ventanas (29/11) ====================
+
+  // Los ajustes del gráfico que lee esta estrategia: en el backtesting global vienen con lo contado; en la simulación
+  // manual se piden aparte, con la misma cuenta del servidor
+  useEffect(() => {
+    if (global || !getSettings || !liveKey) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      settingsFor(JSON.parse(engineDoc), JSON.parse(liveKey))
+        .then(found => { if (active) setChartSettings(found); })
+        .catch(() => { if (active) setChartSettings(null); });
+    }, 600);
+    return () => { active = false; clearTimeout(timer); };
+  }, [!!global, getSettings, liveKey, engineDoc]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const nowSettings = global ? (fresh?.docKey === engineDoc ? fresh?.settings ?? null : null) : chartSettings;
+  const openItem = savedAs.id ? store.list.find(item => item.id === savedAs.id) : null;
+  const openVersion = openItem?.versions?.find(version => version.v === savedAs.version) || null;
+  const settingsDiff = openVersion && nowSettings ? settingsDifferences(openVersion.settings, nowSettings) : [];
+
+  // En qué fases se probó cada versión de la estrategia abierta (backtesting global)
+  useEffect(() => {
+    if (!global || !savedAs.id) { setSpent(null); return undefined; }
+    let active = true;
+    fetchSpent(savedAs.id).then(data => { if (active) setSpent(data); }).catch(() => { if (active) setSpent(null); });
+    return () => { active = false; };
+  }, [!!global, savedAs.id, global?.refresh]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // «Probar» (backtesting global): guarda la versión (si cambió, con los ajustes de ahora) y la corre en el probador. El
+  // resultado sale en la misma ventana. Cada versión probada es una variante más del registro
+  const probe = async (all = false) => {
+    if (!global || probing) return;
+    if (!doc.gat.some(step => step.blocks.length)) { setNotice('Para probarla hace falta un gatillo: al menos un bloque en la capa 3.'); return; }
+    if (zone.picks.some(item => item.type === 'one')) { setNotice('La estrategia tiene una zona fija, que solo vale en la simulación: cámbiala por todas las de su tipo o quítala para probarla.'); return; }
+    setProbing(true);
+    try {
+      const prior = openVersion;
+      const out = await save(false, true);
+      if (!out?.id) return;
+      const item = out.store.list.find(entry => entry.id === out.id);
+      const version = item?.versions.find(entry => entry.v === out.version);
+      if (!version) return;
+      if (out.saved && prior && prior.settings === undefined && openItem?.id === out.id) {
+        setNotice(`La versión ${prior.v} no guardó los ajustes de los indicadores: se prueba como la versión ${out.version}, con los del gráfico de ahora.`);
+      } else if (out.saved) {
+        setNotice(`Se prueba la versión ${out.version}, recién guardada.`);
+      }
+      await global.probe({ id: item.id, version: version.v, name: item.name, doc: version.doc, settings: version.settings || {}, tf: timeframe, seen: item.seen?.phases || [] }, { all });
+    } finally {
+      setProbing(false);
+    }
+  };
+
+  // Las dos ventanas de App 1: la misma estrategia guardada abierta en las dos sigue igual en las dos, y una se le puede
+  // pasar a la otra. En la suite no: allí no hay otra ventana de App 1
+  // synced: la versión que ya conoce la otra ventana (una versión nueva se avisa aunque el documento sea el mismo)
+  const syncRef = useRef({ id: draft.id, json: docJson(draft.doc, draft.name), synced: draft.version || 0 });
+  syncRef.current.id = savedAs.id;
+  const channelRef = useRef(null);
+  const ackRef = useRef(null);
+  const openIncoming = (item) => {
+    change(normalizeDoc(item.doc));
+    setName(item.name || '');
+    setSavedAs({ id: item.id || null, version: item.version || 0 });
+    syncRef.current = { id: item.id || null, json: docJson(normalizeDoc(item.doc), item.name || ''), synced: item.version || 0 };
+    setFocus(item.focus || null);   // Desde el resumen de una corrida, con un bloque a la vista
+    setIncoming(null);
+    setNotice(`Abierta desde ${MODES[item.from] || 'la otra ventana'}: «${item.name || 'Estrategia sin nombre'}»${item.version ? `, versión ${item.version}` : ''}.`);
+    syncStore();
+  };
+  const receiveRef = useRef(null);
+  receiveRef.current = (item) => {
+    takeHandoff(item);
+    if (isBlank(doc) || (savedAs.id && item.id === savedAs.id)) openIncoming(item);
+    else setIncoming(item);
+  };
+  useEffect(() => {
+    if (live) return undefined;
+    const channel = openChannel((message) => {
+      if (message?.type === 'open' && message.to === mode) {
+        channel.post({ type: 'ack', at: message.at, from: meRef.current });
+        receiveRef.current?.(message);
+      } else if (message?.type === 'ack' && ackRef.current === message.at) {
+        ackRef.current = null;
+      } else if (takesChange(message, syncRef.current, meRef.current)) {
+        const newer = (message.version || 0) !== (syncRef.current.synced || 0);
+        syncRef.current.json = message.json;   // Lo que llega de la otra ventana no vuelve a salir
+        syncRef.current.synced = message.version || 0;
+        // Una versión que guardó la otra ventana: se vuelve a leer la lista, para tenerla con sus ajustes y sus fases (y
+        // para no guardar aquí otra con el mismo número). La otra ventana ya la dejó en el navegador al guardarla
+        if (newer) syncStore();
+        setDoc(normalizeDoc(message.doc));
+        setName(message.name || '');
+        setSavedAs({ id: message.id, version: message.version || 0 });
+        setNotice('Cambiada en la otra ventana de App 1: aquí quedó igual.');
+      }
+    });
+    channelRef.current = channel;
+    // Una estrategia que mandó la otra ventana antes de que esta se abriera
+    const waiting = handoffFor(readHandoff(), mode);
+    if (waiting) {
+      channel.post({ type: 'ack', at: waiting.at, from: meRef.current });
+      receiveRef.current?.(waiting);
+    }
+    return () => { channel.close(); channelRef.current = null; };
+  }, [live, mode]);
+  useEffect(() => {
+    if (live || !savedAs.id) return undefined;
+    const json = docJson(normalizeDoc(doc), name);
+    if (syncRef.current.json === json && syncRef.current.synced === (savedAs.version || 0)) return undefined;
+    const timer = setTimeout(() => {
+      syncRef.current.json = json;
+      syncRef.current.synced = savedAs.version || 0;
+      channelRef.current?.post({ type: 'doc', id: savedAs.id, version: savedAs.version, name, doc, json, from: meRef.current });
+    }, SYNC_GAP_MS);
+    return () => clearTimeout(timer);
+  }, [live, doc, name, savedAs]);
+  // «Probar en el backtesting global ↗» y «Verla en la simulación manual ↗»: se guarda (si cambió) y pasa a la otra ventana
+  const sendTo = async (to) => {
+    const out = isBlank(doc) ? null : await save(false, true);
+    const id = out?.id ?? savedAs.id;
+    const version = out?.version ?? savedAs.version;
+    const item = handoffOf({ to, from: mode, id, version, name, doc, symbol, tf: timeframe });
+    writeHandoff(item);
+    ackRef.current = item.at;
+    channelRef.current?.post(item);
+    if (to === 'global') {
+      // Si el backtesting global ya está abierto en otra pestaña, la toma por el canal y responde: no se abre otra. Si no
+      // responde pronto, se abre en esta moneda (el navegador deja abrir una ventana unos segundos después del clic)
+      setTimeout(() => {
+        if (ackRef.current !== item.at) {
+          setNotice('Pasada al backtesting global: está en su pestaña «Armar», en la otra pestaña del navegador.');
+          return;
+        }
+        let win = null;
+        try {
+          win = window.open('', 'app1-backtesting-global');
+          if (win && !/[?&]probador=1/.test(win.location.search || '')) win.location.href = globalUrl(symbol);
+        } catch { win = null; }
+        win?.focus?.();
+        setNotice(win ? 'Pasada al backtesting global: está en su pestaña «Armar».' : 'El navegador no dejó abrir la ventana: abre el backtesting global desde el inicio de App 1; la estrategia te espera en su pestaña «Armar» 10 minutos.');
+      }, GLOBAL_ACK_MS);
+    } else {
+      try { window.opener?.focus?.(); } catch { /* Otra ventana */ }
+      setTimeout(() => {
+        setNotice(ackRef.current === item.at
+          ? 'La simulación manual no respondió: ábrela en otra pestaña e inicia la simulación. Su pestaña «Cocina» toma la estrategia al abrirse (la espera 10 minutos).'
+          : 'Pasada a la simulación manual: está en su pestaña «Cocina».');
+      }, 900);
+    }
+  };
+
   const paletteTarget = Math.max(0, Math.min(doc.gat.length - 1, paletteStep ?? doc.gat.length - 1));
   const found = useMemo(() => {
     const text = search.trim().toLowerCase();
@@ -829,7 +1131,11 @@ export default function KitchenPanel({
     if (popPos) return popPos;
     const rect = panelRef.current?.getBoundingClientRect?.();
     const view = panelRef.current?.ownerDocument?.defaultView || window;
-    return { left: Math.max(8, (rect ? rect.left : view.innerWidth) - POP_WIDTH - 18), top: Math.max(70, Math.min(rect ? rect.top : 70, view.innerHeight - 260)) };
+    // A la izquierda del panel, sobre el gráfico (la simulación manual). Si no cabe (en el backtesting global el panel va a
+    // la izquierda), a su derecha
+    const before = (rect ? rect.left : view.innerWidth) - POP_WIDTH - 18;
+    const left = before >= 8 || !rect ? Math.max(8, before) : Math.min(rect.right + 18, Math.max(8, view.innerWidth - POP_WIDTH - 8));
+    return { left, top: Math.max(70, Math.min(rect ? rect.top : 70, view.innerHeight - 260)) };
   };
   const dragPop = (event) => {
     if (event.button !== 0 || event.target.closest('button')) return;
@@ -854,7 +1160,7 @@ export default function KitchenPanel({
   ].filter(Boolean);
 
   const chip = (block) => (
-    <Chip key={block.uid} block={block} side={side} expressSide={expressSide} info={fresh?.blocks?.[block.uid]} seen={seen} open={focus === block.uid}
+    <Chip key={block.uid} block={block} side={side} expressSide={expressSide} info={fresh?.blocks?.[block.uid]} seen={seen} open={focus === block.uid} phase={!!global}
       onOpen={() => setFocus(current => (current === block.uid ? null : block.uid))}
       onChange={fn => change(editBlock(doc, block.uid, fn))}
       onRemove={() => { change(removeBlock(doc, block.uid)); if (focus === block.uid) setFocus(null); }} />
@@ -916,7 +1222,13 @@ export default function KitchenPanel({
       {slow && !isBlank(doc) && (
         <div className="kt-note">Esta estrategia lee del gráfico el Swing, o el delta real de los footprints, que solo existen para lo ya ocurrido: se calcula vela por vela y no por adelantado. A velocidad alta puede ir unas velas atrás; una señal vale hasta {candles(SIGNAL_LATE_MAX)} después de la suya.</div>
       )}
-      {lastTime === null && <div className="kt-note">Todavía no cerró ninguna vela en este marco: avanza la simulación.</div>}
+      {lastTime === null && <div className="kt-note">{global ? 'Esperando las velas del gráfico…' : 'Todavía no cerró ninguna vela en este marco: avanza la simulación.'}</div>}
+      {global && result?.pending && result.loading && (
+        <div className="kt-hint">{result.loading.stage}{result.loading.total > 1 ? ` (${result.loading.done} de ${result.loading.total} partes)` : ''}. Lo que no depende de eso ya cuenta, y lo demás entra solo cuando termine.</div>
+      )}
+      {global && fresh?.pageErrors && Object.keys(fresh.pageErrors).length > 0 && (
+        <div className="kt-note">No se pudo armar lo que lee del gráfico ({Object.entries(fresh.pageErrors).map(([key, why]) => `${key}: ${why}`).join('; ')}): esos bloques no cuentan.</div>
+      )}
       {flowInfo?.state === 'loading' && (
         <div className="kt-hint">
           Order flow: leyendo los trades de este tramo{flowInfo.total > 1 ? ` (${flowInfo.done} de ${flowInfo.total} partes)` : ''}. La primera vez tarda; lo demás ya cuenta, y los bloques de order flow entran solos cuando termine.
@@ -954,7 +1266,7 @@ export default function KitchenPanel({
         <span className="kt-chip zone flat">zona</span><span>un área de precio que dura</span>
       </div>
 
-      <div className="kt-phrase">{phrase(doc, price)}</div>
+      <div className="kt-phrase">{global && isBlank(doc) ? 'Todavía está en blanco. Haz clic en una vela de la fase 1 del gráfico y elige lo que quieras usar.' : phrase(doc, price)}</div>
       {!isBlank(doc) && (
         <div className="kt-verdict yes">
           <strong>✓ En firme en la estrategia</strong> · {firmParts.join(' · ')}
@@ -982,7 +1294,7 @@ export default function KitchenPanel({
                 Cierre {priceText(pickedCandle.close, 2)}{candle?.rangeAtr !== null && candle?.rangeAtr !== undefined ? ` · rango de ${candle.rangeAtr} ATR` : ''} · volumen {volumeText(pickedCandle.volume)}
               </div>
             )}
-            {!candle && <div className="kt-note">{!busy && fresh && pick < fresh.times[0] ? `Esa vela queda antes de las últimas ${candles(seen)}: elige una más reciente.` : 'Mirando esa vela…'}</div>}
+            {!candle && <div className="kt-note">{!busy && fresh && pick < fresh.times[0] ? (global ? 'Esa vela queda antes de la fase 1: elige una de la fase.' : `Esa vela queda antes de las últimas ${candles(seen)}: elige una más reciente.`) : 'Mirando esa vela…'}</div>}
             {verdicts.map(verdict => (
               <div key={verdict.side} className={`kt-verdict${verdict.signal ? ' yes' : verdict.near ? ' near' : ''}`}>
                 <strong>{verdict.title}</strong>
@@ -1009,6 +1321,7 @@ export default function KitchenPanel({
                 {!candleZones.length && <div className="kt-note">Ninguna cerca: soportes y resistencias, FVG abiertos, order blocks, zonas de liquidaciones o niveles y clusters de tus VP fijos a menos de 3 ATR de la vela o de tu clic.</div>}
                 {candleZones.map((item, i) => {
                   if (item.own) {
+                    if (global) return null;   // Un nivel de un VP fijo o de un indicador es una zona fija: solo en la simulación
                     return (
                       <ZoneOffer key={`z${i}`} zone={item.own} note={zoneNote(item)} used={{ one: usedPick(item.own) }} full={full}
                         onOne={() => addZone(item.own)} oneLabel="Usar esta" />
@@ -1018,11 +1331,13 @@ export default function KitchenPanel({
                   const one = pickFromZone(item, 'one', side, viewSide);
                   return (
                     <ZoneOffer key={`z${i}`} zone={item} note={zoneNote(item)} used={{ all: usedPick(all), one: usedPick(one) }} full={full}
-                      onAll={() => addZone(all)} onOne={() => addZone(one)} />
+                      onAll={() => addZone(all)} onOne={global ? undefined : () => addZone(one)} />
                   );
                 })}
                 {candleZones.length > 0 && (
-                  <div className="kt-note">«Todas»: todas las de ese tipo, una regla que después se puede probar. «Solo esta»: esa franja fija, para seguirla en la simulación. Van a la capa 2 · Zona: no son un paso del gatillo.{full ? ` La capa admite hasta ${MAX_PICKS} zonas.` : ''}</div>
+                  <div className="kt-note">{global
+                    ? '«Todas»: todas las de ese tipo, una regla que se prueba en el histórico. Una zona fija («Solo esta», un dibujo, un nivel elegido con un clic) no va aquí: se eligió viendo lo que pasó, y solo vale en la simulación manual.'
+                    : '«Todas»: todas las de ese tipo, una regla que después se puede probar. «Solo esta»: esa franja fija, para seguirla en la simulación.'} Van a la capa 2 · Zona: no son un paso del gatillo.{full ? ` La capa admite hasta ${MAX_PICKS} zonas.` : ''}</div>
                 )}
               </>
             )}
@@ -1089,7 +1404,8 @@ export default function KitchenPanel({
         {zone.picks.map((item, index) => (
           <React.Fragment key={item.uid}>
             {index > 0 && <div className="kt-count">o</div>}
-            <ZoneChip pick={item} side={side} info={fresh?.zone?.picks?.[item.uid]} lastTime={lastTime} tfMs={tfMs} open={openZone === item.uid}
+            <ZoneChip pick={item} side={side} info={fresh?.zone?.picks?.[item.uid]} lastTime={lastTime} tfMs={tfMs} open={openZone === item.uid} phase={!!global}
+              onAsKind={global && asKindPick(item, side, viewSide) ? () => change(addPick(removePick(doc, item.uid), asKindPick(item, side, viewSide))) : null}
               onOpen={() => setFocusZone(current => (current === item.uid ? null : item.uid))}
               onRemove={() => { change(removePick(doc, item.uid)); if (focusZone === item.uid) setFocusZone(null); }} />
           </React.Fragment>
@@ -1146,6 +1462,9 @@ export default function KitchenPanel({
             </div>
           </>
         )}
+        {global ? (
+          <div className="kt-note">Aquí no van las zonas fijas (tus dibujos, los niveles de tus VP fijos o de un indicador elegidos con un clic): se eligieron viendo lo que pasó, y solo valen en la simulación manual. Las de un tipo («todas las de su tipo») se calculan en cualquier fecha.</div>
+        ) : (<>
         <div className="kt-sub">Tus dibujos · {drawn.length}</div>
         {!drawn.length && <div className="kt-note">Un rectángulo o una línea horizontal que dibujes en el gráfico aparece aquí, para usarlo como zona.</div>}
         {drawn.map(item => (
@@ -1175,6 +1494,7 @@ export default function KitchenPanel({
           </div>
         ))}
         {profiles.length > 0 && <div className="kt-note">Un nivel de un VP fijo cuenta desde el momento en que lo sumas, con el precio que tiene ahora, no hacia atrás: el rango lo elegiste viendo lo que ya pasó. Si el perfil cambia después (su rango sigue abierto, o lo mueves), la zona de la estrategia no cambia: quítala y súmala otra vez.</div>}
+        </>)}
       </div>
 
       <div className="kt-layer">
@@ -1309,7 +1629,8 @@ export default function KitchenPanel({
         </div>
         {live && <div className="kt-note">En vivo la señal la da el servidor, al cierre de cada vela: se arma abajo, en «Estrategias guardadas», con la versión guardada.</div>}
         {armedHere && <div className="kt-note">Esta estrategia está armada en la simulación: la atiende su corredor, con la versión armada y en su propia cuenta (abajo, en «Estrategias guardadas»). Esta pestaña solo pinta; lo que cambies aquí no le llega hasta que la vuelvas a armar.</div>}
-        {!live && !armedHere && (<>
+        {global && <div className="kt-note">En el backtesting global cada señal entra a mercado en la apertura de la vela siguiente, con las comisiones, una posición a la vez y el tope de la comisión del probador (una señal cuyo stop está tan cerca que la comisión pasa de 0.3 R no se opera). El tamaño no cambia el resultado en R.</div>}
+        {!live && !armedHere && !global && (<>
         <div className="kt-sub">Cuando cierra una vela con señal</div>
         <div className="kt-row small">
           <label><input type="checkbox" checked={run.on} onChange={e => setRun(value => ({ ...value, on: e.target.checked }))} /> Avisar y armar la caja TP/SL</label>
@@ -1330,7 +1651,37 @@ export default function KitchenPanel({
         </>)}
       </div>
 
-      {fresh && !isBlank(doc) && (
+      {fresh && !isBlank(doc) && global && (() => {
+        const f = fresh.funnel || {};
+        const ph = fresh.phase || {};
+        const c = fresh.costs || {};
+        const n = fresh.signals.length;
+        const chain = [
+          f.context !== null && f.context !== undefined ? `contexto en ${number(f.context)} velas` : null,
+          f.zone !== null && f.zone !== undefined ? `contexto y zona en ${number(f.zone)}` : null,
+          ...(f.steps || []).map((count, k) => `paso ${k + 1} encadenado en ${number(count)}`),
+          n === 1 ? '1 señal' : `${number(n)} señales`
+        ].filter(Boolean);
+        return (
+          <div className={`kt-total${n ? ' yes' : ''}`}>
+            {usedSteps.length
+              ? <>En la fase 1 de {symbol} en {timeframe}{ph.from ? ` (${ph.from} a ${ph.to})` : ''} la estrategia da <strong>{n === 1 ? '1 señal' : `${number(n)} señales`}</strong>{doc.side === 'both' && Number.isFinite(f.longs) ? ` (${number(f.longs)} de largo y ${number(n - f.longs)} de corto)` : ''}.</>
+              : <>Todavía no hay gatillo: el contexto y la zona solos no dan señales.</>}
+            {usedSteps.length > 0 && n < RARE_TRADES && <div className="no">Muy pocas: con menos de {RARE_TRADES} señales no alcanza para {RARE_TRADES} trades, y el probador no la da por buena aunque gane.</div>}
+            {f.bars > 0 && <div className="kt-count">Embudo, en {candles(f.bars)} de la fase: {chain.join(' → ')}.</div>}
+            {c.n > 0 && (
+              <div className="kt-count">
+                Con esta salida, el stop de las señales queda en la mediana a {Number(c.stopPct).toLocaleString('es-CO', { maximumFractionDigits: 2 })} % del precio y la comisión de ida y vuelta cuesta {c.feeR} R por trade: con el objetivo a {c.rr}R hace falta acertar al menos el {c.minWin} % para no perder.
+                {c.capped ? ` En ${number(c.capped)} señales el stop queda tan cerca que la comisión pasa de 0.3 R: el probador no las opera.` : ''}
+              </div>
+            )}
+            {fresh.pending && <div className="kt-count">Falta el order flow de la fase: esta cuenta todavía no incluye sus bloques.</div>}
+            <div className="kt-count">Se lee así: {phrase(doc, price)}</div>
+            <div className="kt-count">Contar no gasta nada: no queda en el registro. «Probar» sí: cada versión probada es una variante más. Aquí nunca se ven el R ni el acierto: eso lo dice «Probar».{busy ? ' Actualizando…' : ''}</div>
+          </div>
+        );
+      })()}
+      {fresh && !isBlank(doc) && !global && (
         <div className={`kt-total${fresh.signals.length ? ' yes' : ''}`}>
           {usedSteps.length
             ? <>La estrategia da <strong>{fresh.signals.length === 1 ? '1 señal' : `${number(fresh.signals.length)} señales`}</strong> en las últimas {candles(seen)} de {timeframe}.</>
@@ -1389,6 +1740,35 @@ export default function KitchenPanel({
         )}
       </div>
 
+      {global && (
+        <div className="kt-layer">
+          <div className="kt-layer-head"><strong>Probar <span>· en el probador, con sus fases</span></strong></div>
+          <div className="kt-row">
+            <button type="button" className="btn-quick kt-main" disabled={probing || global.busy || isBlank(doc)} onClick={() => probe(false)}>
+              {probing ? 'Guardando y probando…' : `Probar en la fase ${global.phase} · ${symbol}`}
+            </button>
+          </div>
+          <div className="kt-row small">
+            <select value={global.coinGroup} disabled={probing || global.busy} onChange={e => global.setCoinGroup(e.target.value)} aria-label="Monedas de «Probar en todas»">
+              {(global.groups || []).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <button type="button" className="btn-quick" disabled={probing || global.busy || isBlank(doc)} onClick={() => probe(true)}>Probar en todas (fase {global.phase})</button>
+          </div>
+          <div className="kt-note">
+            «Probar» guarda la versión (si cambió, con los ajustes de los indicadores de ahora) y la corre como una regla del probador, con los tres controles: el resultado sale aquí, en «Resumen» o en «Todas», y queda en el tablero. La fase se elige arriba, en el encabezado; {global.phase === 1 ? 'la 1 se puede repetir.' : `la ${global.phase} corre una sola vez cada versión.`}
+          </div>
+          {openItem?.seen?.phases?.length > 0 && (
+            <div className="kt-hint">
+              Se cocinó en la simulación manual con fechas de la fase {openItem.seen.phases.join(' y la ')}: {openItem.seen.phases.includes(global.phase) ? `probarla en la fase ${global.phase} no llega limpio.` : 'esas fases no llegan limpias.'}
+            </div>
+          )}
+          {spent?.versions && Object.keys(spent.versions).length > 0
+            ? <div className="kt-count">Probada: {spentText(spent.versions)}.</div>
+            : savedAs.id ? <div className="kt-count">Ninguna versión de esta estrategia se probó todavía.</div> : null}
+        </div>
+      )}
+
+      {!global && (
       <div className="kt-layer">
         <div className="kt-layer-head"><strong>Resaltado <span>· lo importante de esta estrategia en el gráfico</span></strong></div>
         <AnalysisLevels
@@ -1400,6 +1780,7 @@ export default function KitchenPanel({
         />
         {savedAs.id && <div className="kt-note">Lo resaltado va con la estrategia en todas sus versiones y no cuenta como una versión nueva.</div>}
       </div>
+      )}
 
       <div className="kt-layer">
         <div className="kt-layer-head"><strong>Guardar <span>· cada guardado suma una versión</span></strong></div>
@@ -1413,8 +1794,36 @@ export default function KitchenPanel({
           <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => change(mirrored(doc))} title="Cada bloque pasa a decir lo contrario: lo alcista, bajista">Espejar los bloques</button>
           <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={empty}>Vaciar la cocina</button>
         </div>
+        {mode === 'sim' && (
+          <div className="kt-row">
+            <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => sendTo('global')}
+              title="La guarda (si cambió) y la abre en la pestaña «Armar» del backtesting global, donde se cuenta en la fase 1 entera y se prueba con las fases del probador">Probar en el backtesting global ↗</button>
+          </div>
+        )}
+        {mode === 'global' && (
+          <div className="kt-row">
+            <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => sendTo('sim')}
+              title="La guarda (si cambió) y la abre en la pestaña «Cocina» de la simulación manual, para verla en la reproducción">Verla en la simulación manual ↗</button>
+          </div>
+        )}
+        {incoming && (
+          <div className="kt-verdict near">
+            <strong>{MODES[incoming.from] ? `Llegó desde ${MODES[incoming.from]}` : 'Llegó de la otra ventana'}: «{incoming.name || 'Estrategia sin nombre'}»{incoming.version ? `, versión ${incoming.version}` : ''}</strong>
+            <div className="kt-count">Abrirla reemplaza lo que hay en la cocina{savedAs.id ? '' : ', que no está guardado'}.</div>
+            <div className="kt-row">
+              <button type="button" className="btn-quick kt-main" onClick={() => openIncoming(incoming)}>Abrirla</button>
+              <button type="button" className="btn-quick" onClick={() => setIncoming(null)}>Ahora no</button>
+            </div>
+          </div>
+        )}
         {notice && <div className="kt-note">{notice}</div>}
         {savedAs.id && <div className="kt-count">En la cocina: «{name || 'Estrategia sin nombre'}», desde su versión {savedAs.version}.</div>}
+        {savedAs.id && settingsDiff === null && (
+          <div className="kt-note">La versión {savedAs.version} no guardó los ajustes de los indicadores que lee. {global ? '«Probar» la guarda como una versión nueva, con los del gráfico de ahora.' : 'Al guardarla otra vez, la versión nueva lleva los del gráfico de ahora.'}</div>
+        )}
+        {savedAs.id && settingsDiff?.length > 0 && (
+          <div className="kt-hint">La versión {savedAs.version} se cocinó con otros ajustes de {settingsDiff.join(', ')}. {global ? 'Lo que se cuenta aquí es con los del gráfico de ahora, y «Probar» la guarda como una versión nueva con ellos.' : 'Lo que pinta la cocina es con los del gráfico de ahora: guardarla así es otra versión.'}</div>
+        )}
         {storeNote && <div className="kt-note">{storeNote}</div>}
         {store.list.length > 0 && <div className="kt-sub">Estrategias guardadas</div>}
         {store.list.map(item => {
@@ -1449,7 +1858,9 @@ export default function KitchenPanel({
       </div>
 
       <div className="kt-note">
-        {footNote || 'La cocina avisa y abre órdenes solo con esta pestaña abierta, en la simulación manual. Lo que valida una estrategia es el backtesting global, no la cocina.'}
+        {footNote || (global
+          ? 'Aquí se cuenta en la fase 1 entera, sin gastar nada; las fases 2 y 3 nunca se ven mientras se arma. Lo que valida una estrategia es «Probar», con las fases del probador.'
+          : 'La cocina avisa y abre órdenes solo con esta pestaña abierta, en la simulación manual. Lo que valida una estrategia es el backtesting global, no la cocina.')}
       </div>
     </div>
   );

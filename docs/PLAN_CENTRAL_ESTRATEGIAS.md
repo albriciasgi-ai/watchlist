@@ -344,6 +344,20 @@ El usuario probó los pasos 1.1 y 1.2 y pidió que la cocina lea todos los indic
 
 La central como se pidió: trades por moneda, clic al gráfico, dashboard, fases y controles, con el mismo documento de estrategia y el mismo motor. Las estrategias con zonas fijas o niveles dibujados no entran: no se pueden probar ahí.
 
+### La cocina en el backtesting global (decidido el 29/11/2026)
+
+El usuario prefirió armar las estrategias del backtesting global con la cocina, no con el formulario de la regla del probador. El concepto, aprobado en general, pone la cocina en las dos ventanas de App 1: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Reemplaza el paso 1.4 («pasar al backtesting global»).
+
+**Etapa 1, construida el 29/11** (detalle en `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, «COCINA DE ESTRATEGIAS», «En el backtesting global (etapa 1, 29/11)»):
+- **La pestaña «Armar»** del backtesting global, la primera: la cocina sobre la fase 1 entera de la moneda. Cuenta sin gastar nada (no es una variante), con el embudo y ayudas en palabras (el stop en % del precio, la comisión en R, el acierto mínimo, «muy raro» con menos de 30). Mientras se arma no hay R ni acierto, y las fases 2 y 3 no se ven. La pestaña «Regla» pasa a llamarse «Avanzado».
+- **«Probar»:** guarda la versión y la corre como una regla del probador (`kitchen_tester.py`), en una moneda o en todas, con sus fases y candados, los tres controles (la pared es el azar de toda la fase; el azar entra solo donde dejan el contexto y la zona), el registro de variantes, «Resumen», «Todas», el tablero y el trade elegido con las filas de la estrategia.
+- **Paridad:** el Impulso de la cocina da los mismos 804 trades que la regla del Impulso (fase 1, 4h, las 7 de siempre), con `SIGNAL_GAP` en 0 (era 3; cambia también la simulación manual y la suite).
+- **Las series del gráfico** (VWAP, interés abierto, CVD, delta y Swing) se arman en el servidor de App 1 (`kitchen_page.py`, que viene de la suite), con los ajustes de cada versión. Decidido por el usuario: el CVD y el OI acumulado sin ventana, en las tres; una versión de antes sin ajustes se prueba con los del gráfico, en una versión nueva.
+- **Las dos ventanas** comparten la estrategia abierta y se la pasan («Probar en el backtesting global ↗», «Verla en la simulación manual ↗»). Lo cocinado en la simulación con fechas de las fases 2 y 3 queda anotado, y el global lo avisa al probar esas fases (regla de la sección 6).
+- **Lo que no se prueba, y se dice:** las zonas fijas, el order flow en una moneda sin almacén y el interés abierto donde no hay.
+
+**Lo que sigue** lo decide el usuario con lo que deje ver la etapa 1 en su uso.
+
 ### Etapa 3. En el gráfico de la suite y en vivo
 
 La estrategia como una capa del gráfico en vivo, en el principal o en una pestaña nueva. El registro en vivo de cualquier versión fijada, generalizando `rule_watch.py`. Avisos. Las alertas de confluencia pendientes entran aquí como modo «solo avisar». Nada se envía al bot.
@@ -424,13 +438,13 @@ Reglas:
 
 ## 7. Decisiones pendientes
 
-1. ~~Si se construye el paso 1.1 en App 1~~: construido el 26/11, y el 1.2 el mismo día. El 1.3 (avisos, caja y orden) se construyó el 27/11, a pedido del usuario. Sigue el 1.4 (pasar al backtesting global), y decidir si «Mis casos» hace falta.
+1. ~~Si se construye el paso 1.1 en App 1~~: construido el 26/11, y el 1.2 el mismo día. El 1.3 (avisos, caja y orden) se construyó el 27/11, a pedido del usuario. El 1.4 lo reemplazó «La cocina en el backtesting global», con su etapa 1 el 29/11. Queda decidir si «Mis casos» hace falta.
 2. ~~Tres columnas como el prototipo 2~~: decidido el 26/11, no. Queda el gráfico grande y el panel a la derecha.
 3. Qué marcas vienen encendidas, y si las de order flow se eligen por elemento, como en el modal de Elementos OF.
 4. En App 1, las marcas son las que ya dibuja cada indicador encendido (decidido el 26/11, punto 15 de la sección 2). Hacerlas elegibles toca `MiniChart` y los indicadores, como «Incluir en el análisis». Queda por decidir cómo se ve un bloque cuyo indicador está apagado. Propuesta: la cocina lo enciende mientras el bloque esté en la estrategia, como hace el trade elegido del backtesting global con los indicadores de su regla. En el paso 1.1 no se hizo: el elemento se elige por su vela y se ve en su fila bajo las velas.
-5. Fechas para cocinar: solo la fase 1, o libres con un aviso.
+5. Fechas para cocinar: solo la fase 1, o libres con un aviso. Desde el 29/11 son libres, y cada versión anota las fases 2 y 3 que tocaron sus fechas en la simulación: el backtesting global lo avisa al probar esas fases.
 6. Las reglas de la sección 6, y si lleva avisos de control.
-7. Fases en la central (etapa 2): como en App 1 o todo el histórico a la vista.
+7. ~~Fases en la central (etapa 2)~~: como en App 1 (29/11): «Armar» cuenta solo en la fase 1, y «Probar» usa las fases y los candados del probador.
 8. Marco mayor: solo la última vela cerrada, o también la vela en formación armada con lo ya ocurrido.
 9. Del paso 1.2, por decidir cuando el usuario lo pruebe:
    - si las zonas de la cocina siguen con los valores de fábrica de cada detector, o toman los que el usuario cambió en el modal de su indicador (S&R v2, FVG, Estructura SMC);

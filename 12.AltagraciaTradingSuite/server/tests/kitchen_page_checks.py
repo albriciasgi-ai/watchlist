@@ -127,7 +127,24 @@ try:
                   kp.swing_marks(SWINGS, RULES["swingBars"], M15) == got["marks"].get("swing") and len(SWINGS) > 20)
     check("sin datos de interes abierto en esas velas no hay serie, como en la pagina",
           kp.oi_series(tail, [], 3) is None and kp.oi_series(tail, [{"timestamp": tail[-1]["timestamp"] + M15, "openInterest": 1.0}], 3) is None)
-    check("el CVD vuelve a cero cada tantas velas de la ventana", kp.cvd_series(tail, 37)[37] == kp.delta_series(tail)[37])
+    # El CVD y el OI acumulado sin ventana (29/11, decidido por el usuario): no dependen de donde empieza la ventana
+    deltas = kp.delta_series(tail)
+
+    def left_sum(values):
+        total = 0.0
+        for value in values:
+            total += value
+        return total
+    check("el CVD es la suma del delta de las ultimas N velas (con menos velas, las que haya)",
+          kp.cvd_series(tail, 37)[100] == left_sum(deltas[64:101]) and kp.cvd_series(tail, 37)[10] == left_sum(deltas[:11]))
+    check("el CVD de una vela no cambia si la ventana empieza antes o despues",
+          kp.cvd_series(tail, 37)[-1] == kp.cvd_series(tail[-200:], 37)[-1] == kp.cvd_series(tail[-37:], 37)[-1])
+    oi_rows = make_oi(ROWS, 1)
+    whole = kp.oi_series(ROWS, oi_rows, 3)
+    values = [p["openInterest"] for p in oi_rows]
+    check("el OI acumulado es el cambio del OI en las ultimas 1,000 velas, empiece donde empiece la ventana",
+          whole is not None and whole["oi"][-1] == values[-1] - values[-1 - kp.OI_BACK]
+          and whole["oi"][-1] == kp.oi_series(ROWS[-kp.VIEW:], oi_rows, 3)["oi"][-1])
 
     # --- que lee una estrategia y con que ajustes ---
     def doc_of(*blocks, side="both"):

@@ -1933,7 +1933,20 @@ const MiniChart = forwardRef(({
             // Una fila por filtro: si pasa en cada vela de la regla, para el lado del trade
             const tf = band.tf || TF_MS[interval];
             const y = rowsTop(band.rows) + band.row * ROW;
-            for (const [t, state] of band.items || []) {
+            const items = band.items || [];
+            // En orden de hora (la cocina en la fase entera del backtesting global, 29/11): se salta a lo que se ve
+            let from = 0;
+            if (band.sorted) {
+              let hi = items.length;
+              while (from < hi) {
+                const mid = (from + hi) >> 1;
+                if (items[mid][0] + tf < viewStart) from = mid + 1;
+                else hi = mid;
+              }
+            }
+            for (let k = from; k < items.length; k += 1) {
+              const [t, state] = items[k];
+              if (band.sorted && t > viewEnd) break;
               if (t + tf < viewStart || t > viewEnd) continue;
               const x1 = Math.max(marginLeft, edge(t));
               const x2 = Math.min(marginLeft + chartWidth, edge(t + tf));

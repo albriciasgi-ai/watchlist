@@ -183,14 +183,25 @@ class KitchenWatch:
             armed_at = found["armed_at"] if found else now
         entry = {"id": aid, "strategy": sid, "v": v, "name": strategy.get("name") or "Estrategia", "tf": tf,
                  "symbols": symbols, "armed_at": armed_at, "since": since, "side": doc["side"]}
-        # Los ajustes del grafico al armar: los de sus indicadores (VWAP, flow del interes abierto, CVD) y los del modal
-        # de SMC, Williams, VPA, Volumen de Respuesta y S&R. Armar otra vez sin mandarlos conserva los que habia
-        entry["page"] = kitchen_page.clean_settings(body["page"]) if "page" in body else (found or {}).get("page") or kitchen_page.clean_settings(None)
-        if "settings" in body:
-            session = kitchen.clean_session(body["settings"])
+        # Los ajustes: desde el 29/11 viajan con cada version (los que la estrategia lee: VWAP, flow del interes abierto,
+        # CVD, Swing y los del modal de SMC, Williams, VPA, Volumen de Respuesta y S&R), y armarla los usa. Una version
+        # guardada antes no los trae: van los del grafico al armar, como antes, y armar otra vez sin mandarlos conserva
+        # los que habia
+        own = version.get("settings") if isinstance(version.get("settings"), dict) else None
+        if own is not None:
+            entry["page"] = kitchen_page.clean_settings(own.get("page"))
+            session = kitchen.clean_session(own.get("session"))
             entry["settings"] = {k: v for k, v in session.items() if k != "stamp"}
+            if own.get("swing"):
+                entry["swing"] = kitchen_page.clean_swing(own["swing"])
+            entry["fromVersion"] = True
         else:
-            entry["settings"] = (found or {}).get("settings") or {}
+            entry["page"] = kitchen_page.clean_settings(body["page"]) if "page" in body else (found or {}).get("page") or kitchen_page.clean_settings(None)
+            if "settings" in body:
+                session = kitchen.clean_session(body["settings"])
+                entry["settings"] = {k: v for k, v in session.items() if k != "stamp"}
+            else:
+                entry["settings"] = (found or {}).get("settings") or {}
         entry["reads"] = sorted(kitchen_page.needs(doc))
         self.armed = [a for a in self.armed if a["id"] != aid] + [entry]
         self._save_armed()
@@ -379,7 +390,7 @@ class KitchenWatch:
             page, page_errors = None, {}
             wanted = kitchen_page.needs(doc)
             if wanted and self._page is not None:
-                page, page_errors = await self._page.build(symbol, TFS[tf][1], rows, wanted, entry.get("page"))
+                page, page_errors = await self._page.build(symbol, TFS[tf][1], rows, wanted, entry.get("page"), entry.get("swing"))
             out = await run_in_threadpool(kitchen.status, symbol, TFS[tf][1],
                                           [[r["timestamp"], r["open"], r["high"], r["low"], r["close"], r["volume"]] for r in rows],
                                           version["doc"], page, entry.get("settings") or None, BACK)

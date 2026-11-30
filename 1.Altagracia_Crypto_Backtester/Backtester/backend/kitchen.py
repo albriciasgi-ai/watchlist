@@ -42,7 +42,12 @@ MAX_BARS = 12000      # Velas por pedido: las que se pintan y las anteriores, qu
 MAX_VIEW = 3000       # Velas en que se pinta y se cuenta ("lo recorrido")
 MAX_STEPS = 4
 MAX_BLOCKS = 8        # Por capa o por paso
-SIGNAL_GAP = 3        # Dos señales del mismo lado necesitan más de tantas velas entre ellas
+# Velas que tienen que pasar entre dos señales del mismo lado, además de la de la señal. Hasta el 29/11 eran 3: con la
+# cocina en el backtesting global, el Impulso de la cocina tenía que dar los mismos trades que la regla del Impulso del
+# probador (fase 1, 4h, las 7 de siempre: 804 trades), y daba 801. Las 3 que faltaban eran señales a menos de 4 velas de
+# otra, tras un trade que ya había salido (en BTC y TRX). Lo que evita las señales repetidas con una posición abierta es
+# «una posición a la vez», como en el probador; un paso final de solo estados sigue dando señal solo al empezar
+SIGNAL_GAP = 0
 KEEP = 4              # Juegos de velas con sus cálculos en memoria
 
 SIDES = {"long": (1,), "short": (-1,), "both": (1, -1)}
@@ -350,11 +355,12 @@ def clean_offers(raw):
     return out
 
 
-def clean_page(raw, n):
+def clean_page(raw, n, max_marks=PAGE_MARKS):
     """Lo que manda la página de sus indicadores, con los ajustes de la sesión: `lines` (líneas sobre el precio) y
     `nums` (series de un panel), un valor por vela para las últimas velas del pedido; y `marks`, por serie, pares
     [hora de la vela con que se conoce la marca, lado]. Todo es de velas ya cerradas: la página no manda otra cosa.
-    Devuelve series del largo de las velas (NaN donde no hay dato) y una huella, para no mezclar cálculos."""
+    Devuelve series del largo de las velas (NaN donde no hay dato) y una huella, para no mezclar cálculos.
+    max_marks: las marcas por serie; la fase entera del backtesting global (29/11) no tiene tope."""
     raw = raw if isinstance(raw, dict) else {}
     out = {"lines": {}, "nums": {}, "marks": {}, "stamp": ""}
     for group in ("lines", "nums"):
@@ -376,7 +382,7 @@ def clean_page(raw, n):
         if clean_key(name) is None or not isinstance(items[name], list):
             continue
         rows = []
-        for item in items[name][-PAGE_MARKS:]:
+        for item in (items[name][-max_marks:] if max_marks else items[name]):
             try:
                 rows.append((int(item[0]), 1 if item[1] > 0 else -1 if item[1] < 0 else 0))
             except (TypeError, ValueError, IndexError):
@@ -631,10 +637,19 @@ def _any_back(values, near, far):
 
 
 class Facts:
-    """Unas velas cerradas y lo que los detectores dicen de ellas. Cada cálculo se hace una vez."""
+    """Unas velas cerradas y lo que los detectores dicen de ellas. Cada cálculo se hace una vez.
 
-    def __init__(self, symbol, tf, bars):
+    full (29/11, la cocina en el backtesting global): las velas son las de una fase entera, con su calentamiento. Las
+    zonas de liquidaciones se arman en todas (no solo en las últimas LIQ_BARS) y no hay tope de marcas de la página.
+    flow_source: el order flow ya leído de esas velas, en la forma de FlowBook.get ({"state": "ready", "events",
+    "bars"}, o {"state": "none"}): el de la detección de la fase del probador. Con él no se usa FlowBook. flow_extra: el
+    de los Elementos OF con valores propios, por juego de valores (Facts.flow_params)."""
+
+    def __init__(self, symbol, tf, bars, full=False):
         self.symbol, self.tf, self.bars = symbol, int(tf), bars
+        self.full = bool(full)
+        self.flow_source = None
+        self.flow_extra = {}
         self.tf_ms = self.tf * 60000
         self.n = len(bars)
         self.ctx = rt._context(symbol, self.tf, bars)
@@ -646,9 +661,12 @@ class Facts:
         self.Vol = np.array(self.ctx["V"], dtype=float)
         self.lock = threading.RLock()
         self._lines, self._events, self._truth = {}, {}, {}
+        self._family_locks = {}                # Una familia de eventos a la vez: si dos hilos la piden, el segundo espera
+        self._family_guard = threading.Lock()  # Solo para ese diccionario (no es self.lock, que una corrida tiene tomado)
         self._bw = None
         self._vpa = {}
         self._zones, self._layers = {}, {}
+        self._zone_ix = {}                     # id de una lista de zonas -> (la lista, sus inicios, fines y bordes): _bounds
         self._flow, self._flow_first, self._cvd = None, None, {}
         self._flow_more = {}                   # Elementos OF detectados con otros parámetros que los de fábrica
         self.session = clean_session(None)     # Los ajustes del modal de cada indicador en el pedido en curso
@@ -700,28 +718,35 @@ class Facts:
         key = (name, json.dumps(extra or {}, sort_keys=True))
         if key in self._events:
             return self._events[key]
-        codes = FAMILIES[name]
-        if name == "vh":
-            found = liq_sweeps._volume_events(self.bars, self.tf_ms)
-        else:
-            rule = self.rule(codes, extra)
-            call = {"pat": rt._pattern_events, "fs": rt._fs_events, "cc": rt._cc_events, "box": rt._box_events,
-                    "rv": rt._rv_events, "gc": rt._gc_events, "vpa": rt._vpa_events, "wise": rt._williams_events,
-                    "smc": rt._smc_events}[name]
-            found = call(rule, self.span) if rule else []
-        out = {code: [] for code in codes}
-        for e in found:
-            if e.get("code") not in out:
-                continue
-            at = self.index.get(e["t"])
-            known = self.index.get(e["known"] - self.tf_ms) if e.get("known") is not None else at
-            if at is None or known is None or known < at:
-                continue
-            out[e["code"]].append((at, known, int(e.get("dir") or 0)))
-        for rows in out.values():
-            rows.sort()
-        self._events[key] = out
-        return out
+        # En la fase entera (29/11) una familia tarda (la estructura SMC de BTC 15m, unos 20 s), y el backtesting global
+        # la puede pedir a la vez desde dos pedidos (un conteo y una vela elegida, o una corrida): se calcula una vez
+        with self._family_guard:
+            guard = self._family_locks.setdefault(key, threading.Lock())
+        with guard:
+            if key in self._events:
+                return self._events[key]
+            codes = FAMILIES[name]
+            if name == "vh":
+                found = liq_sweeps._volume_events(self.bars, self.tf_ms)
+            else:
+                rule = self.rule(codes, extra)
+                call = {"pat": rt._pattern_events, "fs": rt._fs_events, "cc": rt._cc_events, "box": rt._box_events,
+                        "rv": rt._rv_events, "gc": rt._gc_events, "vpa": rt._vpa_events, "wise": rt._williams_events,
+                        "smc": rt._smc_events}[name]
+                found = call(rule, self.span) if rule else []
+            out = {code: [] for code in codes}
+            for e in found:
+                if e.get("code") not in out:
+                    continue
+                at = self.index.get(e["t"])
+                known = self.index.get(e["known"] - self.tf_ms) if e.get("known") is not None else at
+                if at is None or known is None or known < at:
+                    continue
+                out[e["code"]].append((at, known, int(e.get("dir") or 0)))
+            for rows in out.values():
+                rows.sort()
+            self._events[key] = out
+            return out
 
     def events_of(self, code, p=None):
         if code in OF_CODES:
@@ -774,6 +799,13 @@ class Facts:
         found = self._flow_more.get(params)
         if found is not None:
             return found
+        if self.flow_source is not None:
+            # La fase entera: la detección con esos valores la hace aparte el backtesting global (kitchen_tester)
+            got = self.flow_extra.get(params) or ({"state": "none"} if self.flow_source.get("state") == "none" else {"state": "loading"})
+            if got["state"] != "ready":
+                return got
+            self._flow_more[params] = {"state": "ready", "events": self._flow_rows(got)}
+            return self._flow_more[params]
         if self.tf not in FLOW_BLOCK_DAYS or not has_store(self.symbol):
             return {"state": "none"}
         first = self._flow_first if self._flow_first is not None else max(0, self.n - 1000 - FLOW_LEAD)
@@ -813,11 +845,20 @@ class Facts:
         volumen reales (NaN donde el almacén no tiene la vela)."""
         if self._flow is not None:
             return self._flow
-        if self.tf not in FLOW_BLOCK_DAYS or not has_store(self.symbol):
+        if self.flow_source is not None and self.flow_source.get("state") != "ready":
+            if self.flow_source.get("state") == "none":
+                self._flow = {"state": "none"}
+                return self._flow
+            return dict(self.flow_source)   # Todavía leyéndose: no se guarda
+        if self.flow_source is None and (self.tf not in FLOW_BLOCK_DAYS or not has_store(self.symbol)):
             self._flow = {"state": "none"}
             return self._flow
         first = self._flow_first if self._flow_first is not None else max(0, self.n - 1000 - FLOW_LEAD)
-        got = flow_book(self.symbol, self.tf).get(self.bars[first]["t"], self.bars[-1]["t"], wait)
+        if self.flow_source is not None:
+            first = 0
+            got = self.flow_source
+        else:
+            got = flow_book(self.symbol, self.tf).get(self.bars[first]["t"], self.bars[-1]["t"], wait)
         if got["state"] != "ready":
             return got
         events = self._flow_rows(got)
@@ -984,10 +1025,11 @@ class Facts:
                 out.append(self._zone("ob", ob["dir"], a, b, float(ob["bottom"]), float(ob["top"])))
         return out
 
-    def _liq_zones(self):
+    def _liq_zones(self, first=None, last=None):
         """Zonas de liquidaciones: las que mostraría el indicador al abrir cada vela (liq_sweeps.zones_at, con lo
         liquidado conocido hasta esa hora y el precio de esa apertura). Una zona cuenta mientras se muestra, vela tras
-        vela. Sin datos de liquidaciones de la moneda no hay ninguna."""
+        vela. Sin datos de liquidaciones de la moneda no hay ninguna. first y last: las velas que se recorren (de
+        fábrica, las últimas LIQ_BARS, o todas en la fase entera)."""
         try:
             sources = liq_store._sources(self.symbol)
         except OSError:
@@ -1012,8 +1054,10 @@ class Facts:
                               hi if (hi != hi[0]).any() else float(hi[0]))
 
         out, chains = [], []
-        first = max(0, self.n - LIQ_BARS)
-        for i in range(first, self.n):
+        if first is None:
+            first = 0 if self.full else max(0, self.n - LIQ_BARS)   # La fase entera: todas sus velas (29/11)
+        last = self.n - 1 if last is None else last
+        for i in range(first, last + 1):
             bar = self.bars[i]
             got = rows.get(bar["t"])
             if got is None or got[0] != bar["o"]:
@@ -1033,11 +1077,19 @@ class Facts:
             out += [finish(chain) for k, chain in enumerate(chains) if k not in used]
             chains = following
         out += [finish(chain) for chain in chains]
-        if len(rows) > 4 * LIQ_BARS:
+        if not self.full and len(rows) > 4 * LIQ_BARS:
             limit = self.bars[first]["t"]
             for t in [t for t in rows if t < limit]:
                 del rows[t]
         return out
+
+    def _liq_at(self, i):
+        """Las zonas de liquidaciones para la vela elegida i. En la fase entera (29/11) se arman con las LIQ_BARS velas
+        hasta esa, como las ve la simulación manual: armar las de toda la fase solo para mirar una vela tardaba (BTC 4h,
+        unos 3 s la primera vez; en 15m, mucho más). Si la estrategia usa estas zonas, ya están armadas: se usan esas."""
+        if not self.full or ("liq", self.session["stamp"]) in self._zones:
+            return self.zones("liq")
+        return sorted(self._liq_zones(max(0, i - LIQ_BARS + 1), i), key=lambda z: (z["a"], z["lo0"]))
 
     def zones(self, kind):
         """Las zonas de un tipo en estas velas. Cada tipo se arma una vez."""
@@ -1127,16 +1179,32 @@ class Facts:
         self._layers[key] = out
         return out
 
+    def _bounds(self, zones):
+        """De una lista de zonas, en arreglos: la vela en que empieza y en la que termina cada una, y el borde más bajo y
+        el más alto que tuvo. Con ellos zone_by y zones_at miran solo las que cuentan en una vela y pueden quedar cerca:
+        en la fase entera (29/11) son miles, y recorrerlas todas tardaba segundos. Un borde que no se sabe no descarta."""
+        found = self._zone_ix.get(id(zones))
+        if found is None or found[0] is not zones:
+            lows = np.array([float(np.min(z["lo"])) for z in zones], dtype=float)
+            highs = np.array([float(np.max(z["hi"])) for z in zones], dtype=float)
+            arrays = (np.array([z["a"] for z in zones], dtype=np.int64), np.array([z["b"] for z in zones], dtype=np.int64),
+                      np.where(np.isnan(lows), -np.inf, lows), np.where(np.isnan(highs), np.inf, highs))
+            if len(self._zone_ix) > 24:
+                self._zone_ix.clear()
+            found = self._zone_ix[id(zones)] = (zones, arrays)
+        return found[1]
+
     def zone_by(self, layer, i):
         """La zona elegida más cercana a la vela i, entre las que cuentan en ella y quedan a CANDLE_ZONE_ATR o menos:
         [borde bajo, borde alto] con los bordes de esa vela, o None. Es la zona de una señal, para poner su stop en el
         borde lejano (paso 1.3). Solo mira esa vela: nada posterior."""
         atr = float(self.atr[i]) if self.atr[i] > 0 else 0.0
         best = None
+        reach, high, low = CANDLE_ZONE_ATR * atr, float(self.H[i]), float(self.L[i])
         for chosen in layer["picks"].values():
-            for z in chosen:
-                if not z["a"] <= i <= z["b"]:
-                    continue
+            starts, ends, lows, highs = self._bounds(chosen)
+            for k in np.flatnonzero((starts <= i) & (ends >= i) & (lows - high <= reach) & (low - highs <= reach)):
+                z = chosen[k]
                 lo = float(z["lo"] if np.isscalar(z["lo"]) else z["lo"][i - z["a"]])
                 hi = float(z["hi"] if np.isscalar(z["hi"]) else z["hi"][i - z["a"]])
                 gap = max(0.0, lo - float(self.H[i]), float(self.L[i]) - hi)
@@ -1170,18 +1238,30 @@ class Facts:
                           "gapAtr": round(gap / atr, 2) if atr else None, "under": under, **extra,
                           "rank": (0, hi - lo, off) if under else (1, gap if off is None else off, hi - lo)})
 
+        reach, high, low = CANDLE_ZONE_ATR * atr, float(self.H[i]), float(self.L[i])
         for kind in ZONE_KINDS:
-            for z in self.zones(kind):
-                if not z["a"] <= i <= z["b"]:
-                    continue
+            zones = self._liq_at(i) if kind == "liq" else self.zones(kind)
+            starts, ends, lows, highs = self._bounds(zones)
+            # Solo las que cuentan en la vela y, con el borde más bajo y el más alto que tuvieron, pueden quedar cerca de
+            # ella o del clic (lo que offer pide). En la fase entera son decenas de miles (29/11): recorrerlas todas
+            # tardaba 24 s por vela en BTC 15m
+            near = (lows - high <= reach) & (low - highs <= reach)
+            if ref is not None:
+                near |= (lows - ref <= reach) & (ref - highs <= reach)
+            for j in np.flatnonzero((starts <= i) & (ends >= i) & near):
+                z = zones[j]
                 # Los bordes de esta vela y desde cuándo son esos: los que cambian en el camino van uno por vela
                 k = i - z["a"]
                 moving = [z[field] for field in ("lo", "hi", "edge") if field in z and not np.isscalar(z[field])]
                 lo, hi = (float(z[field] if np.isscalar(z[field]) else z[field][k]) for field in ("lo", "hi"))
                 edge = None if "edge" not in z else float(z["edge"] if np.isscalar(z["edge"]) else z["edge"][k])
-                while k > 0 and all(values[k - 1] == values[k] for values in moving) and moving:
-                    k -= 1
-                since = z["a"] + k if moving else z["a"]
+                # Desde la última vela en que alguno de esos bordes era otro (antes, un paso por vela hacia atrás)
+                back = 0
+                for values in moving:
+                    other = np.flatnonzero(np.asarray(values[:k]) != values[k])
+                    if len(other):
+                        back = max(back, int(other[-1]) + 1)
+                since = z["a"] + back
                 offer(kind, z["way"], lo, hi, {"from": self.bars[since]["t"], **({} if edge is None else {"edge": edge})})
         for item in offers:
             offer(item["kind"], 0, item["lo"], item["hi"], {"ref": item["ref"]})
@@ -1724,11 +1804,23 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
         return {"success": False, "message": "Hacen falta al menos 50 velas cerradas"}
     doc = clean_doc(doc)
     facts = facts_for(symbol, tf, bars)
+    start = max(0, facts.n - max(1, min(MAX_VIEW, int(view or 1000))))
+    out = answer(facts, doc, start, pick, pick_price, offers, page, settings)
+    out["ms"] = int((time.perf_counter() - began) * 1000)
+    return out
+
+
+def answer(facts, doc, start, pick=None, pick_price=None, offers=None, page=None, settings=None, page_marks=PAGE_MARKS,
+           lines=True, funnel=False):
+    """Lo que responde `evaluate`, sobre unas velas ya armadas (Facts) y desde la vela `start` (lo recorrido). El
+    backtesting global (29/11) lo usa con las velas de una fase entera: `start` es su primera vela (las anteriores
+    calientan), sin tope de marcas de la página, sin las líneas (serían cientos de miles de valores) y con `funnel`: en
+    cuántas velas de lo recorrido se cumple el contexto, el contexto y la zona, y cada paso encadenado. doc: ya limpio."""
+    symbol, tf, bars = facts.symbol, facts.tf, facts.bars
     n = facts.n
-    start = max(0, n - max(1, min(MAX_VIEW, int(view or 1000))))
     seen = n - start
     with facts.lock:
-        facts.page = clean_page(page, n)
+        facts.page = clean_page(page, n, page_marks)
         facts.session = clean_session(settings)
         facts.want_flow(start)
         flow = facts.flow(FLOW_WAIT) if uses_flow(doc) or pick is not None else None
@@ -1778,12 +1870,24 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
                           "done": int(done[start:].sum()), "reached": int(reach[start:].sum())}
                          for gi, done, reach in zip(used_steps, step_done, step_reach)],
                "signals": signals, "near": _runs(near, start)}
-        lines = set()
+        if funnel:
+            # El embudo: en cuántas velas de lo recorrido se cumple cada capa, encadenada con las anteriores
+            ctx_all, zone_all, chained = np.zeros(n, dtype=bool), np.zeros(n, dtype=bool), [np.zeros(n, dtype=bool) for _ in used_steps]
+            for s in sides:
+                ctx_all |= s["ctx"]
+                zone_all |= s["ctx"] & s["zone"]["ok"]
+                for k, step in enumerate(s["steps"]):
+                    chained[k] |= step["reach"]
+            out["funnel"] = {"bars": seen, "context": int(ctx_all[start:].sum()) if doc["ctx"] else None,
+                             "zone": int(zone_all[start:].sum()) if doc["zone"]["picks"] else None,
+                             "steps": [int(mask[start:].sum()) for mask in chained],
+                             "signals": len(signals), "longs": sum(1 for s in signals if s["side"] > 0)}
+        names = set()
         for b in doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]]:
             if b["id"] == "order":
-                lines.update(ORDER_LINES)
-            lines.update(b["p"][key] for key in ("line", "a", "b") if key in b["p"])
-        out["lines"] = {name: [None if not x == x else float(x) for x in facts.line(name)[start:]] for name in sorted(lines)}
+                names.update(ORDER_LINES)
+            names.update(b["p"][key] for key in ("line", "a", "b") if key in b["p"])
+        out["lines"] = {name: [None if not x == x else float(x) for x in facts.line(name)[start:]] for name in sorted(names)} if lines else {}
         if pick is not None:
             i = facts.index.get(int(pick))
             if i is None or i < start:
@@ -1804,7 +1908,6 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
                                            "steps": [{"step": step["gi"], "done": bool(step["done"][i]), "reached": bool(step["reach"][i])}
                                                      for step in s["steps"]]})
                 out["candle"] = candle
-    out["ms"] = int((time.perf_counter() - began) * 1000)
     return out
 
 

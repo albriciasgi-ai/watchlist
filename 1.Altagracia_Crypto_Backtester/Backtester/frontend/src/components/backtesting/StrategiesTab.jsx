@@ -204,7 +204,7 @@ export default function StrategiesTab({ onLoadRule, onOpenReport }) {
                   <select value={s.status || ''} onChange={(e) => saveNote(s.key, { status: e.target.value })}>
                     {STATUS.map(([value, label]) => <option key={value || 'none'} value={value}>{label}</option>)}
                   </select>
-                  <button type="button" className="rt-btn" onClick={() => onLoadRule(s.rule)} title="Carga la regla en la pestaña Regla">Cargar en la pestaña Regla</button>
+                  <button type="button" className="rt-btn" onClick={() => onLoadRule(s.rule)} title={s.rule?.kitchen ? 'Abre esta versión de la estrategia en la pestaña «Armar»' : 'Carga la regla en la pestaña Avanzado'}>{s.rule?.kitchen ? 'Abrir en «Armar»' : 'Cargar en la pestaña Avanzado'}</button>
                 </div>
                 <textarea rows={3} style={{ width: '100%', boxSizing: 'border-box', fontSize: 12 }} placeholder="Nota (se guarda al salir del campo)"
                   value={notes[s.key] ?? s.note ?? ''} onChange={(e) => setNotes(n => ({ ...n, [s.key]: e.target.value }))}

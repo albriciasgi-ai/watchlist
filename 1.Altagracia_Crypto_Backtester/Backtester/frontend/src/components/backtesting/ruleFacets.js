@@ -427,7 +427,7 @@ const FUNNEL_FILTERS = ['señales opuestas en la misma vela', 'filtro de VWAP o 
 export function signalFunnel(result) {
   if (!result || !Number.isFinite(result.signals)) return null;
   let left = result.signals;
-  const steps = [{ label: 'Señales de los elementos', count: result.signals, left }];
+  const steps = [{ label: result.rule?.kitchen ? 'Señales de la estrategia' : 'Señales de los elementos', count: result.signals, left }];
   const take = (label, count) => {
     if (!(count > 0)) return;
     left -= count;

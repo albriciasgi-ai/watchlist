@@ -777,7 +777,12 @@ export function kitchenBands(result, { tf, pick = null, focus = null, focusText 
   }
   // Reproduciendo, el cálculo puede ir unas velas atrás: la última fila lo dice, para no leer un hueco como «no se cumple»
   if (behind > 0 && rows.length) rows[rows.length - 1] = { ...rows[rows.length - 1], label: `${rows[rows.length - 1].label} · faltan ${behind}` };
-  rows.forEach((row, index) => bands.push({ kind: 'ticks', tf: tfMs, rows: rows.length, row: index, label: row.label, tone: row.tone, items: row.items }));
+  // En orden de hora: con la fase entera del backtesting global (29/11) el gráfico salta hasta lo que se ve, sin recorrer
+  // las decenas de miles de velas de cada fila en cada cuadro
+  rows.forEach((row, index) => bands.push({
+    kind: 'ticks', tf: tfMs, rows: rows.length, row: index, label: row.label, tone: row.tone, sorted: true,
+    items: [...row.items].sort((a, b) => a[0] - b[0])
+  }));
   for (const signal of result.signals || []) {
     if (times[signal.i] !== undefined) bands.push({ kind: 'signal', tf: tfMs, time: times[signal.i], rows: rows.length, dir: signal.side, taken: true, label: '' });
   }
@@ -868,17 +873,71 @@ export function saveTarget(store, id, name) {
   return found.name === title ? found.id : null;
 }
 
-/** El almacén con una versión nueva de esa estrategia, con la fecha real en que se guardó. No repite una igual a la vigente */
-export function withVersion(store, { id, name, symbol, tf }, doc, now = Date.now()) {
+/**
+ * El almacén con una versión nueva de esa estrategia, con la fecha real en que se guardó. No repite una igual a la vigente.
+ * settings (29/11): los ajustes de los indicadores que lee la estrategia (los de kitchen_page.settings_for), que viajan con
+ * la versión: con otros, es otra versión. Sin ellos (undefined) se compara solo el documento, como antes; una versión
+ * guardada antes no los trae, y con ellos es otra. seen: las fases del probador que tocaron las fechas en que se cocinó
+ * (seenPhases), que se suman a las que ya tenía la estrategia aunque no haya versión nueva (`touched`).
+ */
+export function withVersion(store, { id, name, symbol, tf, settings, seen }, doc, now = Date.now()) {
   const list = store.list || [];
   const found = list.find(item => item.id === id);
   const versions = found?.versions || [];
   const last = versions[versions.length - 1];
   const title = String(name || '').trim().slice(0, 60) || 'Estrategia sin nombre';
-  if (last && core(last.doc) === core(doc) && found.name === title) return { store, id, version: last.v, saved: false };
-  const entry = { v: (last?.v ?? 0) + 1, at: now, doc: normalizeDoc(doc) };
-  const next = { id: found?.id || `k${now.toString(36)}`, name: title, symbol, tf, versions: [...versions, entry].slice(-MAX_VERSIONS) };
+  const phases = [...new Set([...(found?.seen?.phases || []), ...(seen || [])])].sort();
+  const seenPart = phases.length ? { seen: { phases } } : {};
+  // Una versión de antes sin ajustes es igual a una que no lee ninguno ({}): solo cambia si la estrategia lee alguno
+  if (last && core(last.doc) === core(doc) && found.name === title && (settings === undefined || sameSettings(last.settings ?? {}, settings))) {
+    if (phases.length === (found.seen?.phases || []).length) return { store, id, version: last.v, saved: false };
+    const kept = { ...found, ...seenPart };
+    return { store: { list: list.map(item => (item.id === id ? kept : item)) }, id, version: last.v, saved: false, touched: true };
+  }
+  const entry = { v: (last?.v ?? 0) + 1, at: now, doc: normalizeDoc(doc), ...(settings !== undefined ? { settings } : {}) };
+  const next = { id: found?.id || `k${now.toString(36)}`, name: title, symbol, tf, versions: [...versions, entry].slice(-MAX_VERSIONS), ...seenPart };
   return { store: { list: found ? list.map(item => (item.id === id ? next : item)) : [...list, next] }, id: next.id, version: entry.v, saved: true };
+}
+
+// ==================== El backtesting global (29/11) ====================
+
+/** Los cortes de las fases del probador (rule_tester.CUTS, UTC): la 2 desde el 01/01/2024 y la 3 desde el 01/07/2025 */
+export const PHASE_CUTS = [Date.UTC(2024, 0, 1), Date.UTC(2025, 6, 1)];
+
+/**
+ * Las fases del probador cuyas fechas ya se veían en la simulación manual a esa hora simulada: el gráfico muestra todo lo
+ * anterior, así que desde el comienzo de la fase 2 ya se pudo ver la 2, y desde el de la 3, la 2 y la 3. La 1 es la de
+ * explorar: no se anota. El backtesting global lo avisa al probar esas fases: no llegan limpias.
+ */
+export function seenPhases(time) {
+  if (!Number.isFinite(time)) return [];
+  return [2, 3].filter((phase, k) => time > PHASE_CUTS[k]);
+}
+
+const stable = (value) => (Array.isArray(value) ? value.map(stable)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value);
+/** Dos juegos de ajustes iguales, sin importar el orden de sus claves. Ninguno (null o undefined) es igual a ninguno */
+export const sameSettings = (a, b) => JSON.stringify(stable(a ?? null)) === JSON.stringify(stable(b ?? null));
+
+/** Los tipos de zona que el motor calcula en cualquier fecha: «todas las de su tipo» se pueden probar en el histórico */
+export const KIND_ZONES = ['sr', 'fvg', 'ob', 'liq'];
+
+/**
+ * Una zona fija («solo esta») como «todas las de su tipo», con su sentido frente al trade, o null si su tipo no se
+ * calcula en el histórico (un dibujo, un nivel de un VP fijo o de un indicador): esas solo valen en la simulación manual.
+ */
+export function asKindPick(pick, side, viewSide = 'short') {
+  if (pick?.type !== 'one' || !KIND_ZONES.includes(pick.kind)) return null;
+  return { type: 'kind', kind: pick.kind, dir: pick.kind === 'liq' || !pick.way ? 'any' : relativeDir(pick.way, side, viewSide) };
+}
+
+/**
+ * Una versión de una estrategia como regla del probador (kitchen_tester.clean_rule): el documento con su salida, los
+ * ajustes de la versión, el marco en minutos y quién es (kitchenRef: estrategia, versión y nombre, que no entra en su huella).
+ */
+export function kitchenRule({ doc, id = null, version = 0, name = '', tf, settings = {} }) {
+  const clean = normalizeDoc(doc);
+  return { kitchen: { doc: clean, exit: clean.exit, settings: settings || {} }, kitchenRef: { id, v: version, name }, tf: TF_MINUTES[tf] || tf };
 }
 
 /**
