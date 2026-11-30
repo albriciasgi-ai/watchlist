@@ -525,7 +525,9 @@ class KitchenWatch:
                     continue
                 now = st["now"]
                 for side in now["sides"]:
+                    # high, low y swing (29/11): la vela de ahora y el swing anterior, para «Si se da» en los Semaforos
                     out.append({**base, **side, "ready": True, "t": now["t"], "close": now["close"], "atr": now["atr"],
+                                "high": now.get("high"), "low": now.get("low"), "swing": now.get("swing"),
                                 "unavailable": now["unavailable"], "checked": st["last_check"], "error": st["error"],
                                 "waiting": st["waiting"], "gap": st["gap"], "flow_late": st["flow_late"], "signals": st["signals"],
                                 "page_errors": st.get("page_errors") or {}, "flowLiveDays": now.get("flowLiveDays")})
