@@ -191,7 +191,7 @@ test('el AO, el AC, el Gator y el MFI como filtros: en palabras, ida y vuelta, y
   assert.match(describeRule(back), /AO con la barra a favor y del lado del cero · AC con la barra a favor · Gator despierto · MFI vela verde o squat/);
   // La angulación y el AO en contra son de la barra divergente: con solo el AO de tres barras no se nombran
   assert.doesNotMatch(describeRule(back), /angulación|AO en contra/);
-  assert.match(describeRule(toBackendRule({ ...rule, codes: ['WD', 'WA'] })), /angulación de 5 velas, AO en contra/);
+  assert.match(describeRule(toBackendRule({ ...rule, codes: ['WD', 'WA'] })), /angulación de 5 velas y ≥ 20° contra los labios, AO en contra/);
   // Los detalles de la flecha de volumen salen en el resumen (hasta el 21/11 nunca salían)
   assert.match(describeRule(toBackendRule({ ...defaultRule(), codes: ['RF'] })), /flecha ≥ 2x a favor del tramo/);
   // La corrida con otro modo lo avisa con su nombre
@@ -259,6 +259,24 @@ test('la EMA leída en un marco mayor (la tendencia de DX): ida y vuelta, en pal
   assert.deepEqual(toBackendRule({ ...form, emaTf: 0 }).lines, [{ type: 'ema', period: 200, mode: 'side', slope: false }], 'sin pedirlo, la regla no cambia');
   assert.deepEqual(toBackendRule({ ...form, tf: 240, emaTf: 240 }).lines[0].tf, undefined, 'el marco de la regla no se envía');
   assert.ok(ruleDifferences(toBackendRule(form), toBackendRule({ ...form, emaTf: 0 })).length > 0, 'cambiar el marco de la EMA es otra regla');
+});
+
+test('motor 11 (galería 5): el barrido de liquidaciones y el perfil por sesión en palabras, solo lo que no es de fábrica', () => {
+  const facet = (rule, key) => ruleFacets(rule).find(f => f.key === key)?.text;
+  const form = { ...defaultRule(), codes: ['LIQ'] };
+  assert.match(facet(toBackendRule(form), 'liq'), /^la zona de lado a lado, la pasa y la rechaza$/);
+  assert.match(facet(toBackendRule({ ...form, liqForget: 96 }), 'liq'), /barrida no cuenta en 96 velas/);
+  assert.match(facet(toBackendRule({ ...form, liqForget: 0 }), 'liq'), /barrida vuelve a contar/);
+  assert.match(facet(toBackendRule({ ...form, liqVariant: 'pierce' }), 'liq'), /basta pasarla/);
+  // Como la guarda el backend: sin el plazo de fábrica. Es la misma regla
+  const saved = { ...toBackendRule(form), liq: { what: 'zone', variant: 'reject', swingBars: 5, reclaimBars: 3 } };
+  assert.equal(ruleDifferences(toBackendRule(form), saved).length, 0);
+  assert.ok(ruleDifferences(toBackendRule(form), { ...saved, liq: { ...saved.liq, variant: 'pierce' } }).length > 0, 'otra variante es otra regla');
+  const vpForm = { ...defaultRule(), codes: ['VF', 'VX', 'VE'] };
+  assert.doesNotMatch(facet(toBackendRule(vpForm), 'vp'), /intento|caja|impulso|fuera \d/);
+  assert.match(facet(toBackendRule({ ...vpForm, vpFailSecond: false, vpOutsideBox: 0, vpEdgePush: 3 }), 'vp'),
+    /fallo de un intento, sin caja, cierra a ≤ 0.5 ATR, impulso ≤ 3 ATR$/);
+  assert.match(facet(toBackendRule({ ...vpForm, vpOutsideMin: 360, vpOutsidePre: false }), 'vp'), /fuera 360 min, sin los cierres de antes de la sesión/);
 });
 
 let failed = 0;

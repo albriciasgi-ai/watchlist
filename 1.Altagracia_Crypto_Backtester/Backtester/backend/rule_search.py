@@ -85,7 +85,8 @@ GENES = {
     "patTrend": (True, False), "patMinZ": (None, 1.0, 2.0),
     "ccStruct": (0, 1, 2), "ccSwing": (2, 3, 5), "ccLegs": (2, 3),
     "gcPeriod": (72, 144, 200), "gcMult": (1.0, 1.414, 2.0), "gcTrend": (True, False), "gcExit": ("band", "mid", "none"),
-    "liqWhat": ("zone", "swing"), "liqVariant": ("pierce", "reclaim"),
+    # El rechazo (motor 11, 29/11) va al final: un genoma guardado antes, con su índice, queda como estaba
+    "liqWhat": ("zone", "swing"), "liqVariant": ("pierce", "reclaim", "reject"),
     "entry": ENTRIES, "stop": STOPS, "target": TARGETS, "trail": TRAILS, "horizon": HORIZONS,
     "opposite": (False, True), "line": LINES, "slope": (False, True),
     # Desde el 19/11. Cada gen nuevo empieza en "apagado": un genoma guardado antes, sin él, queda como estaba

@@ -13,6 +13,15 @@ Elementos del probador (solo necesitan velas: valen en todas las monedas, en las
 
 Todo se sabe al cerrar la vela del evento (`known`). Nada mira el futuro.
 
+Motor 10 (28/11/2026, galería 3 del protocolo de pruebas, decidido por el usuario):
+- WD pide además la angulación como la describe el usuario: el ángulo entre la recta del precio y la de los labios,
+  desde la última vela que tocó el Alligator hasta la barra, de `minAngle` grados o más (20; 0 la apaga);
+- WA solo con un 1.er sabio del mismo lado que todavía vale (`secondAfterFirst`): el precio no pasó su otro extremo (su
+  stop), no hubo después uno del otro lado y tiene FIRST_LIFE velas o menos;
+- WF, la vela cierra más allá del fractal (`thirdClose`; la mecha sola ya no lo rompe), y solo tras el 1.º y el 2.º
+  (`thirdAfterSecond`): un 1.er sabio que vale y un 2.º después de él. Con la orden stop (la del libro) se llena al
+  pasarlo, y se cancela si el 1.º y el 2.º no estaban al cierre de la vela anterior.
+
 Filtros (filter_ok), en la vela de la señal y a favor del trade: el Alligator (despierto, del lado de los dientes o
 dormido), la zona, y desde el 21/11 (pedido del usuario: faltaban el AO, el AC y los demás) el AO y el AC (su barra a
 favor, del lado del cero a favor, o las dos), el Gator (comiendo, despierto o dormido) y el tipo de vela del MFI.
@@ -31,7 +40,12 @@ DEFAULTS = {
     "jawLen": 13, "jawShift": 8, "teethLen": 8, "teethShift": 5, "lipsLen": 5, "lipsShift": 3, "sleepAtr": 0.5,
     "fast": 5, "slow": 34, "signal": 5, "maxRight": 20,
     "lookback": 1, "angBars": 5, "minGapAtr": 0.0, "requireAo": True, "pendingBars": 5, "alligatorFilter": True,
+    # Motor 10 (ver arriba)
+    "minAngle": 20.0, "secondAfterFirst": True, "thirdClose": True, "thirdAfterSecond": True,
 }
+
+CONTACT_BACK = 150  # Velas hacia atrás para buscar el último contacto con el Alligator (la angulación del motor 10)
+FIRST_LIFE = 50     # Velas que vale un 1.er sabio para el 2.º y el 3.º (motor 10)
 
 # Filtros del AO y el AC: color, su barra va a favor (verde, sube, en un largo; roja en un corto); zero, del lado del
 # cero a favor (sobre el cero en un largo); both, las dos
@@ -189,15 +203,71 @@ def compute(h, l, c, cfg=None, v=None):
     return out
 
 
-def wise_men(o, h, l, c, series, cfg=None):
-    """Señales de los tres sabios sin resolver su entrada (eso lo hace el probador con la orden stop):
-    {wise, dir, index, entry, stop} del 1.º y el 2.º, y {wise: 3, dir, index (vela en que se supo el fractal), entry,
-    hit} del 3.º, solo si el precio lo pasó del lado correcto de los dientes."""
-    cfg = {**DEFAULTS, **(cfg or {})}
+def angulation(h, l, series, i, d):
+    """
+    La angulación de la barra divergente del motor 10, como la describe el usuario (galería 3, 27/11/2026): el ángulo
+    entre la recta del precio y la de los labios, desde la última vela que tocó el Alligator (donde el precio lo cruzó)
+    hasta la barra. Las pendientes van en ATR de la barra por vela (1 ATR por vela son 45°): la del precio, del precio
+    medio de esa vela al de la barra; la de los labios, en esas mismas velas. Positivo si el precio se aleja de los
+    labios. En grados; None sin contacto en las CONTACT_BACK velas anteriores. Solo usa velas hasta la barra.
+    Tocar el Alligator: en una barra alcista (bajo las líneas) el máximo llega a la línea más baja; en una bajista, el
+    mínimo a la más alta.
+    """
+    jaw, teeth, lips, atr = series["jaw"], series["teeth"], series["lips"], series["atr"]
+    touch = None
+    for k in range(i - 1, max(-1, i - 1 - CONTACT_BACK), -1):
+        J, T, L = jaw[k], teeth[k], lips[k]
+        if not (_finite(J) and _finite(T) and _finite(L)):
+            return None
+        if (h[k] >= min(J, T, L)) if d > 0 else (l[k] <= max(J, T, L)):
+            touch = k
+            break
+    if touch is None or not atr[i] > 0:
+        return None
+    n = i - touch
+    x = (lips[i] - lips[touch]) / atr[i] / n
+    y = ((h[i] + l[i]) / 2 - (h[touch] + l[touch]) / 2) / atr[i] / n
+    # El ángulo entre las dos rectas: atan(x) − atan(y), del lado del trade
+    return math.atan2(d * (x - y), 1 + x * y) * (180.0 / math.pi)
+
+
+def first_chains(firsts, seconds, h, l, n):
+    """
+    Motor 10: en qué velas vale un 1.er sabio para el 2.º y el 3.º. Un 1.er sabio (vela k) vale en las velas siguientes
+    mientras el precio no pase su otro extremo (su stop), no llegue uno del otro lado y tenga FIRST_LIFE velas o menos.
+    valid[lado][j]: alguno vale en la vela j. chain[lado][j]: alguno vale y después de él (hasta j) hubo un 2.º sabio del
+    mismo lado (seconds: las velas de todos los 2.º sabios, con o sin el 1.º).
+    """
+    valid = {1: [False] * n, -1: [False] * n}
+    chain = {1: [False] * n, -1: [False] * n}
+    by_side = {1: [w["index"] for w in firsts if w["dir"] > 0], -1: [w["index"] for w in firsts if w["dir"] < 0]}
+    second_at = {1: sorted(x["index"] for x in seconds if x["dir"] > 0), -1: sorted(x["index"] for x in seconds if x["dir"] < 0)}
+    for w in firsts:
+        k, d = w["index"], w["dir"]
+        end = min(n - 1, k + FIRST_LIFE)
+        for j in range(k + 1, end + 1):
+            if (l[j] < l[k]) if d > 0 else (h[j] > h[k]):
+                end = j - 1
+                break
+        opposite = next((x for x in by_side[-d] if x > k), None)
+        if opposite is not None:
+            end = min(end, opposite - 1)
+        follow = next((x for x in second_at[d] if x > k), None)
+        for j in range(k + 1, end + 1):
+            valid[d][j] = True
+            if follow is not None and follow <= j:
+                chain[d][j] = True
+    return valid, chain
+
+
+def first_second(h, l, c, series, cfg):
+    """Los 1.er y 2.º sabios con la forma del libro (el 1.º con su angulación), antes de mirar si el 2.º sigue a un 1.º.
+    cfg: DEFAULTS con lo que cambia. ([1.º], [2.º])"""
     jaw, teeth, lips, atr, ao_dir = series["jaw"], series["teeth"], series["lips"], series["atr"], series["aoDir"]
     n = len(h)
     k, back = max(1, int(cfg["angBars"])), max(1, int(cfg["lookback"]))
-    out = []
+    min_angle = float(cfg["minAngle"] or 0)
+    firsts, seconds = [], []
     for i in range(max(back, k), n):
         J, T, L = jaw[i], teeth[i], lips[i]
         if _finite(J) and _finite(T) and _finite(L) and _finite(jaw[i - k]):
@@ -208,26 +278,49 @@ def wise_men(o, h, l, c, series, cfg=None):
             if l[i] < lowest and c[i] > mid and h[i] < min(J, T, L):
                 gap, before = J - h[i], jaw[i - k] - h[i - k]
                 if gap > before and gap >= cfg["minGapAtr"] * atr[i] and (not cfg["requireAo"] or ao_dir[i] == -1):
-                    out.append({"wise": 1, "dir": 1, "index": i, "entry": h[i], "stop": l[i]})
+                    angle = angulation(h, l, series, i, 1)
+                    if min_angle <= 0 or (angle is not None and angle >= min_angle):
+                        firsts.append({"wise": 1, "dir": 1, "index": i, "entry": h[i], "stop": l[i], "angle": angle})
             elif h[i] > highest and c[i] < mid and l[i] > max(J, T, L):
                 gap, before = l[i] - J, l[i - k] - jaw[i - k]
                 if gap > before and gap >= cfg["minGapAtr"] * atr[i] and (not cfg["requireAo"] or ao_dir[i] == 1):
-                    out.append({"wise": 1, "dir": -1, "index": i, "entry": l[i], "stop": h[i]})
+                    angle = angulation(h, l, series, i, -1)
+                    if min_angle <= 0 or (angle is not None and angle >= min_angle):
+                        firsts.append({"wise": 1, "dir": -1, "index": i, "entry": l[i], "stop": h[i], "angle": angle})
         if i >= 3:
             s = ao_dir[i]
             if s != 0 and ao_dir[i - 1] == s and ao_dir[i - 2] == s and ao_dir[i - 3] == -s:
-                out.append({"wise": 2, "dir": s, "index": i, "entry": h[i] if s > 0 else l[i], "stop": l[i] if s > 0 else h[i]})
+                seconds.append({"wise": 2, "dir": s, "index": i, "entry": h[i] if s > 0 else l[i], "stop": l[i] if s > 0 else h[i]})
+    return firsts, seconds
 
-    # El 3.º: el último fractal de cada lado espera hasta que el precio lo pasa o llega otro
+
+def wise_men(o, h, l, c, series, cfg=None):
+    """Señales de los tres sabios sin resolver su entrada (eso lo hace el probador con la orden stop):
+    {wise, dir, index, entry, stop} del 1.º (con `angle`) y el 2.º, y {wise: 3, dir, index (vela en que se supo el
+    fractal), entry, hit} del 3.º, solo si el precio lo pasó del lado correcto de los dientes. Con el motor 10: el 1.º con
+    su angulación, el 2.º tras un 1.º que vale y el 3.º con el cierre más allá y tras el 1.º y el 2.º (ver arriba)."""
+    cfg = {**DEFAULTS, **(cfg or {})}
+    teeth = series["teeth"]
+    n = len(h)
+    firsts, seconds = first_second(h, l, c, series, cfg)
+    valid, chain = first_chains(firsts, seconds, h, l, n)
+    out = firsts + [x for x in seconds if not cfg["secondAfterFirst"] or valid[x["dir"]][x["index"]]]
+
+    # El 3.º: el último fractal de cada lado espera hasta que el precio lo pasa (con el motor 10, hasta que una vela
+    # cierra más allá) o llega otro. Una ruptura que no vale (del lado equivocado de los dientes, o sin el 1.º y el 2.º)
+    # también lo gasta
     pending, f_list, f = {1: None, -1: None}, series["fractals"], 0
     for j in range(n):
         for side in (1, -1):
             p = pending[side]
-            if p is None or not (h[j] > p["price"] if side > 0 else l[j] < p["price"]):
+            if p is None:
+                continue
+            x = c[j] if cfg["thirdClose"] else (h[j] if side > 0 else l[j])
+            if not (x > p["price"] if side > 0 else x < p["price"]):
                 continue
             T = teeth[j]
-            valid = not cfg["alligatorFilter"] or (_finite(T) and (p["price"] > T if side > 0 else p["price"] < T))
-            if valid:
+            ok = not cfg["alligatorFilter"] or (_finite(T) and (p["price"] > T if side > 0 else p["price"] < T))
+            if ok and (not cfg["thirdAfterSecond"] or chain[side][j]):
                 out.append({"wise": 3, "dir": side, "index": p["known"], "entry": p["price"], "hit": j, "fractal": p["index"]})
             pending[side] = None
         while f < len(f_list) and f_list[f]["known"] == j:
@@ -237,12 +330,14 @@ def wise_men(o, h, l, c, series, cfg=None):
     return out
 
 
-def fractal_orders(h, l, series, cfg=None):
+def fractal_orders(h, l, series, cfg=None, chain=None):
     """
     El 3.er sabio como orden stop, desde la vela en que se supo cada fractal (F-06 del protocolo de pruebas, 22/11/2026):
     espera hasta que el precio lo pasa, llega otro fractal del mismo lado o se acaban las velas. Si lo pasa del lado
     equivocado de los dientes (con el filtro del Alligator), se cancela en esa vela. Antes solo existía la orden de los
     fractales que el precio rompía después: los trades eran los mismos, pero la señal dependía del futuro.
+    Con el motor 10 y `chain` (first_chains), también se cancela si al cierre de la vela anterior no estaban el 1.º y el
+    2.º sabio. Se llena al pasar el fractal, como el libro: el cierre más allá es de las demás entradas.
     [{dir, index (vela en que se supo), entry, fractal, expiry (velas que espera, desde la siguiente), hit (vela del llenado o None)}]
     """
     cfg = {**DEFAULTS, **(cfg or {})}
@@ -260,6 +355,8 @@ def fractal_orders(h, l, series, cfg=None):
                 continue
             T = teeth[j]
             valid = not cfg["alligatorFilter"] or (_finite(T) and (p["price"] > T if side > 0 else p["price"] < T))
+            if valid and chain is not None and cfg["thirdAfterSecond"]:
+                valid = j > 0 and chain[side][j - 1]
             close(p, j if valid else j - 1, j if valid else None)  # Del lado equivocado: se cancela antes de llenarse
             pending[side] = None
         while f < len(fractals_found) and fractals_found[f]["known"] == j:
@@ -290,8 +387,11 @@ def events(bars, tf, cfg=None, codes=("WD", "WA", "WF"), at_hit=False, orders=Fa
     out = []
     pending = orders and not at_hit
     if "WF" in codes and pending:
-        # Con la orden stop: una por fractal, desde que se supo (F-06)
-        for order in fractal_orders(h, l, series, cfg):
+        # Con la orden stop: una por fractal, desde que se supo (F-06), y con el motor 10 solo tras el 1.º y el 2.º
+        full = {**DEFAULTS, **(cfg or {})}
+        firsts, seconds = first_second(h, l, c, series, full)
+        chain = first_chains(firsts, seconds, h, l, len(h))[1]
+        for order in fractal_orders(h, l, series, cfg, chain):
             t = bars[order["index"]]["t"]
             info = {"wise": 3, "fractal": bars[order["fractal"]]["t"], "level": order["entry"], "expiry": order["expiry"],
                     "broken": order["hit"] is not None}
@@ -308,8 +408,10 @@ def events(bars, tf, cfg=None, codes=("WD", "WA", "WF"), at_hit=False, orders=Fa
                 info["atHit"] = True
             out.append({"code": code, "dir": s["dir"], "t": t, "known": t + tf_ms, "lo": s["entry"], "hi": s["entry"], "info": info})
         else:
-            out.append({"code": code, "dir": s["dir"], "t": t, "known": t + tf_ms, "lo": l[i], "hi": h[i],
-                        "info": {"wise": s["wise"], "entry": s["entry"], "stop": s["stop"]}})
+            info = {"wise": s["wise"], "entry": s["entry"], "stop": s["stop"]}
+            if s.get("angle") is not None:
+                info["angle"] = round(s["angle"], 1)  # La angulación del motor 10, en grados
+            out.append({"code": code, "dir": s["dir"], "t": t, "known": t + tf_ms, "lo": l[i], "hi": h[i], "info": info})
     return out
 
 

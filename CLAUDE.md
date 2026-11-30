@@ -182,6 +182,106 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 - 29 Noviembre 2026: Motor 11, lo que Decidió el Usuario en la Galería del Perfil y las Liquidaciones
+
+**Pedido:** el usuario revisó la galería 5 del protocolo de pruebas (perfil por sesión y liquidaciones): 11 Sí y 13 No de
+24. Cada caso se revisó con sus velas (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`), sin fallos del motor, con
+seis propuestas medidas antes. Aceptó cinco tal cual. De la aceptación dijo «mejor a más tiempo, unas 8 horas», y del plazo
+de la zona barrida, «ese valor depende del timeframe».
+
+**Cambios:**
+1. **El perfil por sesión** (`vp_sessions.py`):
+   - el fallo fuera del valor es un segundo intento: el primero en las 24 velas anteriores, y el nuevo llega a la mitad de
+     su extremo sin pasarlo. Su zona va hasta el extremo del primero, así el stop queda detrás de los dos;
+   - la aceptación fuera del valor pide 8 horas de cierres fuera, con los de antes de la sesión, que quepan en 6 ATR. Con
+     8 horas, los 3 ATR propuestos dejaban 9 señales: 6 ATR son esos 3 crecidos con la raíz del tiempo;
+   - el extremo del valor tras tocar el borde pide un cierre dentro o a 0.5 ATR, sin un impulso de más de 2 ATR en 4 velas.
+2. **Las liquidaciones** (`liq_sweeps.py`):
+   - una zona barrida no vuelve a contar en 2,880 velas: va en velas, como pidió el usuario (30 días en 15m, 120 en 1h);
+   - los dos barridos piden el rechazo: la vela del barrido cierra en su mitad a favor y una cierra de vuelta, esa o la
+     siguiente. Es la variante de fábrica; las de antes quedan como opción y las reglas guardadas traen la suya.
+3. **En el probador:** el motor 11, los controles nuevos en la regla y, en el trade elegido, cada zona desde que se ve, las
+   ya barridas con su barrido anterior, «Abre la sesión», el primer intento del fallo y desde dónde cierra fuera la
+   aceptación (O-47 y O-48).
+4. **Galería 5:** los cinco, corridos y capturados otra vez, con lo que mide el motor 11 al pie de cada caso. El 270 del
+   extremo y el 165 del swing conservan la marca del usuario; la señal nueva de sus demás casos entra como caso nuevo.
+5. **Pruebas:** `test_motor11.py` (15) y las que ya había, al día.
+
+**IMPORTANTE:**
+- **En main desde el 29/11** (PR #90, con los motores 9 y 10). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página.
+- **Corridas que quedan fuera:** las que usan el fallo, la aceptación, el extremo del valor tras tocar el borde o el
+  barrido de la zona. El regreso al valor y el barrido de un swing con su variante no cambiaron.
+- **Medido en BTC 15m, fase 1:** fallo 5,555 → 501, aceptación 1,436 → 669, extremo 1,034 → 953, barrido de la zona
+  3,711 → 180, barrido de un swing 3,138 → 1,076. El motor da lo medido, señal por señal, salvo 4 velas que barren dos
+  swings y solo uno con rechazo.
+- **El 1157 del fallo y el 821 del swing** tienen su señal nueva donde se midió (16:15 en los dos), pero no dan trade con
+  la regla de la galería: el POC queda a menos de 0.3 R y la comisión se come el riesgo.
+- **Pruebas:** todas las del backend, 1,066 pasan y fallan las 13 de siempre; en la página, 47 de 48 (falla
+  `liquidations.test.mjs`, como desde el 13/11); en la suite, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+- **La suite no cambia:** no usa el perfil por sesión ni los barridos.
+- **Falta:**
+  - que el usuario mire en la galería 5 los casos nuevos;
+  - la guía de perfil y liquidaciones (`GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf`) describe los elementos de antes.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 11", y
+`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, secciones 6 y 7
+
+---
+
+### App 1 + Altagracia Trading Suite - 29 Noviembre 2026: Motor 10, lo que Decidió el Usuario en la Galería de Williams y SMC
+
+**Pedido:** el usuario revisó la galería 3 del protocolo de pruebas (Williams y SMC): 10 Sí, 17 No y 1 No sé de 28. Cada
+caso se revisó con sus velas (`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`): sin fallos del motor, con diez
+propuestas medidas antes. Respondió las dos preguntas abiertas:
+- el 3.er sabio, «siempre luego de los sabios 1 y 2»;
+- la estructura: «la opción de escoger una o las dos».
+
+Y para el BOS: «me parece mejor hacerlo al retraerse luego del rompimiento». Las demás propuestas, como se recomendaron.
+
+**Cambios:**
+1. **Los tres sabios** (`williams.py` y `williams.js`, con paridad):
+   - la barra divergente con angulación: 20° o más entre la recta del precio y la de los labios, desde que tocó el
+     Alligator;
+   - el 2.º solo tras un 1.er sabio que todavía vale;
+   - la ruptura de fractal con el cierre más allá y solo tras el 1.º y el 2.º.
+2. **SMC** (`smc.py`):
+   - la ruptura de estructura en la retracción: se aleja, vuelve al nivel y hace un mínimo; la señal es la vela que no
+     hace otro;
+   - la estructura puede ser la mayor, la interna o las dos;
+   - el order block en el rebote y el breaker en el regreso, con la ruptura con volumen como casilla;
+   - el barrido de iguales recientes, en el giro.
+
+   Lo de antes queda como opción.
+3. **En el probador:** el motor 10 y los controles en la regla. En el indicador Tres sabios, sus ajustes. En el trade
+   elegido, los sabios que la regla pide antes, con el Alligator y el AO (O-45).
+4. **Galería 3:** los siete, corridos y capturados otra vez, con las imágenes arregladas (O-44, O-46) y lo que mide el
+   motor 10 al pie de cada caso. La barra divergente 301 conserva la marca del usuario; la señal nueva de sus demás
+   casos entra como caso nuevo.
+5. **Pruebas:** `test_motor10.py` (12) y las que ya había, al día; la paridad, con y sin el motor 10.
+
+**IMPORTANTE:**
+- **En main desde el 29/11** (PR #90, con los motores 9 y 11). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página; la suite se reinicia sola.
+- **Corridas que quedan fuera:** solo las que usan uno de los siete elementos. Los filtros de Williams y de SMC no
+  cambiaron.
+- **Medido en BTC 4h, fase 1:** barra divergente 844 → 309, AO tres barras 955 → 169, ruptura de fractal 978 → 95,
+  ruptura de estructura 57 → 34, order block 57 → 33, breaker 44 → 31, barrido de iguales 49 → 17.
+- **El caso 42 de la ruptura** entra el 16/02/23 23:00, tras el mínimo de la retracción, en 23,640.1: «luego de la
+  última vela roja de la derecha». El 52 sale: no tuvo retracción.
+- **Pruebas:** todas las del backend, 1,051 pasan y fallan las 13 de siempre; en la página, 47 de 48 (falla
+  `liquidations.test.mjs`, como desde el 13/11); en la suite, `wise_smc_checks.py` 40 de 40 y `run_checks.py` 48 de 48.
+- **La suite** detecta los sabios y SMC con las reglas de App 1: su detección en vivo cambia con ellas.
+- **Falta:**
+  - que el usuario mire en la galería 3 los casos nuevos;
+  - la galería 5, revisada en otra sesión, se decidió después, el mismo día: es el motor 11 (entrada de arriba);
+  - la guía de Williams y SMC (`GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`) describe los siete de antes.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 10", y
+`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 6 y 7
+
+---
+
 ### App 1 - 28 Noviembre 2026: «Comparar» las Cuentas y el Observador por Cuenta (etapa 4 de varias estrategias a la vez)
 
 **Pedido:** la última etapa: comparar las estrategias armadas en una sola vista y separar el Observador por cuenta.
@@ -774,6 +874,55 @@ Pidió que la cocina tenga todos los indicadores de App 1, con los valores de la
 - **Sin ver en pantalla:** los tres modos del interés abierto y los ajustes del modal (solo con las pruebas), el Swing como marca, el aviso del indicador apagado, la fecha oculta con estos bloques, el 2.º gráfico y el backtesting global con el EMA.
 
 **Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Lo que calcula el gráfico (27/11)"
+
+---
+
+### App 1 + Altagracia Trading Suite - 27 Noviembre 2026: Motor 9, la Segunda Revisión de la Galería de Order Flow
+
+**Pedido:** el usuario volvió a revisar la galería 4 con el motor 8: 114 Sí, 5 No y 1 No sé de 120. Los nueve elementos
+del motor 8 quedaron con sus casos en Sí. De los No salieron tres propuestas, medidas antes, y un arreglo de las
+imágenes (O-43). Dijo «Sí a todo, y sobre la gran orden: déjala como está, tomando en cuenta las verdaderas órdenes
+grandes, no la suma de muchas».
+
+**Cambios:**
+1. **Motor 9** (`of_elements.py`; el indicador de App 1 y el de la suite piden al backend):
+   - el barrido real, además de su umbral: en las celdas de la orden y 5 a cada lado, su lado suma al menos el doble que
+     el contrario;
+   - la absorción: la vela de la señal con la forma del rechazo, su mecha del lado del nivel de un tercio del rango o
+     más, o la otra de 5% o menos;
+   - el Exhaustion Print, solo en un swing: hace el máximo o el mínimo de 5 velas (no los dos) y las 2 siguientes no lo
+     alcanzan. Se conoce al cerrar la segunda;
+   - la orden grande no cambia: la mayor orden agresiva de un solo instante, no la suma de muchas.
+2. **Las velas que confirman, en el día siguiente:** `detect` carga el día siguiente si esas velas ya cerraron, y la
+   cocina vuelve a detectar un bloque de días hasta conocerlas. Los setups («Evaluar») no pedían una vela de más: ahí la
+   VA abandonada de la última vela de un tramo antes faltaba, y ahora sale.
+3. **Imágenes (O-43):** el marco de cerca del barrido real y de la orden grande, en las celdas enteras de la orden.
+4. **Galería 4:** los tres, corridos y capturados otra vez con el motor 9, y los 4 casos de la orden grande con el marco
+   nuevo. Las velas que ya eran caso conservan la marca del usuario.
+5. **Pruebas:** `test_motor9.py` (11) y `test_motor8.py`, al día.
+
+**IMPORTANTE:**
+- **En main desde el 29/11** (PR #90, con los motores 10 y 11). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página; la suite se reinicia sola.
+- **Corridas que quedan fuera:** solo las que usan el barrido real, la absorción o el Exhaustion Print. El caché de los
+  elementos de cada fase se arma otra vez (BTC 15m, fase 1, unos 4 minutos).
+- **Medido en BTC 15m, fase 1:** barrido real de 6,750 a 3,782; absorción de 4,020 a 2,835; Exhaustion Print de 6,552 a
+  651. Ningún otro elemento cambió.
+  - Lo medido para las propuestas daba 3,769, 2,835 y 684. En el barrido real, 13 más: velas sin color, que la medición
+    no contaba. En el Exhaustion Print, 33 menos: velas que hacen el máximo y el mínimo a la vez, que la regla deja fuera.
+- **El Exhaustion Print se conoce dos velas después:** su voto cae en la vela que lo confirma, y el stop de la vela del
+  elemento cubre desde la suya. Detectado en tramos de un día da lo mismo que de una vez.
+- **Pruebas:** todas las del backend, 1,039 pasan y fallan las 13 de siempre; en la página, 47 de 48 archivos (falla
+  `liquidations.test.mjs`, como desde el 13/11); en la suite, `run_checks.py`, 48 de 48.
+- **Falta:**
+  - que el usuario mire en la galería 4 los 7 casos nuevos y los 4 de la orden grande con el marco nuevo;
+  - el Thin Print 3823 y la recarga 593 y 2072, que conservan la marca de antes de rehacer sus imágenes;
+  - las galerías 3 y 5;
+  - la guía de order flow (`GUIA_ELEMENTOS_ORDER_FLOW.pdf`) describe el barrido real, la absorción y el Exhaustion Print
+    del motor 8.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 9", y
+`pruebas_backtesting/revision_visual/G4_RESPUESTAS.md`, sección 6
 
 ---
 

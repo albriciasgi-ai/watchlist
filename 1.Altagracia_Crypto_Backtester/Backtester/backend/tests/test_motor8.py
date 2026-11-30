@@ -171,9 +171,11 @@ def test_el_motor_8_deja_fuera_solo_las_corridas_que_usan_lo_que_cambio():
     def record(engine, codes=("FV",)):
         return {"engine": engine, "rule": {"recipe": {"slots": [{"codes": list(codes)}]}}}
 
-    assert rt.ENGINE == 8
+    assert rt.ENGINE >= 8  # El motor 9 (segunda revisión de la galería 4) deja fuera otras corridas: test_motor9.py
     for code in ("EX", "VD", "DT", "DD", "IV", "SQ", "VL", "AD", "RL"):
-        assert rt._stale(record(7, (code,))) and not rt._stale(record(8, (code,)))
+        assert rt._stale(record(7, (code,))) and not rt._stale(record(rt.ENGINE, (code,)))
+        if code not in rt.ENGINE9_CODES:
+            assert not rt._stale(record(8, (code,)))
     assert not rt._stale(record(7)), "una regla con el FVG no cambia"
     assert not rt._stale(record(7, ("RD",))), "la recarga por celda no cambia señales ni zonas"
     assert not rt._stale(record(7, ("RX",))), "el ratio de extremos solo salió de las listas"

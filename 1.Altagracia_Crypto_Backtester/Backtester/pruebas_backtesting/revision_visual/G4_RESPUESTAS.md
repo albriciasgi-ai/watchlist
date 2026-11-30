@@ -206,3 +206,203 @@ La página 4 quedó con **120 casos**. De los 36 de esos nueve elementos, **14 c
 | Acumulación/Distribución | AD-10, AD-4 y AD-5 |
 
 Los otros **22 son nuevos**, sin marca, entre ellos los cuatro del Delta Tail, del Sequencing y de la absorción.
+
+## 6. Segunda revisión del usuario (27/11), con la página del motor 8
+
+El usuario volvió a revisar la página 4 (120 casos) y repitió las tarjetas que decían «No sé» porque no se veía el
+footprint: **Sí 114 · No 5 · No sé 1**. Sus marcas, tal como las copió: `evidencia/etapa7/galeria_marcas_4b.txt`.
+Comparadas caso por caso con las de la primera revisión (`tests/audit/comparar_marcas_g4.py`):
+
+| Casos | Cuántos | Marcas |
+|---|---|---|
+| Nuevos del motor 8 | 22 | todos Sí; dos con nota (absorción 451 y Exhaustion Print 1095) |
+| Del motor 8 que conservaron su marca | 14 | Sí, como antes |
+| Barrido real y orden grande, con su imagen de cerca | 8 | de 8 No sé a 4 Sí y 4 No |
+| Los demás, con la misma marca y nota de la primera revisión | 76 | 74 Sí, el No del Thin Print 3823 y el No sé del Zero Print 2513 |
+
+**Lo que confirma:** los nueve elementos que cambiaron con el motor 8 tienen sus cuatro casos en Sí. Las reglas nuevas
+son las que el usuario quería.
+
+Cada No y cada nota nueva se revisó con las celdas y las órdenes de su vela (`tests/audit/medir_galeria4b.py`; salida en
+`evidencia/etapa7/medir_galeria4b.txt`). Ninguno es un fallo del motor. Las propuestas se midieron en BTC 15m, fase 1.
+
+### Barrido real: 1 Sí y 3 No
+
+La app toma la mayor orden de la vela que cruzó 3 precios, sin mirar lo que se negoció alrededor. El usuario pide que el
+barrido domine al lado contrario.
+
+| Caso | Marca | La orden | Su lado contra el otro, en sus celdas y 5 a cada lado | Lo que vio el usuario |
+|---|---|---|---|---|
+| 157 | Sí | compra de 100 BTC (1.13 M USD), de 11339.5 a 11345.5 | 3.6 veces | — |
+| 624 | No | venta de 30.3 BTC (1.70 M USD), de 56006.5 a 56014 | 0.6 veces: justo debajo, 46.3 BTC de compra en una celda | «una compra más grande que el barrido» |
+| 780 | No | compra de 58.4 BTC (2.29 M USD), de 39229 a 39235 | 1.9 veces: debajo, 65 BTC de venta en cinco celdas | «órdenes de venta en 5 niveles» |
+| 1558 | No | venta de 100 BTC (2.97 M USD), de 29700 a 29728.4 | 1.1 veces | «del mismo orden de magnitud» |
+
+- **Propuesta 1:** en las celdas de la orden y 5 a cada lado, el lado del barrido al menos el doble del contrario.
+  **6,750 señales → 3,769 (56%)**, y los cuatro casos quedan como los ve el usuario.
+- **Otras medidas:**
+  - con 3 celdas a cada lado, la 780 pasaría (2.1 veces);
+  - con toda la vela (el doble) quedan 1,920 y también separa los cuatro casos, pero la 157 queda justa (2.02).
+- **De la imagen (O-43):** el marco de cerca va en los precios exactos de la orden, no en sus celdas enteras. En la 780
+  la orden toca tres celdas de 5 USD (39225, 39230 y 39235), pero el marco quedó sobre una: el usuario leyó 24.2 BTC como
+  el barrido, que fue de 58.4. Pasa también en la orden grande.
+
+### Orden grande 1705: No, por el concepto
+
+- **La orden:** una venta de 100 BTC (4.36 M USD) en un solo instante, de 43564.8 a 43584.5. El marco está en sus precios.
+- **El POC no es una orden:** 43550 suma 126.8 BTC (99.7 de compra), con todas las operaciones de los 15 minutos en ese
+  precio. Entre las órdenes guardadas de esa vela no hay una compra grande en 43550: la mayor fue de 1.70 M USD, en
+  43512-43524. Esos 99.7 BTC salieron de muchas compras chicas.
+- **Lo que el usuario buscaba ahí** es la celda más cargada de un lado: sería otro elemento, si lo quiere. La orden grande
+  de la app es la mayor orden agresiva de un solo instante.
+- **Observación:** 100 BTC es un tamaño muy común: cinco de los ocho casos del barrido real y la orden grande son de
+  100.00 BTC justos, y en la fase 1 hay 17,469 órdenes guardadas de ese tamaño (la mayor fue de 962 BTC). Suelen venir
+  varias juntas: en la vela de la 1558 hubo al menos cuatro ventas de 100 BTC. La orden grande toma una de esa ráfaga.
+
+### Absorción 451: Sí, con nota sobre la forma de la vela
+
+| Caso | Lado | Vela de la señal (el segundo intento) | Con la propuesta 2 |
+|---|---|---|---|
+| 450 | largo | doji roja: mecha arriba de 52% del rango y abajo de 47% | sigue |
+| 451 | corto | roja con mecha abajo de 67% y arriba de 2% | sale |
+| 1336 | corto | verde sin mecha abajo (arriba, 16%) | sigue |
+| 1364 | largo | verde con mecha abajo de 40% | sigue |
+
+- **En la 450,** el martillo que vio el usuario es la vela de las 23:15, la anterior a la señal. La de la señal es el doji,
+  también con su mecha larga abajo. El primer intento es la roja grande de las 22:15.
+- **Propuesta 2:** en la vela de la señal, la mecha del lado del rechazo (abajo en un largo, arriba en un corto) mide un
+  tercio del rango o más, o la del otro lado no pasa del 5%. **4,020 señales → 2,835 (71%)**, y los cuatro casos quedan
+  como los ve el usuario.
+- **Lo que no sirve:**
+  - pedir el cierre en la mitad de la señal saca la 450 y la 1336;
+  - pedir la forma también en la vela del primer intento saca la 1336;
+  - con 40% de mecha, sale la 1364.
+
+### Exhaustion Print 1095: Sí, con la nota de que ocurra en un swing
+
+- **Propuesta 3:** el Exhaustion Print solo en un swing confirmado por las 2 velas siguientes, como los patrones de vela
+  del motor 7. La vela hace el extremo de 5 velas, las 2 siguientes no lo alcanzan, y la señal se conoce al cerrar la
+  segunda. **6,552 señales → 684 (10%)**; con 3 velas, 601.
+- **Por qué baja tanto:**
+  - el 78% de las señales de hoy no están en un extremo de 5 velas: miran el inicio de la vela, la regla de antes;
+  - de las que sí están, la mitad no queda como swing: el precio siguió.
+- **Casos:** la 212 y la 1131 siguen. Sale la 1095, como dijo el usuario, y también la 1820, que marcó Sí en la primera
+  revisión.
+- **El Volume Decline** mira el mismo extremo: con el swing pasaría de 4,920 a 1,956. Solo si el usuario lo pide.
+
+### Lo que sigue igual a la primera revisión (misma marca y nota)
+
+- Orderflows Gap, tres notas: respondidas en la sección 3.
+- Zero Print 2513, No sé: no se propone nada (sección 3).
+- **Recarga 593 y 2072, con nota, y Thin Print 3823, No:** sus imágenes se rehicieron el 26/11 con un marco por celda
+  (sección 1), pero la marca y la nota tienen el texto de antes. Conviene volver a mirarlas.
+- Small Min/Max 2800 y Exhaustion Print 1820, ideas: serían otras reglas (sección 3).
+
+### Lo que se repite en las notas del usuario
+
+- **La forma de la vela a favor de la señal:** Inverse Imbalance (motor 8), absorción (propuesta 2), la idea del Small
+  Min/Max 2800 y la duda del Zero Print 2513.
+- **Que el agresor domine de verdad:** Sequencing, Vertical Liquidity y Acumulación/Distribución (motor 8), y el barrido
+  real (propuesta 1).
+- **El contexto:** el Exhaustion Print en un swing (propuesta 3), como los patrones de vela del motor 7.
+
+**Estado:** nada cambió en la app. Las propuestas 1 a 3 y O-43 son para que el usuario decida. Si las acepta, irían en
+un motor 9, solo con las corridas de esos elementos fuera, y sus casos se capturarían otra vez.
+
+### Lo que decidió el usuario (27/11)
+
+**«Sí a todo, y sobre la gran orden: déjala como está, tomando en cuenta las verdaderas órdenes grandes, no la suma de
+muchas».** Va en un **motor 9**, en `of_elements.py`. Lo que hay que hacer:
+
+- **Barrido real:** además de su umbral de siempre, en las celdas de la orden y 5 a cada lado (con el step de análisis),
+  el lado del barrido suma al menos el doble que el contrario. Medido: 6,750 señales → 3,769.
+- **Absorción:** en la vela de la señal, la mecha del lado del rechazo (abajo en un largo, arriba en un corto) mide un
+  tercio del rango o más, o la del otro lado no pasa del 5%. Medido: 4,020 → 2,835.
+- **Exhaustion Print:**
+  - solo en un swing: la vela hace el máximo o el mínimo de 5 velas (no los dos), y las 2 siguientes no lo alcanzan;
+  - la señal se conoce al cerrar la segunda;
+  - el umbral relativo sigue saliendo de todas las velas.
+
+  Medido: 6,552 → 684. El Volume Decline no cambia.
+- **Orden grande:** queda como está: la mayor orden agresiva de un solo instante, no la suma de muchas.
+- **O-43:** el marco de cerca del barrido real y de la orden grande, en las celdas que contienen el primer y el último
+  precio de la orden.
+- **Motor 9 en el probador:**
+  - quedan fuera solo las corridas que usan el barrido real, la absorción o el Exhaustion Print;
+  - el caché de los elementos de cada fase se arma otra vez.
+- **Galería:**
+  - correr otra vez esos tres en la copia aislada y capturar sus casos; las velas que sigan siendo trade conservan la marca;
+  - capturar otra vez los 4 de la orden grande, con el marco nuevo;
+  - rehacer la página 4.
+- **A cuidar:**
+  - el Exhaustion Print necesita las 2 velas siguientes: comprobar que no se pierdan señales en el borde de los tramos
+    de 60 días con que el probador detecta la fase;
+  - comparar el conteo de toda la fase con estas mediciones.
+
+### Lo que se hizo (27/11): el motor 9
+
+En `of_elements.py`, con el número de motor 9 en el probador (`rule_tester.ENGINE`):
+
+- **Barrido real:** además de su umbral, la dominancia de su lado en las celdas de la orden y 5 a cada lado
+  (`_sweep_dominance`), al menos el doble.
+- **Absorción:** la vela de la señal con la forma del rechazo (`_rejects`).
+- **Exhaustion Print:** solo en un swing (`_ex_swing`), conocido al cerrar la segunda vela siguiente. Su voto cae en esa
+  vela, y el stop «extremo de la vela del elemento» cubre desde la del Exhaustion Print, como los patrones del motor 7.
+- **Orden grande:** sin cambios.
+- **Corridas que quedan fuera:** solo las que usan uno de los tres. El caché de los elementos de cada fase se arma otra
+  vez (`SPAN_VERSION` 4).
+
+**Señales en BTC 15m, fase 1** (`tests/audit/medir_motor9.py`; salida en `evidencia/etapa7/medir_motor9.txt`):
+
+| Elemento | Motor 8 | Motor 9 | Lo medido para la propuesta |
+|---|---|---|---|
+| Barrido real | 6,750 | 3,782 | 3,769 |
+| Absorción | 4,020 | 2,835 | 2,835 |
+| Exhaustion Print | 6,552 | 651 | 684 |
+
+- **Las diferencias con lo medido:**
+  - en el barrido real hay 13 más: velas sin color, que la medición no contaba porque no arma sus celdas de agresor y
+    pasivo (eran 19, y 13 dominan). El motor 9 mide la dominancia con las celdas en orden de precio, también en ellas;
+  - en el Exhaustion Print hay 33 menos: la medición contaba las velas que hacen a la vez el máximo y el mínimo de 5, y
+    la regla que decidiste las deja fuera («no los dos»).
+- **Las demás señales:** cada una del motor 9 es una del motor 8 con la regla nueva, y los demás elementos son iguales,
+  evento por evento. La orden grande sigue con 6,818 y el Volume Decline con 4,920.
+- **El borde de los tramos:**
+  - en los 22 bordes de 60 días de la fase no cayó ningún Exhaustion Print;
+  - detectada en tramos de un día, sin la vela de más, la fase da lo mismo que de una vez: en 240 días, 142 señales, 2
+    de ellas en las 2 últimas velas de su día;
+  - para eso `detect` carga el día siguiente si las velas que lo confirman ya cerraron, y la cocina vuelve a detectar
+    un bloque de días hasta que se conocen las 2 velas siguientes a su última.
+
+**Pruebas:** `test_motor9.py` (11), con un almacén sintético de velas, celdas y órdenes; `test_motor8.py`, al día.
+- Todas las del backend: 1,039 pasan y fallan las 13 de siempre.
+- En la página, 47 de 48 archivos: falla `liquidations.test.mjs`, como desde el 13/11.
+- En la suite, `run_checks.py`: 48 de 48.
+
+**La galería:**
+- **Corridas:** los tres, otra vez en la copia aislada (`tests/audit/galeria_corridas_m9.py`), capturados en
+  `G9_<código>`.
+- **La orden grande:** sus 4 casos, capturados otra vez en `G_GR` con el marco de O-43. Las capturas de antes quedaron
+  en `G_GR/antes_O43/`.
+- **Las capturas:** 16 casos, sin avisos, a 1366×768.
+- **La página 4:** rehecha, con 120 casos. Las páginas 1, 2, 3 y 5 quedan iguales, byte a byte.
+
+| Elemento | Conservan tu marca | Salen | Nuevos, sin marca |
+|---|---|---|---|
+| Barrido real | 157 (ahora trade 138) | 624, 780 y 1558, los No: no dominan | 315, 587 y 953 |
+| Absorción | 450 y 1364 (349 y 1110) | 451, como dijiste; la 1336 sigue siendo señal, pero ya no es trade (con una posición a la vez cambian los que entran) | 728 y 738 |
+| Exhaustion Print | 212 y 1131 (44 y 261) | 1095, como dijiste, y 1820: no son swing | 221 y 247 |
+| Orden grande | los 4, con su marca | — | — |
+
+- **El Exhaustion Print:** su señal cae ahora dos velas después, en la vela que confirma el swing. Un caso conserva tu
+  marca si su vela sigue siendo un Exhaustion Print. En la captura, la vela resaltada es la de la señal, y el marco de
+  cerca va en la celda del extremo, dos velas antes.
+- **Los pies dicen lo nuevo:**
+  - en el barrido real, cuánto domina su lado;
+  - en la absorción, las dos mechas de la vela de la señal;
+  - en el Exhaustion Print, su extremo y los de las 2 velas siguientes.
+- **Para mirar:**
+  - los 7 casos nuevos;
+  - los 4 de la orden grande, con el marco nuevo;
+  - el Thin Print 3823 y la recarga 593 y 2072: sus imágenes se rehicieron el 26/11 con un marco por celda, y la marca
+    y la nota que tienen son de antes.

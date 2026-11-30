@@ -300,9 +300,12 @@ test('al elegir un trade, los indicadores de la regla: cuáles, en qué marco y 
   // La regla del usuario: los tres sabios con el cierre del lado de los dientes
   const sabios = back({ codes: ['WD', 'WA', 'WF'], mode: 'atLeast', min: 1, bwAlligator: 'side' });
   assert.deepEqual(ruleIndicators(sabios), ['Alligator', 'Fractales', 'Tres sabios', 'AO']);
+  // Motor 10 (O-45): el 2.º sigue a un 1.º y el 3.º a los dos: para juzgarlos se ven el Alligator y el AO
   assert.deepEqual(ruleIndicators(back({ codes: ['WA'], bwAo: 'zero', bwGator: 'open', bwMfi: 'volume', bwAc: 'color', bwZone: true })),
-    ['Tres sabios', 'Zonas de Williams', 'AO', 'AC', 'Gator', 'MFI']);
-  assert.deepEqual(ruleIndicators(back({ codes: ['WF'], wiseTeeth: false })), ['Fractales', 'Tres sabios'], 'sin mirar los dientes, sin Alligator');
+    ['Alligator', 'Tres sabios', 'Zonas de Williams', 'AO', 'AC', 'Gator', 'MFI']);
+  assert.deepEqual(ruleIndicators(back({ codes: ['WF'], wiseTeeth: false })), ['Alligator', 'Fractales', 'Tres sabios', 'AO'], 'tras el 1.º y el 2.º');
+  assert.deepEqual(ruleIndicators(back({ codes: ['WF'], wiseTeeth: false, wiseThirdAfterSecond: false })), ['Fractales', 'Tres sabios'],
+    'sin mirar los dientes ni los sabios de antes, sin Alligator');
   assert.deepEqual(ruleIndicators(back({ codes: ['WD'], wiseRequireAo: false })), ['Alligator', 'Tres sabios']);
   assert.deepEqual(ruleIndicators(back({ codes: ['OB'] })), ['Estructura SMC']);
   assert.deepEqual(ruleIndicators(back({ codes: ['FV'], smcPd: true })), ['Estructura SMC']);
@@ -325,7 +328,12 @@ test('al elegir un trade, los indicadores de la regla: cuáles, en qué marco y 
   assert.equal(cfg.alligator.jawLen, 13);
   assert.equal(cfg.alligator.jawColor, '#000000', 'los colores siguen siendo los del gráfico');
   assert.equal(cfg.ao.slow, 34);
-  assert.deepEqual([cfg.wise.first, cfg.wise.second, cfg.wise.third], [false, true, false], 'solo el 2.º sabio');
+  // Motor 10 (O-45): el 2.º sigue a un 1.º, así que también se ve el 1.º; sin pedirlo, solo el 2.º
+  assert.deepEqual([cfg.wise.first, cfg.wise.second, cfg.wise.third], [true, true, false], 'el 2.º sabio y el 1.º que lo precede');
+  const alone = ruleWilliamsConfig(back({ codes: ['WA'], wiseSecondAfterFirst: false }), mine).wise;
+  assert.deepEqual([alone.first, alone.second, alone.third], [false, true, false], 'solo el 2.º sabio');
+  const third = ruleWilliamsConfig(back({ codes: ['WF'], wiseMinAngle: 25 }), mine).wise;
+  assert.deepEqual([third.first, third.second, third.third, third.minAngle, third.thirdClose], [true, true, true, 25, true], 'el 3.º con los dos de antes');
   assert.equal(cfg.wise.angBars, 7);
   assert.equal(cfg.wise.requireAo, false);
   assert.equal(cfg.wise.pendingBars, 6, 'lo que espera la orden stop de la regla');
@@ -346,6 +354,47 @@ test('al elegir un trade, los indicadores de la regla: cuáles, en qué marco y 
   assert.equal(smc.bullColor, '#123456');
   assert.equal(listText(['Alligator', 'Fractales', 'AO']), 'Alligator, Fractales y AO');
   assert.equal(listText(['AO']), 'AO');
+});
+
+test('motor 11 (galería 5): el perfil y el barrido de liquidaciones, de ida y vuelta, y el dibujo del trade (O-47 y O-48)', () => {
+  const form = { ...defaultRule(), codes: ['VF', 'VX', 'VE', 'LIQ'] };
+  assert.equal(form.liqVariant, 'reject', 'el rechazo es la variante de fábrica');
+  const rule = toBackendRule(form);
+  assert.deepEqual([rule.liq.variant, rule.liq.forget], ['reject', 2880]);
+  assert.deepEqual([rule.vp.failSecond, rule.vp.failWindow, rule.vp.failReach, rule.vp.outsideMin, rule.vp.outsidePre, rule.vp.outsideBox,
+    rule.vp.edgeCalm, rule.vp.edgeClose, rule.vp.edgePush], [true, 24, 50, 480, true, 6, true, 0.5, 2]);
+  assert.equal(toBackendRule({ ...form, liqWhat: 'swing' }).liq.forget, undefined, 'el plazo es solo del barrido de la zona');
+  // Una regla guardada no trae lo de fábrica (el backend no lo guarda) y sí su variante
+  const saved = { ...rule, liq: { what: 'zone', variant: 'pierce', swingBars: 5, reclaimBars: 3 }, vp: { hours: 24, accept: 30, failBars: 3, shapes: [], veEntry: 'touch' } };
+  const back = fromBackendRule(saved);
+  assert.deepEqual([back.liqVariant, back.liqForget, back.vpFailSecond, back.vpOutsideMin, back.vpOutsidePre, back.vpEdgeCalm], ['pierce', 2880, true, 480, true, true]);
+  const custom = fromBackendRule({ ...saved, vp: { ...saved.vp, failSecond: false, outsideMin: 360, outsideBox: 0, edgePush: 3 } });
+  assert.deepEqual([custom.vpFailSecond, custom.vpOutsideMin, custom.vpOutsideBox, custom.vpEdgePush], [false, 360, 0, 3]);
+  assert.match(describeRule(rule), /zona, con rechazo/);
+  assert.match(describeRule(saved), /zona, perfora/);
+  // Cada zona desde la vela en que empieza a verse (el contexto trae liqSince), y la ya barrida con su barrido
+  const t = 1_700_000_000_000;
+  const tf = 15 * 60000;
+  const trade = { n: 1, dir: 1, signal: t, entry_t: t + tf, exit_t: t + 20 * tf, entry: 100, stop: 99, exit: 101, r: 1,
+    liq: { t, swing: 97.9, extreme: 97.5, what: 'zone', zones: [[97.9, 98, 5e6, 'long', true, null], [95.9, 96, 4e6, 'long', false, [t - 40 * tf, 95.9]]] } };
+  const zones = (bands) => bands.filter(b => b.kind === 'liqLong');
+  assert.deepEqual(zones(tradeBands(trade, 15)).map(b => b.start), [t - 30 * tf, t - 30 * tf], 'sin el contexto, como antes');
+  const drawn = tradeBands(trade, 15, {}, { liqSince: [t - 12 * tf, t - 80 * tf] });
+  assert.deepEqual(zones(drawn).map(b => b.start), [t - 12 * tf, t - 80 * tf]);
+  assert.match(zones(drawn)[0].label, /^Barrida · / );
+  assert.match(zones(drawn)[1].label, /^Ya barrida · /);
+  assert.ok(drawn.some(b => b.kind === 'level' && b.label === 'Barrido anterior' && b.price === 95.9 && b.start === t - 40 * tf));
+  assert.deepEqual(zones(tradeBands(trade, 15, {}, { liqSince: [t] })).map(b => b.start), [t - 30 * tf, t - 30 * tf], 'otra cantidad de zonas: no se usa');
+  // El perfil: dónde abre la sesión, el primer intento del fallo y desde dónde cierra fuera la aceptación
+  const vpTrade = { n: 2, dir: -1, signal: t, entry_t: t + tf, exit_t: t + 10 * tf, entry: 101, stop: 103, exit: 100, r: 0.5,
+    vp: { session: t - 20 * tf, hours: 24, poc: 100, vah: 102, val: 98, openPrice: 100.4, first: { t: t - 8 * tf, ext: 103 }, from: [t - 40 * tf, 102.5] } };
+  const levels = tradeBands(vpTrade, 15).filter(b => b.kind === 'level');
+  const opens = levels.find(b => b.label === 'Abre la sesión');
+  assert.deepEqual([opens.price, opens.start], [100.4, t - 20 * tf]);
+  assert.equal(levels.find(b => b.label === '1.er intento').price, 103);
+  assert.equal(levels.find(b => b.label === 'Cierra fuera desde aquí').start, t - 40 * tf);
+  const old = tradeBands({ ...vpTrade, vp: { session: t - 20 * tf, hours: 24, poc: 100, vah: 102, val: 98 } }, 15).map(b => b.label);
+  assert.ok(!old.includes('Abre la sesión') && !old.includes('1.er intento'), 'una corrida de antes no lo trae');
 });
 
 let failed = 0;
