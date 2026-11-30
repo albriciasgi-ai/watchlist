@@ -1,7 +1,7 @@
 // La barra común del Bot, el Journal y los Semáforos (29/11/2026, pedido del usuario: «rudimentarios y poco
 // intuitivos»). Arriba, siempre a la vista: los módulos, la cuenta DEMO o REAL, el P&L abierto y el de hoy, la salud
 // del bot, de su cuenta en Bybit y de los datos, y «Pausar». Debajo, las pestañas del módulo y su estado.
-// El gráfico, la Watchlist, el mapa, Monedas y Seguimiento siguen con su propia barra.
+// Desde el 29/11 también la Watchlist. El gráfico, el mapa de liquidez, Monedas y Seguimiento siguen con su propia barra.
 import React, { useEffect, useRef, useState } from 'react';
 import useUiTheme from '@app1/components/useUiTheme.js';
 import TabsMenu from './TabsMenu.jsx';
@@ -52,11 +52,12 @@ export async function askPause(paused) {
 }
 
 /**
- * module: 'bot' | 'journal' | 'central' (el que está a la vista). onNavigate(module, opts) cambia de módulo en esta
- * pestaña. tabs: [[id, texto, insignia?]] del módulo; info (un texto, o una función del pulso y la hora) y aside van
- * en la franja de las pestañas.
+ * module: 'bot' | 'journal' | 'central' | 'watchlist' (el que está a la vista). onNavigate(module, opts) cambia de módulo
+ * en esta pestaña. tabs: [[id, texto, insignia?]] del módulo; info (un texto, o una función del pulso y la hora) y aside
+ * van en la franja de las pestañas. tools (29/11, la Watchlist): sus controles, junto a las pestañas; clock = false
+ * quita la fecha de la franja cuando no cabe.
  */
-export default function SuiteShell({ module, onNavigate, onOpenTheme, tabs = null, tab = null, onTab = null, info = null, aside = null, children }) {
+export default function SuiteShell({ module, onNavigate, onOpenTheme, tabs = null, tab = null, onTab = null, info = null, aside = null, tools = null, clock = true, children }) {
   useUiTheme();
   const pulse = usePulse();
   const [more, setMore] = useState(false);
@@ -142,10 +143,11 @@ export default function SuiteShell({ module, onNavigate, onOpenTheme, tabs = nul
       {tabs && (
         <div className="ux-sub">
           <Segmented items={tabs} value={tab} onChange={onTab} label={NAV.find(([id]) => id === module)?.[1] || ''} />
+          {tools}
           {info && <span className="ux-sub-info">{typeof info === 'function' ? info(pulse, now) : info}</span>}
           <span className="ux-grow" />
           {aside}
-          <span className="ux-sub-clock">{longDate(now)}</span>
+          {clock && <span className="ux-sub-clock">{longDate(now)}</span>}
         </div>
       )}
       <main className="ux-main">{children}</main>

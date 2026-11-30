@@ -1425,6 +1425,37 @@ def test_salir_de_la_zona_es_una_condicion_de_la_capa_estuvo_en_ella_y_cierra_fu
     assert kitchen.status("TEST", 60, rows(bars[:61]), doc)["sides"][0]["zone"]["left"] is False     # En la 60 la toca, pero antes no estuvo
 
 
+def test_el_estado_dice_los_precios_de_la_zona_mas_cercana():
+    """Los Semáforos de la suite dibujan la franja de la zona junto al precio (29/11): el estado en vivo dice los precios
+    de la más cercana, la misma de la que sale la distancia en ATR. Sin zona, o sin ninguna vigente, no dice nada."""
+    bars = flat(80)                                   # Quietas en 100
+    near = kitchen.clean_pick({"uid": "a", "type": "one", "kind": "draw", "lo": 101.0, "hi": 101.5, "from": 0, "way": 0})
+    far = kitchen.clean_pick({"uid": "b", "type": "one", "kind": "draw", "lo": 110.0, "hi": 111.0, "from": 0, "way": 0})
+    doc = {"side": "long", "zone": {"picks": [far, near], "rel": "in"},
+           "gat": [{"blocks": [{"uid": "g", "id": "pausa", "p": {"n": 2, "atr": 50}}]}]}
+    zone = kitchen.status("TEST", 60, rows(bars), doc)["sides"][0]["zone"]
+    assert (zone["lo"], zone["hi"]) == (101.0, 101.5)
+    assert zone["distAtr"] is not None and zone["distAtr"] > 0
+    plain = {"side": "long", "gat": [{"blocks": [{"uid": "g", "id": "pausa", "p": {"n": 2, "atr": 50}}]}]}
+    zone = kitchen.status("TEST", 60, rows(bars), plain)["sides"][0]["zone"]
+    assert zone["has"] is False and zone["lo"] is None and zone["hi"] is None
+
+
+def test_el_estado_trae_la_vela_de_ahora_y_el_swing_anterior():
+    """«Si se da» en los Semáforos de la suite (29/11): la orden que saldría con una señal ya, con la cuenta de
+    `signal_plan`. El estado trae la vela de ahora (su máximo y su mínimo) y el swing anterior a ella, el mismo que
+    tendría una señal en esa vela."""
+    bars = flat(80)
+    bars[60] = {**bars[60], "l": 95.0}                # un swing bajo confirmado (5 velas a cada lado)
+    bars[40] = {**bars[40], "h": 104.0}               # y uno alto
+    doc = {"side": "long", "gat": [{"blocks": [{"uid": "g", "id": "pausa", "p": {"n": 2, "atr": 50}}]}]}
+    out = kitchen.status("TEST", 60, rows(bars), doc)
+    assert out["high"] == bars[-1]["h"] and out["low"] == bars[-1]["l"]
+    facts = kitchen.facts_for("TEST", 60, kitchen.bars_of(rows(bars)))
+    assert out["swing"] == facts.swing_before(facts.n - 1)
+    assert out["swing"][0] == 95.0 and out["swing"][1] == 104.0
+
+
 def test_salir_de_una_zona_que_termina_al_salir_tambien_cuenta():
     """Un soporte fijo termina con el cierre que lo rompe: esa vela es justo la que sale de la zona hacia abajo, y cuenta,
     con las del plazo que siguen."""

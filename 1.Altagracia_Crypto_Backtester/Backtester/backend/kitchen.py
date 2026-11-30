@@ -1944,6 +1944,7 @@ def side_now(facts, doc, s, i):
     atr = float(facts.atr[i]) if facts.atr[i] > 0 else 0.0
     layer = s["zone"]
     dist = None
+    nearest = None   # (lo, hi) de la zona más cercana: los Semáforos de la suite la dibujan (29/11). No cambia lo que se evalúa
     if layer["has"]:
         for chosen in layer["picks"].values():
             for z in chosen:
@@ -1954,11 +1955,13 @@ def side_now(facts, doc, s, i):
                 gap = max(0.0, lo - float(facts.H[i]), float(facts.L[i]) - hi)
                 if dist is None or gap < dist:
                     dist = gap
+                    nearest = (lo, hi)
     zone = {"has": layer["has"], "ok": bool(layer["ok"][i]) if layer["has"] else None,
             "touch": bool(layer["touch"][i]) if layer["has"] else None,
             "near": bool(layer["near"][i]) if layer["has"] else None,
             "rel": doc["zone"]["rel"] if layer["has"] else None, "left": bool(layer["left"][i]) if layer["has"] else None,
-            "distAtr": None if dist is None or atr <= 0 else round(dist / atr, 2)}
+            "distAtr": None if dist is None or atr <= 0 else round(dist / atr, 2),
+            "lo": None if nearest is None else float(f"{nearest[0]:.10g}"), "hi": None if nearest is None else float(f"{nearest[1]:.10g}")}
     steps, live = [], 0
     for k, step in enumerate(s["steps"]):
         final = k == len(s["steps"]) - 1
@@ -2029,7 +2032,10 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
                          "zone": facts.zone_by(s["zone"], j) if s["zone"]["has"] else None, "swing": facts.swing_before(j)}
                         for j in s["signals"] if j >= first]
         signals.sort(key=lambda x: (x["t"], -x["side"]))
+    # La vela de ahora y el swing anterior (29/11): los Semáforos de la suite dicen con ellos la orden que saldría si la
+    # estrategia diera señal ya («Si se da»), con la cuenta de `signalPlan`. No cambia nada de lo que se evalúa
     return {"success": True, "tf": tf, "bars": n, "t": bars[i]["t"], "close": float(facts.C[i]),
+            "high": float(facts.H[i]), "low": float(facts.L[i]), "swing": facts.swing_before(i),
             "flowLiveDays": store_info(symbol)[1] if uses_flow(doc) else None,
             "atr": float(facts.atr[i]) if facts.atr[i] > 0 else None, "empty": not any(g["blocks"] for g in doc["gat"]),
             "sides": sides, "signals": signals, "unavailable": unavailable,
