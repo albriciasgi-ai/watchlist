@@ -673,12 +673,17 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
 
   // Watchlist (paso 5, parte C): un clic en una moneda la abre aquí, en el marco de la cuadrícula
   useEffect(() => {
-    if (!focusSymbol?.symbol) return;
-    if (focusSymbol.symbol !== symbolRef.current) setSymbol(focusSymbol.symbol);
+    if (!focusSymbol?.symbol && !focusSymbol?.kitchen) return;
+    if (focusSymbol.symbol && focusSymbol.symbol !== symbolRef.current) setSymbol(focusSymbol.symbol);
     if (TIMEFRAMES.includes(focusSymbol.tf)) setActiveTimeframe(focusSymbol.tf);
     if (focusSymbol.strategy) {
       strategyFreshRef.current = `${focusSymbol.strategy.id}|${focusSymbol.strategy.v}`;
       setStrategyView(focusSymbol.strategy);
+      setSidePanel('kitchen');
+      setShowTrading(true);
+    } else if (focusSymbol.kitchen) {
+      // «Nueva en la Cocina» de los Semáforos (29/11): la pestaña Cocina con el borrador de la moneda, sin una guardada
+      setStrategyView(null);
       setSidePanel('kitchen');
       setShowTrading(true);
     }

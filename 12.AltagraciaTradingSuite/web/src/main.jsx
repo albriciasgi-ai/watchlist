@@ -8,6 +8,8 @@ import '@app1/volume_profile_styles.css';
 import '@app1/backtesting_styles.css';
 import '@app1/theme_nitido.css';
 import './suite.css';
+// El Bot, el Journal y los Semáforos (29/11/2026): su barra común y sus piezas, con los colores del estilo elegido
+import './ux.css';
 
 // Antes que cualquier indicador lea sus ajustes: la pestana 2 tiene los suyos
 installTabSettings();

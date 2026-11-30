@@ -55,6 +55,50 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 29 Noviembre 2026: Bot, Journal y Semáforos Rediseñados
+
+**Pedido:** el usuario encontró el bot, el journal y los semáforos de la suite «rudimentarios y poco intuitivos», con una
+experiencia «tediosa y confusa». Pidió un concepto profesional con imágenes, inspirado solo en el formato visual de
+TradeZella, TraderMake.money, TraderSync, Tradervue y Trademetria. Tras ver el concepto (un lienzo con 8 pantallas), pidió
+construirlo por fases, cada una probada, y verlo al final listo para commit y PR.
+
+**Cambios** (solo la página de la suite):
+1. **Barra común** en Bot, Journal y Semáforos: los módulos, la cuenta activa (DEMO o REAL), el P&L abierto y el de hoy,
+   la salud del bot, de Bybit y de los datos, y pausar o reanudar. Confirmaciones propias que dicen la cuenta, antes →
+   después y lo que va a pasar. Los colores salen del estilo elegido de App 1 (también Oscuro).
+2. **Bot** en tres pestañas:
+   - Cabina: las posiciones con una barra del stop al objetivo y sus acciones, «SIN STOP» arriba, las pendientes, el
+     riesgo del día y la actividad;
+   - Actividad: órdenes, cierres, alertas y avisos en palabras;
+   - Configuración: por secciones, con un editor de cada moneda.
+3. **Journal, ahora un módulo propio:** Resumen (cifras, curva, calendario, por origen y moneda, distribución de R),
+   Trades (lista por día y una hoja con imágenes, regla, medidas y notas), Días e Informes (con el dashboard de App 1).
+4. **Semáforos:**
+   - tablero en vivo: el vigilante, las señales de hoy con lo que se hizo, la semiautomática y un mapa de proximidad
+     (cada estrategia en cada moneda, con su etapa);
+   - la lista por etapa con una luz por capa y «cómo va» en palabras;
+   - las estrategias como tarjetas, con un panel para armar, cambiar lo armado o desarmar, y un ticket opcional;
+   - las señales de 8 días con filtros.
+5. **Pruebas:** `ux.test.mjs` (10), `botcabin.test.mjs` (9), `journalview.test.mjs` (7) y `centralboard.test.mjs` (13).
+   Las 14 de la página pasan (128) y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva. **No cambió el servidor ni el bot:** las rutas, las
+  palabras de confirmación y los frenos de la semiautomática son los de siempre.
+- El gráfico, el panel de trading, la pestaña «Cocina», la Watchlist, el Mapa, Monedas y Seguimiento no cambian. Lo único
+  del gráfico: «Nueva en la Cocina» de los Semáforos abre su pestaña «Cocina».
+- **Armar desde los Semáforos** usa los ajustes de fábrica del gráfico (o los que ya tenía), como antes; para los del
+  gráfico se arma desde la pestaña «Cocina», y el panel lo dice.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, bot falso, velas reales de Bybit), a 1366×768,
+  en Nítido y Oscuro: cada fase con sus acciones contra el bot falso; en los Semáforos, dos estrategias de la carpeta
+  armadas desde la pantalla nueva, el tablero con sus filas reales, un ticket, el cambio de marco y los filtros.
+- **Sin ver en pantalla:** Electron, los estilos Personalizado y Muhammad, una señal real llegando mientras se mira, la
+  semiautomática enviando una orden, y nada contra el bot real ni Bybit.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Bot, Journal y Semáforos (29/11)"
+
+---
+
 ### App 1 - 29 Noviembre 2026: Motor 11, lo que Decidió el Usuario en la Galería del Perfil y las Liquidaciones
 
 **Pedido:** el usuario revisó la galería 5 del protocolo de pruebas (perfil por sesión y liquidaciones): 11 Sí y 13 No de

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { getJson, postJson } from './api.js';
+import { confirmAction } from './uxDialogs.jsx';
 
 /**
  * Celulares emparejados con la suite (app Android, 21/11/2026). Emparejar crea un celular pendiente y muestra su
@@ -63,7 +64,11 @@ export default function MobileDevices({ active, onError, onNotice }) {
   };
 
   const revoke = async (d) => {
-    if (!window.confirm(`Revocar el celular "${d.name}"? Deja de entrar al instante; para volver a usarlo hay que emparejarlo de nuevo.`)) return;
+    const ok = await confirmAction({
+      title: 'Revocar el celular', subject: d.name, tone: 'danger', danger: true, account: false, confirmLabel: 'Revocar',
+      lines: ['Deja de entrar al instante.', 'Para volver a usarlo hay que emparejarlo de nuevo.'],
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await postJson(`/api/mobile/devices/${d.id}/revoke`, { confirm: 'REVOCAR_CELULAR' });

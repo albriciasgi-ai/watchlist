@@ -114,6 +114,8 @@ export function linesFor(symbol) {
 
 export const bookError = () => book.error;
 export const bookAccount = () => book.account;
+/** El tick de Bybit de una moneda (de la configuración del bot), o null si todavía no se leyó */
+export const tickFor = (symbol) => ticks.get(symbol) || null;
 
 const decimalsOf = (step) => {
   const text = String(step);
@@ -159,25 +161,42 @@ export function subscribeCancels(listener) {
 }
 
 /**
- * Acción pedida desde el gráfico (onPositionAction de MiniChart) o desde el panel: { type, line, field, price, lastPrice }.
- * Pide confirmación y la envía. Devuelve { ok, message } para mostrar, o null si se canceló.
+ * Acción pedida desde el gráfico (onPositionAction de MiniChart), el panel o la cabina del bot:
+ * { type, line, field, price, lastPrice }. Pide confirmación y la envía. Devuelve { ok, message } para mostrar, o null
+ * si se canceló.
+ * options.confirm(spec) (29/11/2026, la cabina del bot): la confirmación propia, con un spec de uxDialogs.jsx. Sin
+ * ella (el gráfico y el panel), window.confirm con el texto de siempre.
  */
-export async function runPositionAction(action) {
+export async function runPositionAction(action, options = {}) {
   const { type, line, lastPrice } = action;
   if (!line) return null;
   const account = book.account?.name ? ` en ${book.account.name}` : '';
   const real = book.account?.mode === 'live' ? ' (cuenta REAL)' : '';
+  const ask = async (text, spec) => (options.confirm ? options.confirm(spec) : window.confirm(text));
+  const subject = `${line.symbol} · ${line.side === 'Buy' ? 'largo' : 'corto'}`;
 
   if (type === 'close') {
     const pnl = Number.isFinite(lastPrice) ? `\n\nP&L ahora ≈ ${money(pnlAt(line, lastPrice))} (sin comisiones).` : '';
-    if (!window.confirm(`¿Cerrar a mercado el ${sideText(line)} de ${line.size} ${line.symbol}${account}${real}?${pnl}`)) return null;
+    const ok = await ask(`¿Cerrar a mercado el ${sideText(line)} de ${line.size} ${line.symbol}${account}${real}?${pnl}`, {
+      title: 'Cerrar la posición a mercado', subject, tone: 'danger', danger: true, withAccount: true, confirmLabel: 'Cerrar a mercado',
+      lines: [
+        `${line.size} ${line.symbol}, a mercado y solo para reducir: no abre nada nuevo.`,
+        Number.isFinite(lastPrice) ? `P&L ahora ≈ ${money(pnlAt(line, lastPrice))} (sin comisiones).` : null,
+      ],
+    });
+    if (!ok) return null;
     return send(line, { until: Date.now() + PENDING_MS }, '/api/bot/position/close',
       { symbol: line.symbol, side: line.side, confirm: 'CERRAR_POSICION' }, `${sideText(line)} ${line.symbol} cerrado a mercado`);
   }
 
   if (type === 'cancel') {
     const what = `${line.orderType || 'orden'} de ${line.side === 'Buy' ? 'compra' : 'venta'} de ${line.qty} ${line.symbol} a ${line.price}`;
-    if (!window.confirm(`¿Cancelar la orden ${what}${account}?`)) return null;
+    const ok = await ask(`¿Cancelar la orden ${what}${account}?`, {
+      title: 'Cancelar la orden', subject: `${line.symbol} · ${line.orderType || 'orden'} ${line.side === 'Buy' ? 'compra' : 'venta'}`,
+      tone: 'warn', withAccount: true, confirmLabel: 'Cancelar la orden', cancelLabel: 'Dejarla',
+      lines: [`${line.qty} ${line.symbol} a ${line.price}.`, 'Si ya se llenó en parte, lo llenado queda como posición.'],
+    });
+    if (!ok) return null;
     const outcome = await send(line, { until: Date.now() + PENDING_MS }, '/api/bot/orders/cancel',
       { symbol: line.symbol, order_id: line.orderId, confirm: 'CANCELAR_ORDEN' }, `Orden de ${line.symbol} cancelada`);
     if (outcome?.ok) {
@@ -189,7 +208,11 @@ export async function runPositionAction(action) {
   }
 
   if (type === 'remove' && action.field === 'takeProfit') {
-    if (!window.confirm(`¿Quitar el objetivo (TP) del ${sideText(line)} ${line.symbol}${account}? El stop loss se mantiene.`)) return null;
+    const ok = await ask(`¿Quitar el objetivo (TP) del ${sideText(line)} ${line.symbol}${account}? El stop loss se mantiene.`, {
+      title: 'Quitar el objetivo (TP)', subject, tone: 'warn', withAccount: true, confirmLabel: 'Quitar el TP',
+      before: line.takeProfit ?? '—', after: 'sin TP', lines: ['El stop loss se mantiene.'],
+    });
+    if (!ok) return null;
     return send(line, { field: 'takeProfit', price: 0, before: line.takeProfit }, '/api/bot/position/trading-stop',
       { symbol: line.symbol, side: line.side, take_profit: 0, confirm: 'MOVER_STOP' }, `TP de ${line.symbol} quitado`);
   }
@@ -208,8 +231,14 @@ export async function runPositionAction(action) {
     }
     const verb = isSL ? 'Mover el stop loss' : (line.takeProfit ? 'Mover el objetivo (TP)' : 'Poner el objetivo (TP)');
     const result = money(pnlAt(line, target.price));
-    if (!window.confirm(`¿${verb} del ${sideText(line)} ${line.symbol}${account}${real} a ${target.text}?\n\n`
-      + `Si el precio llega ahí, la posición se cierra con ≈ ${result} (sin comisiones).`)) return null;
+    const before = line[action.field];
+    const ok = await ask(`¿${verb} del ${sideText(line)} ${line.symbol}${account}${real} a ${target.text}?\n\n`
+      + `Si el precio llega ahí, la posición se cierra con ≈ ${result} (sin comisiones).`, {
+      title: isSL ? (before ? 'Mover el stop loss' : 'Poner el stop loss') : verb, subject, tone: 'warn', withAccount: true,
+      before: before ?? (isSL ? 'sin SL' : 'sin TP'), after: target.text, confirmLabel: isSL ? (before ? 'Mover el SL' : 'Poner el SL') : 'Guardar el TP',
+      lines: [`Si el precio llega ahí, la posición se cierra con ≈ ${result} (sin comisiones).`, 'El precio queda llevado al tick de la moneda, como lo deja el bot.'],
+    });
+    if (!ok) return null;
     return send(line, { field: action.field, price: target.price, before: line[action.field] }, '/api/bot/position/trading-stop',
       { symbol: line.symbol, side: line.side, [isSL ? 'stop_loss' : 'take_profit']: target.price, confirm: 'MOVER_STOP' },
       `${isSL ? 'SL' : 'TP'} de ${line.symbol} en ${target.text}`);
