@@ -157,6 +157,29 @@ const sideLower = (side) => sideWord(side).toLowerCase();
  * cierres del journal y alertas. hours: la ventana (null: todo). Cada elemento: { key, kind: 'aviso'|'orden'|'cierre'|
  * 'alerta', icon, tone, title, detail, at, symbol, dup (una alerta ejecutada: ya está su orden) }
  */
+/**
+ * Las ventanas de la pestaña «Actividad» (29/11, pedido del usuario: 7 días era muy poco; hasta 6 meses y todo el
+ * historial). En horas; 0 es todo
+ */
+export const ACTIVITY_WINDOWS = [[4, 'Últimas 4 horas'], [24, 'Últimas 24 horas'], [168, 'Últimos 7 días'], [360, 'Últimos 15 días'],
+  [720, 'Último mes'], [2160, 'Últimos 3 meses'], [4320, 'Últimos 6 meses'], [0, 'Todo el historial']];
+
+/**
+ * Lo que la «Actividad» pide al servidor para una ventana de `hours` horas (0: todo): las alertas, las órdenes y los
+ * cierres del journal, y cada cuánto se vuelve a leer. Las ventanas de más de 7 días se leen cada 2 minutos: traen miles
+ * de alertas
+ */
+export function activityQuery(hours) {
+  const all = !(hours > 0);
+  const days = all ? 0 : Math.max(1, Math.ceil(hours / 24));
+  return {
+    alerts: `/api/bot/alerts?minutes=${all ? 0 : Math.round(hours * 60)}`,
+    orders: `/api/bot/orders/history?days=${days}`,
+    journal: `/api/bot/journal?days=${all ? 3650 : days}`,
+    every: all || hours > 168 ? 120000 : 30000,
+  };
+}
+
 export function activityFeed({ orders = [], alerts = [], critical = [], trades = [], now = Date.now(), hours = 4, ticks = {} }) {
   const since = hours ? now - hours * 3600000 : -Infinity;
   const items = [];

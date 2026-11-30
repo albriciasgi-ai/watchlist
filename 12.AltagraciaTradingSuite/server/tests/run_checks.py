@@ -29,10 +29,12 @@ def check(name, cond, detail=""):
 
 H = {"Host": "127.0.0.1:13000"}
 bot_calls = []
+bot_params = []   # (ruta, parametros) de cada pedido al bot: las alertas por periodo (29/11)
 
 
 async def fake_bot(method, path, **kw):
     bot_calls.append((method, path, kw.get("json")))
+    bot_params.append((path, kw.get("params")))
     if path == "/api/settings/trading-paused":
         return {"success": True, "trading_paused": kw["json"]["paused"]}
     return {"status": "online", "trading_paused": False, "alerts": [], "orders": [], "total": 0}
@@ -229,6 +231,13 @@ try:
         r = c.post("/api/bot/pause", headers=H, json={"paused": True, "confirm": "CAMBIAR_PAUSA"})
         check("pausa confirmada: una llamada al bot con el valor pedido",
               r.status_code == 200 and bot_calls == [("POST", "/api/settings/trading-paused", {"paused": True})])
+
+        # Alertas del bot por periodo (29/11): de minutos a todo el historial (0), con un tope de diez anos
+        bot_params.clear()
+        for minutes in (0, 259200, 99_999_999, 240):
+            c.get(f"/api/bot/alerts?minutes={minutes}", headers=H)
+        asked = [kw["minutes"] for path, kw in bot_params if path == "/api/alerts/recent"]
+        check("alertas: todo (0), 6 meses, el tope de diez anos y 4 horas", asked == [5_256_000, 259200, 5_256_000, 240], str(asked))
 
         # Footprints: siempre con los dias de la nube y del PC, nunca despues de ahora
         r = c.get("/api/orderflow/historical/BTCUSDT?interval=15&start_timestamp=1&end_timestamp=2&known_until=99999999999999", headers=H)

@@ -1,7 +1,8 @@
 // El mapa de la Watchlist (29/11/2026, pedido del usuario: el mapa de calor con la línea de las tarjetas dentro de cada
 // cuadro). Un cuadro por moneda: el color dice cuánto se movió en 24 h (la misma escala para todas, con los colores del
-// estilo elegido) y la línea, cómo se movió. Un clic la elige (el panel la muestra arriba) y un doble clic la abre en el
-// gráfico. Los datos salen de /api/watch/map (server/watch_map.py), cada 20 s mientras se ve; las cuentas, de watchMap.js.
+// estilo elegido) y la línea, cómo se movió. Un clic la abre en el gráfico de otra pestaña, siempre la misma (29/11,
+// pedido del usuario), y el panel la muestra arriba. Los datos salen de /api/watch/map (server/watch_map.py), cada 20 s
+// mientras se ve; las cuentas, de watchMap.js.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useUiTheme from '@app1/components/useUiTheme.js';
 import { THEME } from '@app1/components/uiTheme.js';
@@ -17,7 +18,7 @@ const GAP = 6;
 const TILE_PAD_X = 8;
 const TILE_CHROME = 12 + 17 + 14 + 4;   // relleno, cabecera, pie y separaciones: lo que queda es la línea
 
-export default function WatchMap({ active, symbols, originOf, selected, onSelect, onOpen, order = 'cambio', lineMode = 'propia', onData }) {
+export default function WatchMap({ active, symbols, originOf, selected, onOpen, order = 'cambio', lineMode = 'propia', onData }) {
   const revision = useUiTheme();
   const [data, setData] = useState({ coins: {}, at: null, error: null, loading: true });
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -97,8 +98,8 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
               return (
                 <button key={sym} type="button" className={`wl2-tile ${selected === sym ? 'on' : ''}`}
                         style={{ background: tone.bg, color: tone.fg }}
-                        onClick={() => onSelect(selected === sym ? null : sym)} onDoubleClick={() => onOpen(sym)}
-                        title={`${name} · ${priceShort(coin?.price)} · ${changeText(pct)} en 24 h · vol ${usdShort(coin?.turnover24h)}\n${mine ? 'Mis monedas' : 'Del scanner'} · un clic la elige, doble clic la abre`}>
+                        onClick={() => onOpen(sym)}
+                        title={`${name} · ${priceShort(coin?.price)} · ${changeText(pct)} en 24 h · vol ${usdShort(coin?.turnover24h)}\n${mine ? 'Mis monedas' : 'Del scanner'} · un clic la abre en otra pestaña y la muestra al lado`}>
                   <span className="wl2-tile-head">
                     <span className="wl2-odot" style={{ background: mine ? 'var(--ux-accent)' : 'var(--ux-zone)' }} />
                     <b className="ux-ellipsis">{name}</b>
@@ -141,7 +142,7 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
           {lineMode === 'comun' ? 'misma escala para todas' : 'escala de cada una'} · franja: ±1% · raya: hace 24 h
         </span>
         <span className="ux-grow" />
-        <span className="ux-small ux-muted">Clic: verla al lado · doble clic: abrirla</span>
+        <span className="ux-small ux-muted">Clic: su gráfico en otra pestaña, y al lado su detalle</span>
       </div>
     </section>
   );

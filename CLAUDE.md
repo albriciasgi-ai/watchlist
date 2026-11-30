@@ -55,6 +55,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 29 Noviembre 2026: La Actividad del Bot hasta Todo el Historial y el Clic del Mapa
+
+**Pedido:** tras probar el mapa, el usuario pidió dos cosas. En el Bot, la «Actividad» llegaba a lo sumo a 7 días, «muy poco»: varias opciones hasta 6 meses y otra con todo el historial. En la Watchlist, que un clic en una moneda del mapa abra su gráfico en una pestaña aparte.
+
+**Cambios** (la página y el servidor de la suite; el bot no cambia):
+1. **Bot › Actividad:** de 4 horas a 6 meses (4 h, 24 h, 7 días, 15 días, 1 mes, 3 meses y 6 meses) y «Todo el historial», recordado por pestaña.
+   - Las órdenes salen de todo el historial del bot (ruta nueva `/api/bot/orders/history?days=`), no de las últimas 50.
+   - Las alertas ya no se cortan en 7 días.
+   - La lista se muestra de a 300 («Mostrar 300 más»), y una ventana larga se vuelve a leer cada 2 minutos.
+2. **Watchlist, el mapa:** un clic abre la moneda en el gráfico de otra pestaña, siempre la misma, y el panel la muestra. Esa pestaña se llama ahora «Pestaña N · Watchlist».
+3. **Pruebas:** `bot_checks.py` suma 7 (66), `run_checks.py` 1 (49) y `botcabin.test.mjs` 1 (10). Pasan las 16 de la página y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva.
+- **Visto en pantalla** en la copia aislada, con una copia del historial real del bot servida por el bot falso: «Todo el historial» son 7,421 sucesos (desde noviembre de 2025) y carga en menos de un segundo. El clic del mapa pidió la pestaña 2 con la moneda, y esa pestaña se abrió bien con su dirección.
+- **Hallado al probar y corregido:** la pestaña «Actividad» salía en blanco (un nombre viejo en la lista de ventanas).
+- **Sin ver en pantalla:** las ventanas de Electron (el panel de pruebas no abre ventanas) y el bot real.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Actividad del Bot hasta todo el historial, y el clic del mapa (29/11)"
+
+---
+
 ### Altagracia Trading Suite - 29 Noviembre 2026: La Watchlist y los Semáforos como Mapa de Calor
 
 **Pedido:** para la Watchlist, el menú del Bot, un panel lateral más amable y prototipos para que sea «más armoniosa y bonita». El usuario eligió un híbrido de las tarjetas y el mapa de calor (cada cuadro con su línea), el panel con Mercado, Scanner y Detectores, y el detalle de la moneda elegida. Propuso un mapa igual para los Semáforos, que muestre qué tan lista está cada estrategia (anticipar el movimiento, no verlo después). Aprobó los dos con un cambio: «tonos de verdes, amarillos y blancos... un semáforo real donde el rojo lo reemplaza el blanco». Pidió construirlos por fases.

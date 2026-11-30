@@ -273,6 +273,7 @@
 .ux-feed { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .ux-feed-item { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--ux-line-soft); align-items: flex-start; }
 .ux-feed-item:last-child { border-bottom: 0; }
+.ux-feed-more { align-self: center; margin: 10px 0 4px; flex-shrink: 0; }
 .ux-feed-item.wide { padding: 8px 4px; }
 .ux-feed-title { font-size: 12px; font-weight: 600; }
 .ux-feed-icon { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }

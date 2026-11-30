@@ -2,7 +2,7 @@
 // lectura para toda la página, mientras alguien la escucha. Estado y avisos del bot cada 5 s, su WebSocket privado
 // cada 15 s, el estado de la suite cada 30 s y los trades de hoy cada 30 s. Las posiciones y las órdenes salen del
 // libro del bot (botBook.js, cada 2 s), el mismo del gráfico.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getJson } from './api.js';
 import { subscribeBook } from './botBook.js';
 
@@ -105,10 +105,16 @@ export function usePulse(active = true) {
 
 /** Una ruta leída cada tanto mientras la pantalla está a la vista: [{ data, error }, leer ya]. Sin ruta, nada */
 export function usePoll(path, everyMs, enabled = true) {
-  const [state, setState] = useState({ data: null, error: null });
+  // `path`: de qué pedido es lo que hay. Una respuesta que llega después de cambiar el pedido (otra ventana de tiempo)
+  // se descarta, así nunca se muestra lo de otra ventana con el nombre de esta (29/11)
+  const [state, setState] = useState({ data: null, error: null, path: null });
+  const current = useRef(path);
+  current.current = path;
   const read = useCallback(() => {
     if (!path) return;
-    getJson(path).then(data => setState({ data, error: null })).catch(error => setState(s => ({ ...s, error: error.message })));
+    getJson(path)
+      .then(data => { if (current.current === path) setState({ data, error: null, path }); })
+      .catch(error => { if (current.current === path) setState(s => ({ ...s, error: error.message })); });
   }, [path]);
   useEffect(() => {
     if (!enabled || !path) return undefined;

@@ -165,6 +165,43 @@ try:
     except ValueError:
         check("archivo de monedas danado: error, no lista de fabrica", True)
 
+    # Historial de ordenes por periodo (29/11): de 7 dias a todo, con la hora local del bot
+    from datetime import datetime, timedelta, timezone  # noqa: E402
+    now = datetime.now()
+    hist = [{"timestamp": (now - timedelta(hours=1)).isoformat(), "symbol": "BTCUSDT"},
+            {"timestamp": (now - timedelta(days=3)).isoformat(), "symbol": "ETHUSDT"},
+            {"timestamp": (now - timedelta(days=40)).isoformat(), "symbol": "SOLUSDT"},
+            {"timestamp": (now - timedelta(days=200)).isoformat(), "symbol": "XRPUSDT"},
+            {"timestamp": "no es una hora", "symbol": "ADAUSDT"},
+            {"timestamp": (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ"), "symbol": "DOGEUSDT"}]
+    hist_calls = []
+
+    async def hist_bot(method, path, **kw):
+        hist_calls.append((method, path, kw.get("params")))
+        return {"success": True, "orders": hist, "total": 623}
+
+    app_h = FastAPI()
+    app_h.include_router(bot_routes.make_router(hist_bot))
+    ch = TestClient(app_h)
+    r = ch.get("/api/bot/orders/history?days=7")
+    syms = [o["symbol"] for o in r.json().get("orders", [])]
+    check("historial de 7 dias: las de esos dias (tambien una hora con zona)", r.status_code == 200 and syms == ["BTCUSDT", "ETHUSDT", "DOGEUSDT"], str(syms))
+    check("al bot se le pide todo su historial", hist_calls[-1] == ("GET", "/api/orders/history", {"limit": 0}), str(hist_calls[-1:]))
+    r = ch.get("/api/bot/orders/history?days=180")
+    syms = [o["symbol"] for o in r.json().get("orders", [])]
+    check("historial de 6 meses", syms == ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT"], str(syms))
+    r = ch.get("/api/bot/orders/history?days=0")
+    check("todo el historial (days=0), tal como lo da el bot", len(r.json().get("orders", [])) == 6 and r.json().get("total") == 623)
+    check("days negativo: 400", ch.get("/api/bot/orders/history?days=-1").status_code == 400)
+    check("days de mas: hasta diez anos", ch.get("/api/bot/orders/history?days=99999").json().get("days") == 3650)
+
+    async def no_hist(method, path, **kw):
+        return {"success": False}
+
+    app_n = FastAPI()
+    app_n.include_router(bot_routes.make_router(no_hist))
+    check("sin historial del bot: 502", TestClient(app_n).get("/api/bot/orders/history?days=7").status_code == 502)
+
     # Dias oficiales pendientes: solo monedas con almacen, hasta ayer UTC
     import official  # noqa: E402
     from datetime import date  # noqa: E402

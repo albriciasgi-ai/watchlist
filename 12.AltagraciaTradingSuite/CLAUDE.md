@@ -94,7 +94,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (54), run_checks.py (48), bot_checks.py (59), journal_checks.py (89), swing_checks.py (102), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45), kitchen_auto_checks.py (48), kitchen_page_checks.py (33) y watch_map_checks.py (28), sin conexión
+│   └── tests/             alpaca_checks.py (54), run_checks.py (49), bot_checks.py (66), journal_checks.py (89), swing_checks.py (102), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45), kitchen_auto_checks.py (48), kitchen_page_checks.py (33) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -187,7 +187,8 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 | `GET /api/journal/measures/{id}`, `/api/journal/catalog` | Las 58 medidas de App 1 al decidir y lo máximo a favor y en contra; las de un trade cerrado quedan guardadas (versión 2 desde el 13/11: las anteriores se vuelven a calcular) |
 | `GET /api/journal/reading/{id}` | La lectura de la regla del laboratorio al decidir (`observer.read_at` de App 1), con su comparación por bloques y sus condiciones. Solo de un trade cerrado: con el abierto responde `hidden`. Queda guardada cuando el almacén llegó a la hora de la decisión |
 | `GET /api/journal/report?days` | Ganadoras contra perdedoras en cada medida (`patterns.compare_groups` de App 1) y, en `rule`, las tablas del informe del Observador con las lecturas completas. Calcula hasta 8 medidas y 8 lecturas que falten por pedido |
-| `GET /api/bot/alerts?minutes` | Alertas recibidas por el bot |
+| `GET /api/bot/alerts?minutes` | Alertas recibidas por el bot. Desde el 29/11 hasta diez años, y `minutes=0` es todo (antes, hasta 7 días) |
+| `GET /api/bot/orders/history?days=` | Las órdenes del bot de los últimos `days` días, las más nuevas primero; `days=0`, todo su historial (29/11). Se le pide todo al bot (`limit=0`) y se corta por fecha |
 | `POST /api/bot/pause` | Pausa o reanuda todo el trading. Exige `{"paused": bool, "confirm": "CAMBIAR_PAUSA"}` |
 | `GET /api/watch/map?symbols=` | El mapa de la Watchlist y de los Semáforos (29/11): de cada moneda (hasta 80), precio, cambio, volumen, funding e interés abierto del ticker, y su línea de 24 h (un cierre cada 30 min) con su máximo y su mínimo. Lo que todavía no llegó va como `pending` |
 | `GET /api/suite/status` | Último día oficial, días en vivo, grabación (de la suite o del 11000), días oficiales, estado del bot y del Swing del servidor |
@@ -1289,7 +1290,7 @@ Paso 1 del plan `docs/PLAN_SCANNER.md` (raíz del repositorio), pedido por el us
 - **En otra pestaña (23/11):** pedido del usuario tras ver la primera tanda: abrir una moneda del scanner en el gráfico principal cambiaba el análisis que estaba haciendo ahí.
   - Qué abre otra pestaña: un clic en el nombre de una moneda del scanner en la cuadrícula (todas con "Las del scanner"; con "Las dos", las que no son de la suite) y "Abrir en otra pestaña" del panel. La moneda llega en el marco de la cuadrícula;
   - cuál: la que ya abrió el scanner, si sigue con el gráfico, o la primera libre de la 2 a la 5 (`scannerTabNumber` de `tabChoice.js`, `openScannerTab` de `tabs.js`). Nunca la pestaña del clic ni un gráfico abierto a mano. En Electron es su ventana, que se trae al frente;
-  - la pestaña queda marcada como del scanner en su ventana (`?origen=scanner` y `sessionStorage`): lo sigue siendo al recargarla, deja de serlo si se abre desde el menú "Pestañas", y su título dice "Pestaña N · scanner". Su latido lo anota (`role`);
+  - la pestaña queda marcada como del scanner en su ventana (`?origen=scanner` y `sessionStorage`): lo sigue siendo al recargarla, deja de serlo si se abre desde el menú "Pestañas", y su título dice "Pestaña N · scanner" (desde el 29/11, "Pestaña N · Watchlist": también la usa el clic del mapa). Su latido lo anota (`role`);
   - su gráfico arranca ya con esa moneda y ese marco (`START_FOCUS` de `SuiteApp.jsx`, `URL_CHART_TIMEFRAME` con 1D, 1W y 1M) y los guarda como suyos, sin armar antes los de la última vez;
   - con las pestañas 2 a 5 abiertas, la barra de la Watchlist lo avisa y nada cambia;
   - las monedas de la suite siguen abriéndose en el gráfico principal, igual que las señales del Swing, de los sabios y de DX.
@@ -1590,7 +1591,7 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - el gráfico, la Watchlist, el Mapa, Monedas y Seguimiento no cambian.
 - **Fase 2, el Bot** (`BotCabin.jsx`, `BotActivity.jsx`, `BotConfig.jsx`, `botCabin.js`; `BotView.jsx` se quitó):
   - **Cabina:** la cuenta con su patrimonio, el P&L abierto, lo realizado hoy, el riesgo del día y el estado del bot; cada posición con una barra del stop al objetivo y el precio de ahora; «SIN STOP» arriba y en rojo, con «Poner SL…»; mover el SL o el TP, quitar el TP, cerrar y cancelar, con las rutas de siempre (`runPositionAction` de `botBook.js` acepta la confirmación nueva; el gráfico y el panel siguen con la suya); las órdenes pendientes, la actividad y los orígenes;
-  - **Actividad:** órdenes, cierres, alertas y avisos en palabras, con filtros y búsqueda;
+  - **Actividad:** órdenes, cierres, alertas y avisos en palabras, con filtros y búsqueda (desde el mismo 29/11, de 4 horas a 6 meses o todo el historial: ver "Actividad del Bot hasta todo el historial, y el clic del mapa (29/11)");
   - **Configuración:** secciones (Riesgo, Orígenes, Monedas, Cuentas, Celulares y Ejecución) con su resumen; las monedas en una tabla con un editor al costado que dice «Vas a cambiar».
 - **Fase 3, el Journal, ahora un módulo propio** (antes, Bot › Journal; `JournalView.jsx`, `JournalSummary.jsx`, `JournalTrades.jsx`, `JournalParts.jsx`, `journalView.js`):
   - **Resumen:** seis cifras, el P&L acumulado y por día (en USDT o en R) con la mayor caída, el calendario del mes, por origen, por moneda y la distribución de R;
@@ -1632,7 +1633,7 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - un cuadro por moneda; el color dice el cambio de 24 h, con la misma escala para todas: 6 escalones por lado (hasta 0.5, 1.5, 3, 6, 10 % y más), con los colores de subida y bajada del estilo y un texto de contraste 4.5 o más;
   - dentro, la línea de 24 h (un cierre cada 30 min y el precio de ahora), con la escala de cada moneda (franja del ±1 % y raya del precio de hace 24 h) o una común (la de la mayoría: un pump no aplasta a las demás);
   - por el cambio o en el orden de la lista; un punto azul para tus monedas y verde para las del scanner;
-  - un clic la muestra en el panel; doble clic la abre en el gráfico (una del scanner, en otra pestaña).
+  - un clic la abre en el gráfico de otra pestaña, siempre la misma, y la muestra en el panel (antes del cambio del mismo 29/11, un clic la elegía y el doble clic la abría: ver "Actividad del Bot hasta todo el historial, y el clic del mapa (29/11)").
 - **Servidor** (`server/watch_map.py`, `GET /api/watch/map?symbols=`): precio, cambio, volumen, funding e interés abierto de los tickers (los del scanner si tienen menos de 90 s; si no, un pedido propio, guardado 15 s) y la línea de 24 h con las velas de 15m de Bybit, pedidas una vez por vela cerrada. A lo sumo 80 monedas; espera 4 s, y lo que falta llega en el pedido siguiente (`pending`). Una moneda que falla se vuelve a pedir al minuto.
 - **El panel lateral** (`WatchSide.jsx`), que se oculta y se recuerda por pestaña:
   - arriba, la moneda elegida: precio, cambio, su línea grande, volumen, funding, interés abierto, rango de 24 h, por qué está en el scanner y su costo, y «Abrir en el gráfico», «Fijar» y «Agregar a la suite»;
@@ -1672,6 +1673,25 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - **Semáforos:** con las dos estrategias armadas de la copia (las 20 monedas en 1m y tres en 15m), los cuadros reales salieron en amarillo («con su contexto») y en blanco. Para ver cada estado, la página recibió en la prueba filas simuladas (señal ahora, señal hace 2 velas, a punto, paso 1 de 3, en la zona, cerca, leyendo, sin datos y esperando): los colores, la franja de la zona, «Si se da», «También en…», elegir y quitar, el doble clic (abrió la pestaña 2 con su gráfico), «uno por estrategia y moneda» y «Lista por etapa», en Nítido y Oscuro.
 - **Hallado al probar y corregido:** en los cuadros con muchas capas la pista quedaba cortada y la hora del cierre se repetía en cada cuadro (ahora va arriba, una vez por marco); la leyenda no cabía; sin la primera revisión, el ticket decía «una señal de  solo avisa».
 - **Sin ver en pantalla:** Electron, los estilos Personalizado y Muhammad (sus colores, solo con las pruebas), una señal real llegando mientras se mira, y nada contra el bot real ni Bybit.
+
+## Actividad del Bot hasta todo el historial, y el clic del mapa (29/11)
+
+**Pedido del usuario,** tras probar lo anterior: en el Bot se veía a lo sumo lo de los últimos 7 días, «es muy poco»: varias opciones hasta 6 meses y una más con todo el historial. Y en la Watchlist, en el mapa, que un clic en una moneda abra su gráfico en una pestaña aparte.
+
+- **Bot › Actividad** (`BotActivity.jsx`, `activityQuery` y `ACTIVITY_WINDOWS` de `botCabin.js`):
+  - la ventana va de 4 horas a 6 meses (4 h, 24 h, 7 días, 15 días, 1 mes, 3 meses y 6 meses) y «Todo el historial». Se recuerda por pestaña (`suite_bot_activity_hours_<n>`);
+  - **las órdenes** salen del historial completo del bot (`GET /api/bot/orders/history?days=`, nueva, en `bot_routes.py`: le pide todo al bot con `limit=0` y lo corta por fecha; `days=0`, todo). Antes eran las últimas 50 de `/api/bot/overview`, que sigue igual para la barra común y la Cabina;
+  - **las alertas:** `/api/bot/alerts?minutes=` ya no se corta en 7 días: llega a diez años, y `minutes=0` es todo. El bot las lee de su registro (`logs/alerts_received.log`);
+  - **los cierres:** el journal con los días de la ventana (todo: 3,650);
+  - la lista se muestra de a 300, con «Mostrar 300 más · quedan N»; cada ventana más larga que 7 días se vuelve a leer cada 2 minutos, y mientras llega dice «leyendo el historial…» (`usePoll` de `botPulse.js` recuerda de qué pedido es lo que tiene y descarta una respuesta de otra ventana);
+  - los avisos críticos siguen siendo los que el bot guarda en memoria desde que arrancó (hasta 100).
+- **Watchlist, el mapa** (`WatchMap.jsx`, `openMapCoin` en `WatchlistView.jsx`): un clic en un cuadro abre esa moneda, sea de la suite o del scanner, en el gráfico de otra pestaña, y el panel la muestra arriba. Es siempre la misma pestaña: la que ya abrió la Watchlist si sigue con el gráfico, o la primera libre de la 2 a la 5 (`openScannerTab` y `tabChoice.js`, como las monedas del scanner desde el 23/11). Su título pasó de «Pestaña N · scanner» a «Pestaña N · Watchlist» (el papel interno sigue siendo `scanner`). El doble clic ya no hace falta. «Abrir en el gráfico» del panel sigue abriendo una moneda de la suite en el gráfico de esta pestaña.
+- **Pruebas:** `bot_checks.py` suma 7 (66): la ruta del historial con 7 días, 6 meses, todo, una hora con zona, `days` negativo o de más y sin historial del bot. `run_checks.py` suma 1 (49): los minutos de las alertas que llegan al bot. `botcabin.test.mjs` suma 1 (10). Pasan las 16 de la página, `journal_checks.py` (89) y `watch_map_checks.py` (28), y la página se arma.
+- **Visto en pantalla** en la copia aislada (servidor 13400, página 13401, bot falso en 5400), a 1366×768, con una copia del historial real del bot (623 órdenes desde el 23/11/2025 y 6,735 alertas desde enero) servida por el bot falso, sin tocar los archivos del bot:
+  - «Todo el historial»: 7,421 sucesos en menos de un segundo (630 órdenes, 48 cierres, 6,741 alertas y 2 avisos), los primeros 300 con «Mostrar 300 más · quedan 6,720», y 600 tras un clic. Con el filtro «Todo», que no repite las alertas ejecutadas: 7,020 en todo el historial, 3,130 en 6 meses y 3,015 en 1 mes;
+  - el mapa: ETH (de la suite) y FIGHT (del scanner) pidieron la misma pestaña 2 con su moneda en 15m, y quedaron en el panel; abierta con esa dirección, la pestaña se llamó «Pestaña 2 · Watchlist», con ETH en el gráfico y su papel anotado.
+- **Hallado al probar y corregido:** la lista de ventanas quedó con el nombre viejo y la pestaña «Actividad» salía en blanco.
+- **Sin ver en pantalla:** Electron (las ventanas de las pestañas 2 a 5; el panel de pruebas no abre ventanas: se comprobó la dirección pedida y la pestaña abierta con ella) y el bot real.
 
 ## Escritorio (Electron)
 
