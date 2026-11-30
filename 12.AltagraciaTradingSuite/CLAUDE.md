@@ -32,6 +32,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 - **Reglas en vivo (24/11):** Impulso, FVG nuevo y B1 del probador de App 1, registradas en 4 horas en las 50 monedas del probador, sin enviar nada. Ver "Reglas en vivo".
 - **Seguimiento del scanner (24/11):** cada hallazgo del scanner se mide a las 24 h con la historia de Bybit: cuándo y hacia dónde fue el movimiento importante, y qué variables y elementos del probador de App 1 se estaban encendiendo, contra un control. Módulo "Seguimiento". Ver "Seguimiento del scanner".
 - **Central de estrategias en vivo (28/11):** las estrategias de la cocina de App 1, armadas aquí, se evalúan en el servidor al cierre de cada vela. Pestaña «Cocina» en el gráfico, módulo «Semáforos» y semiautomática con ticket, apagada de fábrica. Ver "Central de estrategias en vivo".
+- **Bot, Journal y Semáforos rediseñados (29/11):** una barra común con la cuenta, el P&L y la salud; el Bot en Cabina, Actividad y Configuración; el Journal como módulo propio (Resumen, Trades, Días e Informes), y los Semáforos con un tablero en vivo, las estrategias como tarjetas y las señales. Ver "Bot, Journal y Semáforos (29/11)".
 - **Falta:**
   - la app Android (fases 2 a 4 de "Puerta móvil");
   - las alertas del Swing quedan para la central de alertas de confluencia;
@@ -101,11 +102,19 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── tabs.js        Pestañas 1 a 5: ajustes propios, y dibujos y monedas compartidos (BroadcastChannel)
         ├── tabChoice.js   En qué pestaña se abre una moneda del scanner (sin tocar la página, para probarlo con node)
         ├── TabsMenu.jsx   Menú "Pestañas": abre de la 2 a la 5 con el gráfico, la Watchlist, el journal o el bot; abajo, "Monedas" y "Seguimiento"
-        ├── BotView.jsx    Estado, pausa, avisos críticos, posiciones, órdenes y alertas del bot
-        ├── BotConfig.jsx  Configuración del bot como en App 10
+        ├── SuiteShell.jsx La barra común del Bot, el Journal y los Semáforos (29/11): módulos, cuenta, P&L, salud, pausa y las pestañas de cada módulo
+        ├── BotCabin.jsx   Bot › Cabina (29/11): la cuenta, el riesgo del día, las posiciones con su barra del stop al objetivo y sus acciones, las pendientes y la actividad
+        ├── BotActivity.jsx    Bot › Actividad: órdenes, cierres, alertas y avisos en palabras, con filtros
+        ├── botCabin.js    Las cuentas de la Cabina y la Actividad (sin React, para probarlo con node)
+        ├── botPulse.js    Lo que leen la barra común y la Cabina (resumen, WebSocket, estado de la suite y trades de hoy), una sola vez para la página
+        ├── BotConfig.jsx  Bot › Configuración (rehecha el 29/11): Riesgo, Orígenes, Monedas (con su editor), Cuentas, Celulares y Ejecución
         ├── BotAccounts.jsx    Cuentas de Bybit del bot: saldo, posiciones, agregar y cambiar la activa
         ├── botBook.js     Posiciones y órdenes de la cuenta activa (cada 2 s), líneas para el gráfico y acciones con confirmación
-        ├── JournalView.jsx    Journal de trades reales (Bot > Journal): "Trades" o "Dashboard"
+        ├── JournalView.jsx    El módulo «Journal» (desde el 29/11, propio): Resumen, Trades, Días e Informes, con el periodo y los filtros
+        ├── JournalSummary.jsx Journal › Resumen y Días: cifras, P&L acumulado y por día, calendario, por origen, por moneda y distribución de R
+        ├── JournalTrades.jsx  Journal › Trades: la lista por día y la hoja de cada trade (resumen, imágenes, regla, medidas y notas)
+        ├── JournalParts.jsx   La lectura de la regla, las medidas y el informe de ganadoras contra perdedoras
+        ├── journalView.js     Las cuentas del Journal (sin React, para probarlo con node)
         ├── JournalDashboard.jsx   Dashboard del journal: los widgets del dashboard de App 1 con los trades reales y el estilo elegido
         ├── journalStats.js    Cálculos del dashboard (sin React): trades del bot para los widgets, cómo cerró cada uno, riesgo y recompensa
         ├── journalExcel.js    Hojas de datos de "Exportar a Excel" (sin React): trades, resumen, por origen y por moneda
@@ -120,10 +129,19 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── FollowView.jsx El módulo "Seguimiento" (24/11): los hallazgos del scanner, su detalle con sus 48 h y el informe
         ├── followView.js  Los textos y las cuentas del gráfico del módulo "Seguimiento" (sin React, para probarlo con node)
         ├── KitchenLive.jsx    La pestaña «Cocina» de App 1 en vivo, con armar y desarmar (28/11)
-        ├── CentralView.jsx    El módulo «Semáforos»: lo armado, sus señales y la semiautomática
+        ├── CentralView.jsx    El módulo «Semáforos» (rehecho el 29/11): Tablero en vivo y Señales
+        ├── CentralStrategies.jsx  Semáforos › Estrategias: las guardadas como tarjetas y el panel para armar, cambiar lo armado o desarmar
+        ├── CentralParts.jsx   Las luces, la celda del mapa, el menú de una fila, el cajón y el formulario del ticket
+        ├── centralBoard.js    Las cuentas del tablero (etapas, mapa, grupos, señales de hoy, próximos cierres), sin React
         ├── central.js     Los textos y las cuentas de la central (sin React, para probarlo con node)
-        └── centralNotifications.js   Avisos de Windows de las señales (solo la pestaña 1)
-    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11) y central.test.mjs (9), con node
+        ├── centralNotifications.js   Avisos de Windows de las señales (solo la pestaña 1)
+        ├── ux.css         Los estilos del Bot, el Journal y los Semáforos (29/11; clases ux-, sin tocar las demás pantallas)
+        ├── uxTheme.js     Sus colores, sacados del estilo elegido de App 1 (variables --ux-*)
+        ├── ux.js          Textos y números comunes (hora de Colombia, precios, origen, cuenta, salud, P&L de hoy), sin React
+        ├── uxDialogs.jsx  Confirmaciones propias (antes → después, la cuenta, lo que va a pasar) y avisos abajo a la derecha
+        ├── uxParts.jsx    Pastillas, estado vacío, pestañas, mini-gráficas y cifras
+        └── uxIcons.jsx    Íconos de línea
+    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11), central.test.mjs (14), ux.test.mjs (10), botcabin.test.mjs (9), journalview.test.mjs (7) y centralboard.test.mjs (13), con node
 ```
 
 ## Puertos
@@ -342,6 +360,8 @@ El bot se probó con un Bybit simulado (`accounts_checks.py`). Nada se probó co
 
 ## Journal
 
+> Desde el 29/11 el journal es un módulo propio con cuatro pestañas (Resumen, Trades, Días e Informes): ver "Bot, Journal y Semáforos (29/11)". Lo que sigue (los datos, las imágenes, el análisis post-trade, el dashboard y el Excel) no cambió.
+
 Paso 4 (12/11): el journal será el Observador de App 1 con trades reales (requisito 5 del usuario). Primera parte, en Bot > "Journal" (`JournalView.jsx`), con los hechos que anota el bot (`10.TradingBotDesktop/CLAUDE.md`, sección "Journal de trades reales"):
 - **Resumen:** trades cerrados, acierto, P&L neto de comisiones (de Bybit), R promedio (cuántos tenían SL) y abiertos. Con más de un origen, una tabla por origen (por ejemplo WATCHLIST · SWING_DETECTOR o MANUAL · MANUAL_TRADE).
 - **Trades:** abiertos primero, con el P&L sin realizar de Bybit (precio marca). Cada fila trae apertura, moneda, lado, origen, tamaño, entrada, salida promedio, SL inicial, P&L, R, duración y estado:
@@ -465,9 +485,7 @@ Probado el 12/11 en la copia aislada con un bot falso que usa la clase real del 
 
 ## Módulo del bot
 
-- Tarjetas: modo (LIVE, TESTNET o DEMO) con el nombre de la cuenta activa, pausa, credenciales, monedas, órdenes en el historial y ejecuciones desde que arrancó, con los SL y TP fallidos.
-- Listas: avisos críticos, posiciones (en rojo las que no tienen SL), últimas 30 órdenes y alertas de 4 horas.
-- La pausa pide confirmación en la página y la palabra en el servidor. La configuración está en "Configuración y riesgo" y las órdenes en el panel de trading.
+Desde el 29/11 va en tres pestañas: Cabina, Actividad y Configuración (ver "Bot, Journal y Semáforos (29/11)"). La pausa pide confirmación en la página y la palabra en el servidor; las órdenes se envían desde el panel de trading.
 
 ## Swing del servidor (paso 5)
 
@@ -1496,6 +1514,8 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 
 ### Semáforos y avisos (paso 3)
 
+> Desde el 29/11 el módulo se ve de otra manera (tablero en vivo con mapa de proximidad, estrategias como tarjetas y señales): ver "Bot, Journal y Semáforos (29/11)". Lo de abajo cuenta cómo nació; sus cuentas (`central.js`) siguen.
+
 - Módulo «Semáforos» (`CentralView.jsx`): desde el menú «Pestañas» o «Ver semáforos» de la cocina. Lee el servidor cada 5 s.
 - Tres luces por fila, por etapas y sin porcentajes (`central.js`):
   - contexto: se cumple (hace cuántas velas) o no;
@@ -1540,13 +1560,56 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 
 - `server/tests/kitchen_checks.py` (45): armar; vela a vela anota las señales que el motor da de una sola vez; cada señal una vez; nada anterior a armar; el reinicio; la pausa corta; Bybit sin la vela; `"all"` y la moneda que llega; lo de la página y el order flow; quien escucha; el archivo dañado; el candado y las rutas.
 - `server/tests/kitchen_auto_checks.py` (46), contra un bot falso: de fábrica apagado, la orden con su stop y su objetivo, cada freno, lo que contesta el bot, de punta a punta con el vigilante (nunca dos veces la misma señal, el tope del día), el ticket que no vence y las rutas.
-- `web/tests/central.test.mjs` (9).
+- `web/tests/central.test.mjs` (9; 14 al 29/11).
 - **Visto en pantalla** el 28/11, en una copia aislada (servidor 13400, página 13401, carpetas temporales, sin grabar ni bot), con velas reales de Bybit, a 1366×768:
   - los semáforos de BTC, ETH y SOL en 1 minuto, cambiando con cada vela, y una señal real de ETH anotada 5.0 s después del cierre;
   - la pestaña «Cocina» con sus fichas, la estrategia guardada abierta desde el disco (51 señales en BTC 15m), las filas bajo las velas con sus EMA y la vela elegida con un clic;
   - el editor del ticket y «Encender…», con sus confirmaciones, y el ticket «listo» en su fila.
 - **Hallado al verlo y corregido:** las filas no se dibujaban en vivo (el gráfico seguía con la función del primer dibujo).
 - **Sin ver en pantalla:** «Armar» desde la pestaña (se armó por la ruta), una orden de la semiautomática (no había bot), el aviso de Windows, el celular, los estilos oscuros y Electron. Tampoco una estrategia de order flow evaluada por el vigilante con el almacén real: la copia aislada no lo tenía (el order flow en vivo se midió aparte, leyendo el almacén).
+
+## Bot, Journal y Semáforos (29/11)
+
+**Pedido del usuario:** el bot, el journal y los semáforos le parecían «rudimentarios y poco intuitivos» y la experiencia «tediosa y confusa». Pidió un concepto profesional con imágenes, con la inspiración visual (solo eso, nada de IA) de TradeZella, TraderMake.money, TraderSync, Tradervue y Trademetria. El concepto, en un lienzo con 8 pantallas (https://claude.ai/artifact/VgikvEUC2YZdfGfNRCkjQD), se construyó después en cuatro fases, cada una probada antes de la siguiente.
+
+- **Fase 1, la barra común y las piezas** (`SuiteShell.jsx`, `ux.css`, `uxTheme.js`, `ux.js`, `uxParts.jsx`, `uxIcons.jsx`, `uxDialogs.jsx`, `botPulse.js`):
+  - arriba, en el Bot, el Journal y los Semáforos: los módulos (Gráfico, Watchlist, Semáforos, Journal, Bot y «Más»: Mapa, Monedas y Seguimiento), la cuenta activa en amarillo (DEMO) o rojo (REAL), que lleva a las cuentas, el P&L abierto y el de hoy, la salud del bot, de Bybit y de los datos, «Pausar» o «Reanudar», Pestañas y Estilo;
+  - debajo, las pestañas del módulo, una frase de lo que se ve y la fecha;
+  - los colores salen del estilo elegido de App 1 (variables `--ux-*`), también Oscuro, Personalizado y Muhammad; con el Clásico, los de Nítido;
+  - confirmaciones propias (`confirmAction`, `askText`): título, la cuenta, antes → después y lo que va a pasar; y avisos abajo a la derecha (`notify`). Las palabras del servidor son las de siempre;
+  - el gráfico, la Watchlist, el Mapa, Monedas y Seguimiento no cambian.
+- **Fase 2, el Bot** (`BotCabin.jsx`, `BotActivity.jsx`, `BotConfig.jsx`, `botCabin.js`; `BotView.jsx` se quitó):
+  - **Cabina:** la cuenta con su patrimonio, el P&L abierto, lo realizado hoy, el riesgo del día y el estado del bot; cada posición con una barra del stop al objetivo y el precio de ahora; «SIN STOP» arriba y en rojo, con «Poner SL…»; mover el SL o el TP, quitar el TP, cerrar y cancelar, con las rutas de siempre (`runPositionAction` de `botBook.js` acepta la confirmación nueva; el gráfico y el panel siguen con la suya); las órdenes pendientes, la actividad y los orígenes;
+  - **Actividad:** órdenes, cierres, alertas y avisos en palabras, con filtros y búsqueda;
+  - **Configuración:** secciones (Riesgo, Orígenes, Monedas, Cuentas, Celulares y Ejecución) con su resumen; las monedas en una tabla con un editor al costado que dice «Vas a cambiar».
+- **Fase 3, el Journal, ahora un módulo propio** (antes, Bot › Journal; `JournalView.jsx`, `JournalSummary.jsx`, `JournalTrades.jsx`, `JournalParts.jsx`, `journalView.js`):
+  - **Resumen:** seis cifras, el P&L acumulado y por día (en USDT o en R) con la mayor caída, el calendario del mes, por origen, por moneda y la distribución de R;
+  - **Trades:** la lista por día con filtros y búsqueda, y una hoja al costado con Resumen, Imágenes, Regla del laboratorio, Medidas y Notas;
+  - **Días:** el calendario grande y la tabla por día. **Informes:** ganadoras contra perdedoras y el dashboard de App 1 (Monte Carlo y «Exportar a Excel» incluidos);
+  - el periodo (este mes, el anterior, de 7 a 365 días) y los filtros valen para las cuatro. «Ver en el gráfico», el análisis post-trade y «Volver al journal» siguen.
+- **Fase 4, los Semáforos** (`CentralView.jsx`, `CentralStrategies.jsx`, `CentralParts.jsx`, `centralBoard.js`):
+  - **Tablero en vivo:**
+    - arriba, el vigilante (su última vuelta y la próxima), las señales de hoy (enviadas, solo avisaron, frenadas o con problema), lo que hay ahora (señal, a punto, en marcha, esperando) y la semiautomática con su interruptor, su tope por día, «Apagar todo» y si el bot permite el origen CENTRAL;
+    - el **mapa de proximidad:** una fila por estrategia armada y una columna por moneda, con la etapa más avanzada de sus dos lados (señal, a punto, paso k/n, en la zona, cerca, contexto, lejos, sin datos, o «leyendo…» mientras el servidor lee los trades de un bloque de order flow). Un clic abre su gráfico con la cocina en esa estrategia;
+    - **lo más cerca de una señal:** las filas por etapa con una luz por capa y su nombre (contexto, zona con su distancia, los pasos del gatillo y la señal), «cómo va» en palabras y el ticket; «Esperando» va plegado salvo que sea lo único. El menú «⋯» abre su gráfico y pone, edita, apaga, enciende o quita el ticket (en un cajón al costado);
+    - a la derecha, las señales de hoy con lo que se hizo con cada una (orden enviada con su cantidad, stop y objetivo; solo avisó; frenada y por qué; sin confirmar; rechazada) y los próximos cierres de cada marco armado;
+    - filtros de marco y moneda, «Solo lo cercano» y «¿Qué es armar, ticket y semiautomática?».
+  - **Estrategias:** las guardadas como tarjetas (su frase, lo armado y desde cuándo, sus tickets y sus señales de 7 días), con «Ver en la Cocina ↗», «Armar…», «Cambiar lo armado…» y «Desarmar». El panel de armar va en pasos (versión, marco, monedas, ajustes y un ticket opcional) y dice «Lo que va a pasar»:
+    - cambiar la versión o el marco de lo armado ofrece reemplazarlo (se desarma lo de antes y se van sus tickets) o armarla además;
+    - un ticket nuevo parte de la salida guardada y de los lados de la estrategia; con varias monedas deja uno en cada una;
+    - armada desde aquí, una estrategia usa los ajustes de fábrica del gráfico, o los que ya tenía. Para los del gráfico se arma desde la pestaña «Cocina», como antes, y el panel lo dice.
+  - **Señales:** las de los últimos 8 días (los archivos del servidor por día), con filtros por moneda, estrategia y lo que se hizo.
+  - «Nueva en la Cocina» abre el gráfico con la pestaña «Cocina» (`focusSymbol.kitchen` en `ChartView.jsx`; nada más del gráfico cambia).
+  - Lo que el servidor escribe sin tildes («la senal llego tarde») se muestra con ellas (`whyText`), y un precio con los decimales que trae (`naturalPrice`).
+- **Sin cambios en el servidor ni en el bot:** las rutas, las palabras de confirmación y los frenos son los de siempre.
+- **Pruebas:** `ux.test.mjs` (10), `botcabin.test.mjs` (9), `journalview.test.mjs` (7) y `centralboard.test.mjs` (13). Las 14 de la página pasan (128) y la página se arma.
+- **Visto en pantalla** en una copia aislada (servidor 13400 con datos temporales y la central encendida, página 13401 y un bot falso en 5400, con velas reales de Bybit), a 1366×768, en Nítido y en Oscuro:
+  - fase 1: la barra, «Más», la cuenta, Pestañas y pausar y reanudar;
+  - fase 2: poner un SL (con su validación), cerrar, cancelar, quitar el TP, cambiar el riesgo y el apalancamiento, un origen y renombrar una cuenta;
+  - fase 3: las cuatro pestañas, una nota, una imagen borrada, la lectura de la regla y las medidas;
+  - fase 4: dos estrategias de la carpeta armadas desde «Estrategias» (una en BTC, ETH y SOL en 5m; otra en las 20 de la suite en 1m, con 20 tickets listos), el tablero con sus filas reales, un ticket apagado desde el cajón, «Cambiar lo armado» de 5m a 15m (reemplazó lo de antes), la ayuda, encender la semiautomática (cancelado), «Solo lo cercano», «Ver en la Cocina ↗» (abrió la pestaña 2 con la cocina en esa estrategia) y «Nueva en la Cocina». Las señales de la prueba se escribieron a mano en la carpeta temporal.
+- **Hallado al probar y corregido:** con React en modo estricto el tablero quedaba en «Leyendo…» (una marca de montaje que no volvía a encenderse); una estrategia con un bloque de order flow salía «sin datos» mientras el servidor leía sus trades (ahora «leyendo…»); una zona fija de otra moneda daba distancias de miles de ATR (ahora «más de 99 ATR»).
+- **Sin ver en pantalla:** Electron, los estilos Personalizado y Muhammad, una señal real llegando mientras se mira, la semiautomática encendida enviando una orden, y nada contra el bot real ni Bybit.
 
 ## Escritorio (Electron)
 
@@ -1611,7 +1674,7 @@ C:\Python314\python.exe -B tests\follow_checks.py
 
 `swing_checks.py` necesita node: corre el indicador Swing de App 1 para compararlo con el servidor.
 
-Los cálculos del dashboard del journal: `cd web` y `node tests/journalStats.test.mjs` (9). Su Excel: `node tests/journalExcel.test.mjs` (12), que arma el libro con exceljs, lo escribe y lo vuelve a leer. Lo elegido en la imagen de apertura: `node tests/openDecision.test.mjs` (5). Las cuentas del ladder: `node tests/ladder.test.mjs` (12) y `node tests/ladderplan.test.mjs` (5). Las líneas de la cinta: `node tests/tapelines.test.mjs` (6). La pestaña de las monedas del scanner: `node tests/tabchoice.test.mjs` (6). Los textos del módulo "Monedas": `node tests/coins.test.mjs` (9). Los del módulo "Seguimiento" y las cuentas de su gráfico: `node tests/follow.test.mjs` (11).
+Los cálculos del dashboard del journal: `cd web` y `node tests/journalStats.test.mjs` (9). Su Excel: `node tests/journalExcel.test.mjs` (12), que arma el libro con exceljs, lo escribe y lo vuelve a leer. Lo elegido en la imagen de apertura: `node tests/openDecision.test.mjs` (5). Las cuentas del ladder: `node tests/ladder.test.mjs` (12) y `node tests/ladderplan.test.mjs` (5). Las líneas de la cinta: `node tests/tapelines.test.mjs` (6). La pestaña de las monedas del scanner: `node tests/tabchoice.test.mjs` (6). Los textos del módulo "Monedas": `node tests/coins.test.mjs` (9). Los del módulo "Seguimiento" y las cuentas de su gráfico: `node tests/follow.test.mjs` (11). La central: `node tests/central.test.mjs` (14). Lo del Bot, el Journal y los Semáforos rediseñados (29/11): `node tests/ux.test.mjs` (10), `node tests/botcabin.test.mjs` (9), `node tests/journalview.test.mjs` (7) y `node tests/centralboard.test.mjs` (13).
 
 `journal_checks.py` pone `SUITE_ORDERFLOW_DATA` en una carpeta temporal y reemplaza el pedido de OI a Bybit por uno falso: la lectura de la regla y las medidas nunca leen el almacén real ni salen a la red.
 

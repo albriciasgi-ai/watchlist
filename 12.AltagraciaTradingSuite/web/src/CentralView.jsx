@@ -1,363 +1,513 @@
 /**
- * Central de estrategias en vivo (28/11/2026): los semáforos de lo armado, sus señales y la semiautomática.
- * El servidor evalúa (kitchen_watch.py) y aquí solo se muestra. Cada fila es una estrategia armada en una moneda y un
- * lado, con tres luces por etapas: contexto, zona (lejos, cerca, tocando) y gatillo (paso k de n y su plazo). Lo más
- * avanzado va primero. El ticket de la semiautomática se deja listo aquí y vale hasta que se quita.
+ * Semáforos (28/11/2026; rediseñado el 29/11, fase 4 del pedido del usuario: «rudimentarios y poco intuitivos»).
+ * Tres pestañas:
+ *  - Tablero en vivo: el vigilante, las señales de hoy, lo que está cerca, la semiautomática, el mapa de proximidad
+ *    (cada estrategia armada en cada moneda, con su etapa más avanzada), la lista por etapa con una luz por capa y
+ *    nombre, las señales de hoy con lo que se hizo y los próximos cierres;
+ *  - Estrategias: las guardadas como tarjetas, con armar, cambiar lo armado y desarmar (CentralStrategies.jsx);
+ *  - Señales: todas, con lo que se hizo con cada una.
+ * El servidor evalúa (kitchen_watch.py) y la semiautomática (kitchen_auto.py) envía las órdenes de los tickets listos;
+ * aquí solo se muestra y se elige.
  */
-import React, { useCallback, useEffect, useState } from 'react';
-import TabsMenu from './TabsMenu.jsx';
-import CoinPicker from './CoinPicker.jsx';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import SuiteShell from './SuiteShell.jsx';
+import CentralStrategies from './CentralStrategies.jsx';
+import {
+  CONFIRM, Light, RowMenu, STAGE_LEGEND, SideWord, SignalCard, StageCell, Steps, TicketDrawer, Triangle, saveTicket, confirmTicket
+} from './CentralParts.jsx';
 import { getJson, postJson } from './api.js';
 import { TAB, openStrategyTab } from './tabs.js';
-import { TONES } from '@app1/components/kitchen/kitchenDoc.js';
+import { savedWithArmed, sideText, ticketOf, ticketText, unavailableText } from './central.js';
 import {
-  LIVE_TFS, TICKET_DEFAULT, actionText, armedText, groupRows, rowSummary, savedWithArmed, semaphoreCells, sideText, ticketFromExit, ticketOf,
-  ticketText, unavailableText
-} from './central.js';
+  BUCKETS, boardBuckets, closeText, filterRows, howText, nextCloses, proximityMap, rowLights, signalAction, signalsToday, stageLabel, stageOf,
+  strategyCards, watcherText
+} from './centralBoard.js';
+import { clockText, shortDate } from './ux.js';
+import { askText, confirmAction, notify } from './uxDialogs.jsx';
+import { IconLights } from './uxIcons.jsx';
+import { EmptyState, Pill } from './uxParts.jsx';
 
-const CONFIRM = 'ARMAR_SEMIAUTOMATICA';
-const COLORS = { on: '#089981', near: '#E69500', off: '#9AA0A6', none: '#D0D3D8' };
-const when = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { timeZone: 'America/Bogota', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
+const TABS = [['tablero', 'Tablero en vivo'], ['estrategias', 'Estrategias'], ['senales', 'Señales']];
+const TAB_KEY = `suite_central_tab_${TAB}`;
+const FILTER_KEY = `suite_central_filters_${TAB}`;
+const load = (key, fallback, check) => {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return check(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+};
+const save = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
+};
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+const short = (symbol) => String(symbol || '').replace(/USDT$/, '');
+const GROUP_CLASS = { signal: '', near: 'near', trigger: 'trigger' };
 
-// El semáforo de una fila: los cuadros de cada capa, uno encima de otro, con los colores de las filas que la cocina pinta
-// bajo las velas. Lleno: se cumple; claro: cerca, a medias o lo que se espera; vacío: no. Arriba, el triángulo de la señal
-const SQUARE = 16;
-function Semaphore({ row }) {
-  const cells = semaphoreCells(row);
-  if (!cells.length) return <span>—</span>;
-  const paint = (cell) => {
-    const tone = TONES[cell.tone] || TONES.block;
-    return { fill: cell.state === 'on' ? `rgb(${tone})` : cell.state === 'near' ? `rgba(${tone}, 0.35)` : 'transparent', edge: `rgba(${tone}, ${cell.state === 'off' ? 0.45 : 1})` };
-  };
+/** Lo que el servidor no pudo contar o espera, en una línea (al pasar el mouse sobre «cómo va») */
+function notesOf(row) {
+  const page = Object.entries(row.page_errors || {}).map(([key, text]) => `${key}: ${text}`).join('; ');
+  const flow = Number.isFinite(row.flowLiveDays) ? `order flow con ${row.flowLiveDays} días en vivo` : '';
+  return [row.error, row.waiting && `esperando ${row.waiting}`, row.gap && 'falta alguna vela reciente', unavailableText(row), page, flow,
+    row.t ? `vela de las ${clockText(row.t)}` : ''].filter(Boolean).join(' · ');
+}
+
+/** Una fila del tablero: una estrategia armada en una moneda y un lado, con una luz por capa */
+function BoardRow({ row, ticket, onView, onChart, onTicket, onTicketOn, onTicketOff, onTicketDrop }) {
+  const lights = rowLights(row);
+  const stage = stageOf(row);
+  const signalState = row.signal ? 'on' : row.near ? 'near' : 'off';
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}
-      title={`${sideText(row.side)}\n${cells.map(cell => cell.text).join('\n')}`}>
-      {cells.map(cell => {
-        const { fill, edge } = paint(cell);
-        if (cell.shape === 'triangle') {
-          const down = row.side < 0;   // Como en el gráfico: hacia abajo un corto, hacia arriba un largo
-          return (
-            <svg key={cell.key} width={SQUARE} height={SQUARE - 4} viewBox="0 0 16 12" aria-label={cell.text}>
-              <polygon points={down ? '2,1 14,1 8,11' : '2,11 14,11 8,1'} fill={fill} stroke={edge} strokeWidth="1.5" strokeLinejoin="round" />
-            </svg>
-          );
-        }
-        return <div key={cell.key} aria-label={cell.text} style={{ width: SQUARE, height: SQUARE, background: fill, border: `1.5px solid ${edge}`, boxSizing: 'border-box' }} />;
-      })}
-      <div style={{ fontSize: 10, opacity: 0.75 }}>{sideText(row.side)}</div>
+    <div className="ux-brow">
+      <span className="ux-ellipsis">
+        <button type="button" className="ux-link" style={{ padding: 0, color: 'var(--ux-text)', fontWeight: 600 }} onClick={onView}
+          title="Ver su gráfico: esta estrategia en esta moneda, con la cocina en otra pestaña">{row.symbol}</button>{' '}
+        <span className="ux-small ux-muted">{row.tf}</span>
+      </span>
+      <span className="ux-ellipsis" title={`${row.name} v${row.v}`}>{row.name} v{row.v}</span>
+      <SideWord side={row.side} />
+      <span><Light kind="ctx" state={lights.context.state} title={lights.context.text} /></span>
+      <span className="ux-row ux-gap-4" title={lights.zone.text}>
+        <Light kind="zone" state={lights.zone.state} title={lights.zone.text} />
+        {lights.zone.short && <span className="ux-small ux-zone-text ux-ellipsis">{lights.zone.short}</span>}
+      </span>
+      <span title={lights.steps.map(s => s.text).join('\n')}><Steps steps={lights.steps} text={lights.stepText} /></span>
+      <span title={lights.signal.text}><Triangle side={row.side} state={signalState} title={lights.signal.text} /></span>
+      <span className={`ux-small ux-ellipsis ${stage === 'nodata' ? 'ux-warn-text' : ''}`} title={[howText(row), notesOf(row)].filter(Boolean).join('\n')}>{howText(row)}</span>
+      <span className="ux-ellipsis">
+        {ticket ? (
+          <button type="button" className="ux-link" style={{ padding: 0 }} onClick={onTicket} title={ticketText(ticket)}>
+            <span className={`ux-dot ${ticket.on ? 'ux-dot-ok' : ''}`} style={{ marginRight: 5 }} />
+            <span className={ticket.on ? 'ux-up ux-strong' : 'ux-muted'}>{ticket.on ? 'listo' : 'apagado'}</span>
+          </button>
+        ) : (
+          <span className="ux-small ux-muted">sin ticket · <button type="button" className="ux-link" style={{ padding: 0 }} onClick={onTicket}>poner</button></span>
+        )}
+      </span>
+      <RowMenu items={[
+        { label: 'Ver su gráfico ↗', text: 'En otra pestaña, con la cocina en esta estrategia y sus indicadores', onClick: onView },
+        { label: 'Abrir en el gráfico', text: `${row.symbol} en ${row.tf}, en esta pestaña`, onClick: onChart },
+        { sep: true },
+        { label: ticket ? 'Editar el ticket…' : 'Poner un ticket…', text: ticket ? ticketText(ticket) : 'La orden que sale con una señal, si la semiautomática está encendida', onClick: onTicket },
+        ticket && (ticket.on ? { label: 'Apagar el ticket', text: 'Queda escrito: sus señales solo avisan', onClick: onTicketOff }
+          : { label: 'Encender el ticket…', text: 'Vuelve a quedar listo', onClick: onTicketOn }),
+        ticket && { label: 'Quitar el ticket', danger: true, onClick: onTicketDrop },
+      ]} />
     </div>
   );
 }
 
-function TicketEditor({ group, ticket, exit, onDone, onCancel }) {
-  const [form, setForm] = useState(() => ({ ...(ticket || ticketFromExit(exit)) }));
-  const [error, setError] = useState(null);
-  const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
-  const number = (key, step = 0.1) => (
-    <input type="number" className="suite-input" style={{ width: 70 }} step={step} value={form[key]}
-      onChange={e => set(key, e.target.value === '' ? '' : Number(e.target.value))} />
-  );
-  const save = async () => {
-    const body = { ...TICKET_DEFAULT, ...form, arm: group.arm, symbol: group.symbol };
-    const text = `Ticket de «${group.name}» v${group.v} en ${group.symbol} ${group.tf}:\n${ticketText(body)}.\n\n`
-      + 'Con la semiautomática encendida, cada señal que pase los frenos envía SOLA una orden a mercado al bot, en la cuenta activa, con este stop y este objetivo. '
-      + 'Vale hasta que quites el ticket. Ninguna estrategia ha pasado las tres fases del backtesting global.\n\n¿Dejar listo el ticket?';
-    if (!window.confirm(text)) return;
-    try {
-      await postJson('/api/central/auto/ticket', { ...body, confirm: CONFIRM });
-      onDone();
-    } catch (problem) {
-      setError(problem.message);
-    }
-  };
+function Board({ loaded, rows, visible, status, round, log, auto, armed, settings, filters, now, onView, onChart, ticketActions, onAuto, onAutoOff, onMaxPerDay, onSeeSignals, onGoStrategies }) {
+  const [waitingChoice, setWaitingOpen] = useState(null);
+  const map = useMemo(() => proximityMap(visible), [visible]);
+  const { groups, counts } = useMemo(() => boardBuckets(visible), [visible]);
+  const all = useMemo(() => boardBuckets(rows).counts, [rows]);
+  const today = signalsToday(log, now);
+  const closes = nextCloses(armed.map(a => a.tf), now);
+  const watcher = watcherText(status, round, closes, now, new Set(rows.map(r => r.symbol)).size || null);
+  // «Esperando» va plegado, salvo que no haya nada más que ver (lo elige el usuario con un clic)
+  const waitingOpen = waitingChoice ?? !(counts.signal + counts.near + counts.trigger);
+  const cfg = auto?.config;
+  const central = settings?.allowed_origins?.CENTRAL;
+  const nothing = loaded && !armed.length;
+  const notif = typeof Notification === 'undefined' ? 'este navegador no da avisos' : TAB !== 1 ? 'los da la pestaña 1'
+    : Notification.permission === 'granted' ? 'encendidos' : Notification.permission === 'denied' ? 'bloqueados en el navegador' : 'sin permiso todavía';
+  const groupList = BUCKETS.filter(([id]) => id !== 'waiting');
+
   return (
-    <div className="bot-section">
-      <div className="suite-add-coin" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <b>Ticket · {group.name} v{group.v} · {group.symbol} {group.tf}</b>
-        <label>Opera{' '}
-          <select className="suite-input" value={form.sides} onChange={e => set('sides', e.target.value)}>
-            <option value="both">largos y cortos</option><option value="long">solo largos</option><option value="short">solo cortos</option>
-          </select>
-        </label>
-        <label>Tamaño{' '}
-          <select className="suite-input" value={form.sizeMode} onChange={e => set('sizeMode', e.target.value)}>
-            <option value="risk">por riesgo (USDT que se pierden en el stop)</option><option value="fixed">monto fijo (USDT de posición)</option>
-          </select>{' '}{number('amount', 1)}
-        </label>
-        <label>Stop{' '}
-          <select className="suite-input" value={form.stop} onChange={e => set('stop', e.target.value)}>
-            <option value="atr">a N ATR de la entrada</option><option value="candle">detrás de la vela de la señal</option><option value="zone">en el borde lejano de la zona</option><option value="swing">en el swing anterior (mínimo o máximo)</option>
-          </select>
-        </label>
-        <label>ATR del stop {number('atr')}</label>
-        <label>Aire (ATR) {number('buf', 0.05)}</label>
-        <label>Objetivo (R) {number('rr')}</label>
-        <button type="button" className="suite-btn" onClick={save}>Guardar y dejar listo…</button>
-        <button type="button" className="suite-btn" onClick={onCancel}>Cancelar</button>
+    <div className="ux-scroll ux-board">
+      <div className="ux-kpis ux-kpis-4">
+        <div className="ux-card ux-kpi">
+          <span className="ux-kpi-head">Vigilante{watcher.round && <span className="ux-small" title="La última revisión del servidor y la próxima vela que cierra">{watcher.round}</span>}</span>
+          <span className="ux-row ux-gap-6"><span className={`ux-dot ${watcher.value === 'vigilando' ? 'ux-dot-ok' : watcher.value === '—' ? '' : 'ux-dot-warn'}`} />
+            <span className="ux-big" style={{ fontSize: 16 }}>{watcher.value}</span></span>
+          <span className="ux-small ux-muted ux-ellipsis" title={watcher.sub}>{watcher.sub}</span>
+        </div>
+        <button type="button" className="ux-card ux-kpi ux-kpi-button" onClick={onSeeSignals} title="Ver todas las señales">
+          <span className="ux-kpi-head">Señales de hoy<span className="ux-small">día de Colombia</span></span>
+          <span className="ux-big" style={{ fontSize: 16 }}>{today.list.length === 1 ? '1 señal' : `${today.list.length} señales`}</span>
+          <span className="ux-small ux-muted ux-ellipsis">
+            <span className={today.counts.sent ? 'ux-up ux-strong' : ''}>{today.counts.sent} {today.counts.sent === 1 ? 'enviada' : 'enviadas'}</span>
+            {' · '}{today.counts.warned} solo {today.counts.warned === 1 ? 'avisó' : 'avisaron'} · {today.counts.braked} {today.counts.braked === 1 ? 'frenada' : 'frenadas'}
+            {today.counts.unknown + today.counts.failed ? <span className="ux-down"> · {today.counts.unknown + today.counts.failed} con problema</span> : null}
+          </span>
+        </button>
+        <div className="ux-card ux-kpi">
+          <span className="ux-kpi-head">Ahora mismo</span>
+          <span className="ux-big" style={{ fontSize: 16 }}>{all.signal === 1 ? '1 señal' : `${all.signal} señales`} · {all.near} a punto</span>
+          <span className="ux-small ux-muted">{all.trigger} en marcha · {all.waiting} esperando</span>
+        </div>
+        <div className="ux-card ux-kpi">
+          <span className="ux-kpi-head">Semiautomática
+            {cfg && <button type="button" className="ux-link ux-small" style={{ padding: 0 }} onClick={onMaxPerDay} title="Cuántas órdenes puede enviar en un día">tope {cfg.max_per_day}/día</button>}
+          </span>
+          <span className="ux-row ux-gap-8">
+            <button type="button" className={`ux-switch ${cfg?.enabled ? 'on' : ''}`} role="switch" aria-checked={!!cfg?.enabled} disabled={!cfg}
+              aria-label="Semiautomática" onClick={() => onAuto(!cfg?.enabled)}><span /></button>
+            <span className="ux-big" style={{ fontSize: 16 }}>{!cfg ? '—' : cfg.enabled ? 'Encendida' : 'Apagada'}</span>
+            <span className="ux-grow" />
+            {cfg && (cfg.enabled || (auto?.tickets || []).some(t => t.on)) && (
+              <button type="button" className="ux-btn ux-btn-xs ux-btn-danger" onClick={onAutoOff} title="Apaga el interruptor general y cada ticket. Los tickets quedan escritos, apagados">Apagar todo</button>
+            )}
+          </span>
+          <span className="ux-small ux-muted ux-ellipsis">
+            {cfg ? `${auto.sent_today} de ${cfg.max_per_day} órdenes hoy · ` : ''}
+            {central === undefined ? 'el bot no dice sus orígenes' : central ? <>el bot permite CENTRAL <span className="ux-up">✓</span></> : <span className="ux-down">el bot bloquea CENTRAL</span>}
+          </span>
+        </div>
       </div>
-      <div className="bot-empty">
-        El stop en la zona, en el swing anterior o detrás de la vela vuelve al de ATR si no hay zona o swing, o si queda del lado equivocado, y nunca queda a menos de 0.25 ATR de la entrada.
-        La entrada es a mercado, al precio del momento.
-      </div>
-      {error && <div className="bot-warning">{error}</div>}
+
+      {!loaded ? <EmptyState icon={IconLights} title="Leyendo los semáforos…" /> : nothing ? (
+        <EmptyState icon={IconLights} title="Nada armado todavía"
+          text="Los semáforos muestran solo lo armado. Guardar una estrategia no la arma: ármala en «Estrategias» o desde la pestaña «Cocina» del gráfico."
+          action={{ label: 'Ir a Estrategias', onClick: onGoStrategies }} />
+      ) : (
+        <div className="ux-board-main">
+          <div className="ux-board-left">
+            <section className="ux-card ux-section" aria-label="Mapa de proximidad" style={{ gap: 7 }}>
+              <div className="ux-row ux-gap-10 ux-wrap">
+                <h2 className="ux-h2">Mapa de proximidad</h2>
+                <span className="ux-small ux-muted">la etapa más avanzada de cada estrategia en cada moneda</span>
+                <span className="ux-grow" />
+                <span className="ux-stage-legend">
+                  {STAGE_LEGEND.map(([id, text]) => <span key={id} className={`ux-stage ux-stage-${id}`}>{text}</span>)}
+                </span>
+              </div>
+              {map.symbols.length ? (
+                <div className="ux-map-body">
+                  <div className="ux-map" style={{ gridTemplateColumns: `180px repeat(${map.symbols.length}, minmax(54px, 1fr))` }}>
+                    <span />
+                    {map.symbols.map(symbol => <b key={symbol} title={symbol}>{short(symbol)}</b>)}
+                    {map.arms.map(arm => (
+                      <React.Fragment key={arm.arm}>
+                        <span className="ux-map-name"><b title={arm.name}>{arm.name} · v{arm.v}</b>
+                          <span className="ux-small ux-muted">{arm.tf} · {arm.count === 1 ? '1 moneda' : `${arm.count} monedas`}</span></span>
+                        {map.symbols.map(symbol => {
+                          const cell = map.cell(arm.arm, symbol);
+                          return (
+                            <StageCell key={symbol} cell={cell}
+                              title={cell ? `${arm.name} v${arm.v} en ${symbol} (${arm.tf}): ${stageLabel(cell.stage, cell.row)}. ${howText(cell.row)}. Clic: ver su gráfico` : ''}
+                              onClick={() => onView({ strategy: arm.strategy, name: arm.name, v: arm.v, tf: arm.tf, symbol })} />
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              ) : <span className="ux-small ux-muted">Nada con estos filtros.</span>}
+              <span className="ux-small ux-muted">Un clic en una celda abre esa estrategia en esa moneda · «—»: no está armada ahí · «sin datos»: le faltan datos en vivo para contar</span>
+            </section>
+
+            <section className="ux-card ux-board-list" aria-label="Lo más cerca de una señal">
+              <div className="ux-row ux-gap-10" style={{ padding: '10px 14px 8px' }}>
+                <h2 className="ux-h2">Lo más cerca de una señal</h2>
+                <span className="ux-small ux-muted">por etapa · se evalúa al cierre de cada vela</span>
+              </div>
+              <div className="ux-brow ux-brow-head">
+                <span>Moneda</span><span>Estrategia</span><span>Lado</span><span className="ux-ctx-text">Contexto</span><span className="ux-zone-text">Zona</span>
+                <span className="ux-step-text">Gatillo</span><span>Señal</span><span>Cómo va</span><span>Ticket</span><span />
+              </div>
+              <div className="ux-brow-body">
+                {!visible.length && <div style={{ padding: 14 }}><EmptyState compact icon={IconLights} title="Nada con estos filtros" text={filters.near ? 'Nada está cerca de su zona ahora. Quita «Solo lo cercano» para ver todo.' : ''} /></div>}
+                {groupList.map(([id, label]) => (counts[id] ? (
+                  <React.Fragment key={id}>
+                    <div className={`ux-bgroup ${GROUP_CLASS[id]}`}>{label} · {counts[id]}</div>
+                    {groups[id].map(row => <BoardRow key={`${row.arm}|${row.symbol}|${row.side}`} row={row} ticket={ticketOf(auto?.tickets, row.arm, row.symbol)} {...ticketActions(row)} />)}
+                  </React.Fragment>
+                ) : null))}
+                {counts.waiting > 0 && (
+                  <>
+                    <button type="button" className="ux-bgroup waiting" aria-expanded={waitingOpen} onClick={() => setWaitingOpen(!waitingOpen)}>
+                      <span>{waitingOpen ? '▾' : '▸'}</span><b>Esperando · {counts.waiting}</b>
+                      <span className="ux-muted">lejos de su zona o sin su contexto · {waitingOpen ? 'ocultar' : 'mostrar'}</span>
+                    </button>
+                    {waitingOpen && groups.waiting.map(row => <BoardRow key={`${row.arm}|${row.symbol}|${row.side}`} row={row} ticket={ticketOf(auto?.tickets, row.arm, row.symbol)} {...ticketActions(row)} />)}
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <aside className="ux-board-side" aria-label="Señales de hoy">
+            <section className="ux-card ux-section" style={{ flex: 1, gap: 9 }}>
+              <div className="ux-row ux-gap-8">
+                <h2 className="ux-h2">Señales de hoy</h2>
+                <span className="ux-small ux-muted">{today.list.length} · con lo que se hizo</span>
+                <span className="ux-grow" />
+                <button type="button" className="ux-link ux-small" onClick={onSeeSignals}>Ver todas</button>
+              </div>
+              {today.list.length ? (
+                <div className="ux-sig-list">
+                  {today.list.map(signal => <SignalCard key={signal.key} signal={signal} onClick={() => onChart(signal.symbol, signal.tf)} />)}
+                </div>
+              ) : <EmptyState compact icon={IconLights} title="Ninguna señal hoy" text="Cuando una estrategia armada dé señal, aparece aquí con lo que se hizo con ella." />}
+            </section>
+            <section className="ux-card ux-section" style={{ gap: 7 }}>
+              <div className="ux-row ux-gap-8"><h2 className="ux-h2">Próximos cierres</h2><span className="ux-small ux-muted">cuándo se vuelve a evaluar</span></div>
+              <div className="ux-col ux-gap-6">
+                {closes.map(close => (
+                  <div key={close.tf} className="ux-close-row">
+                    <b>{close.tf}</b>
+                    <span className="ux-meter"><span className="ux-meter-fill" style={{ display: 'block', width: `${Math.round(close.progress * 100)}%` }} /></span>
+                    <span>{clockText(close.at)} · en {close.inMin} min</span>
+                  </div>
+                ))}
+              </div>
+              <span className="ux-small ux-muted">Avisos de Windows: {notif}{round?.seconds ? ` · la última vuelta tardó ${round.seconds} s` : ''}</span>
+            </section>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
 
-export default function CentralView({ active = true, onBack, onWatchlist, onOpenTheme, onModule, onOpenChart }) {
+/** Todas las señales, con lo que se hizo con cada una */
+function SignalsTab({ signals, onChart }) {
+  const [symbol, setSymbol] = useState('all');
+  const [strategy, setStrategy] = useState('all');
+  const [kind, setKind] = useState('all');
+  const symbols = useMemo(() => [...new Set(signals.map(s => s.symbol))].sort(), [signals]);
+  const names = useMemo(() => [...new Map(signals.map(s => [s.strategy, s.name])).entries()], [signals]);
+  const list = signals.filter(s => (symbol === 'all' || s.symbol === symbol) && (strategy === 'all' || s.strategy === strategy)
+    && (kind === 'all' || (kind === 'problem' ? ['unknown', 'failed'].includes(signalAction(s).kind) : signalAction(s).kind === kind)));
+  return (
+    <div className="ux-scroll ux-sigs">
+      <section className="ux-card ux-section">
+        <div className="ux-row ux-gap-8 ux-wrap">
+          <h2 className="ux-h2">Señales</h2>
+          <span className="ux-small ux-muted">{list.length === signals.length ? `${signals.length} de los últimos 8 días` : `${list.length} de ${signals.length}`}</span>
+          <span className="ux-grow" />
+          <select className="ux-input ux-select-sm" value={symbol} onChange={e => setSymbol(e.target.value)} aria-label="Moneda">
+            <option value="all">Moneda: todas</option>{symbols.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select className="ux-input ux-select-sm" value={strategy} onChange={e => setStrategy(e.target.value)} aria-label="Estrategia">
+            <option value="all">Estrategia: todas</option>{names.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <select className="ux-input ux-select-sm" value={kind} onChange={e => setKind(e.target.value)} aria-label="Qué se hizo">
+            <option value="all">Qué se hizo: todo</option><option value="sent">Orden enviada</option><option value="warned">Solo avisó</option>
+            <option value="braked">Frenada</option><option value="problem">Sin confirmar o rechazada</option>
+          </select>
+        </div>
+        {!list.length ? <EmptyState compact icon={IconLights} title={signals.length ? 'Nada con estos filtros' : 'Ninguna señal todavía'}
+          text={signals.length ? '' : 'Cuando una estrategia armada dé señal, aparece aquí con lo que se hizo con ella.'} /> : (
+          <table className="ux-grid-table ux-clickable ux-sig-table">
+            <thead><tr><th>Se supo</th><th>Moneda</th><th>Estrategia</th><th>Lado</th><th className="ux-right">Cierre</th><th>Qué se hizo</th><th>Notas</th></tr></thead>
+            <tbody>
+              {list.map(s => {
+                const action = signalAction(s);
+                const notes = [s.late > 0 && `${s.late} vela(s) tarde`, s.gap && 'hueco en las velas', s.flow_late && 'order flow atrasado', s.unavailable > 0 && 'bloques sin contar',
+                  action.phone && 'avisó al celular'].filter(Boolean).join(' · ');
+                return (
+                  <tr key={s.key} onClick={() => onChart(s.symbol, s.tf)} title="Abrir en el gráfico, en su marco">
+                    <td>{shortDate(s.known_at)}</td>
+                    <td><b>{s.symbol}</b> <span className="ux-small ux-muted">{s.tf}</span></td>
+                    <td>{s.name} v{s.v}</td>
+                    <td><span className="ux-row ux-gap-4"><Triangle side={s.side} size={12} />{sideText(s.side)}</span></td>
+                    <td className="ux-right">{closeText(s.close)}</td>
+                    <td className="ux-wrapcell"><span className="ux-row ux-gap-6"><Pill tone={action.tone}>{action.pill}</Pill><span className="ux-small ux-muted">{action.text}</span></span></td>
+                    <td className="ux-small ux-muted">{notes || '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}
+
+const explain = () => confirmAction({
+  title: '¿Qué es armar, ticket y semiautomática?', tone: 'info', single: true, wide: true, account: false,
+  lines: [
+    'Guardar (en la pestaña «Cocina» del gráfico) solo deja escrita la estrategia: nadie la mira.',
+    'Armar es pedirle al servidor que la vigile: al cierre de cada vela evalúa esa versión exacta, en el marco y las monedas que elijas, pinta su semáforo aquí y anota y avisa cada señal. Armar no envía órdenes.',
+    'Desarmar es dejar de vigilarla: sale del tablero y ya no da señales. La estrategia sigue guardada.',
+    'Ticket es la orden que quieres que salga si esa estrategia da señal en esa moneda: qué lados opera, el tamaño, el stop y el objetivo. Sin ticket, una señal solo avisa.',
+    'Semiautomática es el interruptor general: encendida, una señal con su ticket listo que pase los frenos envía sola esa orden al bot. Apagada (como viene), nada se envía aunque haya tickets.',
+    'Los frenos: una señal tarde, con un hueco en las velas o el order flow atrasado, con el precio lejos del cierre, con una posición u orden ya en la moneda, con el bot en pausa o pasado el tope del día, solo avisa.',
+  ],
+});
+
+export default function CentralView({ active = true, onOpenChart, onNavigate, onOpenTheme, onNewInKitchen }) {
+  const [tab, setTab] = useState(() => load(TAB_KEY, 'tablero', v => TABS.some(([id]) => id === v)));
+  const [filters, setFilters] = useState(() => ({ tf: 'all', symbol: 'all', near: false, ...load(FILTER_KEY, {}, v => v && typeof v === 'object') }));
   const [state, setState] = useState(null);
-  const [signals, setSignals] = useState([]);
+  const [log, setLog] = useState([]);
+  const [week, setWeek] = useState([]);
   const [armed, setArmed] = useState([]);
   const [auto, setAuto] = useState(null);
-  const [strategies, setStrategies] = useState([]);
+  const [full, setFull] = useState(null);
+  const [strategies, setStrategies] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [suiteSymbols, setSuiteSymbols] = useState([]);
   const [error, setError] = useState(null);
-  const [note, setNote] = useState(null);
-  const [editing, setEditing] = useState(null);   // La estrategia armada y la moneda cuyo ticket se edita
-  const [armForms, setArmForms] = useState({});   // Por estrategia guardada: versión, marco y monedas con que se arma desde aquí
+  const [ticketFor, setTicketFor] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;   // React en modo estricto monta, desmonta y vuelve a montar: se enciende en cada montaje
+    return () => { alive.current = false; };
+  }, []);
+
+  const chooseTab = (id) => { setTab(id); save(TAB_KEY, id); };
+  const setFilter = (patch) => setFilters(current => { const next = { ...current, ...patch }; save(FILTER_KEY, next); return next; });
 
   const read = useCallback(async () => {
+    // Las guardadas, aparte y en cada lectura: una recién guardada en la cocina aparece aquí sin recargar
+    getJson('/api/kitchen/strategies').then(d => { if (alive.current) setStrategies(d.list || []); }).catch(() => {});
     try {
-      const [st, log, arm, au] = await Promise.all([
-        getJson('/api/central/state'), getJson('/api/central/log?limit=60'), getJson('/api/central/armed'), getJson('/api/central/auto')
+      const [st, lg, arm, au] = await Promise.all([
+        getJson('/api/central/state'), getJson('/api/central/log?limit=150'), getJson('/api/central/armed'), getJson('/api/central/auto')
       ]);
-      setState(st); setSignals(log.signals || []); setArmed(arm.armed || []); setAuto(au); setError(arm.error || au.error || null);
-      // Las guardadas, también en cada lectura: una recién guardada en la cocina aparece aquí sin recargar
-      getJson('/api/kitchen/strategies').then(d => setStrategies(d.list || [])).catch(() => {});
+      if (!alive.current) return;
+      setState(st); setLog(lg.signals || []); setArmed(arm.armed || []); setAuto(au); setError(arm.error || au.error || null); setNow(Date.now());
     } catch (problem) {
-      setError(`El servidor no respondió: ${problem.message}`);
+      if (alive.current) setError(`El servidor no respondió: ${problem.message}`);
     }
+  }, []);
+  const readSlow = useCallback(() => {
+    getJson('/api/central/status').then(d => { if (alive.current) setFull(d); }).catch(() => {});
+    getJson('/api/bot/settings').then(d => { if (alive.current) setSettings(d); }).catch(() => { if (alive.current) setSettings(null); });
+    getJson('/api/suite/symbols').then(d => { if (alive.current) setSuiteSymbols(d.symbols || []); }).catch(() => {});
+  }, []);
+  // Las señales de 8 días (los archivos por día del servidor), para las tarjetas y la pestaña «Señales»
+  const readWeek = useCallback(async () => {
+    const days = Array.from({ length: 8 }, (_, i) => utcDay(Date.now() - i * 86400000));
+    const found = await Promise.all(days.map(day => getJson(`/api/central/log?day=${day}&limit=5000`).then(d => d.signals || []).catch(() => [])));
+    if (alive.current) setWeek(found.flat());
   }, []);
   useEffect(() => {
     if (!active) return undefined;
     read();
-    const timer = setInterval(read, 5000);
+    readSlow();
+    const fast = setInterval(read, 5000);
+    const slow = setInterval(readSlow, 15000);
+    return () => { clearInterval(fast); clearInterval(slow); };
+  }, [active, read, readSlow]);
+  useEffect(() => {
+    if (!active || tab === 'tablero') return undefined;
+    readWeek();
+    const timer = setInterval(readWeek, 120000);
     return () => clearInterval(timer);
-  }, [active, read]);
+  }, [active, tab, readWeek]);
 
-  const act = async (path, body, done) => {
+  // Lo reciente manda sobre lo leído por día: trae lo que se hizo al momento
+  const allSignals = useMemo(() => {
+    const byKey = new Map(week.map(s => [s.key, s]));
+    for (const s of log) byKey.set(s.key, s);
+    return [...byKey.values()].sort((a, b) => (b.known_at || 0) - (a.known_at || 0));
+  }, [week, log]);
+  const rows = state?.rows || [];
+  const armedTfs = [...new Set(armed.map(a => a.tf))];
+  const symbolsArmed = [...new Set(rows.map(r => r.symbol))].sort();
+  // Un filtro guardado que ya no aplica (ese marco o esa moneda dejaron de estar armados) no esconde nada
+  const shown = { ...filters, tf: armedTfs.includes(filters.tf) ? filters.tf : 'all', symbol: symbolsArmed.includes(filters.symbol) ? filters.symbol : 'all' };
+  const visible = useMemo(() => filterRows(rows, shown), [rows, shown.tf, shown.symbol, shown.near]);
+  const cards = useMemo(() => strategyCards(savedWithArmed(strategies || [], armed), armed, auto?.tickets, allSignals, now), [strategies, armed, auto, allSignals, now]);
+  const autoOn = !!auto?.config?.enabled;
+
+  // ---------- acciones ----------
+  const act = async (fn, done, failTitle = 'No se pudo') => {
     try {
-      await postJson(path, body);
-      setNote(done);
+      await fn();
+      if (done) notify({ tone: 'ok', title: done });
       read();
+      return true;
     } catch (problem) {
-      setNote(`No se pudo: ${problem.message}`);
+      notify({ tone: 'bad', title: failTitle, text: problem.message });
+      return false;
     }
   };
-  const turnOn = () => {
-    if (!window.confirm('Encender la semiautomática: cada señal con ticket listo que pase los frenos enviará sola una orden al bot, en la cuenta activa. '
-      + 'El origen CENTRAL tiene que estar permitido en Bot > Configuración y riesgo. ¿Encender?')) return;
-    act('/api/central/auto/config', { enabled: true, confirm: CONFIRM }, 'Semiautomática encendida.');
+  const view = ({ strategy, name, v, tf, symbol }) => {
+    const n = openStrategyTab(symbol, tf, strategy, v);
+    if (n) notify({ tone: 'info', title: `«${name}» en ${symbol} ${tf}`, text: `Abierta en la pestaña ${n}, con su cocina y sus indicadores.` });
+    else onOpenChart?.(symbol, tf, { id: strategy, v });
   };
-  const exitOf = (group) => {
-    const item = strategies.find(s => s.id === group.strategy);
-    return item?.versions?.find(v => v.v === group.v)?.doc?.exit || null;
+  const toggleAuto = async (on) => {
+    if (!on) {
+      act(() => postJson('/api/central/auto/config', { enabled: false }), 'Semiautomática apagada: las señales solo avisan.');
+      return;
+    }
+    const ready = (auto?.tickets || []).filter(t => t.on).length;
+    const ok = await confirmAction({
+      title: 'Encender la semiautomática', tone: 'warn', withAccount: true, before: 'Apagada', after: 'Encendida', confirmLabel: 'Encender',
+      lines: [
+        `${ready === 1 ? 'Hay 1 ticket listo' : `Hay ${ready} tickets listos`}: cada señal de esas estrategias y monedas que pase los frenos enviará sola una orden al bot, en la cuenta activa.`,
+        settings?.allowed_origins?.CENTRAL === false ? 'El bot bloquea el origen CENTRAL: hasta permitirlo en Bot › Configuración › Orígenes, el bot rechazará esas órdenes.' : '',
+        `Tope: ${auto?.config?.max_per_day ?? 5} órdenes por día. Una señal con el precio a más de ${auto?.config?.max_move_atr ?? 0.5} ATR del cierre solo avisa.`,
+      ],
+    });
+    if (ok) act(() => postJson('/api/central/auto/config', { enabled: true, confirm: CONFIRM }), 'Semiautomática encendida.');
+  };
+  const autoOff = async () => {
+    const ok = await confirmAction({ title: 'Apagar todo', tone: 'warn', confirmLabel: 'Apagar todo',
+      lines: ['Apaga el interruptor general y cada ticket. Los tickets quedan escritos, apagados.', 'Las señales seguirán avisando.'] });
+    if (ok) act(() => postJson('/api/central/auto/off', {}), 'Todo apagado: las señales solo avisan.');
+  };
+  const maxPerDay = async () => {
+    const text = await askText({
+      title: 'Tope de órdenes por día', tone: 'info', account: false, confirmLabel: 'Guardar',
+      lines: ['Pasado el tope, las señales del día solo avisan. Cuentan las órdenes que salieron o que pudieron salir.'],
+      input: { label: 'Órdenes por día (1 a 50)', value: String(auto?.config?.max_per_day ?? 5), numeric: true,
+        validate: (v) => (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 50 ? null : 'Un número entero de 1 a 50') },
+    });
+    if (text !== null) act(() => postJson('/api/central/auto/config', { max_per_day: Number(text) }), `Tope: ${Number(text)} órdenes por día.`);
+  };
+  const docOfRow = (row) => (strategies || []).find(s => s.id === row.strategy)?.versions?.find(v => v.v === row.v)?.doc || null;
+  const ticketActions = (row) => {
+    const ticket = ticketOf(auto?.tickets, row.arm, row.symbol);
+    const subject = `«${row.name}» v${row.v} · ${row.symbol} · ${row.tf}`;
+    return {
+      onView: () => view({ strategy: row.strategy, name: row.name, v: row.v, tf: row.tf, symbol: row.symbol }),
+      onChart: () => onOpenChart?.(row.symbol, row.tf),
+      onTicket: () => setTicketFor({ arm: row.arm, symbol: row.symbol, name: row.name, v: row.v, tf: row.tf, strategy: row.strategy }),
+      onTicketOff: () => act(() => saveTicket(row.arm, row.symbol, ticket, false), `Ticket apagado: ${row.symbol}`),
+      onTicketOn: async () => { if (await confirmTicket('Encender el ticket', subject, ticket)) act(() => saveTicket(row.arm, row.symbol, ticket, true), `Ticket listo: ${row.symbol}`); },
+      onTicketDrop: async () => {
+        const ok = await confirmAction({ title: 'Quitar el ticket', subject, tone: 'warn', confirmLabel: 'Quitar', lines: ['Sus señales solo avisarán.', 'La estrategia sigue armada.'] });
+        if (ok) act(() => postJson('/api/central/auto/ticket/off', { arm: row.arm, symbol: row.symbol }), `Ticket quitado: ${row.symbol}`);
+      },
+    };
   };
 
-  const saved = savedWithArmed(strategies, armed);
-  const armFormOf = (entry) => ({ v: entry.last, tf: LIVE_TFS.includes(entry.item.tf) ? entry.item.tf : '15m', scope: 'one', ...(armForms[entry.item.id] || {}) });
-  const setArmForm = (entry, patch) => setArmForms(current => ({ ...current, [entry.item.id]: { ...armFormOf(entry), ...patch } }));
-  const armSaved = (entry) => {
-    const form = armFormOf(entry);
-    const coins = form.coins || [entry.item.symbol];
-    if (form.scope === 'pick' && !coins.length) { setNote('Elige al menos una moneda para armar.'); return; }
-    const symbols = form.scope === 'all' ? 'all' : form.scope === 'pick' ? coins : [entry.item.symbol];
-    act('/api/central/arm', { strategy: entry.item.id, v: Number(form.v), tf: form.tf, symbols },
-      `Armada «${entry.item.name}» versión ${form.v} en ${form.tf}${form.scope === 'pick' ? `, en ${coins.length === 1 ? '1 moneda' : `${coins.length} monedas`}` : ''}. Cuenta desde la próxima vela que cierre.`);
-  };
-  // El gráfico de una estrategia en otra pestaña, con la cocina en esa versión y sus indicadores; sin pestaña libre, aquí
-  const viewStrategy = (group) => {
-    const n = openStrategyTab(group.symbol, group.tf, group.strategy, group.v);
-    if (n) setNote(`«${group.name}» en ${group.symbol} ${group.tf}: abierta en la pestaña ${n}, con su cocina y sus indicadores.`);
-    else onOpenChart?.(group.symbol, group.tf, { id: group.strategy, v: group.v });
-  };
-  const groups = groupRows(state?.rows || []);
-  const status = state?.status;
-  const cfg = auto?.config;
+  const info = tab === 'tablero'
+    ? <button type="button" className="ux-link" style={{ padding: 0 }} onClick={explain}>¿Qué es armar, ticket y semiautomática?</button>
+    : tab === 'estrategias' ? 'Guardar, armar, ticket y desarmar en un solo lugar' : 'Cada señal con lo que se hizo con ella: orden, aviso o freno';
+  const aside = tab === 'tablero' ? (
+    <span className="ux-row ux-gap-8">
+      <select className="ux-input ux-select-sm" value={shown.tf} onChange={e => setFilter({ tf: e.target.value })} aria-label="Marco">
+        <option value="all">Marco: todos</option>{armedTfs.map(tf => <option key={tf} value={tf}>{tf}</option>)}
+      </select>
+      <select className="ux-input ux-select-sm" value={shown.symbol} onChange={e => setFilter({ symbol: e.target.value })} aria-label="Moneda">
+        <option value="all">Moneda: todas</option>{symbolsArmed.map(s => <option key={s} value={s}>{s}</option>)}
+      </select>
+      <button type="button" className={`ux-chip-btn ${filters.near ? 'on' : ''}`} aria-pressed={filters.near} onClick={() => setFilter({ near: !filters.near })}
+        title="Solo lo que está cerca de su zona, en ella, en marcha, a punto o con señal">Solo lo cercano</button>
+    </span>
+  ) : tab === 'estrategias' ? (
+    <button type="button" className="ux-btn ux-btn-sm" onClick={onNewInKitchen} title="Abre el gráfico con la pestaña «Cocina»: ahí se arma una estrategia con clics y se guarda">Nueva en la Cocina</button>
+  ) : null;
 
   return (
-    <div className="suite-root">
-      <div className="suite-bar">
-        <button type="button" className="suite-btn" onClick={onBack}>← Gráfico</button>
-        <button type="button" className="suite-btn" onClick={onWatchlist}>Watchlist</button>
-        <span className="suite-title">Central de estrategias · semáforos{TAB > 1 ? ` · pestaña ${TAB}` : ''}</span>
-        <div className="suite-spacer" />
-        <TabsMenu onModule={onModule} />
-        <button type="button" className="suite-btn" onClick={onOpenTheme}>Estilo</button>
-      </div>
-      <div className="suite-main">
-        <div className="bot-view">
-          {error && <div className="bot-warning">{error}</div>}
-          {note && <div className="bot-empty" onClick={() => setNote(null)}>{note}</div>}
-          <div className="bot-cards">
-            <div className="bot-card"><div className="label">Vigilante</div>
-              <div className="value">{!status ? '—' : status.other_process ? 'otro proceso' : status.watching ? 'vigilando' : status.armed ? 'detenido' : 'nada armado'}</div></div>
-            <div className="bot-card"><div className="label">Armadas · monedas</div><div className="value">{status ? `${status.armed} · ${status.pairs}` : '—'}</div></div>
-            <div className="bot-card"><div className="label">Señales de hoy (UTC)</div><div className="value">{status?.today ?? '—'}</div></div>
-            <div className="bot-card"><div className="label">Semiautomática</div>
-              <div className="value">{!cfg ? '—' : cfg.enabled ? `encendida · ${auto.sent_today} de ${cfg.max_per_day} hoy` : 'apagada'}</div></div>
-          </div>
-
-          <div className="bot-section">
-            <h3>Qué significa cada cosa</h3>
-            <div className="bot-empty">
-              <b>Guardar</b> una estrategia (en la pestaña «Cocina») solo la deja escrita: nadie la mira.<br />
-              <b>Armar</b> es pedirle al servidor que la vigile: al cierre de cada vela evalúa esa versión exacta, en el marco y las monedas que elijas, pinta su semáforo aquí y anota y avisa cada señal. Armar no envía órdenes.<br />
-              <b>Desarmar</b> es dejar de vigilarla: su semáforo sale de la lista y ya no da señales. La estrategia sigue guardada.<br />
-              <b>Ticket</b> es la orden que quieres que salga si esa estrategia da señal en esa moneda: qué lados opera, el tamaño, el stop y el objetivo. Sin ticket, una señal solo avisa.<br />
-              <b>Semiautomática</b> es el interruptor general: encendida, una señal de una estrategia armada que tenga su ticket listo envía sola esa orden al bot, si pasa los frenos. Apagada (como viene), nada se envía aunque haya tickets.
-            </div>
-          </div>
-
-          <div className="bot-section">
-            <h3>Semiautomática</h3>
-            <div className="suite-add-coin" style={{ flexWrap: 'wrap', gap: 8 }}>
-              {cfg?.enabled
-                ? <button type="button" className="suite-btn" onClick={() => act('/api/central/auto/config', { enabled: false }, 'Semiautomática apagada: las señales solo avisan.')}>Apagar</button>
-                : <button type="button" className="suite-btn" onClick={turnOn}>Encender…</button>}
-              <label>Tope de órdenes por día{' '}
-                <input type="number" className="suite-input" style={{ width: 60 }} min={1} max={50} value={cfg?.max_per_day ?? ''}
-                  onChange={e => { const value = Number(e.target.value); if (value >= 1 && value <= 50) act('/api/central/auto/config', { max_per_day: Math.round(value) }, `Tope: ${Math.round(value)} órdenes por día.`); }} />
-              </label>
-              <button type="button" className="suite-btn" onClick={() => act('/api/central/auto/off', {}, 'Todo apagado: el interruptor general y cada ticket.')}
-                title="Apaga el interruptor general y cada ticket. Los tickets quedan escritos, apagados">Desarmar todo</button>
-            </div>
-            <div className="bot-empty">
-              Solo con ticket listo y la semiautomática encendida. Una señal tarde, con un hueco en las velas, con el precio a más de {cfg?.max_move_atr ?? 0.5} ATR
-              del cierre, con una posición u orden ya en la moneda, o pasado el tope del día, solo avisa. Siempre con stop y objetivo. Vale hasta que la quites.
-            </div>
-          </div>
-
-          <div className="bot-section">
-            <h3>Semáforos</h3>
-            {groups.length === 0 ? <div className="bot-empty">{state ? 'Nada armado: los semáforos muestran solo las estrategias armadas. Guardar una estrategia no la arma; se arma abajo, en «Estrategias guardadas», o desde la pestaña «Cocina» del gráfico.' : 'Leyendo…'}</div> : (
-              <table className="bot-table">
-                <thead><tr><th>Moneda</th><th>Estrategia</th><th>Semáforo</th><th>Cómo va</th><th>Nota</th><th>Ticket</th></tr></thead>
-                <tbody>
-                  {groups.map(group => {
-                    const ticket = ticketOf(auto?.tickets, group.arm, group.symbol);
-                    const first = group.rows[0];
-                    const pageErrors = Object.entries(first.page_errors || {}).map(([key, text]) => `${key}: ${text}`).join('; ');
-                    const liveFlow = Number.isFinite(first.flowLiveDays) ? `order flow con ${first.flowLiveDays} días en vivo` : '';
-                    const notes = [first.error, first.waiting && `esperando ${first.waiting}`, first.gap && 'falta alguna vela reciente', unavailableText(first), pageErrors, liveFlow].filter(Boolean).join(' · ');
-                    return (
-                      <tr key={group.key}>
-                        <td>
-                          <button type="button" className="suite-btn" onClick={() => onOpenChart?.(group.symbol, group.tf)} title="Abrir en el gráfico, en su marco">{group.symbol}</button>{' '}
-                          <button type="button" className="suite-btn" onClick={() => viewStrategy(group)}
-                            title="Abre en otra pestaña el gráfico de esta moneda con la cocina en esta estrategia: sus capas bajo las velas y los indicadores que usa. Si no hay pestaña libre, aquí">Ver su gráfico ↗</button>
-                        </td>
-                        <td>{group.name} v{group.v} · {group.tf}</td>
-                        <td>
-                          <div style={{ display: 'flex', gap: 14 }}>
-                            {group.rows.map(row => <Semaphore key={row.side ?? 'x'} row={row} />)}
-                          </div>
-                        </td>
-                        <td>
-                          {group.rows.map(row => (
-                            <div key={row.side ?? 'x'}>{row.ready ? <><b>{sideText(row.side)}</b> · {rowSummary(row)}</> : '—'}</div>
-                          ))}
-                        </td>
-                        <td className={first.error ? 'neg' : ''}>{notes || (first.ready ? `vela de ${when(first.t)}` : '')}</td>
-                        <td>
-                          {ticket ? <span title={ticketText(ticket)}><span style={{ color: COLORS[ticket.on ? 'on' : 'off'] }}>●</span> {ticket.on ? 'listo' : 'apagado'} </span> : 'sin ticket '}
-                          <button type="button" className="suite-btn" onClick={() => setEditing(group)}>{ticket ? 'Editar…' : 'Ticket…'}</button>
-                          {ticket && <>{' '}<button type="button" className="suite-btn"
-                            onClick={() => act('/api/central/auto/ticket/off', { arm: group.arm, symbol: group.symbol }, `Ticket quitado: ${group.symbol}.`)}>Quitar</button></>}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-            {editing && (
-              <TicketEditor key={editing.key} group={editing} ticket={ticketOf(auto?.tickets, editing.arm, editing.symbol)} exit={exitOf(editing)}
-                onCancel={() => setEditing(null)} onDone={() => { setEditing(null); setNote('Ticket listo.'); read(); }} />
-            )}
-            <div className="bot-empty">
-              Un semáforo por estrategia, moneda y lado, con los colores de las filas de la cocina: arriba la señal (triángulo), después el contexto (azul), la zona (verde) y un cuadro por paso del gatillo (naranja).
-              Lleno: se cumple. Claro: cerca, a medias, o el paso que se espera. Vacío: no. Va por etapas, no con un porcentaje; el servidor evalúa al cierre de cada vela.
-            </div>
-          </div>
-
-          <div className="bot-section">
-            <h3>Estrategias guardadas</h3>
-            {saved.length === 0 ? <div className="bot-empty">Ninguna guardada. Se guardan desde la pestaña «Cocina», en App 1 o aquí.</div> : (
-              <table className="bot-table">
-                <thead><tr><th>Estrategia</th><th>Guardada para</th><th>En vivo</th><th>Armar</th></tr></thead>
-                <tbody>
-                  {saved.map(entry => {
-                    const form = armFormOf(entry);
-                    return (
-                      <tr key={entry.item.id}>
-                        <td>{entry.item.name}</td>
-                        <td>{entry.item.symbol} · {entry.item.tf} · {entry.item.versions.length === 1 ? '1 versión' : `${entry.item.versions.length} versiones`}</td>
-                        <td>{entry.armed.length ? entry.armed.map(a => <div key={a.id}><span style={{ color: COLORS.on }}>●</span> {armedText(a)}</div>) : <span><span style={{ color: COLORS.off }}>●</span> sin armar: no se vigila</span>}</td>
-                        <td>
-                          <select className="suite-input" value={form.v} onChange={e => setArmForm(entry, { v: Number(e.target.value) })} aria-label="Versión que se arma">
-                            {[...entry.item.versions].reverse().map(version => <option key={version.v} value={version.v}>versión {version.v}</option>)}
-                          </select>{' '}
-                          <select className="suite-input" value={form.tf} onChange={e => setArmForm(entry, { tf: e.target.value })} aria-label="Marco en que se vigila">
-                            {LIVE_TFS.map(tf => <option key={tf} value={tf}>{tf}</option>)}
-                          </select>{' '}
-                          <select className="suite-input" value={form.scope} onChange={e => setArmForm(entry, { scope: e.target.value })} aria-label="Monedas en que se vigila">
-                            <option value="one">solo {entry.item.symbol}</option>
-                            <option value="pick">elegir monedas…</option>
-                            <option value="all">todas las de la suite</option>
-                          </select>{' '}
-                          <button type="button" className="suite-btn" onClick={() => armSaved(entry)}
-                            title="El servidor evalúa esa versión al cierre de cada vela y anota sus señales. No envía órdenes">Armar</button>
-                          {form.scope === 'pick' && <CoinPicker value={form.coins || [entry.item.symbol]} onChange={coins => setArmForm(entry, { coins })} />}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-            <div className="bot-empty">
-              Armada desde aquí, una estrategia usa los ajustes de fábrica del VWAP, del interés abierto y del CVD (o los que ya tenía, si se armó antes).
-              Para que tome los del gráfico, ármala desde la pestaña «Cocina». «Elegir monedas…» abre las de la suite (la Watchlist) y las que el scanner tiene ahora en sus listas.
-            </div>
-          </div>
-
-          <div className="bot-section">
-            <h3>Señales recientes</h3>
-            {signals.length === 0 ? <div className="bot-empty">Ninguna todavía.</div> : (
-              <table className="bot-table">
-                <thead><tr><th>Se supo</th><th>Moneda</th><th>Estrategia</th><th>Lado</th><th>Cierre</th><th>Notas</th><th>Qué se hizo</th></tr></thead>
-                <tbody>
-                  {signals.map(s => (
-                    <tr key={s.key} onClick={() => onOpenChart?.(s.symbol, s.tf)} style={{ cursor: 'pointer' }}>
-                      <td>{when(s.known_at)}</td><td>{s.symbol}</td><td>{s.name} v{s.v} · {s.tf}</td><td>{sideText(s.side)}</td><td>{s.close}</td>
-                      <td>{[s.late > 0 && `${s.late} vela(s) tarde`, s.gap && 'hueco', s.flow_late && 'order flow atrasado', s.unavailable > 0 && 'bloques sin contar'].filter(Boolean).join(' · ') || '—'}</td>
-                      <td>{actionText(s)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          <div className="bot-section">
-            <h3>Armadas</h3>
-            {armed.length === 0 ? <div className="bot-empty">Ninguna.</div> : (
-              <table className="bot-table">
-                <thead><tr><th>Estrategia</th><th>Qué</th><th>Desde</th><th></th></tr></thead>
-                <tbody>
-                  {armed.map(entry => (
-                    <tr key={entry.id}>
-                      <td>{entry.name}</td><td>{armedText(entry)}</td><td>{when(entry.armed_at)}</td>
-                      <td><button type="button" className="suite-btn" onClick={() => act('/api/central/disarm', { id: entry.id }, `Desarmada: ${entry.name}.`)}>Desarmar</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <div className="bot-empty">Carpeta de las estrategias: se guardan desde la pestaña «Cocina», en App 1 o aquí.</div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <SuiteShell module="central" onNavigate={onNavigate} onOpenTheme={onOpenTheme} tabs={TABS} tab={tab} onTab={chooseTab} info={info} aside={aside}>
+      {error && <div className="ux-banner ux-banner-warn" role="alert" style={{ position: 'absolute', top: 0, left: 16, right: 16, zIndex: 2 }}>{error}</div>}
+      {tab === 'tablero' && (
+        <Board loaded={state !== null} rows={rows} visible={visible} status={state?.status} round={full?.round} log={log} auto={auto} armed={armed} settings={settings}
+          filters={shown} now={now} onView={view} onChart={(symbol, tf) => onOpenChart?.(symbol, tf)} ticketActions={ticketActions}
+          onAuto={toggleAuto} onAutoOff={autoOff} onMaxPerDay={maxPerDay} onSeeSignals={() => chooseTab('senales')} onGoStrategies={() => chooseTab('estrategias')} />
+      )}
+      {tab === 'estrategias' && (
+        <CentralStrategies loaded={strategies !== null} cards={cards} tickets={auto?.tickets || []} suiteSymbols={suiteSymbols} autoOn={autoOn} onChanged={read} onView={view}
+          onNewInKitchen={onNewInKitchen} />
+      )}
+      {tab === 'senales' && <SignalsTab signals={allSignals} onChart={(symbol, tf) => onOpenChart?.(symbol, tf)} />}
+      {ticketFor && (
+        <TicketDrawer key={`${ticketFor.arm}|${ticketFor.symbol}`} target={ticketFor} ticket={ticketOf(auto?.tickets, ticketFor.arm, ticketFor.symbol)}
+          exit={docOfRow(ticketFor)?.exit} side={docOfRow(ticketFor)?.side} autoOn={autoOn} onClose={() => setTicketFor(null)} onSaved={() => { setTicketFor(null); read(); }} />
+      )}
+    </SuiteShell>
   );
 }
