@@ -94,7 +94,7 @@ def test_max_min_delta_exacto_y_ordenes_del_flujo():
             "ot": np.array([100 * 60000 + 5, 101 * 60000 + 9]), "os": np.array([1, -1]),
             "oq": np.array([3 * qs, 40 * qs]), "op0": np.array([800000, 800100]), "op1": np.array([800050, 800100]),
             "on": np.array([4, 1])}
-    f = {}
+    f = {"step": 1.0}  # Celdas de 1 USD: el barrido de 80000 a 80005 cruza 6 (motor 15: 4 o más)
     oe._flow_facts(flow, f, 100, 2, np.array([5.0, -3.0]))
     assert f["xmaxd"] == 8  # max(0 + 8, 5 + 1)
     assert f["xmind"] == -2  # min(0 - 2, 5 - 6)
@@ -102,7 +102,7 @@ def test_max_min_delta_exacto_y_ordenes_del_flujo():
     assert f["big"][1] == -1  # La orden grande (40 BTC) es de venta
     # Con hora en segundos no se separan órdenes, pero el delta exacto sí vale
     flow["info"] = np.array([ps, qs, 0, 0])
-    g = {}
+    g = {"step": 1.0}
     oe._flow_facts(flow, g, 100, 2, np.array([5.0, -3.0]))
     assert g["xmaxd"] == 8 and "sweep_real" not in g and "big" not in g
 

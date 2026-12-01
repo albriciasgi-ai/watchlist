@@ -55,6 +55,214 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 1 Diciembre 2026: Motor 15, el Barrido Real de 4 Celdas
+
+**Pedido:** el usuario revisó por tercera vez la galería 4 (order flow), con el motor 9: Sí 116, No 3 y No sé 1 de 120.
+El único No nuevo fue el barrido real 587: «deberían ser al menos 5 celdas seguidas, en este caso son sólo 2», sin
+galería nueva. Con 5 celdas salía también la 315, que marcó Sí, y eligió «4 celdas».
+
+**Cambios:**
+1. **El barrido real** (`of_elements.py`): la mayor orden de la vela que cruza 4 celdas seguidas del step de análisis o
+   más (antes bastaban 3 precios). El umbral, la dominancia del motor 9 y la orden grande no cambian.
+2. **Motor 15** en el probador: quedan fuera solo las corridas con el barrido real, y el caché de la fase se arma otra vez.
+3. **En el modal de Elementos OF:** «Barrido real (4 celdas o más)».
+4. **Pruebas:** `test_motor15.py` (4) y las del motor 9 y 10, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas. Después de unirla a main, reiniciar
+  el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **Medido en BTC 15m, fase 1:** 3,782 → 3,344 señales. La 138, la 315 y la 953 siguen; la 587 sale.
+- **Las demás marcas** (Thin Print 3823, orden grande 1705, Zero Print 2513 y las notas) tenían el texto de la revisión
+  anterior, palabra por palabra. La imagen del Thin Print 3823 ya enmarca sus tres celdas, de venta sin compra.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 15", y
+`pruebas_backtesting/revision_visual/G4_RESPUESTAS.md`, sección 7
+
+---
+
+### App 1 + Altagracia Trading Suite - 30 Noviembre 2026: Motor 14, la Cuarta Revisión de la Galería de Williams y SMC
+
+**Pedido:** el usuario revisó la galería de los cambios del motor 13: Sí 19 y No 1 de 20
+(`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 15 a 18). Decidió:
+- «Propuesta 19, sí, que sea un swing»;
+- «probemos con lo que dices de que los labios queden por fuera», en el sabio breakout;
+- sobre su No, el 22: «si ha bajado/subido poco tiempo, posiblemente va a seguir en su dirección», y pidió medir cuántas
+  velas lleva la tendencia para usarlo como filtro.
+
+Como con los motores 12 y 13, otra galería solo con los cambios.
+
+**Cambios:**
+1. **La barra divergente** (`williams.py` y `williams.js`, con paridad):
+   - es un swing: un fractal de su lado (dos velas a cada lado; un mínimo en un largo). Se sabe cuando se confirma, 2 velas
+     después, y esa vela es la señal. El 2.º y el 3.º la cuentan desde ahí;
+   - viene de una tendencia de 20 velas o más: las velas desde el máximo (en un largo) de las 100 anteriores. Se elige de
+     0 a 100.
+2. **El sabio breakout:** la opción, apagada de fábrica, de los labios por fuera de los dientes y de la mandíbula, a favor
+   de la ruptura.
+3. **En el probador y en el modal del indicador Tres sabios:** el motor 14 y los controles nuevos. La orden de la barra
+   divergente espera desde la vela que la confirma.
+4. **Galería de los cambios:** `GALERIA_3d_cambios_motor14.html`, con 16 casos:
+   - 4 barras divergentes, con la de la derecha del 66, que el usuario vio mejor;
+   - 4 del AO tres barras que no vio (no hay señales nuevas);
+   - en la ruptura de fractal, la señal nueva y 3 que no vio;
+   - 4 breakouts con la opción.
+
+   Las páginas 3, 3b y 3c quedan como estaban, con sus marcas.
+5. **Pruebas:** `test_motor14.py` (9) y las que ya había, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** encima de los motores 12 y 13, también sin commit, en la rama del protocolo de pruebas: llega a la app
+  del usuario al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia
+  sola.
+- **Corridas que quedan fuera:** las de la barra divergente, y las del 2.º o el 3.º que piden el 1.º. El breakout no
+  cambia de fábrica.
+- **Medido en BTC 4h, fase 1:**
+  - barra divergente 88 → 45 (solo con el swing, 50);
+  - AO tres barras 64 → 56;
+  - ruptura de fractal 55 → 56 (1 nueva);
+  - sabio breakout con la opción, 18 de 38.
+- **Los casos del usuario que salen:** el No 22 y el AO 34, cuyo 1.er sabio marcó mal; los Sí 24 y 81, que no son un
+  swing; el 66, al que reemplaza la barra de su derecha; y el AO 26 de la segunda revisión. En el breakout con la opción
+  salen el 27 y el 33.
+- **La tendencia, sin margen grande:** con 15 velas solo sale el 22. Con 20 salen también los 1.er sabios del AO 34 (No)
+  y del AO 26 (Sí), que empatan en 17 velas. El usuario confirmó las 20 velas («sí, 20 velas»).
+- **Los labios por fuera, por poco:** en tres de los cuatro casos de la galería quedan a menos de 0.1 ATR de la línea más
+  cercana.
+- **La galería de los cambios, revisada el mismo día:** Sí 16 de 16. La galería 3 queda sin pendientes: lo último de cada
+  elemento quedó en Sí (`G3_RESPUESTAS.md`, sección 19).
+- **Pruebas:**
+  - todas las del backend: 1,096 pasan y fallan las 13 de siempre;
+  - en la página, 47 de 48 (falla `liquidations.test.mjs`, como desde el 13/11);
+  - en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+- **La suite** detecta los sabios con las reglas de App 1: anota la barra divergente al confirmarse su swing.
+- **Falta:** la guía de Williams y SMC (`GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`) describe los elementos de antes del motor 10.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 14", y
+`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 15 a 19
+
+---
+
+### App 1 + Altagracia Trading Suite - 30 Noviembre 2026: Motor 13, la Tercera Revisión de la Galería de Williams y SMC
+
+**Pedido:** el usuario revisó la galería de los cambios del motor 12: Sí 13 y No 7 de 20. Cada No se revisó con sus velas
+(`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 11 y 12). Salieron cuatro propuestas medidas, y dijo
+«sí, aplícalas». Como con el motor 12, otra galería solo con los cambios.
+
+**Cambios:**
+1. **Los sabios** (`williams.py` y `williams.js`, con paridad):
+   - la barra divergente a 1.3 ATR o más de las líneas (antes 1) y con la boca del Alligator abierta hacia la tendencia:
+     los labios más allá de la mandíbula. El usuario la pidió «bien abierta»;
+   - el 2.º con el AO del otro lado del cero: bajo el cero en un largo, sobre él en un corto («si es para un long, el AO
+     sea negativo»). Vale también en la cadena del 3.º;
+   - el sabio breakout, además, con las líneas casi horizontales: en las 12 velas de antes caben en una franja de 1 ATR.
+     Las dos cifras se eligen.
+2. **El order block** (`smc.py`): la opción, apagada de fábrica, de esperar a que el precio llegue a la mitad de la zona
+   antes del rebote. Al encenderla, la ventana sube a 10 velas.
+3. **En el probador y en el modal del indicador Tres sabios:** el motor 13 y los controles nuevos.
+4. **Galería de los cambios:** `GALERIA_3c_cambios_motor13.html`, con 20 casos:
+   - 4 barras divergentes y 4 breakouts que quedan y el usuario no vio;
+   - 4 del AO tres barras que no vio (no hay señales nuevas);
+   - en la ruptura de fractal, las 2 señales nuevas y 2 que no vio;
+   - 4 order blocks con la opción, con el 7 y el 17 del usuario.
+
+   Las páginas 3 y 3b quedan como estaban, con sus marcas.
+5. **Pruebas:** `test_motor13.py` (11) y las que ya había, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** encima del motor 12, también sin commit, en la rama del protocolo de pruebas: llega a la app del usuario
+  al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **Corridas que quedan fuera:** las de la barra divergente, el 2.º, el 3.º que pide el 1.º y el 2.º, y el sabio breakout.
+  El order block no cambia de fábrica.
+- **«Bien abiertos» no es el Alligator despierto de la app:** pedir las tres líneas en orden sacaba 7 de los 10 Sí del
+  usuario. Lo que separaba sus casos era la distancia y la boca cruzada.
+- **Medido en BTC 4h, fase 1:**
+  - barra divergente 143 → 88;
+  - AO tres barras 120 → 64;
+  - ruptura de fractal 75 → 55 (2 nuevas);
+  - sabio breakout 62 → 38;
+  - order block con la opción, 14 señales (33 sin ella).
+- **Las cifras, sin margen grande:** con 1.5 ATR saldría un Sí del usuario (1.46), y la boca del 194, que marcó Sí dos
+  veces, es de 0.10 ATR. La galería trae barras con la boca apenas abierta, como la de 0.07 ATR.
+- **El order block con la opción** pierde más en la fase 1 (−0.75 R por trade contra −0.52). Para seguir la tendencia que
+  crea el order block, la regla ya tiene «al crearse» (+0.08 R).
+- **El filtro del AO del lado del cero a favor** es lo contrario del 2.º nuevo: juntos no dejan trades del AO tres barras.
+- **Pruebas:**
+  - todas las del backend: 1,087 pasan y fallan las 13 de siempre;
+  - en la página, 47 de 48 (falla `liquidations.test.mjs`, como desde el 13/11);
+  - en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+- **La suite** detecta los sabios con las reglas de App 1: su barra divergente, su 2.º y su 3.º cambian con ellas.
+- **Falta:**
+  - que el usuario mire la galería de los cambios;
+  - la guía de Williams y SMC (`GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`) describe los elementos de antes.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 13", y
+`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 11 a 14
+
+---
+
+### App 1 + Altagracia Trading Suite - 29 Noviembre 2026: Motor 12, la Segunda Revisión de la Galería de Williams y SMC
+
+**Pedido:** el usuario volvió a revisar la galería 3 con el motor 10: Sí 20 y No 8 de 28. Cada No se revisó con sus
+velas (`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, sección 8). Aprobó las propuestas («sí, aplícalas») con
+tres precisiones:
+- del 1.er sabio: «es mejor medirlo por distancia, más que por ángulo»;
+- del sabio breakout que había pedido, que el Alligator esté entrecruzado «durante varias velas, no sólo la última», con
+  las velas configurables;
+- «dame otra galería sólo con los cambios».
+
+**Cambios:**
+1. **Los tres sabios** (`williams.py` y `williams.js`, con paridad):
+   - la barra divergente con la cauchera: a 1 ATR o más de la línea más cercana del Alligator y con la mecha del giro de
+     0.33 del rango. El ángulo de 20° sigue: sin él volvía el 246 de la primera revisión;
+   - el 2.º y el 3.º piden este 1.er sabio;
+   - **sabio breakout (WB), nuevo:** con el Alligator dormido en las 5 velas anteriores (se eligen de 1 a 50), una vela
+     cierra más allá del último fractal de su lado con 2 veces o más la mediana del volumen de las 20 anteriores (0 no
+     lo pide).
+2. **El order block** (`smc.py`): un toque de impulso contra la zona (cuerpo de 1.5 ATR o más) no es el rebote; se
+   espera desde la vela siguiente.
+3. **En el probador:**
+   - el motor 12 y los controles en la regla;
+   - en el trade elegido de un breakout, los sabios con la «B», el Alligator y los fractales;
+   - en el indicador Tres sabios, la «B» (apagada de fábrica) y sus ajustes;
+   - el breakout va también en la cocina, el barrido y la búsqueda.
+4. **Galería de los cambios:** `GALERIA_3b_cambios_motor12.html`, con 20 casos:
+   - 4 barras divergentes que quedan;
+   - 4 señales nuevas del 2.º y 4 del 3.º;
+   - los 4 order blocks que se movieron, con el 4 y el 7 del usuario;
+   - 4 breakouts, con el 50 del usuario.
+
+   La página 3 queda como estaba, con sus marcas.
+5. **Pruebas:** `test_motor12.py` (10) y las que ya había, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** en la rama del protocolo de pruebas: llega a la app del usuario al unirla a main. Después, reiniciar el
+  backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **Corridas que quedan fuera:** las de la barra divergente, las del 2.º o el 3.º que piden el 1.º y las del order block
+  en el rebote.
+- **Medido en BTC 4h, fase 1:**
+  - barra divergente 309 → 143;
+  - AO tres barras 169 → 120 (29 nuevas);
+  - ruptura de fractal 95 → 75 (24 nuevas);
+  - order block 33 → 33 (9 en una vela posterior);
+  - sabio breakout 62.
+- **El sabio breakout con más velas:** 8 velas dan 34 señales y 10, 28. Es «dormido» y no «cruzado»: en el caso 50 las
+  líneas se cruzaban solo en las 2 velas de antes, pero el Alligator dormía desde hacía 12.
+- **Salen el 16 y el 23 de la ruptura de fractal,** que el usuario marcó Sí: su 1.er sabio estaba pegado al Alligator.
+- **Pruebas:**
+  - todas las del backend: 1,076 pasan y fallan las 13 de siempre;
+  - en la página, 47 de 48 (falla `liquidations.test.mjs`, como desde el 13/11);
+  - en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+- **La suite** detecta los sabios y SMC con las reglas de App 1: su barra divergente y su order block cambian con ellas.
+  El sabio breakout no lo detecta: tiene su propia lista.
+- **Falta:**
+  - que el usuario mire la galería de los cambios;
+  - la guía de Williams y SMC (`GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`) describe los elementos de antes.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 12", y
+`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 8 a 10
+
+---
+
 ### App 1 - 29 Noviembre 2026: Motor 11, lo que Decidió el Usuario en la Galería del Perfil y las Liquidaciones
 
 **Pedido:** el usuario revisó la galería 5 del protocolo de pruebas (perfil por sesión y liquidaciones): 11 Sí y 13 No de

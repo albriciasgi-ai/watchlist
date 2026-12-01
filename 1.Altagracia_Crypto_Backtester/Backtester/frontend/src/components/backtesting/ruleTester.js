@@ -117,6 +117,18 @@ export function defaultRule() {
     // Motor 10 (galería 3, decidido por el usuario): la angulación de la barra divergente contra los labios (grados; 0 la
     // apaga), el 2.º solo tras un 1.er sabio que vale, y el 3.º con el cierre más allá y solo tras el 1.º y el 2.º
     wiseMinAngle: 20, wiseSecondAfterFirst: true, wiseThirdClose: true, wiseThirdAfterSecond: true,
+    // Motor 12 (segunda revisión de la galería 3): la cauchera de la barra divergente (distancia a la línea más cercana en
+    // ATR y mecha del giro en parte del rango; 0 apaga cada una) y el sabio breakout (velas con el Alligator dormido antes
+    // y volumen de la ruptura, en veces la mediana de 20; 0 no pide volumen)
+    wiseMinDist: 1.3, wiseMinWick: 0.33, wiseBreakoutBars: 5, wiseBreakoutVol: 2,
+    // Motor 13 (tercera revisión de la galería 3): la barra divergente con la boca del Alligator abierta hacia la tendencia
+    // (la distancia de fábrica pasó a 1.3), el 2.º con el AO del otro lado del cero y el sabio breakout con las líneas casi
+    // horizontales (en una franja de tantos ATR en las velas de antes; 0 no lo pide)
+    wiseOpenMouth: true, wiseSecondAoSide: true, wiseBreakoutFlatBars: 12, wiseBreakoutFlatAtr: 1,
+    // Motor 14 (cuarta revisión de la galería 3): la barra divergente como swing (un fractal de su lado, sabido 2 velas
+    // después o más) y tras una tendencia de tantas velas (0 no lo pide), y el sabio breakout con los labios por fuera
+    // (apagado de fábrica)
+    wiseFirstSwing: true, wiseMinTrend: 20, wiseBreakoutLipsOut: false,
     // Estructura SMC: de qué estructura (interna, mayor o las dos) y sus velas, qué ruptura, cómo es el order block, iguales y su barrido
     smcScope: 'swing', smcSwing: 50, smcInternal: 5, smcBreak: 'any', smcPick: 'extreme', smcArea: 'full', smcMitigation: 'close',
     smcEqLength: 3, smcEqThreshold: 0.1, smcReclaim: true,
@@ -124,6 +136,10 @@ export function defaultRule() {
     // con volumen y la antigüedad máxima de los iguales (0: sin límite)
     smcBsAt: 'pullback', smcBsWait: 30, smcObAt: 'bounce', smcObWait: 3, smcBkAt: 'retest', smcBkWait: 3, smcBkVol: false,
     smcEqAt: 'turn', smcEqTurn: 6, smcEqAge: 30,
+    // Motor 12: en el rebote del OB, el toque de impulso en contra (ATR) no cuenta y se espera desde la vela siguiente
+    smcObImpulse: 1.5,
+    // Motor 13: la opción de esperar a que el precio llegue a la mitad de la zona del OB antes del rebote (apagada)
+    smcObHalf: false,
     // Filtros de Williams (Alligator: off, awake, side, sleeping; zona a favor) y SMC (premium/discount y tendencia mayor).
     // Desde el 21/11, AO y AC (off, color, zero, both), Gator (off, eating, open, sleeping) y MFI (off, green, squat, volume, notFake)
     bwAlligator: 'off', bwZone: false, smcPd: false, smcBias: false, bwAo: 'off', bwAc: 'off', bwGator: 'off', bwMfi: 'off',
@@ -169,7 +185,7 @@ export const LIQ_FORGET_BARS = 2880;
 export const VP_SHAPES = [['D', 'D · volumen en el medio'], ['P', 'P · volumen arriba, cola abajo'], ['b', 'b · volumen abajo, cola arriba'], ['B', 'B · dos distribuciones']];
 export const VP_PERIODS = [[4, '4 horas'], [8, '8 horas'], [12, '12 horas'], [24, '1 día'], [168, '1 semana']];
 export const PATTERN_CODES = ['HM', 'EN', 'DJ'];
-export const WISE_CODES = ['WD', 'WA', 'WF'];
+export const WISE_CODES = ['WD', 'WA', 'WF', 'WB'];  // WB: el sabio breakout (motor 12)
 export const SMC_CODES = ['BS', 'OB', 'BK', 'EQ'];
 export const DALE_CODES = ['DS', 'DN', 'DG', 'DA', 'DC', 'DX'];  // Zonas de Trader Dale con el primer regreso (21/11); DX, hipótesis del 22/11
 export const VPA_CODES = ['QA', 'QV', 'QB', 'QF', 'QR', 'QT', 'QS', 'QC', 'QE', 'QG'];
@@ -294,7 +310,15 @@ export function toBackendRule(rule) {
         requireAo: rule.wiseRequireAo !== false, teeth: rule.wiseTeeth !== false,
         // Motor 10: el backend deja en la regla solo lo que no es de fábrica (y solo de los sabios que usa)
         minAngle: number(rule.wiseMinAngle, 20), secondAfterFirst: rule.wiseSecondAfterFirst !== false,
-        thirdClose: rule.wiseThirdClose !== false, thirdAfterSecond: rule.wiseThirdAfterSecond !== false }
+        thirdClose: rule.wiseThirdClose !== false, thirdAfterSecond: rule.wiseThirdAfterSecond !== false,
+        // Motor 12 (igual: el backend deja solo lo que no es de fábrica)
+        minDistAtr: number(rule.wiseMinDist, 1.3), minWick: number(rule.wiseMinWick, 0.33),
+        wbBars: number(rule.wiseBreakoutBars, 5), wbVol: number(rule.wiseBreakoutVol, 2),
+        // Motor 13 (igual)
+        openMouth: rule.wiseOpenMouth !== false, secondAoSide: rule.wiseSecondAoSide !== false,
+        wbFlatBars: number(rule.wiseBreakoutFlatBars, 12), wbFlatAtr: number(rule.wiseBreakoutFlatAtr, 1),
+        // Motor 14 (igual)
+        firstSwing: rule.wiseFirstSwing !== false, minTrendBars: number(rule.wiseMinTrend, 20), wbLipsOut: rule.wiseBreakoutLipsOut === true }
     } : {}),
     ...(usesSmc(rule) ? {
       smc: { scope: ['internal', 'both'].includes(rule.smcScope) ? rule.smcScope : 'swing', swing: number(rule.smcSwing, 50), internal: number(rule.smcInternal, 5),
@@ -305,7 +329,8 @@ export function toBackendRule(rule) {
         bsAt: rule.smcBsAt === 'break' ? 'break' : 'pullback', bsWait: number(rule.smcBsWait, 30),
         obAt: rule.smcObAt === 'created' ? 'created' : 'bounce', obWait: number(rule.smcObWait, 3),
         bkAt: rule.smcBkAt === 'break' ? 'break' : 'retest', bkWait: number(rule.smcBkWait, 3), bkVol: !!rule.smcBkVol,
-        eqAt: rule.smcEqAt === 'sweep' ? 'sweep' : 'turn', eqTurn: number(rule.smcEqTurn, 6), eqAge: number(rule.smcEqAge, 30) }
+        eqAt: rule.smcEqAt === 'sweep' ? 'sweep' : 'turn', eqTurn: number(rule.smcEqTurn, 6), eqAge: number(rule.smcEqAge, 30),
+        obImpulse: number(rule.smcObImpulse, 1.5), obHalf: rule.smcObHalf === true }
     } : {}),
     ...(williamsFilter(rule) ? { bwf: williamsFilter(rule) } : {}),
     ...(usesVpa(rule) || VPA_FILTER_TEXT[rule.vpaMode] || vpaExitRule(rule) ? {
@@ -415,6 +440,14 @@ export function fromBackendRule(saved) {
     // Motor 10: lo que no viene en la regla guardada es lo de fábrica
     wiseMinAngle: saved.wise?.minAngle ?? 20, wiseSecondAfterFirst: saved.wise?.secondAfterFirst !== false,
     wiseThirdClose: saved.wise?.thirdClose !== false, wiseThirdAfterSecond: saved.wise?.thirdAfterSecond !== false,
+    // Motor 12, igual
+    wiseMinDist: saved.wise?.minDistAtr ?? 1.3, wiseMinWick: saved.wise?.minWick ?? 0.33,
+    wiseBreakoutBars: saved.wise?.wbBars ?? 5, wiseBreakoutVol: saved.wise?.wbVol ?? 2, smcObImpulse: saved.smc?.obImpulse ?? 1.5,
+    // Motor 13, igual
+    wiseOpenMouth: saved.wise?.openMouth !== false, wiseSecondAoSide: saved.wise?.secondAoSide !== false,
+    wiseBreakoutFlatBars: saved.wise?.wbFlatBars ?? 12, wiseBreakoutFlatAtr: saved.wise?.wbFlatAtr ?? 1, smcObHalf: saved.smc?.obHalf === true,
+    // Motor 14, igual
+    wiseFirstSwing: saved.wise?.firstSwing !== false, wiseMinTrend: saved.wise?.minTrendBars ?? 20, wiseBreakoutLipsOut: saved.wise?.wbLipsOut === true,
     smcBsAt: saved.smc?.bsAt || 'pullback', smcBsWait: saved.smc?.bsWait ?? 30, smcObAt: saved.smc?.obAt || 'bounce', smcObWait: saved.smc?.obWait ?? 3,
     smcBkAt: saved.smc?.bkAt || 'retest', smcBkWait: saved.smc?.bkWait ?? 3, smcBkVol: !!saved.smc?.bkVol,
     smcEqAt: saved.smc?.eqAt || 'turn', smcEqTurn: saved.smc?.eqTurn ?? 6, smcEqAge: saved.smc?.eqAge ?? 30,
@@ -551,7 +584,11 @@ export function describeRule(saved) {
     + `${saved.hours ? ` · ${clock(saved.hours.from)}–${clock(saved.hours.to)} UTC` : ''}`
     + `${saved.vp ? ` · perfil de ${saved.vp.hours} h${saved.vp.shapes?.length ? ` (${saved.vp.shapes.join(', ')})` : ''}` : ''}`
     // La angulación y el AO en contra son de la barra divergente: con solo el AO de tres barras o el fractal confundían
-    + `${saved.wise && raw.includes('WD') ? ` · angulación de ${saved.wise.angBars} velas${(saved.wise.minAngle ?? 20) > 0 ? ` y ≥ ${saved.wise.minAngle ?? 20}° contra los labios` : ''}${saved.wise.requireAo ? ', AO en contra' : ''}` : ''}`
+    + `${saved.wise && raw.includes('WD') ? ` · angulación de ${saved.wise.angBars} velas${(saved.wise.minAngle ?? 20) > 0 ? ` y ≥ ${saved.wise.minAngle ?? 20}° contra los labios` : ''}${(saved.wise.minDistAtr ?? 1.3) > 0 ? `, a ${saved.wise.minDistAtr ?? 1.3} ATR o más de las líneas` : ''}${(saved.wise.minWick ?? 0.33) > 0 ? `, mecha ≥ ${saved.wise.minWick ?? 0.33}` : ''}${saved.wise.openMouth !== false ? ', boca abierta' : ''}${saved.wise.requireAo ? ', AO en contra' : ''}${saved.wise.firstSwing !== false ? ', swing' : ''}${(saved.wise.minTrendBars ?? 20) > 0 ? `, tras ${saved.wise.minTrendBars ?? 20} velas de tendencia` : ''}` : ''}`
+    // El 2.º sabio con el AO del otro lado del cero (motor 13)
+    + `${saved.wise && raw.includes('WA') && saved.wise.secondAoSide !== false ? ' · 2.º con el AO del otro lado del cero' : ''}`
+    // El sabio breakout (motor 12): las velas con el Alligator dormido y el volumen; con el 13, las líneas casi horizontales
+    + `${saved.wise && raw.includes('WB') ? ` · breakout tras ${saved.wise.wbBars ?? 5} velas con el Alligator dormido${(saved.wise.wbFlatAtr ?? 1) > 0 ? ` y las líneas en ${saved.wise.wbFlatAtr ?? 1} ATR en ${saved.wise.wbFlatBars ?? 12} velas` : ''}${(saved.wise.wbVol ?? 2) > 0 ? `, volumen ≥ ${saved.wise.wbVol ?? 2}x` : ''}${saved.wise.wbLipsOut === true ? ', labios por fuera' : ''}` : ''}`
     + `${saved.smc ? ` · estructura ${{ internal: `interna de ${saved.smc.internal}`, both: `mayor de ${saved.smc.swing} e interna de ${saved.smc.internal}` }[saved.smc.scope] || `mayor de ${saved.smc.swing}`} velas${saved.smc.break !== 'any' ? `, solo ${saved.smc.break === 'bos' ? 'BOS' : 'CHoCH'}` : ''}` : ''}`
     + `${saved.bwf?.alligator ? ` · ${{ awake: 'Alligator despierto a favor', side: 'cierre del lado de los dientes', sleeping: 'Alligator dormido' }[saved.bwf.alligator]}` : ''}`
     + `${saved.bwf?.zone ? ' · zona de Williams a favor' : ''}`
@@ -871,8 +908,9 @@ export function ruleIndicators(rule) {
   if (WISE_CODES.some(code => codes.has(code))) names.add('Tres sabios');
   // La barra divergente se mide contra la boca, y la ruptura de fractal (por omisión) del lado de los dientes. Con el motor
   // 10, el 2.º sigue a un 1.º: para juzgarlo hace falta ver el Alligator (O-45)
-  if (codes.has('WD') || codes.has('WA') || (codes.has('WF') && (wise.teeth !== false || wise.thirdAfterSecond !== false)) || bwf.alligator) names.add('Alligator');
-  if (codes.has('WF')) names.add('Fractales');
+  // El sabio breakout (motor 12) mira el Alligator dormido y el fractal que rompe
+  if (codes.has('WD') || codes.has('WA') || codes.has('WB') || (codes.has('WF') && (wise.teeth !== false || wise.thirdAfterSecond !== false)) || bwf.alligator) names.add('Alligator');
+  if (codes.has('WF') || codes.has('WB')) names.add('Fractales');
   if (codes.has('WA') || (codes.has('WD') && wise.requireAo !== false) || (codes.has('WF') && wise.thirdAfterSecond !== false) || bwf.ao) names.add('AO');
   if (bwf.ac) names.add('AC');
   if (bwf.zone) names.add('Zonas de Williams');
@@ -966,6 +1004,15 @@ export function ruleWilliamsConfig(rule, current = defaultWilliamsConfig()) {
       minGapAtr: wise.minGapAtr ?? base.wise.minGapAtr, requireAo: wise.requireAo !== false, alligatorFilter: wise.teeth !== false,
       minAngle: wise.minAngle ?? base.wise.minAngle, secondAfterFirst: wise.secondAfterFirst !== false,
       thirdClose: wise.thirdClose !== false, thirdAfterSecond: wise.thirdAfterSecond !== false,
+      // Motor 12: la cauchera de la barra divergente y el sabio breakout de la regla
+      minDistAtr: wise.minDistAtr ?? base.wise.minDistAtr, minWick: wise.minWick ?? base.wise.minWick,
+      breakout: codes.has('WB'), breakoutBars: wise.wbBars ?? base.wise.breakoutBars, breakoutVol: wise.wbVol ?? base.wise.breakoutVol,
+      // Motor 13: la boca abierta, el AO del otro lado del cero y las líneas casi horizontales del breakout
+      openMouth: wise.openMouth !== false, secondAoSide: wise.secondAoSide !== false,
+      breakoutFlatBars: wise.wbFlatBars ?? base.wise.breakoutFlatBars, breakoutFlatAtr: wise.wbFlatAtr ?? base.wise.breakoutFlatAtr,
+      // Motor 14: la barra divergente como swing y tras una tendencia, y los labios por fuera del breakout
+      firstSwing: wise.firstSwing !== false, minTrendBars: wise.minTrendBars ?? base.wise.minTrendBars,
+      breakoutLipsOut: wise.wbLipsOut === true,
       // Lo que espera la orden stop de la regla; a mercado, lo de fábrica
       pendingBars: entry.type === 'stop' && expiry > 0 ? expiry : base.wise.pendingBars
     };

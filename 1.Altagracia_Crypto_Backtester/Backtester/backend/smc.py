@@ -30,6 +30,16 @@ operaría; la de antes queda como opción (`bsAt`, `obAt`, `bkAt`, `eqAt`). Lo n
 - EQ en el giro (`eqAt` "turn"): tras el barrido, la primera de las `eqTurn` velas siguientes que cierra más allá del
   otro extremo de la vela del barrido; solo con iguales recientes, el barrido a `eqAge` velas o menos del segundo
   pivote (0: sin límite).
+
+Motor 12 (29/11/2026, segunda revisión de la galería 3, decidido por el usuario): en el rebote del OB, si la vela del
+primer toque es un impulso contra la zona (su cuerpo de `obImpulse` ATR de 14 o más, del color contrario: roja en un OB
+alcista), no cuenta como rebote aunque cierre fuera; se espera desde la vela siguiente, `obWait` velas (0 lo apaga). El
+usuario entra «una vez que se ha devuelto».
+
+Motor 13 (30/11/2026, tercera revisión de la galería 3, decidido por el usuario): una opción del rebote del order block,
+apagada de fábrica (`obHalf`): esperar a que el precio llegue a la mitad de la zona. El rebote es entonces la primera vela
+que cierra fuera desde esa, en la misma ventana (`obWait` velas desde donde empieza a mirar). El usuario veía que en sus
+cuatro casos «entramos antes de tiempo»: el impulso apenas tocaba el borde y el precio entraba después.
 """
 import math
 import statistics
@@ -45,7 +55,11 @@ DEFAULTS = {"internal": 5, "swing": 50, "scope": "swing", "break": "any", "pick"
             "mitigation": "close", "eqLength": 3, "eqThreshold": 0.1, "reclaim": True,
             # Motor 10 (ver arriba)
             "bsAt": "pullback", "bsWait": 30, "obAt": "bounce", "obWait": 3, "bkAt": "retest", "bkWait": 3, "bkVol": False,
-            "eqAt": "turn", "eqAge": 30, "eqTurn": 6}
+            "eqAt": "turn", "eqAge": 30, "eqTurn": 6,
+            # Motor 12 (ver arriba)
+            "obImpulse": 1.5,
+            # Motor 13 (ver arriba)
+            "obHalf": False}
 SCOPES = ("swing", "internal", "both")
 VOL_BARS, VOL_X = 20, 2.0  # El volumen de la ruptura del breaker (bkVol): veces la mediana de las velas anteriores
 
@@ -223,12 +237,30 @@ def _within(start, wait, last, n):
     return range(start, stop)
 
 
-def bounce(c, ob, wait, n):
+def impulse_touch(o, c, ob, atr, impulse):
+    """Motor 12: la vela del primer toque es un impulso contra la zona, con su cuerpo de `impulse` ATR o más y del color
+    contrario al OB (roja en uno alcista). Su cuerpo en ATR, o None si no lo es (también con `impulse` 0)."""
+    t = ob["touched"]
+    if t is None or not impulse or not atr[t] > 0:
+        return None
+    body = abs(c[t] - o[t])
+    against = (c[t] < o[t]) if ob["dir"] > 0 else (c[t] > o[t])
+    return body / atr[t] if against and body >= impulse * atr[t] else None
+
+
+def bounce(c, ob, wait, n, start=None, half=False):
     """El rebote en un order block (motor 10): tras el primer toque, la primera vela que cierra fuera de la zona del lado
-    del OB (sobre su techo en uno alcista), a lo sumo `wait` velas después y antes de romperse. La vela o None."""
+    del OB (sobre su techo en uno alcista), a lo sumo `wait` velas después y antes de romperse. Con `start` (motor 12, el
+    toque fue un impulso en contra), desde esa vela. Con `half` (motor 13), desde la vela que llegó a la mitad de la zona,
+    sin mover el final de la ventana. La vela o None."""
     if ob["touched"] is None:
         return None
-    for u in _within(ob["touched"], wait, ob["broken"], n):
+    window = _within(ob["touched"] if start is None else start, wait, ob["broken"], n)
+    if half:
+        if ob["half"] is None:
+            return None
+        window = range(max(window.start, ob["half"]), window.stop)
+    for u in window:
         if (c[u] > ob["top"]) if ob["dir"] > 0 else (c[u] < ob["bottom"]):
             return u
     return None
@@ -307,6 +339,8 @@ def events(bars, tf, cfg=None, codes=("BS", "OB", "BK", "EQ")):
                     "lo": min(extreme, c[j]), "hi": max(extreme, c[j]),
                     "info": {**info, "break": t_of(i), "pullback": t_of(low), "extreme": extreme}})
     volume = [b.get("vol") for b in bars] if bars and "vol" in bars[0] else None
+    impulse = float(cfg["obImpulse"] or 0) if "OB" in codes and cfg["obAt"] != "created" else 0.0
+    atr14 = atr_of(h, l, c, 14) if impulse else None
     for ob in r["obs"]:
         if not in_scope(ob["scope"]):
             continue
@@ -316,11 +350,18 @@ def events(bars, tf, cfg=None, codes=("BS", "OB", "BK", "EQ")):
                 i = ob["known"]
                 out.append({"code": "OB", "dir": ob["dir"], "t": t_of(i), "known": t_of(i) + tf_ms, "lo": ob["bottom"], "hi": ob["top"], "info": info})
             else:
-                u = bounce(c, ob, int(cfg["obWait"]), n)
+                # Motor 12: un toque de impulso en contra no es el rebote; se espera desde la vela siguiente
+                body = impulse_touch(o, c, ob, atr14, impulse) if impulse else None
+                # Motor 13, la opción de esperar a que el precio llegue a la mitad de la zona
+                u = bounce(c, ob, int(cfg["obWait"]), n, None if body is None else ob["touched"] + 1, bool(cfg.get("obHalf")))
                 if u is not None:
+                    extra = {"created": t_of(ob["known"]), "touch": t_of(ob["touched"])}
+                    if body is not None:
+                        extra["impulse"] = round(body, 2)
+                    if cfg.get("obHalf"):
+                        extra["half"] = t_of(ob["half"])
                     out.append({"code": "OB", "dir": ob["dir"], "t": t_of(u), "known": t_of(u) + tf_ms, "first": t_of(ob["touched"]),
-                                "lo": ob["bottom"], "hi": ob["top"],
-                                "info": {**info, "created": t_of(ob["known"]), "touch": t_of(ob["touched"])}})
+                                "lo": ob["bottom"], "hi": ob["top"], "info": {**info, **extra}})
         if "BK" in codes and ob["broken"] is not None:
             if cfg["bkVol"] and not loud(volume, ob["broken"]):
                 continue

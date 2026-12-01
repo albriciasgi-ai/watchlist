@@ -38,7 +38,7 @@ export const OF_ELEMENTS = {
   TP: { name: 'Thin Print', shape: 'mark', group: 'trend', volume: true },
   // Con el almacén de flujo: delta exacto dentro de la vela y órdenes agresivas reales
   GR: { name: 'Orden grande', shape: 'band', group: 'zones', flow: true },
-  BR: { name: 'Barrido real (3 precios o más)', shape: 'band', group: 'trend', flow: true },
+  BR: { name: 'Barrido real (4 celdas o más)', shape: 'band', group: 'trend', flow: true },
   XD: { name: 'Extreme Delta (cierra en su extremo)', shape: 'table', group: 'table', flow: true },
   SM: { name: 'Small Min/Max Delta', shape: 'table', group: 'table', flow: true },
   // Con el libro grabado (14/11/2026): solo los da la suite (book_events.py); App 1 no tiene libro de sus fechas

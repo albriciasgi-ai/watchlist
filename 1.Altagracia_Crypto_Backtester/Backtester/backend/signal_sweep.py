@@ -54,7 +54,7 @@ FAMILIES = (
     ("imbalance", "Desequilibrios y agresión", ("IV", "ST", "VI", "IR", "RD", "SW", "VL", "SQ", "BR", "GR", "TP", "ZP", "EX", "RS", "RL")),  # Sin RX: fuera de las listas desde el motor 8
     ("value", "Valor y POC", ("VA", "OG", "AP", "SL", "PW", "OP", "DA", "DC")),
     ("structure", "Estructura y SMC", ("CC", "BS", "OB", "BK", "EQ", "FV", "SP")),
-    ("williams", "Williams", ("WD", "WA", "WF")),
+    ("williams", "Williams", ("WD", "WA", "WF", "WB")),  # WB: el sabio breakout del motor 12 (29/11)
     ("candles", "Patrones de vela", ("HM", "EN", "DJ")),
     ("range", "Cajas, impulso y canal", ("BX", "BE", "CP", "IM", "GC", "FB", "BA")),
     ("oi", "Interés abierto", ("TA", "PO")),

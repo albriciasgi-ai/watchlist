@@ -175,18 +175,41 @@ export function ruleFacets(rule, labels = {}) {
   if (rule.cp && has('CP')) add('cp', rule.cp.maxHeight !== null && rule.cp.maxHeight !== undefined ? `cajas de hasta ${n(rule.cp.maxHeight)} ATR` : 'todas las cajas');
   if (rule.im && has('IM')) add('im', `${n(rule.im.atr)} ATR en ${rule.im.bars} velas${rule.im.range !== null && rule.im.range !== undefined ? `, vela ≥ ${n(rule.im.range)} ATR` : ''}`);
   if (rule.fv && has('FV')) add('fv', `hueco ≥ ${n(rule.fv.minAtr)} ATR`);
-  if (rule.wise && codes.some(code => ['WD', 'WA', 'WF'].includes(code))) {
+  if (rule.wise && codes.some(code => ['WD', 'WA', 'WF', 'WB'].includes(code))) {
     const w = rule.wise;
-    // Motor 10 (galería 3): lo que no viene en la regla es lo de fábrica (el backend guarda solo lo distinto)
+    // Motores 10, 12, 13 y 14 (galería 3): lo que no viene en la regla es lo de fábrica (el backend guarda solo lo distinto)
     const angle = n(w.minAngle ?? 20);
+    const dist = n(w.minDistAtr ?? 1.3);
+    const wick = n(w.minWick ?? 0.33);
+    const mouth = w.openMouth !== false;
+    const swing = w.firstSwing !== false;
+    const trend = w.minTrendBars ?? 20;
+    const stretch = `${dist > 0 ? `, a ${dist} ATR o más de las líneas` : ''}${wick > 0 ? `, mecha del giro ≥ ${wick} del rango` : ''}`;
+    const mouthText = mouth ? ', con la boca del Alligator abierta' : ', sin mirar la boca del Alligator';
+    // Motor 14: la barra como swing y la tendencia de la que viene
+    const swingText = `${swing ? ', es un swing (fractal)' : ', sin pedir el swing'}${trend > 0 ? `, tras ${trend} velas o más de tendencia` : ', sin mirar la tendencia'}`;
     const parts = [];
     if (has('WD')) {
       parts.push(`divergente bajo ${w.lookback} vela${w.lookback > 1 ? 's' : ''}, angulación de ${w.angBars}${angle > 0 ? ` y ≥ ${angle}° contra los labios` : ''}`
-        + `${n(w.minGapAtr) > 0 ? `, hueco ≥ ${n(w.minGapAtr)} ATR` : ''}${w.requireAo !== false ? ', AO en contra' : ''}`);
-    } else if (angle !== 20) {
-      parts.push(angle > 0 ? `1.er sabio con angulación ≥ ${angle}°` : '1.er sabio sin angulación');
+        + `${stretch}${mouthText}${n(w.minGapAtr) > 0 ? `, hueco ≥ ${n(w.minGapAtr)} ATR` : ''}${w.requireAo !== false ? ', AO en contra' : ''}${swingText}`);
+    } else if (has('WA') || has('WF')) {
+      if (angle !== 20) parts.push(angle > 0 ? `1.er sabio con angulación ≥ ${angle}°` : '1.er sabio sin angulación');
+      if (dist !== 1.3 || wick !== 0.33 || !mouth) parts.push(`1.er sabio${stretch || ' sin la cauchera'}${mouthText}`.replace('sabio,', 'sabio'));
+      if (!swing || trend !== 20) parts.push(`1.er sabio${swingText}`.replace('sabio,', 'sabio'));
     }
-    if (has('WA')) parts.push(w.secondAfterFirst !== false ? '2.º tras un 1.er sabio que vale' : '2.º sin mirar el 1.º');
+    if (has('WB')) {
+      const bars = w.wbBars ?? 5;
+      const vol = n(w.wbVol ?? 2);
+      const flatAtr = n(w.wbFlatAtr ?? 1);
+      const flatBars = w.wbFlatBars ?? 12;
+      parts.push(`breakout tras ${bars} vela${bars > 1 ? 's' : ''} con el Alligator dormido`
+        + `${flatAtr > 0 ? `, las líneas en ${flatAtr} ATR en las ${flatBars} velas de antes` : ''}${vol > 0 ? `, volumen ≥ ${vol}x la mediana de 20` : ', sin pedir volumen'}`
+        + `${w.wbLipsOut === true ? ', con los labios por fuera a su favor' : ''}`);
+    }
+    if (has('WA')) {
+      parts.push(`${w.secondAfterFirst !== false ? '2.º tras un 1.er sabio que vale' : '2.º sin mirar el 1.º'}`
+        + `${w.secondAoSide !== false ? ', con el AO del otro lado del cero' : ''}`);
+    }
     if (has('WF')) {
       parts.push(`fractal ${w.teeth !== false ? 'del lado correcto de los dientes' : 'sin mirar los dientes'}`
         + `${w.thirdClose !== false ? ', cierra más allá' : ', basta la mecha'}${w.thirdAfterSecond !== false ? ', tras el 1.º y el 2.º' : ''}`);
@@ -209,7 +232,13 @@ export function ruleFacets(rule, labels = {}) {
     // Motor 10 (galería 3): dónde va la señal de cada elemento; lo que no viene en la regla es lo de fábrica
     if (has('BS')) parts.push(m.bsAt === 'break' ? 'ruptura al cerrar más allá' : `ruptura en la retracción (hasta ${m.bsWait ?? 30} velas)`);
     if (has('OB') || has('BK')) parts.push(`OB ${m.pick === 'opposite' ? 'la última vela contraria' : 'la vela del extremo'}${m.area === 'body' ? ', su cuerpo' : ''}, lo rompe ${m.mitigation === 'wick' ? 'una mecha' : 'un cierre'}`);
-    if (has('OB')) parts.push(m.obAt === 'created' ? 'OB al crearse' : `OB en el rebote (hasta ${m.obWait ?? 3} velas tras tocarlo)`);
+    if (has('OB')) {
+      // Motor 12: un toque de impulso en contra no es el rebote
+      const impulse = n(m.obImpulse ?? 1.5);
+      // Motor 13: la opción de esperar a que el precio llegue a la mitad de la zona
+      parts.push(m.obAt === 'created' ? 'OB al crearse' : `OB en el rebote (hasta ${m.obWait ?? 3} velas tras tocarlo${impulse > 0 ? `; un toque de impulso de ${impulse} ATR o más no cuenta` : ''}`
+        + `${m.obHalf ? '; espera a que el precio llegue a la mitad de la zona' : ''})`);
+    }
     if (has('BK')) parts.push(`breaker ${m.bkAt === 'break' ? 'al romperse el OB' : `en el regreso (hasta ${m.bkWait ?? 3} velas tras tocarlo)`}${m.bkVol ? ', ruptura con volumen ≥ 2x' : ''}`);
     if (has('EQ')) {
       const age = m.eqAge ?? 30;

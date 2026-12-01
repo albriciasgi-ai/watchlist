@@ -193,6 +193,7 @@ const ELEMENTS = {
   WD: { fam: 'williams', shown: 'Tres sabios' },
   WA: { fam: 'williams', shown: 'Tres sabios' },
   WF: { fam: 'williams', shown: 'Tres sabios' },
+  WB: { fam: 'williams', shown: 'Tres sabios' },  // El sabio breakout (motor 12): en el indicador, con «Sabio breakout» encendido
   BS: { fam: 'estructura', shown: 'Estructura SMC' },
   OB: { fam: 'estructura', shown: 'Estructura SMC' },
   BK: { fam: 'estructura', shown: 'Estructura SMC' },

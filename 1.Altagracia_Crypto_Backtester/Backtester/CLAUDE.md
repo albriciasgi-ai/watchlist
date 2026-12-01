@@ -2078,6 +2078,287 @@ medido, señal por señal:
 - conservan la marca del usuario el 270 del extremo y el 165 del swing; la señal nueva de los demás casos del usuario
   entra como caso nuevo («era el caso del usuario»).
 
+### Motor 12: la segunda revisión de la galería de Williams y SMC (29/11)
+
+El usuario revisó la página 3 con el motor 10: Sí 20 y No 8 de 28. La ruptura de estructura, el breaker y el barrido de
+iguales quedaron en Sí. Cada No se revisó con sus velas (`G3_RESPUESTAS.md`, sección 8). Aprobó las propuestas («sí,
+aplícalas») con tres precisiones:
+- del 1.er sabio, «es mejor medirlo por distancia, más que por ángulo»;
+- del sabio breakout, que el Alligator esté entrecruzado «durante varias velas, no sólo la última», con las velas
+  configurables;
+- y pidió «otra galería sólo con los cambios».
+
+**Los tres sabios** (`williams.py` y `williams.js`, con paridad):
+- **Barra divergente (WD), con la cauchera** (`stretch`):
+  - la vela entera a `minDistAtr` (1.0) ATR o más de la línea más cercana del Alligator;
+  - su mecha del lado del giro (la de abajo en un largo) de `minWick` (0.33) del rango o más;
+  - 0 apaga cada una, y el evento lleva `info.dist` e `info.wick`.
+
+  **El ángulo del motor 10 sigue (20°):** solo con la distancia y la mecha quedaban 320 barras, y volvía el 246 de la
+  primera revisión, que el usuario marcó No («descenso alineado con el Alligator»): a 1.80 ATR de las líneas y con 16°.
+  `first_second` pide ahora la apertura (`o`), para la mecha.
+- **El 2.º y el 3.º** piden este 1.er sabio (`first_chains`).
+  - Con menos 1.er sabios hay señales nuevas: una barra del otro lado que ya no es 1.er sabio deja de cancelar al que
+    vale.
+  - Salen el 16 y el 23 de la ruptura de fractal, que el usuario marcó Sí: su 1.er sabio estaba a 0.62 y 0.32 ATR de
+    las líneas, como los No.
+- **Sabio breakout (WB), nuevo** (`breakouts`), la idea del usuario en el caso 50:
+  - el Alligator dormido (el estado 0: las líneas cruzadas o con una abertura de menos de `sleepAtr`, 0.5 ATR) en cada una
+    de las `wbBars` (5) velas anteriores;
+  - una vela cierra más allá del último fractal de su lado, con `wbVol` (2) veces o más la mediana del volumen de las 20
+    anteriores (`WB_VOL_BARS`; 0 no pide volumen);
+  - largo si rompe hacia arriba, corto hacia abajo; no pide el 1.º ni el 2.º;
+  - cada fractal espera hasta que un cierre lo pasa o llega otro del mismo lado. Un cierre más allá sin lo demás también
+    lo gasta;
+  - se sabe al cerrar la vela, también con la orden stop (va siempre en la vela de la ruptura). La zona va del fractal al
+    cierre: el stop «borde lejano» queda detrás del nivel roto. El evento lleva el nivel, las velas pedidas y el volumen.
+
+  «Dormido» y no «cruzado»: en el caso 50 las líneas se cruzaban solo en las 2 velas de antes, pero el Alligator dormía
+  hacía 12. Con las líneas cruzadas en cada vela, 3 velas ya lo dejaban fuera.
+- **En el indicador Tres sabios** (`WiseMenIndicator`): la «B» del breakout, apagada de fábrica (`breakout`), y en su
+  modal la distancia, la mecha, las velas y el volumen.
+
+**SMC** (`smc.py`): en el rebote del order block, si la vela del primer toque es un impulso contra la zona (su cuerpo de
+`obImpulse`, 1.5 ATR de 14 o más, del color contrario), no cuenta como rebote aunque cierre fuera: se espera desde la
+vela siguiente, `obWait` velas (`impulse_touch`; el evento lleva `info.impulse`). El usuario entra «una vez que se ha
+devuelto». Pedir el color del order block movía uno de sus Sí, y con 1 ATR se movía el 23.
+
+**En el probador:**
+- `ENGINE` 12 (`_touched_by_engine12`): quedan fuera las corridas con la barra divergente, con el 2.º o el 3.º que piden el
+  1.º, o con el order block en el rebote.
+- **Identidad de la regla:** lo nuevo entra solo si la regla usa ese sabio y no es lo de fábrica (`_wise12`, `_smc12`,
+  `WISE_ENGINE_KEYS`).
+- **La ventana** (`RuleTesterApp.jsx`, `ruleTester.js`, `ruleFacets.js`): la distancia y la mecha, las velas y el volumen
+  del breakout, y el impulso del toque.
+- **El trade elegido** de un breakout enciende los sabios con la «B», el Alligator y los fractales (`ruleIndicators`,
+  `ruleWilliamsConfig`).
+- **El sabio breakout** va también en la familia Williams del barrido, en la cocina, en la lista de la búsqueda y en los
+  nombres. La suite no lo detecta: tiene su propia lista. Su barra divergente y su order block cambian con App 1.
+
+**Medido en BTC 4h, fase 1** (`tests/audit/medir_motor12.py`, salida en la evidencia de la etapa 7). Con las opciones de
+antes da las señales de las corridas de la galería:
+
+| Elemento | Motor 11 | Motor 12 |
+|---|---|---|
+| Barra divergente | 309 | 143 (todas de las de antes) |
+| AO tres barras | 169 | 120 (91 de antes y 29 nuevas) |
+| Ruptura de fractal | 95 | 75 (51 de antes y 24 nuevas) |
+| Order block | 33 | 33 (12 con un toque de impulso; 9 se mueven a una vela posterior) |
+| Sabio breakout | — | 62 (26 largos) |
+
+- **El sabio breakout según sus velas y su volumen** (el caso 50 entra en todos):
+
+  | Velas dormido | Volumen ≥ 2 | ≥ 1.5 | Sin pedir |
+  |---|---|---|---|
+  | 3 | 71 | 105 | 171 |
+  | 5 | 62 | 87 | 129 |
+  | 8 | 34 | 44 | 70 |
+  | 10 | 28 | 36 | 48 |
+- **Los casos del usuario:**
+  - salen sus siete No de la barra divergente (57, 113, 127 y los 1.er sabios de 67, 83, 50 y 62) y los tres de la
+    primera revisión (56, 165 y 246);
+  - quedan el 194 (el 301 de la primera) y el 164 que señaló;
+  - en el order block, el 4 pasa a la vela verde del 17/04/21 23:00 y el 7 a la del 25/07/21 23:00; el 23 y el 29 no
+    cambian.
+
+**Pruebas:**
+- `test_motor12.py` (10):
+  - cada regla contra su definición escrita aparte, en velas al azar (con tramos quietos y picos de volumen para el
+    breakout, con impulsos para el order block);
+  - que lo conocido no cambia con velas posteriores;
+  - la identidad de la regla y las corridas que quedan fuera.
+- `williamssmc.parity.test.mjs`: con y sin el motor 12, la cauchera con tolerancia y el breakout al bit.
+- `williams.test.mjs`, `ruletester.test.mjs` y `rulefacets.test.mjs`, una más cada una.
+- `test_motor10.py`, `test_motor11.py` y `test_williams_smc.py`, al día. Las del motor 10 que prueban la orden stop van
+  sin la cauchera: con ella quedaban pocas barras en sus velas al azar.
+
+**La galería de los cambios** (lo pidió el usuario: la página 3 queda como estaba):
+- `GALERIA_3b_cambios_motor12.html`, en `revision_visual/galeria/`, con 20 casos;
+- las corridas se hicieron en la copia aislada, en `G12_<código>` (`tests/audit/galeria_corridas_m12.py`; con `--cifras`
+  rehace el pie sin repetirlas). La página se arma con `galeria_html.py CARPETA m12`;
+- solo lo nuevo de cada elemento:
+  - la barra divergente: 4 que quedan y el usuario no había visto;
+  - el AO tres barras y la ruptura de fractal: 4 de las señales nuevas, con la barra que antes las cancelaba y por qué
+    ya no cuenta;
+  - el order block: los 4 que se movieron, con el 4 y el 7 del usuario;
+  - el sabio breakout: 4, con el 50 del usuario.
+
+### Motor 13: la tercera revisión de la galería de Williams y SMC (30/11)
+
+El usuario revisó la galería de los cambios del motor 12: Sí 13 y No 7 de 20. La ruptura de fractal y el order block
+quedaron en Sí. Cada No se revisó con sus velas (`G3_RESPUESTAS.md`, secciones 11 y 12) y el usuario aprobó las cuatro
+propuestas («sí, aplícalas»).
+
+**Los sabios** (`williams.py` y `williams.js`, con paridad):
+- **Barra divergente (WD):**
+  - a `minDistAtr` 1.3 ATR o más de las líneas (antes 1): «el precio debe estar muy alejado de ellos»;
+  - con la boca del Alligator abierta hacia la tendencia de la que viene la barra (`openMouth`): los labios más allá de
+    la mandíbula, bajo ella en un largo. El evento lleva `info.mouth`, la boca en ATR.
+
+  El usuario la pidió «bien abierta». El Alligator despierto de la app (las tres líneas en orden, a 0.5 ATR o más) sacaba
+  7 de sus 10 Sí, como el 194 (los labios fuera, los dientes y la mandíbula cruzados). Lo que separaba sus casos era la
+  distancia (los No a 1.16 ATR o menos, los Sí a 1.46 o más) y la boca cruzada.
+- **El 2.º (WA), con el AO del otro lado del cero** (`secondAoSide`): bajo el cero en un largo, sobre él en un corto. Con
+  tres barras que suben, si la última está bajo el cero lo están las tres. Es el mismo 2.º en la cadena del 3.º. En el
+  caso 12 del usuario, las dos ocurrencias que dio por buenas eran justo las de AO bajo cero.
+- **El 3.º** pide el 1.º y el 2.º nuevos.
+- **Sabio breakout (WB), con las líneas casi horizontales:** además del Alligator dormido en las 5 velas de antes, en las
+  `wbFlatBars` (12) velas antes de la ruptura las tres líneas caben en una franja de `wbFlatAtr` (1) ATR de la vela
+  anterior a la ruptura (0 no lo pide). El evento lleva `info.flat` y `info.flatBars`. En los No del usuario las líneas
+  eran planas en las 5 velas que miraba la regla, pero no en las 12.
+- **En el modal del indicador Tres sabios:** la boca abierta, el AO del otro lado del cero y las velas y la franja del
+  breakout.
+
+**SMC** (`smc.py`): una opción del rebote del order block, apagada de fábrica (`obHalf`): esperar a que el precio llegue a
+la mitad de la zona (`ob["half"]`); el rebote es entonces la primera vela que cierra fuera desde esa, en la misma ventana
+(`obWait` velas desde donde empieza a mirar). En la regla, al encenderla la ventana sube a 10 velas si era menor. El
+usuario veía en sus cuatro casos que «entramos antes de tiempo»: el impulso apenas tocaba el borde y el precio entraba
+después. Una ventana más larga, sin la opción, no retrasa nada: el rebote llega en la vela siguiente al toque.
+
+**En el probador:**
+- `ENGINE` 13 (`_touched_by_engine13`): quedan fuera las corridas con la barra divergente, el 2.º (el AO del otro lado del
+  cero no depende del 1.º), el 3.º que pide el 1.º y el 2.º, o el sabio breakout. El order block no cambia de fábrica.
+- **Identidad de la regla:** lo nuevo entra solo si la regla usa ese sabio y no es lo de fábrica (`_wise13`, `_smc13`,
+  `WISE_ENGINE_KEYS`). La distancia de fábrica es 1.3: una regla con 1.0 la lleva escrita. Sin la franja del breakout,
+  sus velas no entran.
+- **La ventana** (`RuleTesterApp.jsx`, `ruleTester.js`, `ruleFacets.js`): la boca abierta, el AO del otro lado del cero
+  (con el 2.º o con el 3.º que lo pide), las velas y la franja del breakout, y la opción de la mitad de la zona.
+- **El trade elegido** lleva al indicador lo de la regla (`ruleWilliamsConfig`).
+- **El filtro del AO del lado del cero a favor** es lo contrario del 2.º del motor 13: juntos no dejan ningún trade del AO
+  tres barras.
+
+**Medido en BTC 4h, fase 1** (las corridas de la galería, con el motor del probador; la medición de las propuestas, en
+`tests/audit/medir_galeria3c.py`):
+
+| Elemento | Motor 12 | Motor 13 |
+|---|---|---|
+| Barra divergente | 143 | 88 (todas de las de antes) |
+| AO tres barras | 120 | 64 (ninguna nueva) |
+| Ruptura de fractal | 75 | 55 (2 nuevas) |
+| Sabio breakout | 62 | 38 (13 largos) |
+| Order block con la opción (10 velas) | 33 sin ella | 14 |
+
+- **Los casos del usuario:** de las tres revisiones, siguen los 10 Sí de la barra divergente (sus 1.er sabios del AO y de
+  los fractales incluidos) y salen los 5 No; en el AO, siguen el 26 y el 30 y salen el 7, el 8, el 12 y el 54 (el 7, por
+  su 1.er sabio); siguen los cuatro fractales; en el breakout, siguen el 35 y el 45 (el 50) y salen el 10 y el 47.
+- **Las cifras, sin margen grande:** la distancia de 1.2 a 1.4 separa igual sus casos; con 1.5 sale un Sí (1.46). La boca
+  del 194 es de 0.10 ATR: pedir 0.1 lo saca. En el breakout, la franja de 0.9 a 1.0 separa; con 1.1 vuelve el 47.
+- **El order block con la opción** pierde más en la fase 1 que el de fábrica (−0.75 R por trade en 14 trades, contra
+  −0.52 en 31, con stop de 1.5 ATR y 3R). «Al crearse», a favor de la tendencia que lo crea, dio +0.08 R en 57 trades.
+
+**Pruebas:**
+- `test_motor13.py` (11): cada regla contra su definición escrita aparte, en velas al azar; que nada mira el futuro; la
+  identidad de la regla y las corridas que quedan fuera.
+- `williamssmc.parity.test.mjs`: con y sin el motor 13, la boca con tolerancia y el breakout (con su franja) al bit.
+- `ruletester.test.mjs` y `rulefacets.test.mjs`, una más cada una.
+- `test_motor10.py`, `test_motor12.py` y `test_williams_smc.py`, al día: prueban lo suyo con lo del 13 apagado. Con el 13,
+  en sus velas al azar casi no quedan sabios.
+
+**La galería de los cambios** (las páginas 3 y 3b quedan como estaban):
+- `GALERIA_3c_cambios_motor13.html`, en `revision_visual/galeria/`, con 20 casos;
+- las corridas, en la copia aislada, en `G13_<código>` (`tests/audit/galeria_corridas_m13.py`, con `--cifras`); la página
+  se arma con `galeria_html.py CARPETA m13`;
+- la barra divergente y el breakout, 4 que quedan y el usuario no vio; el AO, 4 que no vio (no hay nuevas); la ruptura de
+  fractal, las 2 nuevas y 2 que no vio; el order block con la opción encendida, con el 7 y el 17 del usuario.
+
+### Motor 14: la cuarta revisión de la galería de Williams y SMC (30/11)
+
+El usuario revisó la galería de los cambios del motor 13: Sí 19 y No 1 de 20. Aprobó la propuesta 19 («sí, que sea un
+swing»). Sobre su No, el 22, propuso medir la tendencia de la que viene el 1.er sabio: «si ha bajado/subido poco tiempo,
+posiblemente va a seguir en su dirección». Y pidió probar en el breakout los labios por fuera (`G3_RESPUESTAS.md`,
+secciones 15 a 18).
+
+**Los sabios** (`williams.py` y `williams.js`, con paridad):
+- **Barra divergente (WD), un swing** (`firstSwing`, de fábrica):
+  - la barra es un fractal de su lado: dos velas a cada lado, un mínimo en un largo, como los fractales de Williams (sin
+    contar las iguales de la derecha);
+  - se sabe cuando se sabe el fractal: en la fase 1 de BTC 4h, siempre 2 velas después;
+  - el evento va en la barra (`t`) y se sabe en la vela que la confirma (`known`, `info.confirmed`). Lleva `first`: el voto
+    cae en esa vela y el stop "extremo de la vela del elemento" cubre desde la barra, como los patrones del motor 7.
+- **Barra divergente tras una tendencia** (`minTrendBars`, 20; 0 no lo pide): las velas desde el máximo (en un largo; el
+  mínimo en un corto) de las `TREND_BACK` (100) velas anteriores y la barra; con extremos iguales, el más reciente
+  (`trend_bars`, `trendBars`). El evento lleva `info.trend`.
+- **El 2.º y el 3.º** cuentan la barra desde que se sabe: en `first_chains` vale desde `known`, y una del otro lado la
+  cancela desde su `known`.
+- **Sabio breakout (WB), la opción de los labios por fuera** (`wbLipsOut`; en el gráfico, `breakoutLipsOut`; apagada): en
+  la vela de la ruptura, los labios más allá de los dientes y de la mandíbula, del lado de la ruptura. El evento lleva
+  `info.lipsOut`.
+- **El indicador Tres sabios:** la orden de la barra divergente espera desde la vela que la confirma (`resolveEntry`), y su
+  línea empieza ahí. En el modal, el swing, la tendencia y la opción del breakout.
+
+**En el probador:**
+- `ENGINE` 14 (`_touched_by_engine14`): quedan fuera las corridas con la barra divergente, o con el 2.º o el 3.º que piden
+  el 1.º. El breakout no cambia de fábrica.
+- **Identidad de la regla** (`_wise14`, `WISE_ENGINE_KEYS`): el swing apagado, otra tendencia (de 0 a 100) o los labios
+  encendidos entran a la regla; lo de fábrica no.
+- **La ventana** (`RuleTesterApp.jsx`, `ruleTester.js`, `ruleFacets.js`): «es un swing» y «tras una tendencia de ≥ N
+  velas», con la barra divergente o con el 2.º y el 3.º que la piden; «con los labios por fuera», en el breakout.
+- **El trade elegido** lleva al indicador lo de la regla (`ruleWilliamsConfig`).
+- **La suite** (`wise_smc_watch.detect`) ya anotaba cada señal con `known`: la barra divergente queda anotada al
+  confirmarse su swing.
+
+**Medido en BTC 4h, fase 1** (las corridas de la galería; la medición de las propuestas, en
+`tests/audit/medir_galeria3d.py`):
+
+| Elemento | Motor 13 | Motor 14 |
+|---|---|---|
+| Barra divergente | 88 señales, 80 trades | 45 (50 solo con el swing), 44 trades |
+| AO tres barras | 64, 48 | 56 (ninguna nueva), 40 |
+| Ruptura de fractal | 55, 37 | 56 (1 nueva), 38 |
+| Sabio breakout con los labios por fuera | 38 sin ella | 18 (7 largos), 17 trades |
+
+- **Los casos del usuario que salen:**
+  - el No 22 (14 velas de tendencia) y el AO 34, cuyo 1.er sabio marcó mal (17 velas);
+  - los Sí 24 y 81, que no son un swing, y el 66, al que reemplaza la barra de su derecha, la que vio mejor;
+  - el AO 26 de la segunda revisión, cuyo 1.er sabio viene de 17 velas.
+- **Los que siguen:** en la barra divergente, el 301 (el 194 de la segunda revisión), el 28, el 47 y el 164 (el mínimo que
+  señaló a la izquierda de su 165); en el AO, el 30, el 10, el 13 y el 40; los ocho fractales. En el breakout con la
+  opción, siguen el 6, el 11, el 35 y el 45, y salen el 27 y el 33.
+- **La tendencia, sin margen grande:** con 15 velas solo sale el 22. Con 20 salen también los 1.er sabios del AO 34 (No) y
+  del AO 26 (Sí), que empatan en 17 velas: ninguna cifra los separa. El usuario confirmó las 20 velas.
+- **Los labios por fuera, por poco:** con el Alligator dormido antes, en la ruptura apenas se separan. En tres de los
+  cuatro casos de la galería quedan a menos de 0.1 ATR de la línea más cercana.
+
+**Pruebas:**
+- `test_motor14.py` (9): cada regla contra su definición escrita aparte, en velas al azar; la cadena desde que se sabe; la
+  orden stop y su stop; que nada mira el futuro; la identidad de la regla y las corridas que quedan fuera.
+- `williamssmc.parity.test.mjs`: la barra divergente (su vela, la que la confirma y la tendencia) con el motor 14, sin él,
+  solo con el swing y con otra tendencia; el breakout con los labios por fuera, al bit.
+- `williams.test.mjs`, `ruletester.test.mjs` y `rulefacets.test.mjs`, una más cada una.
+- `test_motor13.py`, `test_williams_smc.py` y `wise_smc_checks.py` de la suite, al día.
+
+**La galería de los cambios** (las páginas 3, 3b y 3c quedan como estaban):
+- `GALERIA_3d_cambios_motor14.html`, en `revision_visual/galeria/`, con 16 casos;
+- las corridas, en la copia aislada, en `G14_<código>` (`tests/audit/galeria_corridas_m14.py`, con `--cifras`); la página
+  se arma con `galeria_html.py CARPETA m14` (con el Python que tiene PIL);
+- la barra divergente: la de la derecha del 66 y 3 que el usuario no vio, ni como caso ni como 1.er sabio de sus casos del
+  AO y del fractal; el AO: 4 que no vio; la ruptura de fractal: la nueva y 3 que no vio; el breakout con la opción: 4 que
+  no vio;
+- **revisada el mismo día:** Sí 16 de 16 (`G3_RESPUESTAS.md`, sección 19). Con eso, la galería 3 queda sin pendientes:
+  lo último de cada elemento quedó en Sí.
+
+### Motor 15: la tercera revisión de la galería de order flow (01/12)
+
+El usuario revisó la página 4 con el motor 9: Sí 116 · No 3 · No sé 1 de 120 (`pruebas_backtesting/revision_visual/
+G4_RESPUESTAS.md`, sección 7). El único No nuevo fue el barrido real 587: «deberían ser al menos 5 celdas seguidas, en
+este caso son sólo 2». Con 5 celdas salía también la 315, que marcó Sí (su orden cruza 4), y eligió «4 celdas».
+
+- **El barrido real** (`of_elements._flow_facts`, `SWEEP_MIN_CELLS` = 4): la mayor orden de la vela que cruza 3 precios
+  o más y 4 celdas seguidas del step de análisis o más. Antes bastaban 3 precios. Es otra orden, no un filtro de la de
+  antes: si la mayor de la vela cruza menos celdas, cuenta la mayor de las que sí. El umbral relativo y la dominancia del
+  motor 9 no cambian; la orden grande tampoco.
+- **Motor 15** (`rule_tester.ENGINE`): quedan fuera solo las corridas con el barrido real (`_touched_by_engine15`). El
+  caché de los elementos de cada fase se arma otra vez (`SPAN_VERSION` 5).
+- **Medido en BTC 15m, fase 1** (`tests/audit/medir_galeria4c_eleccion.py`): 3,782 → 3,344 señales. La 138, la 315 y
+  la 953 siguen; la 587 sale (su mayor orden de 4 celdas es de 0.26 M USD, bajo el umbral).
+- **En el modal de Elementos OF**, el nombre: «Barrido real (4 celdas o más)». El indicador de App 1 y el de la suite
+  cambian igual, porque piden al backend.
+- **Sin galería nueva:** el usuario dijo que no hacía falta.
+- **Pruebas:** `test_motor15.py` (4); `test_motor9.py`, `test_motor10.py` y `test_of_elements.py`, al día (las velas de
+  fondo de la del motor 9 llevan barridos de 4 celdas). Todas las del backend: 1,100 pasan y fallan las 13 de siempre; en la suite, `run_checks.py`
+  48 de 48.
+- **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas.
+
 ### Acciones de Alpaca en el probador (20/11)
 
 Pedido del usuario: probar reglas en acciones, con más historia, y cruzar mercados (elegir en uno y comprobar en el otro). Las velas las baja otra sesión ("Acciones de Alpaca en App 1", `alpaca_candles.py`, rama `claude/app1-acciones-alpaca-43f491`) a `OrderFlowData/alpaca/candles/{acción}.json.gz` (`ALPACA_CANDLES` cambia la carpeta): 99 acciones, velas de 15 minutos, 1 hora, 4 horas y 1 día desde 2016 (o desde que salieron a bolsa), solo de la sesión regular, ajustadas por splits. Aquí solo se leen.
@@ -2935,6 +3216,22 @@ Pedido del usuario: un indicador de Smart Money Concepts, con el gratuito de Lux
   - SMC: la ruptura en la retracción y la estructura mayor, la interna o las dos; el order block en el rebote; el breaker en el regreso, con la ruptura con volumen como casilla; el barrido de iguales recientes en el giro.
 
   Lo de antes queda como opción.
+
+  **Desde el motor 12 (29/11, segunda revisión de la galería 3)** (sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 12"):
+  - la barra divergente con la cauchera: a 1 ATR o más de las líneas y con la mecha del giro de 0.33 del rango (`minDistAtr`, `minWick`); el 2.º y el 3.º piden ese 1.er sabio;
+  - el order block sin el toque de impulso (`obImpulse`);
+  - **WB, el sabio breakout**, nuevo: con el Alligator dormido en las 5 velas anteriores, una vela cierra más allá del último fractal con 2 veces o más la mediana del volumen (`wbBars`, `wbVol`).
+
+  **Desde el motor 13 (30/11, tercera revisión de la galería 3)** (sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 13"):
+  - la barra divergente a 1.3 ATR o más de las líneas y con la boca del Alligator abierta hacia la tendencia (`openMouth`);
+  - el 2.º con el AO del otro lado del cero (`secondAoSide`), también en la cadena del 3.º;
+  - el sabio breakout con las líneas casi horizontales: en las 12 velas de antes, en una franja de 1 ATR (`wbFlatBars`, `wbFlatAtr`);
+  - en el order block, la opción apagada de esperar a la mitad de la zona (`obHalf`).
+
+  **Desde el motor 14 (30/11, cuarta revisión de la galería 3)** (sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 14"):
+  - la barra divergente es un swing, un fractal de su lado, y se sabe cuando se confirma, 2 velas después (`firstSwing`);
+  - la barra divergente viene de una tendencia de 20 velas o más, desde el extremo de las 100 anteriores (`minTrendBars`);
+  - en el sabio breakout, la opción apagada de los labios por fuera (`wbLipsOut`).
 - **Entrada "Orden stop a favor"** (`entry.type: "stop"`, `{offset, expiry, cancel}`): una compra stop en el borde de arriba de la zona del elemento más `offset` ATR (una venta, en el de abajo). Espera `expiry` velas (WF: hasta que el precio pasa su fractal). Con `cancel`, se cancela si antes el precio pasa el otro borde. Se llena al cruzar, o en la apertura si salta. Si una vela toca los dos bordes decide el minuto a minuto (o el recorrido supuesto). Las limit y las stop se toman en el orden en que se llenan. El azar pone la orden stop en velas al azar, a la distancia mediana del cierre que tuvieron las de la regla.
 - **Salida "bajo el mínimo de las últimas N velas"** (`exit.trail: "bars"`, `trailBars`): la del libro, de 3 a 5 velas; solo se acerca.
 - **Objetivo en el rango SMC** (`targetAt: "weak"`): el máximo (largo) o el mínimo (corto) del rango mayor en la vela de la señal, donde espera la liquidez del lado débil. A menos de 0.3 R o ya pasado, no se opera. El azar usa en R el objetivo mediano de los trades.

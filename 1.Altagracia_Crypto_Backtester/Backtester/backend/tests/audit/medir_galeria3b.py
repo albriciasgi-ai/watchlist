@@ -60,7 +60,7 @@ def main():
     s = williams.compute(h, l, c)
     jaw, teeth, lips, atr = s["jaw"], s["teeth"], s["lips"], s["atr"]
     cfg = {**williams.DEFAULTS, **m10.wise_cfg(rule)}
-    firsts, seconds = williams.first_second(h, l, c, s, cfg)
+    firsts, seconds = williams.first_second(o, h, l, c, s, cfg)
     print(f"BTC 4h, fase 1: {n_bars - lead:,} velas; 1.er sabios del motor 10 en la fase: {sum(w['index'] >= lead for w in firsts):,}")
 
     # ------------------------------------------------------------------ la barra divergente

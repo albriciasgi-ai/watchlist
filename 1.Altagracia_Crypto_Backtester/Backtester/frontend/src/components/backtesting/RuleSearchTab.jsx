@@ -16,7 +16,7 @@ const NAMES = {
   EN: 'Envolvente', DJ: 'Doji', RF: 'Flecha de Volumen de Respuesta', RB: 'Rombo de Volumen de Respuesta', GC: 'Gaussian Channel',
   BX: 'Ruptura de caja', BE: 'Borde de caja, hacia el centro', CP: 'Compresión (va con las dos órdenes stop)', FV: 'FVG nuevo',
   SP: 'Swing del detector', IM: 'Impulso',
-  WD: 'Barra divergente (1.er sabio de Williams)', WA: 'AO tres barras (2.º sabio)', WF: 'Ruptura de fractal (3.er sabio)',
+  WD: 'Barra divergente (1.er sabio de Williams)', WA: 'AO tres barras (2.º sabio)', WF: 'Ruptura de fractal (3.er sabio)', WB: 'Sabio breakout (con el Alligator dormido)',
   BS: 'Ruptura de estructura (SMC)', OB: 'Order block (SMC)', BK: 'Breaker (SMC)', EQ: 'Barrido de iguales (SMC)',
   QA: 'Esfuerzo sin resultado (VPA)', QB: 'Ruptura con volumen (VPA)', QF: 'Ruptura sin volumen (VPA)', QR: 'Retroceso sin volumen (VPA)',
   QT: 'Prueba de poco volumen (VPA)', QS: 'Volumen de frenado o de techo (VPA)', QC: 'Clímax de volumen (VPA)', QE: 'Medidor VPA cruza el umbral',

@@ -441,3 +441,395 @@ volumen para hacer un breakout. Implementemos eso (sabio breakout podemos llamar
 | líneas cruzadas, sin pedir volumen | 134 |
 
 El 50 entra en todas. Pedir el fractal fuera de la boca casi no cambia nada (de 61 a 61).
+
+## 9. Lo que decidió el usuario (29/11), segunda revisión
+
+«Sí, aplícalas», con tres precisiones:
+- **El 1.er sabio:** «es mejor medirlo por distancia, más que por ángulo». Responde también la pregunta 12: el 2.º y el
+  3.º piden el 1.er sabio con la distancia, aunque salgan el 16 y el 23.
+- **El sabio breakout:** «el alligator debe estar entrecruzado durante varias velas, no sólo la última antes del
+  breakout. Que se pueda configurar la cantidad de velas».
+- **La galería:** «dame otra galería sólo con los cambios para poder ver si en verdad es lo que quiero que identifique».
+
+## 10. Lo que se hizo (29/11): el motor 12
+
+Detalle en `Backtester/CLAUDE.md`, «PROBADOR DE REGLAS DEL OBSERVADOR», «Motor 12». Medido con
+`tests/audit/medir_motor12.py`; su salida está en `evidencia/etapa7/medir_motor12.txt`.
+
+**La barra divergente con la cauchera** (a 1 ATR o más de las líneas y mecha del giro de 0.33 del rango): de 309 a 143.
+- Salen los siete No de la segunda revisión y los tres de la primera (56, 165 y 246); quedan el 194 y el 164.
+- **El ángulo de 20° sigue.** Medirla solo por la distancia y la mecha deja 320 barras y devuelve el 246 de la primera
+  revisión, que marcaste No («descenso constante, alineado con el Alligator»): está a 1.80 ATR de las líneas, pero con
+  16°. La distancia es la medida principal y el ángulo saca las barras que bajan junto con el Alligator. Se apaga en la
+  regla con 0.
+
+**El 2.º y el 3.º:** de 169 a 120 y de 95 a 75. Siguen el 26 y el 30; salen el 67, el 83, el 50, el 62 y, como dijiste,
+el 16 y el 23. Con menos 1.er sabios hay señales nuevas (29 y 24): una barra del otro lado pegada al Alligator, que ya no
+es 1.er sabio, deja de cancelar al que vale.
+
+**El sabio breakout:** con el Alligator **dormido** en cada una de las velas de antes. «Dormido» es como lo dibuja la app:
+las líneas cruzadas o casi juntas, a menos de media ATR. En tu caso 50 las líneas se cruzaban solo en las 2 velas de antes
+de la ruptura, pero el Alligator dormía desde hacía 12: pedir las líneas cruzadas en cada vela lo dejaba fuera desde 3.
+
+| Velas dormido | Volumen ≥ 2 veces | ≥ 1.5 | Sin pedir |
+|---|---|---|---|
+| 3 | 71 | 105 | 171 |
+| **5 (de fábrica)** | **62** | 87 | 129 |
+| 8 | 34 | 44 | 70 |
+| 10 | 28 | 36 | 48 |
+
+El 50 entra en todos (12 velas dormido, 7.7 veces el volumen). Las velas y el volumen se eligen en la regla y en el modal
+del indicador.
+
+**El order block:** de las 33 señales, 12 tienen un toque de impulso; 9 pasan a una vela posterior. El 4 pasa a la vela
+verde del 17/04/21 23:00 y el 7 a la del 25/07/21 23:00; el 23 y el 29 no cambian.
+
+**La galería de los cambios:** `revision_visual/galeria/GALERIA_3b_cambios_motor12.html`, 20 casos, solo con lo que
+cambió:
+- **la barra divergente:** 4 que quedan y no habías visto (el motor 12 solo quita barras);
+- **el AO tres barras y la ruptura de fractal:** 4 de las señales nuevas cada uno. Al pie va la barra que antes las
+  cancelaba y por qué ya no es un 1.er sabio;
+- **el order block:** los 4 que se movieron, con tu 4 y tu 7;
+- **el sabio breakout:** 4, con tu 50.
+
+Los casos empiezan sin marca (claves `<código>12-<trade>`). La página 3 queda como estaba, con tus marcas.
+
+## 11. Tercera revisión (30/11): la galería de los cambios del motor 12
+
+El usuario revisó `GALERIA_3b_cambios_motor12.html`: **Sí 13 · No 7** de 20 (`evidencia/etapa7/galeria_marcas_3c.txt`).
+- **Todos Sí:** la ruptura de fractal (14, 17, 25 y 41) y el order block (4, 7, 17 y 24), este con una nota para los cuatro.
+- **Los No:** dos de la barra divergente, tres del AO tres barras (y el 1.er sabio del cuarto) y dos del sabio breakout.
+
+Cada caso se revisó con sus velas. Medido en BTC 4h, fase 1, con `tests/audit/medir_galeria3c.py`; su salida está en
+`evidencia/etapa7/medir_galeria3c.txt`.
+
+### La barra divergente y el 1.er sabio del AO
+
+Las notas del usuario:
+- 38: «los alligators estaban entrecruzados, es importante que estén bien abiertos porque muestran que hay tendencia y
+  además el precio debe estar muy alejado de ellos»;
+- 97: «lo mismo del caso 2»;
+- el 1.er sabio del AO 7, 8, 12 y 54: «no está bien identificado», «es importante que los alligators no estén
+  entrecruzados sino bien abiertos al momento de la detección».
+
+Los 1.er sabios que el usuario juzgó y el motor 12 conserva, en sus tres revisiones. La boca va de la mandíbula (azul) a
+los labios (verde), en ATR, del lado de la tendencia de la que viene la barra: en una alcista, los labios bajo la
+mandíbula. Negativa, cruzada al revés.
+
+| 1.er sabio | Marca | Las líneas en la barra | Boca | De la barra a las líneas |
+|---|---|---|---|---|
+| 194 (el 301 de la 1.ª revisión) | Sí, dos veces | los labios fuera; dientes y mandíbula cruzados | 0.10 | 1.71 ATR |
+| 164 (1.ª revisión) | Sí | la boca abierta, con los dientes por fuera de los labios | 0.54 | 2.36 |
+| 28 | Sí | en orden | 1.47 | 2.69 |
+| 81 | Sí | en orden | 0.74 | 2.74 |
+| del AO 26 y del AO 30 (2.ª revisión) | Sí | en orden | 0.45 y 0.38 | 1.46 y 1.87 |
+| de los fractales 14, 17, 25 y 41 | Sí (sin nota) | los labios fuera, salvo el 25, en orden | de 0.20 a 1.16 | de 1.90 a 2.72 |
+| 38 | **No** | en orden, casi juntas | 0.14 | **1.03** |
+| 97 | **No** | **cruzadas** | **−0.12** | 1.64 |
+| del AO 7 (y del 8, el mismo) | **No** | **cruzadas** | **−0.16** | **1.09** |
+| del AO 12 | **No** | **cruzadas** | **−0.54** | 1.35 |
+| del AO 54 | **No** | **cruzadas** | **−0.00** | **1.16** |
+
+- **«Bien abiertos» como lo lee la app no separa.** El Alligator «despierto» (las tres líneas en orden, a 0.5 ATR o más)
+  lo tienen en la barra solo el 28, el 81 y el 1.º del fractal 25: pedirlo deja 64 barras y saca 7 de los 10 Sí; pedirlo
+  en las 5 velas de antes, 8. El 194, que marcaste Sí dos veces, tenía los labios fuera y los dientes y la mandíbula
+  cruzados.
+- **Lo que separa los 15 es la distancia y la boca.** Los No pegados al Alligator están a 1.03, 1.09 y 1.16 ATR; los Sí, a
+  1.46 o más. Los No que sí están lejos (el 97 y el 1.º del AO 12) tienen la boca cruzada: los labios del lado
+  equivocado de la mandíbula.
+
+**Propuesta 15, el 1.er sabio a 1.3 ATR o más de las líneas (antes 1) y con la boca abierta hacia la tendencia** (los
+labios más allá de la mandíbula):
+- **La barra divergente:** de 143 a 88. Siguen los 10 Sí y salen los 5 No.
+- **Con ella, el 2.º y el 3.º:** de 120 a 87 y de 75 a 55. Siguen el AO 26 y el 30 y los cuatro fractales. Salen los AO
+  8, 12 y 54, y también el 7: su 2.º estaba bien, pero su 1.º no.
+- **La distancia:** de 1.2 a 1.4 ATR separa igual (de 100 a 83 barras); con 1.5 sale el 1.º del AO 26 (1.46). Pedir una
+  boca de 0.1 ATR o más saca el 194 (0.097).
+
+### El AO tres barras
+
+La nota del 12: «el segundo sabio está bien identificado en las dos primeras ocurrencias. Creo que es importante añadir a
+los requisitos del segundo sabio, que si es para un long, el AO sea negativo y tenga el cambio de las 3 barras de color».
+
+Los cuatro 2.º sabios que mostraba esa imagen, desde su 1.er sabio:
+- 12/08/20 15:00, AO −163.6, y 13/08/20 23:00, AO −14.1: los dos que el usuario dio por buenos;
+- 15/08/20 03:00, AO +176.2, y la señal, 17/08/20 11:00, AO +276.2.
+
+| 2.º sabio | Marca | AO en la señal |
+|---|---|---|
+| AO 7, corto | Sí | +31.4 |
+| AO 26, corto (2.ª revisión) | Sí | +2,163.6 |
+| AO 30, largo (2.ª revisión) | Sí | −2,495.5 |
+| AO 8, corto | No | −58.3 |
+| AO 12, largo | No | +276.2 |
+| AO 54, largo | No (por su 1.º) | −32.0 |
+
+**Propuesta 16, el 2.º sabio con el AO del otro lado del cero:** bajo el cero en un largo y sobre él en un corto. Con
+tres barras que suben, si la última está bajo el cero, lo están las tres. Vale también para el 2.º de la cadena del 3.º:
+es el mismo sabio.
+- **Sola:** de 120 a 83. Siguen el 7, el 26 y el 30; salen el 8 y el 12. El 54 sigue: lo saca la propuesta 15, por su
+  1.er sabio.
+- **Con la propuesta 15:** de 87 a 64.
+- **El 3.º no cambia** con la propuesta 15 (55): los cuatro fractales siguen.
+
+### El sabio breakout
+
+Las notas: 10, «además de estar entrecruzados los alligators, también lleven muchas velas casi horizontales»; 47,
+«similar al caso 1».
+
+La franja que ocupan las tres líneas en las velas de antes de la ruptura, de la más alta a la más baja, en ATR:
+
+| Caso | Marca | Velas dormido | En 5 velas | En 10 | En 12 | En 15 |
+|---|---|---|---|---|---|---|
+| 35 | Sí | 11 | 0.43 | 0.53 | 0.83 | 1.17 |
+| 45 (tu 50) | Sí | 12 | 0.62 | 0.62 | 0.62 | 0.69 |
+| 10 | **No** | 10 | 0.38 | 0.74 | **1.39** | 1.82 |
+| 47 | **No** | 7 | 0.28 | 0.84 | **1.08** | 1.19 |
+
+- **En las 5 velas que mira la regla, los No son tan planos como los Sí.** La diferencia está antes: en el 10 la
+  mandíbula venía subiendo, y en el 47 los labios bajaron y volvieron a subir.
+- **Pedir más velas dormido no separa:** con 10, sigue el 10 (dormía 10); con 12, sale el 35 (11).
+
+**Propuesta 17, las tres líneas casi horizontales,** además del Alligator dormido en las 5 velas de antes: en las 12
+velas antes de la ruptura caben en una franja de 1 ATR. Las dos cifras se eligen en la regla y en el modal.
+- De 62 a 38 (13 largos). Siguen el 35 y el 45; salen el 10 y el 47.
+- Con 0.9 ATR quedan 32; con 1.1 vuelve el 47.
+
+### El order block
+
+La nota, para los cuatro (todos Sí): «me parece mejor que dejemos una ventana más larga para identificar, que no sean sólo
+3 velas porque en los 4 casos estamos viendo que entramos antes de tiempo. Veo que puede haber algo interesante y es
+seguir la tendencia que genera el order block, actualmente estamos usándolo como señal de giro pero no está siendo
+efectiva aunque la identificación está bien».
+
+Con sus velas:
+- **La ventana no retrasa la entrada.** El rebote es la primera vela que cierra fuera de la zona, y en los cuatro llegó en
+  la vela siguiente al toque de impulso. Con 10, 20 o 50 velas los cuatro quedan igual; las señales pasan de 33 a 34 o 35
+  (order blocks que rebotaron más tarde). La ventana ya se elige en la regla («hasta 3 velas tras tocarlo», de 0 a 50).
+- **El 17 y el 24 cerraron fuera porque el precio todavía no había entrado:** el impulso apenas tocó el borde (en el 17,
+  21,101 contra el techo de 21,189; en el 24, 24,560 contra el suelo de 24,548). Después el precio entró: el 17 bajó a
+  20,754 (19/08/22 15:00) y el 24 la atravesó y cerró arriba el 14/03/23 07:00 (se volvió breaker).
+- **El 7 volvió a la zona** el 26/07/21 11:00, el regreso que viste en la segunda revisión.
+- **En el 4 el rebote fue real** (el impulso llegó al suelo de la zona), pero la vela siguiente bajó a 53,116 y tocó el
+  stop de 1.5 ATR.
+
+| Variante, en BTC 4h f1 (a mercado, stop 1.5 ATR, 3R) | Señales | R por trade | Tus casos |
+|---|---|---|---|
+| el rebote del motor 12 (hasta 3 velas) | 33 | −0.52 (31 trades) | los cuatro, −1 R |
+| el rebote hasta 10 velas | 34 | −0.54 | iguales |
+| tras llegar a la mitad de la zona, hasta 10 velas | 14 | −0.75 | el 7, al 26/07/21 11:00; el 17, al 19/08/22 23:00; el 24, sin señal; el 4, igual. Los tres, −1 R |
+| a favor de la tendencia que lo crea («al crearse», ya está en la regla) | 57 | **+0.08** | en su ruptura, −1 R |
+
+- **El rebote pierde frente a los controles:** −0.45 R contra el azar y −0.51 contra seguir el tramo (este con margen:
+  ir contra el impulso que llega al order block pierde).
+- **«Al crearse»**, la señal en la ruptura que deja el order block y a su favor: +0.13 R sobre el azar (de −0.38 a
+  +0.62) y +0.08 sobre seguir el tramo. Mejor que el rebote, sin ventaja clara.
+- **El breaker** (el order block roto, en su regreso; corrida del motor 10): 29 trades, −0.07 R.
+
+**Propuesta 18, el order block:** la identificación queda como está, como dijiste.
+- **Para seguir la tendencia:** «al crearse» ya está en la regla. Así lo entendí: entrar a favor del order block cuando
+  se crea.
+- **Para entrar más tarde,** como opción de la regla, apagada de fábrica: el rebote tras llegar a la mitad de la zona,
+  con una ventana de 10 velas.
+- **La ventana de fábrica** queda en 3: subirla no cambia tus cuatro.
+
+## 12. Para decidir (30/11)
+
+- **15.** El 1.er sabio a 1.3 ATR o más de las líneas y con la boca del Alligator abierta hacia la tendencia.
+- **16.** El 2.º sabio con el AO del otro lado del cero (también en la cadena del 3.º).
+- **17.** El sabio breakout con las líneas en una franja de 1 ATR en las 12 velas de antes.
+- **18.** El order block: nada cambia de fábrica. Se suma, apagada, la opción del rebote tras llegar a la mitad de la
+  zona; para seguir la tendencia, «al crearse».
+
+Con 15 a 17, en BTC 4h f1: barra divergente 143 → 88, AO tres barras 120 → 64, ruptura de fractal 75 → 55, sabio
+breakout 62 → 38. Iría al motor 13, con otra galería solo de los cambios.
+
+## 13. Lo que decidió el usuario (30/11), tercera revisión
+
+«Sí, aplícalas»: las propuestas 15 a 18, como se propusieron.
+
+## 14. Lo que se hizo (30/11): el motor 13
+
+Detalle en `Backtester/CLAUDE.md`, «PROBADOR DE REGLAS DEL OBSERVADOR», «Motor 13».
+
+- **La barra divergente** a 1.3 ATR o más de las líneas y con la boca del Alligator abierta hacia la tendencia: de 143 a
+  88. Siguen tus 10 Sí y salen tus 5 No.
+- **El AO tres barras** con el AO del otro lado del cero (también en la cadena del 3.º): de 120 a 64, sin señales nuevas.
+  Siguen el 26 y el 30; salen el 7 (por su 1.er sabio), el 8, el 12 y el 54.
+- **La ruptura de fractal:** de 75 a 55, con 2 señales nuevas. Siguen tus cuatro casos.
+- **El sabio breakout** con las líneas casi horizontales (en una franja de 1 ATR en las 12 velas de antes): de 62 a 38.
+  Siguen el 35 y el 45 (tu 50); salen el 10 y el 47.
+- **El order block:** la opción de esperar a la mitad de la zona, apagada de fábrica; con ella y 10 velas, 14 señales.
+  Tu 7 pasa al 26/07/21 11:00 y tu 17 al 19/08/22 23:00.
+
+**La galería de los cambios:** `revision_visual/galeria/GALERIA_3c_cambios_motor13.html`, 20 casos:
+- **la barra divergente y el sabio breakout:** 4 de los que quedan y no habías visto (el motor 13 solo quita);
+- **el AO tres barras:** 4 que no habías visto;
+- **la ruptura de fractal:** las 2 señales nuevas (al pie, la barra que antes las cancelaba y por qué ya no) y 2 que no
+  habías visto;
+- **el order block con la opción encendida:** tu 7 y tu 17, y otros 2 que se movieron.
+
+Los casos empiezan sin marca (claves `<código>13-<trade>`). Las páginas 3 y 3b quedan como estaban, con tus marcas.
+
+## 15. Cuarta revisión (30/11): la galería de los cambios del motor 13
+
+El usuario revisó `GALERIA_3c_cambios_motor13.html`: **Sí 19 · No 1** de 20 (`evidencia/etapa7/galeria_marcas_3d.txt`).
+- **El único No:** la barra divergente 22.
+- **Todos Sí:** el AO tres barras, la ruptura de fractal, el sabio breakout y el order block con la opción. Algunos, con
+  notas.
+
+Medido en BTC 4h, fase 1, con `tests/audit/medir_galeria3d.py`; su salida está en `evidencia/etapa7/medir_galeria3d.txt`.
+
+### La barra divergente como swing (pedido del usuario)
+
+La nota del 24 (Sí): «nos hizo falta tener en cuenta que la barra divergente debe ser un swing high/low. De esa forma la
+detección pasa a ser cuando se confirme el swing. Incluyámoslo en la lógica de detección». Y la del 66 (Sí): «el segundo
+detectado es de mejor calidad que el primero de la izquierda».
+
+Medido con los 1.er sabios que juzgaste en las cuatro revisiones. Un swing: el extremo de la barra pasa el de N velas
+anteriores y las M siguientes no lo alcanzan; se sabe al cerrar la última de ellas.
+
+| Swing | Barras divergentes | AO tres barras | Ruptura de fractal | Tus Sí que salen |
+|---|---|---|---|---|
+| motor 13, sin swing | 88 | 64 | 55 | — |
+| **la barra es un fractal (2 a cada lado, el de Williams)** | **50** | **63** | **55** | el 81, el 24 y el 66 |
+| 5 antes y 2 después (los patrones del motor 7) | 49 | 62 | 50 | además, el 1.º del fractal 28 (empata con un mínimo anterior) |
+| 5 antes y 1 después | 64 | 62 | 50 | el 24 y el 1.º del fractal 28 |
+
+- **El 24 no es un swing:** la vela siguiente bajó 0.22 ATR más, y esa vela no es una barra divergente. Sale sin reemplazo.
+- **El 81 tampoco:** dos velas después bajó 0.40 ATR más, en una vela que no es barra divergente.
+- **El 66 se cambia por el que viste mejor:** el precio siguió subiendo, y 4 velas después la barra divergente de la
+  derecha sí es un swing.
+- **Tus No (el 22 y el 1.º del AO 34) son swings:** el swing no los saca.
+
+**Propuesta 19, la barra divergente es un fractal de su lado** (dos velas a cada lado, sin contar las iguales de la
+derecha, como los fractales de Williams), y se sabe cuando se sabe el fractal: 2 velas después. El 2.º y el 3.º la
+cuentan desde ahí. Se apaga en la regla.
+
+### El 22 y el 1.er sabio del AO 34
+
+- **El 22 (No):** «es bueno que el sabio venga al final de una tendencia que ya lleva varios impulsos. En este caso bajó y
+  está subiendo, con los alligators cambiando de orientación».
+- **El 1.er sabio del AO 34:** «el sabio 1 no lo está. Por eso sigue bajando».
+
+Medido en tus 1.er sabios (`medir_galeria3d.py`), ninguna medida los separa de tus Sí:
+- **las velas con la boca abierta:** el 22, 1; tus Sí, de 1 a 110 (el 194, el 24 y otros tres, 1 o 2);
+- **cuánto crece la boca en 3 velas:** mezclado;
+- **el tramo desde el extremo contrario de las 30 velas anteriores:** el 22, 5.1 ATR; el 34, 5.2; tus Sí, de 4.3 a 10.7;
+- **los impulsos** (mínimos sucesivos de la tendencia, con los fractales): el 22, 2; el 34, 5; tus Sí, de 1 a 3.
+
+Queda sin propuesta.
+
+### El sabio breakout con el Alligator alineado (pedido del usuario)
+
+La nota del 33 (Sí): «podemos incluir que también los alligators estén alineados para subir si es para un long y para
+bajar si es un short… Que sea algo seleccionable».
+
+| En la vela de la ruptura | Señales (de 38) | Tus casos que quedan (todos Sí) |
+|---|---|---|
+| **las tres líneas en orden** (labios sobre dientes sobre mandíbula, en un largo) | 14 (7 largos) | 6, 35 y 45 (tu 50); salen el 11, el 27 y el 33 |
+| solo los labios por fuera de las otras dos | 18 (7 largos) | 6, 11, 35 y 45 |
+| las tres líneas subiendo | 3 | 6 no, ninguno |
+
+**Propuesta 20, la opción «el Alligator alineado en el sentido de la ruptura»,** apagada de fábrica: en la vela de la
+ruptura, las tres líneas en orden. Saca el 33, como pediste, y también el 11 y el 27, que marcaste Sí.
+
+### El order block a favor o en contra (pedido del usuario)
+
+La nota del 5 (Sí): «me gustaría que podamos operar a favor o en contra del order block y que se pueda seleccionar».
+
+Ya se puede: la casilla «Invertir», junto a «Lado», en los elementos de la regla. Con la regla de la galería (a mercado,
+stop de 1.5 ATR y 3R), en BTC 4h, fase 1:
+
+| Order block | A favor | En contra («Invertir») |
+|---|---|---|
+| el rebote de fábrica | 31 trades, −0.52 R por trade | 29 trades, **+0.76 R**; +0.85 sobre el azar (de +0.09 a +1.62) |
+| tras la mitad de la zona (10 velas) | 14 trades, −0.75 R | 14 trades, **+0.97 R**; +1.11 sobre el azar (de +0.03 a +2.20) |
+
+En contra gana con margen en la fase 1. Son pocos trades y una sola moneda: para tomarlo en serio hay que correrlo en
+las demás monedas y después en la fase 2.
+
+### El caso 9 del order block (tu 17), con las 50 velas siguientes
+
+La pregunta: «en este caso qué ocurre en las siguientes 50 velas? dame una imagen de él». La imagen:
+`evidencia/pantalla/G13_OB50/trade_0009_paneles.jpg`.
+- **El trade:** entra en 21,295.0 el 20/08/22 03:00, con el stop en 20,608.6 y el objetivo en 23,354.2. Sale en el stop
+  el 26/08/22 07:00: −1.03 R.
+- **Las 50 velas** (hasta el 28/08/22 07:00):
+  - el precio aguanta sobre la zona unos 6 días, entre 21,000 y 21,900;
+  - el máximo, 21,880, el 24/08/22 11:00: +1.3 ATR (0.85 R), lejos del objetivo;
+  - el 26/08/22 una vela grande atraviesa la zona; el primer cierre bajo ella es el de las 11:00, 39 velas después de
+    la señal;
+  - sigue hasta 19,761 el 27/08/22 07:00 (−3.4 ATR), y la vela 50 cierra en 20,007.5, sobre un order block mayor más
+    abajo.
+
+## 16. Para decidir (30/11)
+
+- **19.** La barra divergente es un fractal de su lado; se sabe 2 velas después. De fábrica, y se apaga en la regla.
+- **20.** La opción del sabio breakout «el Alligator alineado en el sentido de la ruptura» (las tres líneas en orden),
+  apagada de fábrica.
+
+El 22 y el 1.º del AO 34 quedan sin regla, y el order block en contra ya existe («Invertir»). Iría al motor 14, con otra
+galería solo de los cambios.
+
+## 17. Lo que decidió el usuario (30/11), cuarta revisión
+
+- **El order block 9:** «es más claro».
+- **La propuesta 19:** «sí, que sea un swing».
+- **La propuesta 20:** «probemos con lo que dices de que los labios queden por fuera»: la variante «solo los labios por
+  fuera de las otras dos» (18 señales), no las tres líneas en orden.
+- **El 22:** «la idea es que estos sabios se usan para encontrar los puntos donde el mercado gira y cambia de dirección
+  pero para eso es necesario que haya estado bajando por un buen tiempo. Podríamos medirlo como cuántas velas ha ido
+  bajando y eso lo usamos como filtro. Si ha bajado/subido poco tiempo, posiblemente va a seguir en su dirección».
+
+Medido (`medir_galeria3d.py`): las velas desde el máximo (en un largo; el mínimo en un corto) de las 100 anteriores, con
+el swing.
+
+| Tendencia mínima | Barras divergentes | AO tres barras | Ruptura de fractal | Tus casos que salen |
+|---|---|---|---|---|
+| sin pedirla | 50 | 63 | 55 | — |
+| 15 velas | 49 | 62 | 55 | el No 22 (14 velas) |
+| **20 velas** | **45** | **56** | **56** | además, los 1.er sabios del AO 34 (No) y del AO 26 (Sí), con 17 velas |
+| 30 velas | 40 | 50 | 51 | además, el 301 (Sí, 27 velas) |
+
+Tus demás Sí vienen de 27 velas o más. El 1.er sabio del AO 34 y el del AO 26 empatan en 17: ninguna cifra los separa.
+Con 200 velas hacia atrás en vez de 100, el 22 da 163 y no sale con ninguna de las cifras medidas (de 15 a 40).
+
+## 18. Lo que se hizo (30/11): el motor 14
+
+Detalle en `Backtester/CLAUDE.md`, «PROBADOR DE REGLAS DEL OBSERVADOR», «Motor 14».
+
+- **La barra divergente es un swing:** un fractal de su lado, que se sabe 2 velas después; esa vela es la señal. Con la
+  tendencia de 20 velas o más: de 88 a 45. Salen tu No 22 y tus Sí 24 y 81 (no son un swing). El 66 sale y queda la
+  barra de su derecha, la que viste mejor. Siguen el 301 (el 194 de la segunda revisión), el 28, el 47 y el 164.
+- **El AO tres barras:** de 64 a 56, sin señales nuevas. Salen el AO 34 (su 1.er sabio, el que marcaste mal) y el AO 26
+  de la segunda revisión (su 1.er sabio viene de 17 velas). Siguen el 30, el 10, el 13 y el 40.
+- **La ruptura de fractal:** de 55 a 56, con 1 nueva: la barra del otro lado que la cancelaba ya no es un 1.er sabio.
+  Siguen tus ocho casos.
+- **El sabio breakout:** la opción de los labios por fuera, apagada de fábrica; con ella, 18 de 38. Siguen el 6, el 11, el
+  35 y el 45 (tu 50); salen el 27 y el 33.
+- **La tendencia se elige** en la regla y en el modal (de 0 a 100 velas). Con 15 solo sale el 22.
+
+**La galería de los cambios:** `revision_visual/galeria/GALERIA_3d_cambios_motor14.html`, 16 casos:
+- **la barra divergente:** la de la derecha del 66 y 3 que no habías visto (ni como caso ni como 1.er sabio de tus casos
+  del AO y del fractal). Al pie, la vela que confirma el swing y las velas de la tendencia;
+- **el AO tres barras:** 4 que no habías visto;
+- **la ruptura de fractal:** la señal nueva y 3 que no habías visto;
+- **el sabio breakout con la opción encendida:** 4 que no habías visto. En tres, los labios quedan a menos de 0.1 ATR de
+  la línea más cercana.
+
+Los casos empiezan sin marca (claves `<código>14-<trade>`). Las páginas 3, 3b y 3c quedan como estaban, con tus marcas.
+
+## 19. Quinta revisión (30/11): la galería de los cambios del motor 14
+
+El usuario revisó `GALERIA_3d_cambios_motor14.html`: **Sí 16 · No 0 · No sé 0** de 16
+(`evidencia/etapa7/galeria_marcas_3e.txt`). Todos Sí: la barra divergente como swing, el AO tres barras, la ruptura de
+fractal y el sabio breakout con los labios por fuera. Y confirmó la tendencia mínima: «sí, 20 velas».
+
+**La galería 3 queda sin pendientes:** lo último de cada elemento quedó en Sí.
+- la barra divergente, el AO tres barras, la ruptura de fractal y el sabio breakout, en esta revisión (motor 14);
+- el order block, en la tercera (motor 12) y, con la opción de la mitad de la zona, en la cuarta (motor 13);
+- la ruptura de estructura, el breaker y el barrido de iguales, en la segunda (motor 10).
+
+Las opciones quedan apagadas, como pediste («que sea algo seleccionable»): la mitad de la zona del order block y los
+labios por fuera del breakout. El order block en contra se elige con «Invertir».
