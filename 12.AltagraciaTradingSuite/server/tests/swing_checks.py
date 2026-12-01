@@ -513,7 +513,11 @@ try:
     check("las rutas rechazan otra pagina web", client.get("/api/swing/status", headers={"Origin": "http://otra.com"}).status_code == 403)
     check("el estado breve del Swing para la barra de la suite", set(main.SWING.brief()) >= {"detecting", "interval", "today", "errors"})
     check("el Swing nunca llamo al bot", not bot_calls)
-    text = (HERE.parent / "swing_watch.py").read_text(encoding="utf-8") + (HERE.parent / "swing_rules.py").read_text(encoding="utf-8")
+    # swing_rules.py vive en App 1 desde el 29/11 (la suite lo importa sin copiarlo)
+    check("las reglas del Swing son las de App 1, sin copia en la suite",
+          Path(swing_rules.__file__).resolve() == (Path(CONFIG["app1_backend"]) / "swing_rules.py").resolve()
+          and not (HERE.parent / "swing_rules.py").exists())
+    text = (HERE.parent / "swing_watch.py").read_text(encoding="utf-8") + Path(swing_rules.__file__).read_text(encoding="utf-8")
     check("el codigo del Swing no tiene a donde enviar", not any(word in text for word in ("bot_url", "watchlist-alert", "/api/alert", "_bot(")))
     path = Path(swing_watch._vwap_module.__file__).resolve()
     check("el VWAP es el de App 1, no el del backend de Order Flow", path == (Path(CONFIG["app1_backend"]) / "vwap_calculator.py").resolve())

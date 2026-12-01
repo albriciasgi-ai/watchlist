@@ -21,6 +21,7 @@ de FLOW_WAIT segundos; mientras tanto responde «detectando» y la página vuelv
 
 Los nombres de los bloques y sus textos viven en la página (frontend/src/components/kitchen/kitchenCatalog.js). Aquí
 están el cálculo y los rangos de cada parámetro; tests/test_kitchen.py vigila que las dos listas digan lo mismo."""
+import hashlib
 import json
 import threading
 import time
@@ -41,7 +42,12 @@ MAX_BARS = 12000      # Velas por pedido: las que se pintan y las anteriores, qu
 MAX_VIEW = 3000       # Velas en que se pinta y se cuenta ("lo recorrido")
 MAX_STEPS = 4
 MAX_BLOCKS = 8        # Por capa o por paso
-SIGNAL_GAP = 3        # Dos señales del mismo lado necesitan más de tantas velas entre ellas
+# Velas que tienen que pasar entre dos señales del mismo lado, además de la de la señal. Hasta el 29/11 eran 3: con la
+# cocina en el backtesting global, el Impulso de la cocina tenía que dar los mismos trades que la regla del Impulso del
+# probador (fase 1, 4h, las 7 de siempre: 804 trades), y daba 801. Las 3 que faltaban eran señales a menos de 4 velas de
+# otra, tras un trade que ya había salido (en BTC y TRX). Lo que evita las señales repetidas con una posición abierta es
+# «una posición a la vez», como en el probador; un paso final de solo estados sigue dando señal solo al empezar
+SIGNAL_GAP = 0
 KEEP = 4              # Juegos de velas con sus cálculos en memoria
 
 SIDES = {"long": (1,), "short": (-1,), "both": (1, -1)}
@@ -50,7 +56,23 @@ LINES = ("jaw", "teeth", "lips")     # Además de las EMA, que van como "e<perio
 # Estados con trades reales (delta de la vela y CVD de N velas): solo en las monedas con almacén
 FLOW_STATE_IDS = ("delta", "cvd")
 # Estados: se cumplen o no en cada vela. Con lado (dir: favor o contra del trade), salvo los de NEUTRAL
-STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "vpam") + FLOW_STATE_IDS
+# Lo que calcula el gráfico con los ajustes de la sesión y manda la página (27/11): una serie de un panel (interés
+# abierto, delta, CVD) que sube o baja en N velas, o que está sobre o bajo cero; y una marca de un indicador
+PAGE_STATE_IDS = ("psube", "ppos", "pumbral")
+# Eventos sobre una serie: un valor muy grande frente a lo típico (pgrande), cruza el cero (pcruza) y pasa un máximo y
+# empieza a bajar, o un mínimo y empieza a subir (pgiro, como el AO de Williams)
+PAGE_EVENT_IDS = ("pmark", "pgrande", "pcruza", "pgiro")
+PAGE_BIG_BARS = 100       # Velas anteriores con que se mide lo típico de una serie
+PAGE_IDS = PAGE_STATE_IDS + PAGE_EVENT_IDS
+VOLUME = "vol"            # El volumen de las velas: una serie que el motor ya tiene, sin pedirla a la página
+# La tabla de la vela de Elementos OF, con trades reales: delta, Δ/Vol (en %), delta acumulado del día y el máximo y
+# el mínimo exactos del delta dentro de la vela. Series del motor, que salen del almacén de trades
+OF_TABLE = ("of_delta", "of_dvol", "of_cum", "of_maxd", "of_mind")
+ABS_DIRS = ("up", "down", "any")   # Un sentido que no depende del lado del trade: sube, baja o cualquiera
+PAGE_LINE = "p:"          # Una línea del gráfico (el VWAP y sus bandas): "p:<clave>"
+PAGE_SERIES = 16          # Series de cada clase por pedido
+PAGE_MARKS = 4000         # Marcas por serie
+STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "vpam") + FLOW_STATE_IDS + PAGE_STATE_IDS
 # Eventos de las líneas: ocurren en una vela
 LINE_EVENT_IDS = ("cross", "bounce", "xline")
 # Eventos de la capa de zona: el precio llega a una de sus zonas, o la toca y cierra de vuelta
@@ -78,7 +100,8 @@ NEUTRAL = ("sleep", "pausa", "CP") + ZONE_EVENT_IDS   # Sin lado propio (el rech
 # Zonas que detecta el motor, y las que puede traer una zona fija: además, lo que el usuario pone en el gráfico y solo
 # conoce la página: un dibujo ('draw') o un nivel de un perfil de volumen de rango fijo ('vp': POC, VAH, VAL o área de valor)
 ZONE_KINDS = ("sr", "fvg", "ob", "liq")
-USER_KINDS = ("draw", "vp")
+# 'ind': un nivel de cualquier indicador del gráfico, con los ajustes de la sesión, elegido con un clic (27/11)
+USER_KINDS = ("draw", "vp", "ind")
 FIXED_KINDS = ZONE_KINDS + USER_KINDS
 MAX_PICKS = 6             # Zonas elegidas en la capa de zona
 MAX_OFFERS = 40           # Zonas de la página que se ordenan junto a las del motor en la vela elegida
@@ -87,6 +110,9 @@ SR_CLUSTER_PCT = 0.3      # Un swing a esta distancia del primer toque de un niv
 FVG_MIN_ATR = 0.3         # Hueco mínimo de un FVG: el del bloque «FVG nuevo» de la cocina
 LIQ_BARS = 1300           # Velas, desde la última, con zonas de liquidaciones: cada vela pide las que había al abrir
 ZONE_NEAR = (0.5, 0.1, 3.0)   # «Cerca de la zona», en ATR: de fábrica, mínimo y máximo
+ZONE_OUT_BARS = (5, 1, 50)    # «Sale de la zona»: velas, tras estar en ella, en que sigue contando. De fábrica, mínimo y máximo
+ZONE_OUT_DIRS = ("any", "up", "down", "favor", "contra")   # Por dónde sale: por cualquier lado, hacia arriba, hacia abajo, a favor o en contra del trade
+SWING_BACK = 300          # Velas hacia atrás en que se busca el swing anterior a una señal (el stop «en el swing anterior»)
 MAX_BANDS = 300           # Zonas de una elección que se devuelven para dibujarlas
 CANDLE_ZONES = 8          # Zonas que se listan en la vela elegida
 CANDLE_ZONE_ATR = 3.0     # Hasta esta distancia de la vela o del clic
@@ -96,16 +122,86 @@ FLOW_BLOCK_DAYS = {1: 1, 5: 1, 15: 2, 30: 2, 60: 5, 240: 20}
 FLOW_LEAD = 120           # El CVD y los plazos entre pasos miran hacia atrás
 FLOW_WAIT = 0.6           # Segundos: pasado eso, la respuesta dice «detectando» y la página vuelve a preguntar
 FLOW_KEEP = 80            # Bloques en memoria por moneda y marco
-FLOW_BOOKS = 6            # Monedas y marcos con bloques en memoria
+FLOW_BOOKS = 12           # Monedas y marcos con bloques en memoria
 FLOW_STALE_S = 300        # Un bloque al que le faltan velas se detecta otra vez pasado este tiempo: el almacén puede estar armándose
 STORE_CHECK_S = 60        # Cada cuánto se vuelve a mirar si la moneda tiene almacén
+LIVE = False              # El order flow lee también los días en vivo (nube y PC). Solo lo enciende la suite: App 1 no
+LIVE_MIN_DAYS = 3         # Con LIVE, una moneda sin almacén oficial sirve con estos días grabados en vivo
 
-# Parámetros que la cocina deja cambiar en un evento del probador: (clave de la regla, campo, de fábrica, mínimo, máximo)
+# Parámetros que la cocina deja cambiar en un evento del probador. Un número: (clave de la regla, campo, de fábrica,
+# mínimo, máximo). Una opción: (clave de la regla, campo, [opciones]), con la de fábrica primero; "si" y "no" son un
+# sí o no de la regla. Los rangos son los de clean_rule del probador. De VPA, Williams y SMC (27/11, pedido del
+# usuario) cada elemento trae solo los campos que lo mueven
+YES_NO = ["si", "no"]
+NO_YES = ["no", "si"]     # Un sí o no que viene apagado de fábrica
+_Q_FIRE, _Q_LEG = ("vpa", "fire", 0.5, 0.1, 1.0), ("vpa", "legAtr", 2.0, 0.5, 10.0)
+_Q_RANGE, _Q_HIGH, _Q_PULL = ("vpa", "rangeBars", 20, 5, 200), ("vpa", "maxRangeAtr", 6.0, 1.0, 50.0), ("vpa", "pullBars", 8, 1, 50)
+_Q_METER, _Q_DECAY = ("vpa", "meter", 1.0, 0.2, 5.0), ("vpa", "decay", 0.75, 0.0, 0.98)
+_S_SCOPE, _S_IN, _S_SW = ("smc", "scope", ["swing", "internal"]), ("smc", "internal", 5, 2, 50), ("smc", "swing", 50, 5, 300)
+_S_BLOCK = (_S_SCOPE, ("smc", "pick", ["extreme", "opposite"]), ("smc", "area", ["full", "body"]),
+            ("smc", "mitigation", ["close", "wick"]), _S_IN, _S_SW)
+_P_SHAPE = (("pat", "trend", YES_NO), ("pat", "trendBars", 5, 1, 50), ("pat", "minPart", 0.5, 0.0, 5.0),
+            ("pat", "swingBefore", 5, 0, 50), ("pat", "swingAfter", 2, 0, 20),
+            ("pat", "minZ", 0.0, 0.0, 20.0))   # z-score mínimo del volumen de su vela; 0 = sin filtro (la regla lo lleva como None)
+_R_LEG = ("rv", "leg", 2.0, 0.5, 10.0)
 EVENT_PARAMS = {
+    # Patrones de vela, cambio de carácter, cajas, Volumen de Respuesta y canal gaussiano (28/11, pedido del usuario)
+    "HM": _P_SHAPE + (("pat", "wick", 2.0, 0.5, 10.0),), "EN": _P_SHAPE, "DJ": _P_SHAPE,
+    "CC": (("cc", "swing", 3, 2, 20), ("cc", "legs", 2, 2, 5), ("cc", "ref", ["origin", "last"]), ("cc", "closes", YES_NO)),
+    "BX": (("bx", "maxHeight", 0.0, 0.0, 50.0),), "CP": (("cp", "maxHeight", 0.0, 0.0, 50.0),),   # 0 = cajas de cualquier alto
+    "BE": (("be", "share", 0.05, 0.02, 0.5), ("be", "maxBody", 1.0, 0.0, 10.0), ("be", "rejection", 0.6, 0.0, 1.0),
+           ("be", "pattern", NO_YES)),         # Además, un patrón de rechazo a favor en la vela
+    "RF": (("rv", "spike", 2.0, 1.2, 20.0), _R_LEG, ("rv", "arrow", ["with", "against", "any"])),
+    "RB": (_R_LEG, ("rv", "rombo", ["turn", "follow"])),
+    "GC": (("gc", "period", 144, 10, 1000), ("gc", "poles", 4, 1, 9), ("gc", "mult", 1.414, 0.2, 10.0), ("gc", "trend", YES_NO)),
     "FV": (("fv", "minAtr", 0.3, 0.0, 5.0),),
     "IM": (("im", "bars", 3, 1, 50), ("im", "atr", 2.0, 0.2, 20.0)),
     "SP": (("sp", "bars", 5, 2, 20),),
+    # Lector VPA: el grado desde el que cuenta el elemento y el tramo; en las rupturas, el rango que se rompe; en el
+    # retroceso, sus velas; en el medidor, su umbral y su memoria. El clímax siempre tiene grado 1
+    "QA": (_Q_FIRE, _Q_LEG), "QV": (_Q_FIRE, _Q_LEG), "QT": (_Q_FIRE, _Q_LEG), "QS": (_Q_FIRE, _Q_LEG), "QC": (_Q_LEG,),
+    "QB": (_Q_FIRE, _Q_RANGE, _Q_HIGH), "QF": (_Q_FIRE, _Q_RANGE, _Q_HIGH), "QR": (_Q_FIRE, _Q_PULL, _Q_RANGE, _Q_HIGH),
+    "QE": (_Q_METER, _Q_DECAY), "QG": (_Q_METER, _Q_DECAY),
+    # Sabios de Williams. El AO de tres barras no tiene nada que cambiar
+    "WD": (("wise", "lookback", 1, 1, 20), ("wise", "angBars", 5, 1, 50), ("wise", "minGapAtr", 0.0, 0.0, 10.0), ("wise", "requireAo", YES_NO)),
+    "WF": (("wise", "teeth", YES_NO),),
+    # Estructura SMC
+    "BS": (_S_SCOPE, ("smc", "break", ["any", "bos", "choch"]), _S_IN, _S_SW),
+    "OB": _S_BLOCK, "BK": _S_BLOCK,
+    "EQ": (("smc", "eqLength", 3, 2, 20), ("smc", "eqThreshold", 0.1, 0.01, 2.0), ("smc", "reclaim", YES_NO)),
 }
+# Elementos OF: los valores propios de cada elemento (of_elements.OWN_FIELDS, 28/11): la parte de las velas que lo
+# marcan (`target`), su filtro de volumen (`vol`), su mínimo de niveles (`min`), y lo de la absorción, el Open POC y
+# las órdenes. `target` y `cell` se muestran en %. Un bloque con algo cambiado es otra detección sobre los trades,
+# solo para ese elemento (ver FlowBook)
+OF_FACTORY = (oe.DEFAULT_TARGET, oe.DEFAULT_VOL_FILTER, oe.ABSORB_BARS)
+OF_PERCENT = ("target", "cell")
+for _code in OF_CODES:
+    _own = []
+    for _field, (_default, _low, _high) in oe.OWN_FIELDS.get(_code, {}).items():
+        if _field in OF_PERCENT:
+            _own.append(("of", _field, round(_default * 100, 2), round(_low * 100, 2), round(_high * 100, 2)))
+        else:
+            _own.append(("of", _field, _default, _low, _high))
+    if _own:
+        EVENT_PARAMS[_code] = tuple(_own)
+
+
+def event_fields(code):
+    """Los campos que la cocina deja cambiar en un evento: (clave de la regla, campo, de fábrica, mínimo, máximo,
+    opciones). Un número no tiene opciones; una opción no tiene mínimo ni máximo."""
+    for entry in EVENT_PARAMS.get(code, ()):
+        if isinstance(entry[2], list):
+            yield entry[0], entry[1], entry[2][0], None, None, entry[2]
+        else:
+            yield entry[0], entry[1], entry[2], entry[3], entry[4], None
+
+
+def _field_value(given, default, low, high, options):
+    if options is not None:
+        return given if given in options else default
+    value = _num(given, default, low, high)
+    return int(round(value)) if isinstance(default, int) else value
 # Parámetros de los estados y de los eventos de las líneas: campo -> (de fábrica, mínimo, máximo)
 BLOCK_PARAMS = {
     "side": {"line": "e50"},
@@ -116,13 +212,24 @@ BLOCK_PARAMS = {
     "tramo": {"atr": (4.0, 1.0, 12.0), "n": (24, 3, 60)},
     "pausa": {"n": (3, 2, 20), "atr": (1.0, 0.2, 5.0)},
     "vpam": {"u": (0.3, 0.1, 3.0)},
-    "delta": {},
-    "cvd": {"n": (20, 2, 100)},
+    "delta": {"min": (0.0, 0.0, 90.0)},
+    "cvd": {"n": (20, 2, 100), "min": (0.0, 0.0, 90.0)},
     "cross": {"line": "e20"},
     "bounce": {"line": "e50"},
     "xline": {"a": "e20", "b": "e50"},
     "ztoca": {},
     "zrech": {},
+    # how: contra hace N velas (ends), el promedio de las últimas N contra las N anteriores (avg) o N velas seguidas
+    # (steps). min: cuánto como mínimo, en veces el cambio típico (x) o en % del valor de partida (pct); 0 no pide nada
+    "psube": {"n": (5, 1, 100), "how": ["ends", "avg", "steps"], "min": (0.0, 0.0, 1000.0), "unit": ["x", "pct"]},
+    "ppos": {},
+    # Un valor contra un umbral: al menos (ge) o no más de (le) `u`, medido tal cual (abs), en veces lo típico de las
+    # 100 velas anteriores (x) o en % del volumen de la vela (vol)
+    "pumbral": {"op": ["ge", "le"], "u": (1.0, 0.0, 1e12), "unit": ["x", "vol", "abs"]},
+    "pmark": {},
+    "pgrande": {"k": (3.0, 1.0, 20.0), "w": (PAGE_BIG_BARS, 20, 500)},
+    "pcruza": {},
+    "pgiro": {},
 }
 ORDER_LINES = ("e20", "e50", "e200")
 
@@ -145,9 +252,17 @@ def _num(value, default, low, high):
     return max(low, min(high, value))
 
 
-def clean_line(value, default):
-    """Una línea válida: e<periodo> (EMA de 2 a 400 velas) o una del Alligator."""
+def clean_key(value):
+    """La clave de una serie del gráfico: letras minúsculas, números y guion bajo. None si no vale."""
     text = str(value or "")
+    return text if 0 < len(text) <= 24 and all(ch.isdigit() or "a" <= ch <= "z" or ch == "_" for ch in text) else None
+
+
+def clean_line(value, default):
+    """Una línea válida: e<periodo> (EMA de 2 a 400 velas), una del Alligator o una del gráfico (p:<clave>)."""
+    text = str(value or "")
+    if text.startswith(PAGE_LINE) and clean_key(text[len(PAGE_LINE):]):
+        return text
     if text in LINES:
         return text
     if text[:1] == "e" and text[1:].isdigit() and 2 <= int(text[1:]) <= 400:
@@ -162,22 +277,29 @@ def clean_block(raw, place):
         return None
     bid = str(raw.get("id") or "")
     is_state = bid in STATE_IDS
-    if not is_state and bid not in LINE_EVENT_IDS and bid not in ZONE_EVENT_IDS and bid not in EVENT_CODES:
+    if not is_state and bid not in LINE_EVENT_IDS and bid not in ZONE_EVENT_IDS and bid not in EVENT_CODES and bid not in PAGE_EVENT_IDS:
         return None
     given = raw.get("p") if isinstance(raw.get("p"), dict) else {}
     p = {}
+    if bid in PAGE_IDS:
+        p["s"] = clean_key(given.get("s"))
+        if p["s"] is None:
+            return None
     if bid in BLOCK_PARAMS:
         for key, spec in BLOCK_PARAMS[bid].items():
             if isinstance(spec, str):
                 p[key] = clean_line(given.get(key), spec)
+            elif isinstance(spec, list):
+                p[key] = given.get(key) if given.get(key) in spec else spec[0]
             else:
                 value = _num(given.get(key), spec[0], spec[1], spec[2])
                 p[key] = int(round(value)) if isinstance(spec[0], int) else value
-    for _, key, default, low, high in EVENT_PARAMS.get(bid, ()):
-        value = _num(given.get(key), default, low, high)
-        p[key] = int(round(value)) if isinstance(default, int) else value
+    for _, key, default, low, high, options in event_fields(bid):
+        p[key] = _field_value(given.get(key), default, low, high, options)
     if bid not in NEUTRAL:
-        p["dir"] = "contra" if given.get("dir") == "contra" else "favor"
+        # El volumen o el interés abierto suben o bajan sin importar el lado del trade: su sentido puede ser fijo
+        fixed = bid in PAGE_IDS and given.get("dir") in ABS_DIRS
+        p["dir"] = given.get("dir") if fixed else "contra" if given.get("dir") == "contra" else "favor"
     conv = None
     if place == "ctx" and not is_state:
         conv = "recent"
@@ -233,13 +355,98 @@ def clean_offers(raw):
     return out
 
 
+def clean_page(raw, n, max_marks=PAGE_MARKS):
+    """Lo que manda la página de sus indicadores, con los ajustes de la sesión: `lines` (líneas sobre el precio) y
+    `nums` (series de un panel), un valor por vela para las últimas velas del pedido; y `marks`, por serie, pares
+    [hora de la vela con que se conoce la marca, lado]. Todo es de velas ya cerradas: la página no manda otra cosa.
+    Devuelve series del largo de las velas (NaN donde no hay dato) y una huella, para no mezclar cálculos.
+    max_marks: las marcas por serie; la fase entera del backtesting global (29/11) no tiene tope."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"lines": {}, "nums": {}, "marks": {}, "stamp": ""}
+    for group in ("lines", "nums"):
+        items = raw.get(group) if isinstance(raw.get(group), dict) else {}
+        for name in sorted(items)[:PAGE_SERIES]:
+            values = items[name]
+            if clean_key(name) is None or not isinstance(values, list):
+                continue
+            tail = values[-n:]
+            series = np.full(n, np.nan)
+            try:
+                series[n - len(tail):] = [np.nan if x is None else float(x) for x in tail]
+            except (TypeError, ValueError):
+                continue
+            series[~np.isfinite(series)] = np.nan
+            out[group][name] = series
+    items = raw.get("marks") if isinstance(raw.get("marks"), dict) else {}
+    for name in sorted(items)[:PAGE_SERIES]:
+        if clean_key(name) is None or not isinstance(items[name], list):
+            continue
+        rows = []
+        for item in (items[name][-max_marks:] if max_marks else items[name]):
+            try:
+                rows.append((int(item[0]), 1 if item[1] > 0 else -1 if item[1] < 0 else 0))
+            except (TypeError, ValueError, IndexError):
+                continue
+        out["marks"][name] = sorted(set(rows))
+    if out["lines"] or out["nums"] or out["marks"]:
+        digest = hashlib.md5()
+        for group in ("lines", "nums"):
+            for name, series in out[group].items():
+                digest.update(f"{group}:{name}".encode())
+                digest.update(series.tobytes())
+        digest.update(json.dumps(out["marks"], sort_keys=True).encode())
+        out["stamp"] = digest.hexdigest()
+    return out
+
+
+SESSION_FAMILIES = ("smc", "wise", "vpa", "rv")   # Familias del probador cuyos ajustes puede traer la sesión
+
+
+def clean_session(raw):
+    """Los ajustes del modal de cada indicador, como los tiene la sesión del usuario (27/11): con ellos calculan los
+    detectores del motor en lugar de sus valores de fábrica. Por familia del probador (smc, wise, vpa, rv) van los campos
+    de su regla, que clean_rule acota; `sr`, las velas por lado y el % de agrupación de S&R v2. Sin nada, todo de fábrica."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = {}
+    for name in SESSION_FAMILIES:
+        item = raw.get(name)
+        if isinstance(item, dict):
+            kept = {str(key)[:24]: value for key, value in item.items() if isinstance(value, (int, float, str, bool)) and value == value}
+            if kept:
+                out[name] = kept
+    sr = raw.get("sr")
+    if isinstance(sr, dict):
+        out["sr"] = {"bars": int(_num(sr.get("bars"), SR_BARS, 2, 15)), "cluster": _num(sr.get("cluster"), SR_CLUSTER_PCT, 0.05, 3.0)}
+    out["stamp"] = json.dumps(out, sort_keys=True) if out else ""
+    return out
+
+
+def block_flow(block):
+    """Si el bloque sale del almacén de trades: un Elemento OF, el delta o el CVD reales, o una casilla de la tabla de la vela."""
+    return block["id"] in OF_CODES or block["id"] in FLOW_STATE_IDS or (block["id"] in PAGE_IDS and block["p"].get("s") in OF_TABLE)
+
+
+def uses_page(block):
+    """Si el bloque lee algo que manda la página: una serie, una marca o una línea del gráfico."""
+    if block["id"] in PAGE_IDS:
+        return block["p"].get("s") != VOLUME and block["p"].get("s") not in OF_TABLE
+    return any(str(block["p"].get(key, "")).startswith(PAGE_LINE) for key in ("line", "a", "b"))
+
+
 def clean_zone(raw):
     """La capa de zona: las zonas elegidas (cualquiera de ellas sirve), qué se pide del precio (`near`: a menos de `atr`
-    ATR; `in`: que la vela la toque) y cuándo se mira (al empezar el gatillo o en la señal)."""
+    ATR; `in`: que la vela la toque; `out`: que salga de ella) y cuándo se mira (al empezar el gatillo o en la señal).
+    `out` (28/11): el precio estuvo en la zona en alguna de las `outBars` velas anteriores y esta vela cierra fuera, del
+    lado `outDir`. Una zona guardada sin `out` queda igual que antes: esos dos campos solo van con `rel` = out."""
     raw = raw if isinstance(raw, dict) else {}
     picks = [p for p in (clean_pick(x) for x in (raw.get("picks") or [])[:MAX_PICKS]) if p]
-    return {"picks": picks, "rel": "in" if raw.get("rel") == "in" else "near", "atr": _num(raw.get("atr"), *ZONE_NEAR),
-            "when": "last" if raw.get("when") == "last" else "first"}
+    rel = raw.get("rel") if raw.get("rel") in ("in", "out") else "near"
+    out = {"picks": picks, "rel": rel, "atr": _num(raw.get("atr"), *ZONE_NEAR),
+           "when": "last" if raw.get("when") == "last" else "first"}
+    if rel == "out":
+        out["outDir"] = raw.get("outDir") if raw.get("outDir") in ZONE_OUT_DIRS else "any"
+        out["outBars"] = int(_num(raw.get("outBars"), *ZONE_OUT_BARS))
+    return out
 
 
 def clean_doc(raw):
@@ -266,22 +473,42 @@ def clean_doc(raw):
 
 def uses_flow(doc):
     """Si la estrategia tiene algún bloque de order flow."""
-    return any(b["id"] in OF_CODES or b["id"] in FLOW_STATE_IDS for b in doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]])
+    return any(block_flow(b) for b in doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]])
 
 
 # ==================== Order flow en segundo plano ====================
 
+def live_days(symbol):
+    """Cuántos días de trades grabados en vivo (nube y PC) tiene la moneda."""
+    try:
+        return sum(1 for _ in (rt.fs.LIVE_DIR / symbol).glob("*/*.npz"))
+    except OSError:
+        return 0
+
+
 def has_store(symbol):
-    """Si la moneda tiene almacén de trades (la misma condición del probador). Se mira a lo sumo cada STORE_CHECK_S."""
+    """Si la moneda tiene almacén de trades: la condición del probador (60 días oficiales) o, con LIVE (la suite), al
+    menos LIVE_MIN_DAYS días grabados en vivo. Se mira a lo sumo cada STORE_CHECK_S."""
+    return store_info(symbol)[0]
+
+
+def store_info(symbol):
+    """(tiene almacén, días en vivo con que se calibra). Lo segundo es None con almacén oficial: ahí los umbrales salen
+    de los 30 días anteriores, como siempre. Con solo días en vivo salen de los que haya (of_elements usa hasta 30 y
+    pide 100 velas): con pocos, los elementos relativos marcan con un umbral menos firme, o no marcan todavía."""
     now = time.time()
     with _lock:
         found = _stores.get(symbol)
         if found is not None and now - found[0] < STORE_CHECK_S:
             return found[1]
     try:
-        answer = bool(rt.has_store(symbol))
+        official = bool(rt.has_store(symbol))
     except OSError:
-        answer = False
+        official = False
+    answer = (True, None) if official else (False, None)
+    if not official and LIVE:
+        days = live_days(symbol)
+        answer = (days >= LIVE_MIN_DAYS, days)
     with _lock:
         _stores[symbol] = (now, answer)
     return answer
@@ -295,8 +522,10 @@ class FlowBook:
     Un bloque detectado con más velas sirve para un pedido con menos (la simulación retrocedió): al leerlo se dejan
     fuera las velas y los eventos que ese pedido todavía no conoce."""
 
-    def __init__(self, symbol, tf):
+    def __init__(self, symbol, tf, params=OF_FACTORY):
         self.symbol, self.tf = symbol, int(tf)
+        # Con qué detecta: OF_FACTORY, o (código, ((campo, valor), ...)) con lo que un bloque cambió en su elemento
+        self.params = tuple(params)
         self.tf_ms = self.tf * 60000
         self.size = FLOW_BLOCK_DAYS[self.tf] * oe.DAY_MS
         self.blocks = {}
@@ -316,8 +545,11 @@ class FlowBook:
     def _detect(self, start, known):
         end = start + self.size
         # Una vela de más, para que la última del bloque vea a su siguiente (VA abandonada), como el probador
-        part = oe.detect(self.symbol, self.tf, start, min(end + self.tf_ms, known) - 1, known, oe.DEFAULT_TARGET, 0, oe.DEFAULT_VOL_FILTER)
-        bars = {b["t"]: (b["delta"], b["vol"]) for b in part["bars"] if start <= b["t"] < end}
+        target, vol_filter, absorb = OF_FACTORY
+        overrides = None if self.params == OF_FACTORY else {self.params[0]: dict(self.params[1])}
+        part = oe.detect(self.symbol, self.tf, start, min(end + self.tf_ms, known) - 1, known, target, 0, vol_filter,
+                         live=LIVE, absorb_bars=absorb, overrides=overrides)
+        bars = {b["t"]: (b["delta"], b["vol"], b.get("cum"), b.get("maxd"), b.get("mind")) for b in part["bars"] if start <= b["t"] < end}
         events = [(e["code"], e["t"], e["known"], e["dir"]) for e in part["events"] if start <= e["t"] < end and e["known"] <= known]
         expected = max(0, (min(end, known) - start) // self.tf_ms)
         return {"known": known, "events": events, "bars": bars, "short": len(bars) < expected, "at": time.time()}
@@ -382,12 +614,12 @@ class FlowBook:
         return {"state": "ready", "events": events, "bars": bars}
 
 
-def flow_book(symbol, tf):
-    key = (symbol, int(tf))
+def flow_book(symbol, tf, params=OF_FACTORY):
+    key = (symbol, int(tf)) if tuple(params) == OF_FACTORY else (symbol, int(tf), tuple(params))
     with _lock:
         book = _books.get(key)
         if book is None:
-            book = _books[key] = FlowBook(symbol, tf)
+            book = _books[key] = FlowBook(symbol, tf, params)
         _books.move_to_end(key)
         while len(_books) > FLOW_BOOKS:
             _books.popitem(last=False)
@@ -405,10 +637,19 @@ def _any_back(values, near, far):
 
 
 class Facts:
-    """Unas velas cerradas y lo que los detectores dicen de ellas. Cada cálculo se hace una vez."""
+    """Unas velas cerradas y lo que los detectores dicen de ellas. Cada cálculo se hace una vez.
 
-    def __init__(self, symbol, tf, bars):
+    full (29/11, la cocina en el backtesting global): las velas son las de una fase entera, con su calentamiento. Las
+    zonas de liquidaciones se arman en todas (no solo en las últimas LIQ_BARS) y no hay tope de marcas de la página.
+    flow_source: el order flow ya leído de esas velas, en la forma de FlowBook.get ({"state": "ready", "events",
+    "bars"}, o {"state": "none"}): el de la detección de la fase del probador. Con él no se usa FlowBook. flow_extra: el
+    de los Elementos OF con valores propios, por juego de valores (Facts.flow_params)."""
+
+    def __init__(self, symbol, tf, bars, full=False):
         self.symbol, self.tf, self.bars = symbol, int(tf), bars
+        self.full = bool(full)
+        self.flow_source = None
+        self.flow_extra = {}
         self.tf_ms = self.tf * 60000
         self.n = len(bars)
         self.ctx = rt._context(symbol, self.tf, bars)
@@ -417,11 +658,19 @@ class Facts:
         self.index = {b["t"]: i for i, b in enumerate(bars)}
         self.O, self.H, self.L, self.C = (np.array(self.ctx[k], dtype=float) for k in ("O", "H", "L", "C"))
         self.atr = np.array(self.ctx["atr"], dtype=float)
+        self.Vol = np.array(self.ctx["V"], dtype=float)
         self.lock = threading.RLock()
         self._lines, self._events, self._truth = {}, {}, {}
-        self._bw = self._vpa = None
+        self._family_locks = {}                # Una familia de eventos a la vez: si dos hilos la piden, el segundo espera
+        self._family_guard = threading.Lock()  # Solo para ese diccionario (no es self.lock, que una corrida tiene tomado)
+        self._bw = None
+        self._vpa = {}
         self._zones, self._layers = {}, {}
+        self._zone_ix = {}                     # id de una lista de zonas -> (la lista, sus inicios, fines y bordes): _bounds
         self._flow, self._flow_first, self._cvd = None, None, {}
+        self._flow_more = {}                   # Elementos OF detectados con otros parámetros que los de fábrica
+        self.session = clean_session(None)     # Los ajustes del modal de cada indicador en el pedido en curso
+        self.page = clean_page(None, self.n)   # Lo del gráfico en el pedido en curso (evaluate lo pone, con el candado)
 
     # ---------- Series
     def bw(self):
@@ -431,15 +680,19 @@ class Facts:
 
     def meter(self):
         """El medidor del Lector VPA, con sus valores de fábrica (los del probador)."""
-        if self._vpa is None:
-            rule = self.rule(("QE",))
+        stamp = json.dumps(self.session.get("vpa") or {}, sort_keys=True)
+        if stamp not in self._vpa:
+            rule = self.rule(("QE",), {"vpa": self.session["vpa"]} if self.session.get("vpa") else None)
             cfg = rt._vpa_cfg(rule) if rule else None
             series = vpa.compute(self.ctx["T"], self.ctx["O"], self.ctx["H"], self.ctx["L"], self.ctx["C"], self.ctx["V"], self.tf, cfg)
-            self._vpa = np.array([x if x is not None else np.nan for x in series["meter"]], dtype=float)
-        return self._vpa
+            self._vpa[stamp] = np.array([x if x is not None else np.nan for x in series["meter"]], dtype=float)
+        return self._vpa[stamp]
 
     def line(self, name):
         """Una EMA del cierre (la del probador: sin dato hasta tener su periodo) o una línea del Alligator."""
+        if name.startswith(PAGE_LINE):
+            found = self.page["lines"].get(name[len(PAGE_LINE):])
+            return found if found is not None else np.full(self.n, np.nan)
         if name not in self._lines:
             if name in LINES:
                 self._lines[name] = np.array([x if x is not None else np.nan for x in self.bw()[name]], dtype=float)
@@ -465,63 +718,107 @@ class Facts:
         key = (name, json.dumps(extra or {}, sort_keys=True))
         if key in self._events:
             return self._events[key]
-        codes = FAMILIES[name]
-        if name == "vh":
-            found = liq_sweeps._volume_events(self.bars, self.tf_ms)
-        else:
-            rule = self.rule(codes, extra)
-            call = {"pat": rt._pattern_events, "fs": rt._fs_events, "cc": rt._cc_events, "box": rt._box_events,
-                    "rv": rt._rv_events, "gc": rt._gc_events, "vpa": rt._vpa_events, "wise": rt._williams_events,
-                    "smc": rt._smc_events}[name]
-            found = call(rule, self.span) if rule else []
-        out = {code: [] for code in codes}
-        for e in found:
-            if e.get("code") not in out:
-                continue
-            at = self.index.get(e["t"])
-            known = self.index.get(e["known"] - self.tf_ms) if e.get("known") is not None else at
-            if at is None or known is None or known < at:
-                continue
-            out[e["code"]].append((at, known, int(e.get("dir") or 0)))
-        for rows in out.values():
-            rows.sort()
-        self._events[key] = out
-        return out
+        # En la fase entera (29/11) una familia tarda (la estructura SMC de BTC 15m, unos 20 s), y el backtesting global
+        # la puede pedir a la vez desde dos pedidos (un conteo y una vela elegida, o una corrida): se calcula una vez
+        with self._family_guard:
+            guard = self._family_locks.setdefault(key, threading.Lock())
+        with guard:
+            if key in self._events:
+                return self._events[key]
+            codes = FAMILIES[name]
+            if name == "vh":
+                found = liq_sweeps._volume_events(self.bars, self.tf_ms)
+            else:
+                rule = self.rule(codes, extra)
+                call = {"pat": rt._pattern_events, "fs": rt._fs_events, "cc": rt._cc_events, "box": rt._box_events,
+                        "rv": rt._rv_events, "gc": rt._gc_events, "vpa": rt._vpa_events, "wise": rt._williams_events,
+                        "smc": rt._smc_events}[name]
+                found = call(rule, self.span) if rule else []
+            out = {code: [] for code in codes}
+            for e in found:
+                if e.get("code") not in out:
+                    continue
+                at = self.index.get(e["t"])
+                known = self.index.get(e["known"] - self.tf_ms) if e.get("known") is not None else at
+                if at is None or known is None or known < at:
+                    continue
+                out[e["code"]].append((at, known, int(e.get("dir") or 0)))
+            for rows in out.values():
+                rows.sort()
+            self._events[key] = out
+            return out
 
     def events_of(self, code, p=None):
         if code in OF_CODES:
-            flow = self.flow()
+            flow = self.flow_more(self.flow_params(code, p))
             return flow["events"].get(code, []) if flow["state"] == "ready" else []
-        extra = {}
-        for rule_key, field, default, low, high in EVENT_PARAMS.get(code, ()):
-            extra.setdefault(rule_key, {})[field] = (p or {}).get(field, default)
+        as_rule = lambda value, options: (value == "si") if options is YES_NO or options is NO_YES else value
+        extra, changed = {}, {}
+        for rule_key, field, default, _, _, options in event_fields(code):
+            value = (p or {}).get(field, default)
+            extra.setdefault(rule_key, {})[field] = as_rule(value, options)
+            if value != default:
+                changed.setdefault(rule_key, set()).add(field)
         # Los de la misma familia van juntos: sus otros códigos, con los valores de fábrica
         for other in FAMILIES[FAMILY_OF[code]]:
-            for rule_key, field, default, _, _ in EVENT_PARAMS.get(other, ()):
-                extra.setdefault(rule_key, {}).setdefault(field, default)
-        return self.family(FAMILY_OF[code], extra or None)[code]
+            for rule_key, field, default, _, _, options in event_fields(other):
+                extra.setdefault(rule_key, {}).setdefault(field, as_rule(default, options))
+        if "pat" in extra and not extra["pat"].get("minZ"):
+            extra["pat"]["minZ"] = None   # 0 es «sin filtro de volumen»
+        # Con los ajustes del modal del indicador, si la sesión los trae. Lo que la cocina cambió en el bloque manda;
+        # un campo que sigue en su valor de fábrica deja mandar al ajuste del modal
+        family = FAMILY_OF[code]
+        if family in SESSION_FAMILIES and self.session.get(family):
+            own = extra.get(family, {})
+            extra[family] = {**own, **self.session[family], **{field: own[field] for field in changed.get(family, ())}}
+        return self.family(family, extra or None)[code]
 
-    # ---------- Order flow
-    def want_flow(self, start):
-        """Desde qué vela hace falta el order flow: FLOW_LEAD velas antes de lo recorrido, que empieza en `start`."""
-        first = max(0, int(start) - FLOW_LEAD)
-        if self._flow_first is None or first < self._flow_first:
-            self._flow_first, self._flow, self._cvd = first, None, {}
-            self._truth = {key: value for key, value in self._truth.items() if key[0] not in OF_CODES and key[0] not in FLOW_STATE_IDS}
+    @staticmethod
+    def flow_params(code, p=None):
+        """Con qué hay que detectar el order flow para un bloque: OF_FACTORY si todo sigue de fábrica, o
+        (código, ((campo, valor), ...)) con lo que cambió en su elemento. Así los bloques de fábrica comparten una
+        detección, y dos bloques del mismo elemento con los mismos valores, otra."""
+        own = {}
+        for _, field, default, low, high, options in event_fields(code):
+            value = _field_value((p or {}).get(field, default), default, low, high, options)
+            if value != default:
+                own[field] = round(value / 100, 6) if field in OF_PERCENT else value
+        return (code, tuple(sorted(own.items()))) if own else OF_FACTORY
 
-    def flow(self, wait=0.0):
-        """El order flow de estas velas. {"state": "none"} sin almacén de trades; "loading" o "error" mientras no esté;
-        "ready" con los eventos por código (vela del elemento, vela con que se conoce, lado) y, por vela, el delta y el
-        volumen reales (NaN donde el almacén no tiene la vela)."""
-        if self._flow is not None:
-            return self._flow
+    def flow_state(self, block, wait=0.0):
+        """El estado del order flow que lee ese bloque: "ready", "loading", "none" o "error"."""
+        if block["id"] in OF_CODES:
+            return self.flow_more(self.flow_params(block["id"], block["p"]), wait)
+        return self.flow(wait)
+
+    def flow_more(self, params, wait=0.0):
+        """Los Elementos OF detectados con otros parámetros que los de fábrica: su propia detección sobre los trades,
+        en su propio libro. Con los de fábrica es `flow()`."""
+        if tuple(params) == OF_FACTORY:
+            return self.flow(wait)
+        found = self._flow_more.get(params)
+        if found is not None:
+            return found
+        if self.flow_source is not None:
+            # La fase entera: la detección con esos valores la hace aparte el backtesting global (kitchen_tester)
+            got = self.flow_extra.get(params) or ({"state": "none"} if self.flow_source.get("state") == "none" else {"state": "loading"})
+            if got["state"] != "ready":
+                return got
+            self._flow_more[params] = {"state": "ready", "events": self._flow_rows(got)}
+            return self._flow_more[params]
         if self.tf not in FLOW_BLOCK_DAYS or not has_store(self.symbol):
-            self._flow = {"state": "none"}
-            return self._flow
+            return {"state": "none"}
         first = self._flow_first if self._flow_first is not None else max(0, self.n - 1000 - FLOW_LEAD)
-        got = flow_book(self.symbol, self.tf).get(self.bars[first]["t"], self.bars[-1]["t"], wait)
+        got = flow_book(self.symbol, self.tf, params).get(self.bars[first]["t"], self.bars[-1]["t"], wait)
         if got["state"] != "ready":
             return got
+        if len(self._flow_more) > 8:
+            self._flow_more.clear()
+        self._flow_more[params] = {"state": "ready", "events": self._flow_rows(got)}
+        return self._flow_more[params]
+
+    def _flow_rows(self, got):
+        """Los eventos de un libro, por código: (vela del elemento, vela con que se conoce, lado), en posiciones."""
         events = {}
         for code, rows in got["events"].items():
             found = []
@@ -530,13 +827,54 @@ class Facts:
                 if at is not None and at_known is not None and at_known >= at:
                     found.append((at, at_known, int(way)))
             events[code] = sorted(found)
+        return events
+
+    # ---------- Order flow
+    def want_flow(self, start):
+        """Desde qué vela hace falta el order flow: FLOW_LEAD velas antes de lo recorrido, que empieza en `start`."""
+        first = max(0, int(start) - FLOW_LEAD)
+        if self._flow_first is None or first < self._flow_first:
+            self._flow_first, self._flow, self._cvd = first, None, {}
+            self._flow_more = {}
+            self._truth = {key: value for key, value in self._truth.items()
+                           if key[0] not in OF_CODES and key[0] not in FLOW_STATE_IDS and '"s": "of_' not in key[1]}
+
+    def flow(self, wait=0.0):
+        """El order flow de estas velas. {"state": "none"} sin almacén de trades; "loading" o "error" mientras no esté;
+        "ready" con los eventos por código (vela del elemento, vela con que se conoce, lado) y, por vela, el delta y el
+        volumen reales (NaN donde el almacén no tiene la vela)."""
+        if self._flow is not None:
+            return self._flow
+        if self.flow_source is not None and self.flow_source.get("state") != "ready":
+            if self.flow_source.get("state") == "none":
+                self._flow = {"state": "none"}
+                return self._flow
+            return dict(self.flow_source)   # Todavía leyéndose: no se guarda
+        if self.flow_source is None and (self.tf not in FLOW_BLOCK_DAYS or not has_store(self.symbol)):
+            self._flow = {"state": "none"}
+            return self._flow
+        first = self._flow_first if self._flow_first is not None else max(0, self.n - 1000 - FLOW_LEAD)
+        if self.flow_source is not None:
+            first = 0
+            got = self.flow_source
+        else:
+            got = flow_book(self.symbol, self.tf).get(self.bars[first]["t"], self.bars[-1]["t"], wait)
+        if got["state"] != "ready":
+            return got
+        events = self._flow_rows(got)
         delta, vol = np.full(self.n, np.nan), np.full(self.n, np.nan)
-        for t, (d, v) in got["bars"].items():
+        table = {name: np.full(self.n, np.nan) for name in ("of_cum", "of_maxd", "of_mind")}
+        for t, row in got["bars"].items():
             i = self.index.get(t)
             if i is not None:
-                delta[i], vol[i] = d, v
+                delta[i], vol[i] = row[0], row[1]
+                for name, value in zip(("of_cum", "of_maxd", "of_mind"), row[2:5]):
+                    if value is not None:
+                        table[name][i] = value
+        with np.errstate(invalid="ignore", divide="ignore"):
+            table["of_delta"], table["of_dvol"] = delta, np.where(vol > 0, delta / vol * 100, np.nan)
         have = np.isfinite(delta[first:])
-        self._flow = {"state": "ready", "events": events, "delta": delta, "vol": vol, "first": first,
+        self._flow = {"state": "ready", "events": events, "delta": delta, "vol": vol, "table": table, "first": first,
                       "cover": round(float(have.mean()), 3) if len(have) else 0.0}
         return self._flow
 
@@ -578,7 +916,8 @@ class Facts:
         indicador S&R v2 (swingLevels.js). Un nivel nace al conocerse su swing; otro swing a SR_CLUSTER_PCT o menos de
         su primer toque lo refuerza; termina cuando una vela cierra más allá de todos sus toques. La zona es la línea
         que dibuja el indicador: el promedio de los toques, que se corre cuando llega uno nuevo."""
-        rule = self.rule(("SP",), {"sp": {"bars": SR_BARS}})
+        sr = self.session.get("sr") or {"bars": SR_BARS, "cluster": SR_CLUSTER_PCT}
+        rule = self.rule(("SP",), {"sp": {"bars": sr["bars"]}})
         swings = {}
         for e in (rt._fs_events(rule, self.span) if rule else []):
             known = self.index.get(e["known"] - self.tf_ms) if e.get("code") == "SP" else None
@@ -621,7 +960,7 @@ class Facts:
                 best, gap = None, None
                 for level in live[way]:
                     distance = abs(price - level["anchor"]) / level["anchor"] * 100
-                    if distance <= SR_CLUSTER_PCT and (gap is None or distance < gap):
+                    if distance <= sr["cluster"] and (gap is None or distance < gap):
                         best, gap = level, distance
                 if best is None:
                     live[way].append({"way": way, "anchor": price, "extreme": price, "sum": price, "touches": 1, "marks": [(i + 1, price, price)]})
@@ -676,7 +1015,7 @@ class Facts:
         """Order blocks de la estructura SMC (smc.compute con los valores de fábrica del probador), de la estructura
         interna y de la mayor, como los dibuja el indicador. Cada uno cuenta desde la vela siguiente a la ruptura que
         lo crea y hasta la vela anterior a la que lo rompe (un cierre más allá de su borde lejano)."""
-        rule = self.rule(("OB",))
+        rule = self.rule(("OB",), {"smc": self.session["smc"]} if self.session.get("smc") else None)
         found = smc.compute(self.ctx["O"], self.ctx["H"], self.ctx["L"], self.ctx["C"], (rule or {}).get("smc") or {})
         out = []
         for ob in found["obs"]:
@@ -686,10 +1025,11 @@ class Facts:
                 out.append(self._zone("ob", ob["dir"], a, b, float(ob["bottom"]), float(ob["top"])))
         return out
 
-    def _liq_zones(self):
+    def _liq_zones(self, first=None, last=None):
         """Zonas de liquidaciones: las que mostraría el indicador al abrir cada vela (liq_sweeps.zones_at, con lo
         liquidado conocido hasta esa hora y el precio de esa apertura). Una zona cuenta mientras se muestra, vela tras
-        vela. Sin datos de liquidaciones de la moneda no hay ninguna."""
+        vela. Sin datos de liquidaciones de la moneda no hay ninguna. first y last: las velas que se recorren (de
+        fábrica, las últimas LIQ_BARS, o todas en la fase entera)."""
         try:
             sources = liq_store._sources(self.symbol)
         except OSError:
@@ -714,8 +1054,10 @@ class Facts:
                               hi if (hi != hi[0]).any() else float(hi[0]))
 
         out, chains = [], []
-        first = max(0, self.n - LIQ_BARS)
-        for i in range(first, self.n):
+        if first is None:
+            first = 0 if self.full else max(0, self.n - LIQ_BARS)   # La fase entera: todas sus velas (29/11)
+        last = self.n - 1 if last is None else last
+        for i in range(first, last + 1):
             bar = self.bars[i]
             got = rows.get(bar["t"])
             if got is None or got[0] != bar["o"]:
@@ -735,16 +1077,26 @@ class Facts:
             out += [finish(chain) for k, chain in enumerate(chains) if k not in used]
             chains = following
         out += [finish(chain) for chain in chains]
-        if len(rows) > 4 * LIQ_BARS:
+        if not self.full and len(rows) > 4 * LIQ_BARS:
             limit = self.bars[first]["t"]
             for t in [t for t in rows if t < limit]:
                 del rows[t]
         return out
 
+    def _liq_at(self, i):
+        """Las zonas de liquidaciones para la vela elegida i. En la fase entera (29/11) se arman con las LIQ_BARS velas
+        hasta esa, como las ve la simulación manual: armar las de toda la fase solo para mirar una vela tardaba (BTC 4h,
+        unos 3 s la primera vez; en 15m, mucho más). Si la estrategia usa estas zonas, ya están armadas: se usan esas."""
+        if not self.full or ("liq", self.session["stamp"]) in self._zones:
+            return self.zones("liq")
+        return sorted(self._liq_zones(max(0, i - LIQ_BARS + 1), i), key=lambda z: (z["a"], z["lo0"]))
+
     def zones(self, kind):
         """Las zonas de un tipo en estas velas. Cada tipo se arma una vez."""
+        kind_key = kind
+        kind = (kind, self.session["stamp"])
         if kind not in self._zones:
-            make = {"sr": self._sr_zones, "fvg": self._fvg_zones, "ob": self._ob_zones, "liq": self._liq_zones}[kind]
+            make = {"sr": self._sr_zones, "fvg": self._fvg_zones, "ob": self._ob_zones, "liq": self._liq_zones}[kind_key]
             self._zones[kind] = sorted(make(), key=lambda z: (z["a"], z["lo0"]))
         return self._zones[kind]
 
@@ -773,13 +1125,19 @@ class Facts:
         """La capa de zona para un trade de ese lado. En cada vela: si el precio queda a `atr` ATR o menos de alguna de
         las zonas elegidas (near), si la toca (touch), si llega a ella (arrive: la toca y en la vela anterior, con la
         zona ya a la vista, no) y si la rechaza (reject: la toca y cierra fuera, del lado del trade: por debajo en un
-        corto, por encima en un largo). `ok` es lo que pide la capa: cerca o tocándola;
-        sin zonas elegidas no pide nada. `picks`: las zonas de cada elección."""
-        key = (json.dumps(zone, sort_keys=True), sd)
+        corto, por encima en un largo). `left` (28/11): el precio sale de la zona: alguna de las `outBars` velas
+        anteriores la tocó y esta cierra fuera de ella, por el lado pedido (arriba, abajo, o a favor o en contra del
+        trade). Vale vela tras vela mientras dure ese plazo: es un estado, no un gatillo. `ok` es lo que pide la capa:
+        cerca, tocándola o saliendo de ella; sin zonas elegidas no pide nada. `picks`: las zonas de cada elección."""
+        key = (json.dumps(zone, sort_keys=True), sd, self.session["stamp"])
         if key in self._layers:
             return self._layers[key]
         n = self.n
-        near, touch, arrive, reject = (np.zeros(n, dtype=bool) for _ in range(4))
+        near, touch, arrive, reject, left = (np.zeros(n, dtype=bool) for _ in range(5))
+        out_bars = int(zone.get("outBars", ZONE_OUT_BARS[0]))
+        out_dir = zone.get("outDir", "any")
+        if out_dir in ("favor", "contra"):
+            out_dir = "up" if (sd > 0) == (out_dir == "favor") else "down"
         picks = {}
         for pick in zone["picks"]:
             if pick["type"] == "one":
@@ -799,13 +1157,60 @@ class Facts:
                 # adentro (pasa con las de liquidaciones, que se rearman) no es una llegada
                 arrive[part] |= hit & ~np.concatenate(([True], hit[:-1]))
                 reject[part] |= hit & (self.C[part] < z["lo"] if sd < 0 else self.C[part] > z["hi"])
+                if zone["rel"] == "out":
+                    # Estuvo en la zona: alguna de las velas anteriores, dentro del plazo y con la zona ya a la vista.
+                    # Una zona que termina justo al salir el precio (un soporte roto con un cierre, un FVG que se llena)
+                    # sigue contando esas velas del plazo, con los bordes que tenía al terminar
+                    stop = min(n - 1, z["b"] + out_bars)
+                    more = stop - z["b"]
+                    wide = slice(z["a"], stop + 1)
+                    edge = lambda v: np.concatenate((np.broadcast_to(v, hit.shape).astype(float), np.full(more, float(v if np.isscalar(v) else v[-1]))))
+                    low, high = edge(z["lo"]), edge(z["hi"])
+                    # La vela que la termina también estuvo en ella (la que llena un FVG de una vez, sin que otra lo tocara)
+                    inside = np.maximum(0.0, np.maximum(low - self.H[wide], self.L[wide] - high)) == 0
+                    was = _any_back(inside, 1, out_bars)
+                    above, below = self.C[wide] > high, self.C[wide] < low
+                    left[wide] |= was & (above if out_dir == "up" else below if out_dir == "down" else above | below)
         has = bool(zone["picks"])
-        out = {"has": has, "near": near, "touch": touch, "arrive": arrive, "reject": reject, "picks": picks,
-               "ok": (touch if zone["rel"] == "in" else near) if has else np.ones(n, dtype=bool)}
+        out = {"has": has, "near": near, "touch": touch, "arrive": arrive, "reject": reject, "left": left, "picks": picks,
+               "ok": (touch if zone["rel"] == "in" else left if zone["rel"] == "out" else near) if has else np.ones(n, dtype=bool)}
         if len(self._layers) > 12:
             self._layers.clear()
         self._layers[key] = out
         return out
+
+    def _bounds(self, zones):
+        """De una lista de zonas, en arreglos: la vela en que empieza y en la que termina cada una, y el borde más bajo y
+        el más alto que tuvo. Con ellos zone_by y zones_at miran solo las que cuentan en una vela y pueden quedar cerca:
+        en la fase entera (29/11) son miles, y recorrerlas todas tardaba segundos. Un borde que no se sabe no descarta."""
+        found = self._zone_ix.get(id(zones))
+        if found is None or found[0] is not zones:
+            lows = np.array([float(np.min(z["lo"])) for z in zones], dtype=float)
+            highs = np.array([float(np.max(z["hi"])) for z in zones], dtype=float)
+            arrays = (np.array([z["a"] for z in zones], dtype=np.int64), np.array([z["b"] for z in zones], dtype=np.int64),
+                      np.where(np.isnan(lows), -np.inf, lows), np.where(np.isnan(highs), np.inf, highs))
+            if len(self._zone_ix) > 24:
+                self._zone_ix.clear()
+            found = self._zone_ix[id(zones)] = (zones, arrays)
+        return found[1]
+
+    def zone_by(self, layer, i):
+        """La zona elegida más cercana a la vela i, entre las que cuentan en ella y quedan a CANDLE_ZONE_ATR o menos:
+        [borde bajo, borde alto] con los bordes de esa vela, o None. Es la zona de una señal, para poner su stop en el
+        borde lejano (paso 1.3). Solo mira esa vela: nada posterior."""
+        atr = float(self.atr[i]) if self.atr[i] > 0 else 0.0
+        best = None
+        reach, high, low = CANDLE_ZONE_ATR * atr, float(self.H[i]), float(self.L[i])
+        for chosen in layer["picks"].values():
+            starts, ends, lows, highs = self._bounds(chosen)
+            for k in np.flatnonzero((starts <= i) & (ends >= i) & (lows - high <= reach) & (low - highs <= reach)):
+                z = chosen[k]
+                lo = float(z["lo"] if np.isscalar(z["lo"]) else z["lo"][i - z["a"]])
+                hi = float(z["hi"] if np.isscalar(z["hi"]) else z["hi"][i - z["a"]])
+                gap = max(0.0, lo - float(self.H[i]), float(self.L[i]) - hi)
+                if gap <= CANDLE_ZONE_ATR * atr and (best is None or gap < best[0]):
+                    best = (gap, lo, hi)
+        return None if best is None else [best[1], best[2]]
 
     def zones_at(self, i, price=None, offers=()):
         """Las zonas que cuentan en la vela i, de todos los tipos: primero las que quedan bajo el precio del clic (la más
@@ -833,18 +1238,30 @@ class Facts:
                           "gapAtr": round(gap / atr, 2) if atr else None, "under": under, **extra,
                           "rank": (0, hi - lo, off) if under else (1, gap if off is None else off, hi - lo)})
 
+        reach, high, low = CANDLE_ZONE_ATR * atr, float(self.H[i]), float(self.L[i])
         for kind in ZONE_KINDS:
-            for z in self.zones(kind):
-                if not z["a"] <= i <= z["b"]:
-                    continue
+            zones = self._liq_at(i) if kind == "liq" else self.zones(kind)
+            starts, ends, lows, highs = self._bounds(zones)
+            # Solo las que cuentan en la vela y, con el borde más bajo y el más alto que tuvieron, pueden quedar cerca de
+            # ella o del clic (lo que offer pide). En la fase entera son decenas de miles (29/11): recorrerlas todas
+            # tardaba 24 s por vela en BTC 15m
+            near = (lows - high <= reach) & (low - highs <= reach)
+            if ref is not None:
+                near |= (lows - ref <= reach) & (ref - highs <= reach)
+            for j in np.flatnonzero((starts <= i) & (ends >= i) & near):
+                z = zones[j]
                 # Los bordes de esta vela y desde cuándo son esos: los que cambian en el camino van uno por vela
                 k = i - z["a"]
                 moving = [z[field] for field in ("lo", "hi", "edge") if field in z and not np.isscalar(z[field])]
                 lo, hi = (float(z[field] if np.isscalar(z[field]) else z[field][k]) for field in ("lo", "hi"))
                 edge = None if "edge" not in z else float(z["edge"] if np.isscalar(z["edge"]) else z["edge"][k])
-                while k > 0 and all(values[k - 1] == values[k] for values in moving) and moving:
-                    k -= 1
-                since = z["a"] + k if moving else z["a"]
+                # Desde la última vela en que alguno de esos bordes era otro (antes, un paso por vela hacia atrás)
+                back = 0
+                for values in moving:
+                    other = np.flatnonzero(np.asarray(values[:k]) != values[k])
+                    if len(other):
+                        back = max(back, int(other[-1]) + 1)
+                since = z["a"] + back
                 offer(kind, z["way"], lo, hi, {"from": self.bars[since]["t"], **({} if edge is None else {"edge": edge})})
         for item in offers:
             offer(item["kind"], 0, item["lo"], item["hi"], {"ref": item["ref"]})
@@ -886,6 +1303,17 @@ class Facts:
             meter = self.meter()
             ok = np.isfinite(meter)
             return ok & (np.where(ok, meter, 0.0) * d >= p["u"])
+        if bid in PAGE_STATE_IDS:
+            # Una serie de un panel del gráfico: sube (o baja) en N velas, o está sobre (o bajo) cero
+            if bid == "pumbral":
+                return self.threshold(p, d)
+            value = self.num(p["s"])
+            if value is None:
+                return out
+            if bid == "ppos":
+                ok = np.isfinite(value)
+                return ok & (np.where(ok, value, 0.0) * d > 0)
+            return self.rising(value, p, d or 1)
         if bid in FLOW_STATE_IDS:
             # Con trades reales: el delta de la vela, o el CVD de las últimas N (el filtro de CVD del probador), de ese lado
             flow = self.flow()
@@ -893,7 +1321,118 @@ class Facts:
                 return out
             value = flow["delta"] if bid == "delta" else self.cvd(int(p["n"]))
             ok = np.isfinite(value)
-            return ok & (np.where(ok, value, 0.0) * d > 0)
+            out = ok & (np.where(ok, value, 0.0) * d > 0)
+            least = float(p.get("min") or 0)
+            if least > 0:
+                # Su peso sobre el volumen negociado: el de la vela, o el de las N del CVD (que ya viene sobre su volumen)
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    share = np.abs(value) / flow["vol"] * 100 if bid == "delta" else np.abs(value) * 100
+                out &= np.isfinite(share) & (np.where(np.isfinite(share), share, 0.0) >= least)
+            return out
+        return out
+
+    def num(self, name):
+        """Una serie de un panel: el volumen de las velas, que el motor ya tiene, o lo que manda la página."""
+        if name in OF_TABLE:
+            flow = self.flow()
+            return flow["table"][name] if flow["state"] == "ready" else None
+        return self.Vol if name == VOLUME else self.page["nums"].get(name)
+
+    def threshold(self, p, d):
+        """Dónde el valor de una serie pasa un umbral. `ge`: del lado d (o de cualquiera, con d 0), al menos `u`; `le`:
+        su tamaño no pasa de `u`. `unit`: el valor tal cual (abs), en veces la mediana de su tamaño en las 100 velas
+        anteriores (x), o en % del volumen de la vela (vol; el real, en las casillas de la tabla de la vela)."""
+        out = np.zeros(self.n, dtype=bool)
+        value = self.num(p["s"])
+        if value is None:
+            return out
+        ok = np.isfinite(value)
+        size = np.where(ok, np.abs(value), np.nan)
+        if p["unit"] == "vol":
+            base = self.flow()["vol"] if p["s"] in OF_TABLE else self.Vol
+            limit = p["u"] / 100 * np.where(np.isfinite(base), base, np.nan)
+        elif p["unit"] == "x":
+            limit = np.full(self.n, np.nan)
+            for i in np.flatnonzero(ok):
+                past = size[max(0, i - PAGE_BIG_BARS):i]
+                past = past[np.isfinite(past)]
+                if len(past) >= 20:
+                    limit[i] = p["u"] * float(np.median(past))
+        else:
+            limit = np.full(self.n, float(p["u"]))
+        with np.errstate(invalid="ignore"):
+            if p["op"] == "le":
+                return ok & np.isfinite(limit) & (size <= limit)
+            side = (np.where(ok, value, 0.0) * d > 0) if d else ok
+            return ok & np.isfinite(limit) & side & (size >= limit) & (size > 0)
+
+    def rising(self, value, p, d):
+        """Dónde una serie sube (d 1) o baja (d −1) en N velas. `how`: contra su valor de hace N velas (ends), el
+        promedio de las últimas N contra el de las N anteriores (avg), o N velas seguidas (steps). `min` pide un mínimo:
+        en veces el cambio típico (la mediana de ese mismo cambio en las 100 velas anteriores) o en % del valor de partida."""
+        n, back, how = self.n, int(p["n"]), p.get("how", "ends")
+        out = np.zeros(n, dtype=bool)
+        cur = value
+        if how == "avg":
+            cur = np.full(n, np.nan)
+            if n >= back:
+                cur[back - 1:] = np.lib.stride_tricks.sliding_window_view(value, back).mean(axis=1)
+        if n <= back:
+            return out
+        ref = np.full(n, np.nan)
+        ref[back:] = cur[:-back]
+        with np.errstate(invalid="ignore"):
+            change = cur - ref
+            ok = np.isfinite(change)
+            out = ok & (np.where(ok, change, 0.0) * d > 0)
+            if how == "steps":
+                step = np.zeros(n, dtype=bool)
+                step[1:] = (value[1:] - value[:-1]) * d > 0
+                out[back:] &= np.lib.stride_tricks.sliding_window_view(step[1:], back).all(axis=1)
+            least = float(p.get("min") or 0)
+            if least > 0 and p.get("unit") == "pct":
+                out &= np.abs(np.where(ok, change, 0.0)) >= least / 100 * np.abs(np.where(np.isfinite(ref), ref, np.inf))
+            elif least > 0:
+                size = np.abs(change)
+                for i in np.flatnonzero(out):
+                    past = size[max(0, i - PAGE_BIG_BARS):i]
+                    past = past[np.isfinite(past)]
+                    typical = float(np.median(past)) if len(past) >= 20 else 0.0
+                    out[i] = typical > 0 and size[i] >= least * typical
+        return out
+
+    def series_event(self, bid, p, d):
+        """Un evento sobre una serie de un panel del gráfico, del lado d (1 hacia arriba, −1 hacia abajo):
+        - pgrande: el valor, de ese signo, es `k` veces o más la mediana de |valor| en las PAGE_BIG_BARS velas anteriores;
+        - pcruza: cruza el cero hacia ese lado;
+        - pgiro: gira hacia ese lado: venía bajando y sube (pasó un mínimo), o venía subiendo y baja (pasó un máximo)."""
+        n = self.n
+        out = np.zeros(n, dtype=bool)
+        value = self.num(p["s"])
+        if value is None or n < 3:
+            return out
+        if d == 0 and bid != "pgrande":
+            return self.series_event(bid, p, 1) | self.series_event(bid, p, -1)
+        ok = np.isfinite(value)
+        v = np.where(ok, value, 0.0)
+        if p["s"] == VOLUME:
+            v = v * np.sign(self.C - self.O)   # El volumen no tiene signo: su lado es el color de la vela
+        if bid == "pcruza":
+            both = ok[1:] & ok[:-1]
+            out[1:] = both & ((v[:-1] <= 0) & (v[1:] > 0) if d > 0 else (v[:-1] >= 0) & (v[1:] < 0))
+            return out
+        if bid == "pgiro":
+            both = ok[2:] & ok[1:-1] & ok[:-2]
+            out[2:] = both & ((v[1:-1] < v[:-2]) & (v[2:] > v[1:-1]) if d > 0 else (v[1:-1] > v[:-2]) & (v[2:] < v[1:-1]))
+            return out
+        size = np.where(ok, np.abs(value), np.nan)
+        window = int(p.get("w") or PAGE_BIG_BARS)
+        for i in np.flatnonzero(ok & ((v * d > 0) if d else (np.abs(value) > 0))):
+            past = size[max(0, i - window):i]
+            past = past[np.isfinite(past)]
+            if len(past) >= 20:
+                typical = float(np.median(past))
+                out[i] = typical > 0 and size[i] >= p["k"] * typical
         return out
 
     def line_event(self, bid, p, d):
@@ -922,10 +1461,13 @@ class Facts:
         """Dónde se cumple un bloque para un trade de ese lado (1 largo, −1 corto). Un evento, en la vela con que se
         conoce."""
         bid, p = block["id"], block["p"]
-        d = side * (-1 if p.get("dir") == "contra" else 1)
-        key = (bid, json.dumps(p, sort_keys=True), 0 if bid in NEUTRAL else d)
+        way = p.get("dir")
+        d = 1 if way == "up" else -1 if way == "down" else 0 if way == "any" else side * (-1 if way == "contra" else 1)
+        key = (bid, json.dumps(p, sort_keys=True), 0 if bid in NEUTRAL else d, self.page["stamp"] if uses_page(block) else "", self.session["stamp"])
+        if key not in self._truth and len(self._truth) > 400:
+            self._truth.clear()   # Con cada cambio de lo que manda la página queda una entrada
         if key not in self._truth:
-            if (bid in OF_CODES or bid in FLOW_STATE_IDS) and self.flow()["state"] != "ready":
+            if block_flow(block) and self.flow_state(block)["state"] != "ready":
                 return np.zeros(self.n, dtype=bool)   # Sin guardar: se calcula cuando llegue el order flow
             if bid in STATE_IDS:
                 out = self.state(bid, p, d)
@@ -933,6 +1475,15 @@ class Facts:
                 out = self.line_event(bid, p, d)
             elif bid in ZONE_EVENT_IDS:
                 out = np.zeros(self.n, dtype=bool)    # Salen de la capa de zona de cada estrategia: ver side()
+            elif bid in ("pgrande", "pcruza", "pgiro"):
+                out = self.series_event(bid, p, d)
+            elif bid in PAGE_EVENT_IDS:
+                # Una marca de un indicador del gráfico, en la vela con que se conoce
+                out = np.zeros(self.n, dtype=bool)
+                for t, way in self.page["marks"].get(p["s"], ()):
+                    at = self.index.get(t)
+                    if at is not None and (not way or way == d):
+                        out[at] = True
             else:
                 out = np.zeros(self.n, dtype=bool)
                 for _, known, way in self.events_of(bid, p):
@@ -984,7 +1535,9 @@ class Facts:
                 if state_only or not is_state:
                     now |= t          # Un paso se completa en la vela de uno de sus eventos
                 count += _any_back(t, 0, g["win"] - 1)
-            steps.append({"gi": gi, "win": g["win"], "done": now & (count >= need), "stateOnly": state_only})
+            # `count` y `need`: cuántos de sus bloques están juntos en cada vela y cuántos pide (para «cómo va»)
+            steps.append({"gi": gi, "win": g["win"], "done": now & (count >= need), "stateOnly": state_only,
+                          "count": count, "need": need, "blocks": len(occ)})
         signals, near = [], np.zeros(n, dtype=bool)
         if steps:
             first = steps[0]
@@ -1016,6 +1569,22 @@ class Facts:
                 last_signal = np.maximum.accumulate(np.where(is_signal, index, -10**9))
                 near = (last_reach >= index - link["max"]) & (last_signal < last_reach) & ~is_signal
         return {"sd": sd, "ctx": ctx, "steps": steps, "signals": signals, "near": near, "shown": shown, "zone": layer}
+
+    def swing_before(self, i, bars_each=SR_BARS, back=SWING_BACK):
+        """El swing anterior a la vela i, para el stop de una señal: [mínimo, máximo]. El mínimo es el swing bajo más
+        reciente ya confirmado (con `bars_each` velas a cada lado, la última de ellas cerrada en i o antes) que queda
+        por debajo del cierre de la vela i; el máximo, el swing alto más reciente por encima. None si no hay ninguno
+        en las últimas `back` velas. Solo mira velas hasta la i."""
+        n = max(1, int(bars_each))
+        close, low, high = float(self.C[i]), None, None
+        for j in range(i - n, max(n, i - back) - 1, -1):
+            if low is None and self.L[j] < close and self.L[j] < self.L[j - n:j].min() and self.L[j] < self.L[j + 1:j + n + 1].min():
+                low = float(self.L[j])
+            if high is None and self.H[j] > close and self.H[j] > self.H[j - n:j].max() and self.H[j] > self.H[j + 1:j + n + 1].max():
+                high = float(self.H[j])
+            if low is not None and high is not None:
+                break
+        return [low, high]
 
     # ---------- Lo que hay en una vela
     def candidates(self, i):
@@ -1061,6 +1630,16 @@ class Facts:
             if delta == delta and delta != 0:
                 states.append({"id": "delta", "p": {}, "d": 1 if delta > 0 else -1,
                                "obs": {"share": round(float(abs(delta) / traded * 100), 1) if traded > 0 else None}})
+            # La tabla de la vela: cada casilla con el umbral que hoy cumple justo, para ajustarlo en su bloque
+            for name in ("of_dvol", "of_maxd", "of_mind"):
+                value = flow["table"][name][i]
+                if not (value == value and value != 0 and traded > 0):
+                    continue
+                share = abs(float(value)) if name == "of_dvol" else abs(float(value)) / traded * 100
+                if share >= 1:
+                    states.append({"id": "pumbral", "d": 0, "obs": {"share": round(share, 1)},
+                                   "p": {"s": name, "op": "ge", "u": float(int(share)), "unit": "abs" if name == "of_dvol" else "vol",
+                                         "dir": "up" if value > 0 else "down"}})
             run = self.cvd(20)[i]
             if run == run and run != 0:
                 states.append({"id": "cvd", "p": {"n": 20}, "d": 1 if run > 0 else -1, "obs": {"share": round(float(abs(run) * 100), 1)}})
@@ -1073,6 +1652,50 @@ class Facts:
             for way in (1, -1):
                 if self.line_event("xline", {"a": a, "b": b}, way)[i]:
                     events.append({"id": "xline", "p": {"a": a, "b": b}, "d": way, "late": 0})
+        # Lo del gráfico, con los ajustes de la sesión: sus líneas, sus series y sus marcas
+        for name, series in self.page["lines"].items():
+            level = series[i]
+            if not level == level:
+                continue
+            gap = (close - level) / atr
+            way = 1 if gap >= 0 else -1
+            line = PAGE_LINE + name
+            states.append({"id": "side", "p": {"line": line}, "d": way})
+            if abs(gap) >= 1:
+                states.append({"id": "lejos", "p": {"line": line, "atr": min(8.0, int(abs(gap) * 2) / 2)}, "d": way,
+                               "obs": {"atr": round(abs(float(gap)), 1)}})
+            for side in (1, -1):
+                for bid in ("cross", "bounce"):
+                    if self.line_event(bid, {"line": line}, side)[i]:
+                        events.append({"id": bid, "p": {"line": line}, "d": side, "late": 0})
+        for name, series in self.page["nums"].items():
+            value = series[i]
+            # «Sobre o bajo cero» solo dice algo en una serie que cambia de signo: el interés abierto siempre es positivo
+            signed = bool(np.nanmin(series) < 0 < np.nanmax(series)) if np.isfinite(series).any() else False
+            if signed and value == value and value != 0:
+                states.append({"id": "ppos", "p": {"s": name}, "d": 1 if value > 0 else -1})
+            if i >= 5 and value == value and series[i - 5] == series[i - 5] and value != series[i - 5]:
+                states.append({"id": "psube", "p": {"s": name, "n": 5}, "d": 1 if value > series[i - 5] else -1})
+            for bid in ("pgrande", "pcruza", "pgiro"):
+                for side in (1, -1):
+                    proto = {"s": name, **({"k": 3.0} if bid == "pgrande" else {})}
+                    if self.series_event(bid, proto, side)[i]:
+                        events.append({"id": bid, "p": proto, "d": side, "late": 0})
+        # El volumen: una vela muy por encima de lo típico, y si viene creciendo o cayendo (el promedio de 5 contra las 5 de antes)
+        vol = self.Vol
+        if i >= 9:
+            now, before = float(vol[i - 4:i + 1].mean()), float(vol[i - 9:i - 4].mean())
+            if before > 0 and now != before:
+                states.append({"id": "psube", "p": {"s": VOLUME, "n": 5, "how": "avg", "dir": "up" if now > before else "down"}, "d": 0,
+                               "obs": {"pct": round((now / before - 1) * 100)}})
+        past = vol[max(0, i - PAGE_BIG_BARS):i]
+        if len(past) >= 20 and float(np.median(past)) > 0 and vol[i] >= 2 * float(np.median(past)):
+            events.append({"id": "pgrande", "p": {"s": VOLUME, "k": 2.0, "dir": "any"}, "d": 0, "late": 0,
+                           "obs": {"x": round(float(vol[i] / np.median(past)), 1)}})
+        for name, rows in self.page["marks"].items():
+            for t, way in rows:
+                if t == self.bars[i]["t"]:
+                    events.append({"id": "pmark", "p": {"s": name}, "d": way, "late": 0})
         seen = set()
         for code in EVENT_CODES:
             for at, known, way in self.events_of(code):
@@ -1082,7 +1705,7 @@ class Facts:
                 if (code, way, known) in seen:
                     continue  # Un elemento sin lado sale una vez por cada lado (la compresión): aquí cuenta una sola
                 seen.add((code, way, known))
-                p = {field: default for _, field, default, _, _ in EVENT_PARAMS.get(code, ())}
+                p = {field: default for _, field, default, _, _, _ in event_fields(code)}
                 events.append({"id": code, "p": p, "d": way, "late": known - at})
         return {"states": states, "events": events}
 
@@ -1151,13 +1774,17 @@ def _zone_answer(facts, doc, sides, start):
                 if z["b"] >= start:
                     found[(z["a"], z["b"], z["lo0"], z["hi0"])] = z
         zones = [found[key] for key in sorted(found)]
+        # `spans`: las velas en que cuenta cada zona, desde `start`. Con ellas la página recorta una respuesta pedida
+        # por adelantado a la hora simulada: qué zonas ya nacieron y cuáles siguen contando
         picks[pick["uid"]] = {"count": len(zones), "open": any(z["b"] == n - 1 for z in zones),
+                              "spans": [[z["a"] - start, z["b"] - start] for z in zones],
                               "bands": [[bars[z["a"]]["t"], bars[z["b"]]["t"] + facts.tf_ms, z["lo0"], z["hi0"], z["way"]]
                                         for z in zones[-MAX_BANDS:]]}
-    return {"has": True, "runs": _runs(ok, start), "count": int(ok[start:].sum()), "arrivals": int(arrive[start:].sum()), "picks": picks}
+    return {"has": True, "runs": _runs(ok, start), "count": int(ok[start:].sum()), "arrivals": int(arrive[start:].sum()),
+            "arriveAt": _at(arrive, start), "picks": picks}
 
 
-def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, offers=None):
+def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, offers=None, page=None, settings=None):
     """La estrategia en borrador sobre unas velas cerradas.
 
     rows: velas [hora, apertura, máximo, mínimo, cierre, volumen]. Las últimas `view` son lo recorrido: ahí se pinta y se
@@ -1177,14 +1804,30 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
         return {"success": False, "message": "Hacen falta al menos 50 velas cerradas"}
     doc = clean_doc(doc)
     facts = facts_for(symbol, tf, bars)
+    start = max(0, facts.n - max(1, min(MAX_VIEW, int(view or 1000))))
+    out = answer(facts, doc, start, pick, pick_price, offers, page, settings)
+    out["ms"] = int((time.perf_counter() - began) * 1000)
+    return out
+
+
+def answer(facts, doc, start, pick=None, pick_price=None, offers=None, page=None, settings=None, page_marks=PAGE_MARKS,
+           lines=True, funnel=False):
+    """Lo que responde `evaluate`, sobre unas velas ya armadas (Facts) y desde la vela `start` (lo recorrido). El
+    backtesting global (29/11) lo usa con las velas de una fase entera: `start` es su primera vela (las anteriores
+    calientan), sin tope de marcas de la página, sin las líneas (serían cientos de miles de valores) y con `funnel`: en
+    cuántas velas de lo recorrido se cumple el contexto, el contexto y la zona, y cada paso encadenado. doc: ya limpio."""
+    symbol, tf, bars = facts.symbol, facts.tf, facts.bars
     n = facts.n
-    start = max(0, n - max(1, min(MAX_VIEW, int(view or 1000))))
     seen = n - start
     with facts.lock:
+        facts.page = clean_page(page, n, page_marks)
+        facts.session = clean_session(settings)
         facts.want_flow(start)
         flow = facts.flow(FLOW_WAIT) if uses_flow(doc) or pick is not None else None
-        sides = [facts.side(doc, sd) for sd in SIDES[doc["side"]]]
         every = doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]]
+        # Un Elemento OF con parámetros propios tiene su propia detección: se pide ya, y su estado va por bloque
+        states = {b["uid"]: facts.flow_state(b, FLOW_WAIT) for b in every if block_flow(b)}
+        sides = [facts.side(doc, sd) for sd in SIDES[doc["side"]]]
         blocks = {}
         for block in every:
             mask = np.zeros(n, dtype=bool)
@@ -1192,8 +1835,8 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
                 if block["uid"] in s["shown"]:
                     mask |= s["shown"][block["uid"]]
             blocks[block["uid"]] = {"runs": _runs(mask, start), "count": int(mask[start:].sum())}
-            if flow is not None and flow["state"] != "ready" and (block["id"] in OF_CODES or block["id"] in FLOW_STATE_IDS):
-                blocks[block["uid"]]["pending"] = flow["state"]   # Sin order flow todavía (o sin almacén): no cuenta
+            if block["uid"] in states and states[block["uid"]]["state"] != "ready":
+                blocks[block["uid"]]["pending"] = states[block["uid"]]["state"]   # Sin order flow todavía (o sin almacén): no cuenta
         used_steps = [gi for gi, g in enumerate(doc["gat"]) if g["blocks"]]
         ctx_mask = np.zeros(n, dtype=bool)
         near = np.zeros(n, dtype=bool)
@@ -1206,26 +1849,45 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
             for k, step in enumerate(s["steps"]):
                 step_done[k] |= step["done"]
                 step_reach[k] |= step["reach"]
-            signals += [{"i": i - start, "side": s["sd"]} for i in s["signals"] if i >= start]
+            # Cada señal lleva el ATR de su vela y, con capa de zona, la zona que le toca: de ahí sale su stop (paso 1.3)
+            signals += [{"i": i - start, "side": s["sd"], "atr": float(facts.atr[i]) if facts.atr[i] > 0 else None,
+                         "zone": facts.zone_by(s["zone"], i) if s["zone"]["has"] else None, "swing": facts.swing_before(i)}
+                        for i in s["signals"] if i >= start]
         signals.sort(key=lambda x: (x["i"], -x["side"]))
         flow_out = None
         if flow is not None:
             flow_out = {key: flow[key] for key in ("state", "done", "total", "cover", "message") if key in flow}
+            # Una moneda sin almacén oficial (solo en la suite): con cuántos días en vivo se calibran sus umbrales
+            if store_info(symbol)[1] is not None:
+                flow_out["liveDays"] = store_info(symbol)[1]
         out = {"success": True, "tf": tf, "bars": n, "seen": seen, "times": [b["t"] for b in bars[start:]],
-               "doc": doc, "blocks": blocks, "flow": flow_out, "pending": bool(flow_out and flow_out["state"] == "loading"),
+               "doc": doc, "blocks": blocks, "flow": flow_out,
+               "pending": bool(flow_out and flow_out["state"] == "loading") or any(s["state"] == "loading" for s in states.values()),
                "zone": _zone_answer(facts, doc, sides, start),
                "context": {"has": bool(doc["ctx"]), "runs": _runs(ctx_mask, start) if doc["ctx"] else [],
                            "count": int(ctx_mask[start:].sum()) if doc["ctx"] else 0},
-               "steps": [{"step": gi, "alone": _at(done & ~reach, start), "chained": _at(reach, start),
+               "steps": [{"step": gi, "alone": _at(done & ~reach, start), "chained": _at(reach, start), "doneAt": _at(done, start),
                           "done": int(done[start:].sum()), "reached": int(reach[start:].sum())}
                          for gi, done, reach in zip(used_steps, step_done, step_reach)],
                "signals": signals, "near": _runs(near, start)}
-        lines = set()
+        if funnel:
+            # El embudo: en cuántas velas de lo recorrido se cumple cada capa, encadenada con las anteriores
+            ctx_all, zone_all, chained = np.zeros(n, dtype=bool), np.zeros(n, dtype=bool), [np.zeros(n, dtype=bool) for _ in used_steps]
+            for s in sides:
+                ctx_all |= s["ctx"]
+                zone_all |= s["ctx"] & s["zone"]["ok"]
+                for k, step in enumerate(s["steps"]):
+                    chained[k] |= step["reach"]
+            out["funnel"] = {"bars": seen, "context": int(ctx_all[start:].sum()) if doc["ctx"] else None,
+                             "zone": int(zone_all[start:].sum()) if doc["zone"]["picks"] else None,
+                             "steps": [int(mask[start:].sum()) for mask in chained],
+                             "signals": len(signals), "longs": sum(1 for s in signals if s["side"] > 0)}
+        names = set()
         for b in doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]]:
             if b["id"] == "order":
-                lines.update(ORDER_LINES)
-            lines.update(b["p"][key] for key in ("line", "a", "b") if key in b["p"])
-        out["lines"] = {name: [None if not x == x else float(x) for x in facts.line(name)[start:]] for name in sorted(lines)}
+                names.update(ORDER_LINES)
+            names.update(b["p"][key] for key in ("line", "a", "b") if key in b["p"])
+        out["lines"] = {name: [None if not x == x else float(x) for x in facts.line(name)[start:]] for name in sorted(names)} if lines else {}
         if pick is not None:
             i = facts.index.get(int(pick))
             if i is None or i < start:
@@ -1246,8 +1908,211 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
                                            "steps": [{"step": step["gi"], "done": bool(step["done"][i]), "reached": bool(step["reach"][i])}
                                                      for step in s["steps"]]})
                 out["candle"] = candle
-    out["ms"] = int((time.perf_counter() - began) * 1000)
     return out
+
+
+# ==================== Cómo va ahora (la central en vivo, 28/11) ====================
+
+def page_has(block, page):
+    """Si lo que el bloque lee del gráfico vino en el pedido. En vivo el servidor no tiene lo que calcula la página:
+    un bloque así no cuenta, y hay que decirlo."""
+    p = block["p"]
+    if block["id"] in PAGE_IDS:
+        return p.get("s") in (page["marks"] if block["id"] == "pmark" else page["nums"])
+    return all(str(p[key])[len(PAGE_LINE):] in page["lines"] for key in ("line", "a", "b")
+               if str(p.get(key, "")).startswith(PAGE_LINE))
+
+
+def _last_true(mask, i):
+    """La última vela, hasta la i, en que vale la serie; −1 si ninguna."""
+    found = np.flatnonzero(mask[:i + 1])
+    return int(found[-1]) if len(found) else -1
+
+
+def _run_back(mask, i):
+    """Cuántas velas seguidas, terminando en la i, vale la serie."""
+    if not mask[i]:
+        return 0
+    off = np.flatnonzero(~mask[:i + 1])
+    return i - (int(off[-1]) if len(off) else -1)
+
+
+def side_now(facts, doc, s, i):
+    """Un lado de la estrategia en la vela i, solo con lo ocurrido hasta ella: el contexto (si se cumple y desde hace
+    cuántas velas), la zona (cerca, tocándola y a cuántos ATR queda la más cercana), cada paso (si se cumplió y sigue a
+    tiempo, y las velas que le quedan de plazo), «a punto» y la señal. `s` es `Facts.side(doc, lado)`."""
+    atr = float(facts.atr[i]) if facts.atr[i] > 0 else 0.0
+    layer = s["zone"]
+    dist = None
+    nearest = None   # (lo, hi) de la zona más cercana: los Semáforos de la suite la dibujan (29/11). No cambia lo que se evalúa
+    if layer["has"]:
+        for chosen in layer["picks"].values():
+            for z in chosen:
+                if not z["a"] <= i <= z["b"]:
+                    continue
+                lo = float(z["lo"] if np.isscalar(z["lo"]) else z["lo"][i - z["a"]])
+                hi = float(z["hi"] if np.isscalar(z["hi"]) else z["hi"][i - z["a"]])
+                gap = max(0.0, lo - float(facts.H[i]), float(facts.L[i]) - hi)
+                if dist is None or gap < dist:
+                    dist = gap
+                    nearest = (lo, hi)
+    zone = {"has": layer["has"], "ok": bool(layer["ok"][i]) if layer["has"] else None,
+            "touch": bool(layer["touch"][i]) if layer["has"] else None,
+            "near": bool(layer["near"][i]) if layer["has"] else None,
+            "rel": doc["zone"]["rel"] if layer["has"] else None, "left": bool(layer["left"][i]) if layer["has"] else None,
+            "distAtr": None if dist is None or atr <= 0 else round(dist / atr, 2),
+            "lo": None if nearest is None else float(f"{nearest[0]:.10g}"), "hi": None if nearest is None else float(f"{nearest[1]:.10g}")}
+    steps, live = [], 0
+    for k, step in enumerate(s["steps"]):
+        final = k == len(s["steps"]) - 1
+        reach = step["end"] if final and "end" in step else step["reach"]
+        at = _last_true(reach, i)
+        # have, need, of: cuántos bloques del paso están juntos en esta vela (dentro de sus velas), cuántos pide y cuántos tiene
+        item = {"step": step["gi"], "done": bool(step["done"][i]), "reachedAgo": None if at < 0 else i - at, "live": False, "left": None,
+                "have": int(step["count"][i]), "need": int(step["need"]), "of": int(step["blocks"]), "win": int(step["win"])}
+        if at >= 0 and not final:
+            link = doc["links"][s["steps"][k + 1]["gi"] - 1] if s["steps"][k + 1]["gi"] - 1 < len(doc["links"]) else {"type": "after", "max": 5}
+            item["left"] = link["max"] - (i - at)
+            item["live"] = item["left"] >= 0
+        elif at >= 0:
+            item["live"] = at == i
+        steps.append(item)
+    # El paso más avanzado que sigue a tiempo: de ahí sale la etapa. Un paso solo cuenta encadenado con los anteriores
+    for k, item in enumerate(steps):
+        if item["live"]:
+            live = k + 1
+    has_ctx = bool(doc["ctx"])
+    signal = i in s["signals"]
+    armed = (not has_ctx or bool(s["ctx"][i])) and (not layer["has"] or bool(layer["ok"][i]))
+    return {"side": s["sd"],
+            "context": {"has": has_ctx, "ok": bool(s["ctx"][i]) if has_ctx else None, "bars": _run_back(s["ctx"], i) if has_ctx else None},
+            "zone": zone, "steps": steps, "stepsLive": live, "stepsTotal": len(steps),
+            "armed": bool(armed and (has_ctx or layer["has"])), "near": bool(s["near"][i]), "signal": bool(signal),
+            # Para ordenar por lo más avanzado, por etapas: señal, pasos cumplidos y vigentes, y el escenario armado
+            "rank": (1000 if signal else 0) + live * 10 + (1 if armed else 0)}
+
+
+def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=FLOW_WAIT):
+    """Cómo va la estrategia en la última vela cerrada, por lado, y sus señales de las últimas `back` velas.
+
+    Es lo que usa la central en vivo de la suite. No cambia lo que da `evaluate`: lee las mismas series de
+    `Facts.side`. `unavailable`: los bloques que no cuentan, con su motivo: "page" (lo calcula el gráfico y no vino en
+    el pedido) o el estado del order flow ("loading", "none", "error"). Un bloque así nunca se cumple, así que no da
+    señales falsas; puede hacer que la estrategia no dé ninguna."""
+    tf = int(tf)
+    if tf not in (1, 5, 15, 30, 60, 240, 1440):
+        return {"success": False, "message": "Marco no válido"}
+    bars = bars_of(rows)
+    if len(bars) < 50:
+        return {"success": False, "message": "Hacen falta al menos 50 velas cerradas"}
+    doc = clean_doc(doc)
+    facts = facts_for(symbol, tf, bars)
+    n = facts.n
+    i = n - 1
+    first = max(0, n - max(1, int(back)))
+    with facts.lock:
+        facts.page = clean_page(page, n)
+        facts.session = clean_session(settings)
+        facts.want_flow(max(0, n - 1000))
+        every = doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]]
+        unavailable = []
+        for block in every:
+            if uses_page(block) and not page_has(block, facts.page):
+                unavailable.append({"uid": block["uid"], "id": block["id"], "p": block["p"], "why": "page"})
+            elif block_flow(block):
+                state = facts.flow_state(block, wait)["state"]
+                if state != "ready":
+                    unavailable.append({"uid": block["uid"], "id": block["id"], "p": block["p"], "why": state})
+        sides, signals = [], []
+        for sd in SIDES[doc["side"]]:
+            s = facts.side(doc, sd)
+            sides.append(side_now(facts, doc, s, i))
+            signals += [{"t": bars[j]["t"], "side": sd, "atr": float(facts.atr[j]) if facts.atr[j] > 0 else None,
+                         "close": float(facts.C[j]), "high": float(facts.H[j]), "low": float(facts.L[j]),
+                         "zone": facts.zone_by(s["zone"], j) if s["zone"]["has"] else None, "swing": facts.swing_before(j)}
+                        for j in s["signals"] if j >= first]
+        signals.sort(key=lambda x: (x["t"], -x["side"]))
+    # La vela de ahora y el swing anterior (29/11): los Semáforos de la suite dicen con ellos la orden que saldría si la
+    # estrategia diera señal ya («Si se da»), con la cuenta de `signalPlan`. No cambia nada de lo que se evalúa
+    return {"success": True, "tf": tf, "bars": n, "t": bars[i]["t"], "close": float(facts.C[i]),
+            "high": float(facts.H[i]), "low": float(facts.L[i]), "swing": facts.swing_before(i),
+            "flowLiveDays": store_info(symbol)[1] if uses_flow(doc) else None,
+            "atr": float(facts.atr[i]) if facts.atr[i] > 0 else None, "empty": not any(g["blocks"] for g in doc["gat"]),
+            "sides": sides, "signals": signals, "unavailable": unavailable,
+            "pending": any(u["why"] == "loading" for u in unavailable)}
+
+
+# ==================== La orden de una señal (la semiautomática de la suite, 28/11) ====================
+# La misma cuenta de `signalPlan` de la página (kitchenDoc.js): una prueba las compara caso por caso. Si cambia una,
+# cambia la otra.
+
+EXIT_STOPS = ("atr", "candle", "zone", "swing")
+EXIT_LIMITS = {"atr": (1.5, 0.2, 10.0), "buf": (0.1, 0.0, 2.0), "rr": (2.0, 0.2, 20.0), "amount": (10.0, 0.01, 1e9)}
+MIN_STOP_ATR = 0.25       # Un stop más cerca que esto de la entrada se lleva hasta aquí
+
+
+def clean_exit(raw):
+    """La salida de una estrategia (o el ticket de la semiautomática) dentro de rango, como `normalizeExit`."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"stop": raw.get("stop") if raw.get("stop") in EXIT_STOPS else "atr",
+           "sizeMode": "fixed" if raw.get("sizeMode") == "fixed" else "risk"}
+    for key, (default, low, high) in EXIT_LIMITS.items():
+        value = raw.get(key)
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) != float("inf")
+        out[key] = max(low, min(high, float(value))) if ok else default
+    return out
+
+
+def signal_plan(exit_raw, signal, candle, entry):
+    """Entrada, stop, objetivo y cantidad de una señal. signal: {side, atr, zone: [bajo, alto] o None}; candle: la vela
+    de la señal ({low, high}); entry: el precio al que se entraría. El stop pedido en la zona o en la vela vuelve al de
+    ATR si no hay zona o si queda del lado equivocado de la entrada, y nunca queda a menos de MIN_STOP_ATR de ella."""
+    exit_ = clean_exit(exit_raw)
+    direction = 1 if (signal or {}).get("side", 0) > 0 else -1
+    atr = (signal or {}).get("atr")
+    if not (isinstance(atr, (int, float)) and atr > 0) or not (isinstance(entry, (int, float)) and entry > 0):
+        return {"ok": False, "why": "Sin ATR en la vela de la señal: no se puede poner el stop."}
+    origin, note, stop = exit_["stop"], "", None
+    behind = lambda edge: edge - direction * exit_["buf"] * atr
+    if origin == "zone":
+        zone = signal.get("zone")
+        if isinstance(zone, (list, tuple)) and len(zone) == 2:
+            stop = behind(min(zone) if direction > 0 else max(zone))
+        else:
+            origin, note = "atr", "La señal no tiene una zona cerca: el stop va en ATR."
+    elif origin == "candle":
+        if candle and all(isinstance(candle.get(k), (int, float)) for k in ("low", "high")):
+            stop = behind(candle["low"] if direction > 0 else candle["high"])
+        else:
+            origin, note = "atr", "Sin la vela de la señal: el stop va en ATR."
+    elif origin == "swing":
+        # El swing anterior: el mínimo en un largo, el máximo en un corto (signal["swing"] = [mínimo, máximo])
+        swing = signal.get("swing")
+        level = swing[0 if direction > 0 else 1] if isinstance(swing, (list, tuple)) and len(swing) == 2 else None
+        if isinstance(level, (int, float)) and not isinstance(level, bool):
+            stop = behind(level)
+        else:
+            origin, note = "atr", "La señal no tiene un swing anterior de ese lado: el stop va en ATR."
+    if stop is not None and direction * (entry - stop) <= 0:
+        what = {"zone": "El borde de la zona", "swing": "El swing anterior"}.get(origin, "La vela de la señal")
+        note = f"{what} no queda detrás de la entrada: el stop va en ATR."
+        origin, stop = "atr", None
+    if stop is None:
+        stop = entry - direction * exit_["atr"] * atr
+    if direction * (entry - stop) < MIN_STOP_ATR * atr:
+        stop = entry - direction * MIN_STOP_ATR * atr
+        note = f"El stop quedaba a menos de {MIN_STOP_ATR} ATR de la entrada: se llevó hasta ahí."
+    if not stop > 0:
+        return {"ok": False, "why": "El stop queda por debajo de cero."}
+    risk = abs(entry - stop)
+    target = entry + direction * exit_["rr"] * risk
+    if not target > 0:
+        return {"ok": False, "why": "El objetivo queda por debajo de cero: baja el objetivo en R."}
+    quantity = exit_["amount"] / risk if exit_["sizeMode"] == "risk" else exit_["amount"] / entry
+    if not quantity > 0:
+        return {"ok": False, "why": "El tamaño no da una cantidad válida."}
+    return {"ok": True, "side": "long" if direction > 0 else "short", "entry": entry, "stop": stop, "target": target, "risk": risk,
+            "riskAtr": risk / atr, "rr": exit_["rr"], "quantity": quantity, "from": origin, "note": note}
 
 
 def catalog():
@@ -1255,12 +2120,14 @@ def catalog():
     def fields(bid):
         out = {}
         for key, spec in BLOCK_PARAMS.get(bid, {}).items():
-            out[key] = {"line": spec} if isinstance(spec, str) else {"default": spec[0], "min": spec[1], "max": spec[2]}
-        for _, key, default, low, high in EVENT_PARAMS.get(bid, ()):
-            out[key] = {"default": default, "min": low, "max": high}
+            out[key] = {"line": spec} if isinstance(spec, str) else {"options": spec} if isinstance(spec, list) else {"default": spec[0], "min": spec[1], "max": spec[2]}
+        for _, key, default, low, high, options in event_fields(bid):
+            out[key] = {"options": options} if options is not None else {"default": default, "min": low, "max": high}
         return out
     return {"states": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in STATE_IDS],
-            "events": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in LINE_EVENT_IDS + ZONE_EVENT_IDS + EVENT_CODES],
+            "events": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in LINE_EVENT_IDS + ZONE_EVENT_IDS + PAGE_EVENT_IDS + EVENT_CODES],
+            # Lo que manda la página de sus indicadores: series, marcas y líneas ("p:<clave>")
+            "page": {"states": list(PAGE_STATE_IDS), "events": list(PAGE_EVENT_IDS), "line": PAGE_LINE, "series": PAGE_SERIES},
             # Con trades reales: solo en las monedas con almacén y en estos marcos
             "flow": {"states": list(FLOW_STATE_IDS), "events": list(OF_CODES), "tfs": sorted(FLOW_BLOCK_DAYS)},
             "zones": {"kinds": list(ZONE_KINDS), "fixed": list(FIXED_KINDS), "user": list(USER_KINDS), "maxPicks": MAX_PICKS,

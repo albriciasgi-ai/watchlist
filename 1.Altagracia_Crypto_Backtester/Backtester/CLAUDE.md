@@ -540,6 +540,20 @@ GET /api/orderflow/coverage/{symbol}
 - Al retroceder el tiempo, `OrderFlowIndicator` borra lo que aún no se conocía y descarta respuestas pendientes con `generation`
 - Una vela cerrada se vuelve a pedir si su footprint quedó parcial
 
+### Por adelantado al reproducir (27/11)
+
+Pedido del usuario: a velocidad alta los footprints iban atrás, porque cada vela se pedía al cerrar. Ahora, solo en reproducción (`backtestingMode`):
+
+- **Depósito** (`this.ahead`): `map` (inicio de vela → footprint completo) y `none` (velas sin trades) de las velas que vienen. **No lo lee nadie más que `_promoteAhead`:** ni el dibujo, ni `footprints`, ni `realDeltas`, ni `priceExtent`.
+- **`_fetchAhead`:** pide desde la vela en formación `AHEAD_CANDLES` (300) velas, con `known_until` en su propio final, cuando lo adelantado baja de la mitad. Si la reproducción se lo come antes, el pedido siguiente es el doble, hasta `AHEAD_MAX_CANDLES` (1,200). Solo mirando el presente de la simulación (la última vela a la vista es la última conocida) y con el step ya elegido.
+- **`_promoteAhead(hora)`:** pasa a `footprintMap` los de las velas ya cerradas en la hora simulada, con `knownUntil` en su cierre. Corre en cada `_syncClock`. El de una vela en formación, que estaba a medias, se reemplaza al cerrar.
+- **Al retroceder la hora o cambiar una regla** (`_clearAhead`): el depósito se vacía, y una respuesta pedida antes no entra (`generation`).
+- **Lo que sigue en vivo:** el footprint parcial de la vela en formación.
+- **Paridad** (`test_pedido_por_adelantado_la_tabla_y_los_footprints_de_una_vela_cerrada_no_cambian` en `test_of_elements.py`): el footprint de una vela cerrada es igual pedido en su momento, con la hora más adelante, o pidiendo solo el tramo que viene; con step automático, con step fijo y con el filtro de volumen relativo.
+- **En vivo** (la suite) `ahead.on` es falso: se pide como siempre.
+
+**Probado en pantalla** el 27/11 (copia aislada, BTC 15m, 50000x): 6 días en 10 segundos con 3 pedidos adelantados de unas 170 velas (30 ms cada uno) y 4 de la vela en formación; al pausar, todas las velas a la vista tenían su footprint.
+
 ### Dibujo
 
 | Ancho de vela | Se muestra |
@@ -797,6 +811,17 @@ Pedido del usuario: decidir las reglas de cada setup probando a mano, sin gastar
 - **Pruebas:** `test_el_ajuste_nunca_mira_las_fechas_reservadas`, `test_la_comprobacion_usa_todo_lo_reservado`, `test_rangos_largos_se_piden_por_tramos_sin_repetir_velas`, `test_informe_por_setup_cuenta_los_setups_elegidos` y dos en `ofsetups.test.mjs`. Probado en la copia aislada: 180 días de ajuste con corte el 01/07/2026 terminan el 30/06 y la comprobación cubre del 01/07 al 04/11
 - **Falta:** la fecha al azar del modo oculto puede caer en lo reservado. Practicar a mano ahí no ajusta la receta, pero sí muestra esas velas
 
+### Por adelantado al reproducir (27/11)
+
+En reproducción (`priceContext.knownCandles`), `OrderFlowElementsIndicator` pide antes los elementos, la tabla y los setups de las velas que vienen: `_aheadEnd` da el final del tramo (`AHEAD_CANDLES` 400 desde la última vela cerrada, el doble si se agota, hasta 1,600 y 30 días), y el pedido lleva `known_until` en ese final.
+
+- **El dibujo no cambió:** ya filtraba cada evento por su `known` (`knownEvents`), cada setup por el suyo, la tabla por velas cerradas, y las franjas se cortan con las velas conocidas (`bandEnd`). Si se suma algo que lea `events`, `bars` o `matches`, tiene que filtrar igual.
+- **Al retroceder la hora** lo cargado sirve: no se pide de nuevo.
+- **En vivo** (la suite, sin `knownCandles`) o mirando velas viejas, se pide como siempre. `ahead.on = false` lo apaga.
+- Pruebas: `tests/ofahead.test.mjs` (5) y, en el backend, la de paridad de `test_of_elements.py`.
+
+**Probado en pantalla** el 27/11 (copia aislada, BTC 15m, 50000x): 2 pedidos de unas 230 velas (0.4 s cada uno) en 10 segundos de reproducción, con los triángulos y la tabla al día al pausar. Los setups, sin ver.
+
 ### Dibujo (frontend)
 
 - `ofElements.js`: catálogo, grupos del modal (Zonas, Giro en la zona, Continuación, Tabla), parámetros y `bandEnd()`. Es lógica pura y se prueba en Node
@@ -964,7 +989,9 @@ Pasos 1.1 y 1.2 de la central de estrategias (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`
 - **Versiones:** cada guardado suma una versión con su fecha; se abre cualquiera.
 - **Fichas:** «¿Cómo funciona?» en el encabezado y en cada capa despliega una ficha con su imagen (`KitchenHelp.jsx`). Todas parten del mismo dibujo y cada una resalta su parte.
 
-**Lo que no hace todavía:** no avisa al reproducir, no dibuja la caja de la señal, no abre órdenes y no pasa la estrategia al backtesting global. Son los pasos 1.3 y 1.4.
+**Desde el paso 1.3 (27/11):** avisa al reproducir, dibuja la caja TP/SL de la señal y abre la orden (más abajo, «Salida, aviso y orden de una señal»).
+
+**Lo que no hace todavía:** no pasa la estrategia al backtesting global (paso 1.4), ni tiene «Mis casos».
 
 ### Zonas (paso 1.2)
 
@@ -1007,6 +1034,392 @@ Pasos 1.1 y 1.2 de la central de estrategias (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`
 - **Por bloques de días** en memoria (1 día en 1m y 5m, 2 en 15m, 5 en 1h y 20 en 4h). Un bloque cerrado no cambia; el que tiene la última vela se detecta otra vez con cada vela nueva.
 - **Tiempos** en BTC, con el disco ya leído: unos 2.5 s la primera vez en 15m y 1h, y 0.1 a 0.2 s por vela nueva. En 1m, unos 14 s la primera vez y 1 a 2 s por vela.
 - **Sin almacén**, o donde el almacén no tiene velas, esos bloques no cuentan y la pantalla lo dice.
+
+### Lo que calcula el gráfico (27/11)
+
+Pedido del usuario al probar: la cocina tiene que leer los indicadores de App 1 con los valores de la sesión, no solo sus propios detectores.
+
+- **El puente:** con cada pedido la página manda `page` (`IndicatorManager.getKitchenSeries(velas)`), lo que calculan los indicadores encendidos en las velas cerradas de lo recorrido:
+  - `lines`: un valor por vela. Hoy, el VWAP y sus bandas (`vwap`, `vwap_u1`…`vwap_l3`);
+  - `nums`: series de un panel. Hoy, `oi` (acumulado), `oi_hist` (histograma), `oi_flow`, `delta` y `cvd`;
+  - `marks`: pares [hora de la vela con que se conoce, lado]. Hoy, `swing`.
+- **En el motor** (`clean_page`, `Facts.page`):
+  - una línea `p:<clave>` vale donde vale una EMA: `side`, `lejos`, `cross`, `bounce` y `xline`;
+  - `psube` (la serie sube o baja en N velas), `ppos` (sobre o bajo cero) y `pmark` (una marca);
+  - `pgrande` (un valor de `k` veces la mediana de su tamaño en las `PAGE_BIG_BARS` = 100 velas anteriores, con 20 como mínimo), `pcruza` (cruza el cero) y `pgiro` (pasa un máximo y empieza a bajar, o un mínimo y empieza a subir). La página ofrece cada uno donde tiene sentido (`fitsSeries`): el histograma con `pgrande`, el acumulado con `psube` y el flow con `pcruza` y `pgiro`;
+  - cada cálculo lleva la huella de lo que mandó la página: dos ajustes distintos no se mezclan.
+- **Un nivel de cualquier indicador** (`USER_KINDS` suma `ind`): el menú del gráfico pasa a `onPickCandle` los niveles bajo el clic, `levelZones` los vuelve zonas fijas con su nombre y van al motor como `offers`. Cuentan desde que se suman.
+- **Una línea bajo el clic** (`lineOfLevel`, `levelLines`): el VWAP, una EMA (`line` del indicador EMA) o el Alligator. La tarjeta ofrece sus cuatro condiciones aparte de la vela.
+- **«Sobre o bajo cero»** no se ofrece en una serie que no cambia de signo, como el interés abierto.
+- **Indicador apagado:** `pageSource(bloque)` dice cuál hace falta; la cocina lo avisa y el bloque no cuenta.
+- **Los ajustes del modal** (`settings` del pedido, `IndicatorManager.getKitchenSettings()`, `clean_session`, `Facts.session`): con los nombres de la regla del probador, que `clean_rule` acota.
+  - `smc` (internal, swing, pick, area, mitigation, eqLength, eqThreshold), `wise` (lookback, angBars, minGapAtr, requireAo), `vpa` (legAtr, fire, meter, decay, rangeBars, maxRangeAtr, pullBars) y `rv` (leg) van a los eventos de su familia, al medidor VPA y a los order blocks; `sr` (bars, cluster), a los soportes y resistencias;
+  - valen aunque el indicador esté apagado, y lo que la cocina cambia en un bloque manda sobre ellos;
+  - las zonas, las capas, el medidor y cada cálculo se guardan con la huella de los ajustes;
+  - sin equivalente: el FVG (el modal mide en % del precio y el motor en ATR), las longitudes del Alligator, los Rangos y los patrones de vela.
+- **Límites:**
+  - lo que manda la página no pasa al backtesting global, tampoco los ajustes del modal;
+  - cubre lo recorrido (1,000 velas), no las de calentamiento;
+  - el CVD del gráfico depende de dónde empieza la ventana, y el interés abierto solo tiene dato donde su marco coincide con la vela.
+- **Para sumar un indicador:** su serie en `getKitchenSeries`, su nombre en `PAGE_LINES`, `PAGE_NUMS` o `PAGE_MARKS` de `kitchenCatalog.js` y, si es una línea, su caso en `lineOfLevel`.
+
+**Indicador EMA** (`EMAIndicator.js`): la EMA del cierre de `rule_tester._line`, por línea, extendida solo con las velas nuevas. `seriesFor(velas)` da las series de las cerradas. Ajustes en `ema_settings_{símbolo}`.
+
+### Volumen, umbrales y tabla de la vela (27/11)
+
+Pedido del usuario al probar: el volumen como elemento, cada variable editable junto a su bloque, las casillas de la tabla de la vela con umbral y las filas al día al reproducir.
+
+- **Series del motor** (`Facts.num`): además de lo que manda la página, `vol` (el volumen de las velas) y `OF_TABLE` (`of_delta`, `of_dvol` en %, `of_cum`, `of_maxd`, `of_mind`, de `of_elements.detect`, que `FlowBook` guarda por vela). No usan la huella de la página; las `of_*` esperan el order flow como los demás bloques de trades (`block_flow`).
+- **`pumbral`** (estado, `Facts.threshold`): `op` `ge` (del lado pedido, al menos `u`) o `le` (su tamaño no pasa de `u`); `unit` `abs`, `vol` (% del volumen de la vela; el real en las `of_*`) o `x` (veces la mediana de su tamaño en las 100 velas anteriores).
+- **`psube`** (`Facts.rising`): `how` `ends`, `avg` o `steps`; `min` con `unit` `x` (veces el cambio típico) o `pct`. Con `min` 0 y `ends` es lo de antes.
+- **`pgrande`:** `w`, la ventana de lo típico (100). En el volumen, el lado es el color de la vela.
+- **`delta` y `cvd`:** `min`, su peso mínimo en % del volumen.
+- **Sentido fijo** (`ABS_DIRS`): `dir` `up`, `down` o `any` en los bloques de una serie; `truth` no lo multiplica por el lado. En la página, `dirOptions`, `dirForSeries` e `isAbsDir`; `mirrored` no lo da vuelta.
+- **Campos del bloque** (`kitchenCatalog.js`): `fields` (números), `selects` y `selectsAfter` (desplegables, antes y después de los números). En `BLOCK_PARAMS` del motor, una lista es un desplegable y su primer valor, el de fábrica.
+- **Pedidos al reproducir:** uno a la vez (`state.flight`, `state.queued`); el que está en curso termina y sale otro con lo último, a 250 ms como mínimo. Un cambio de la estrategia o de la vela elegida sí corta el pedido en curso. `kitchenBands(..., { behind })` escribe «faltan N» en la última fila.
+
+### Salida, aviso y orden de una señal (paso 1.3, 27/11)
+
+Pedido del usuario al probar: «cuando se cumplen todas las condiciones, no está abriendo el trade ni dibujando la caja de takeprofit/stoploss».
+
+- **Capa 4 · Salida** (`doc.exit`, `normalizeExit`, `setExit`, `exitText`): `stop` (`atr`, `candle` o `zone`), `atr` (1.5), `buf` (0.1 ATR de aire detrás de la vela o de la zona), `rr` (2), `sizeMode` (`risk` o `fixed`) y `amount` (10 USDT). Rangos en `EXIT_LIMITS`.
+  - No va al motor (`docForEngine` no la manda): cambiarla no vuelve a pedir el cálculo ni rearma el aviso.
+  - Sí es parte de la estrategia: entra en la frase cuando hay gatillo, y `core()` la cuenta para saber si un guardado es una versión nueva. Un documento sin ella entra con la de fábrica y es igual al mismo documento con la de fábrica.
+- **La orden de una señal** (`signalPlan`, lógica pura): entrada, stop, objetivo y cantidad (`orderQuantity` de `orderPlan.js`).
+  - el stop en la zona usa el borde de arriba en un corto y el de abajo en un largo; el de la vela, su máximo o su mínimo;
+  - sin zona en la señal, o con el stop del lado equivocado de la entrada, vuelve al de ATR (`from`, `note`);
+  - nunca queda a menos de `MIN_STOP_ATR` (0.25) de la entrada: con el tamaño por riesgo, un stop pegado dispara la cantidad.
+- **Motor:** cada señal de la respuesta trae `atr` (el de su vela) y `zone` ([bajo, alto] o null). `Facts.zone_by(layer, i)` da la zona elegida más cercana a la vela, entre las que cuentan en ella y quedan a `CANDLE_ZONE_ATR` o menos, con los bordes de esa vela.
+- **Qué señal avisa** (`freshSignal`, lógica pura): la más reciente posterior a `seenUntil` y nunca una vela posterior a la última cerrada.
+  - `seenUntil` se pone en la última vela cerrada al armar la estrategia (otra estrategia, otro marco, otra moneda): lo que ya pasó no avisa;
+  - si la simulación retrocede, baja con ella;
+  - `late` son las velas que pasaron desde la de la señal; con más de `SIGNAL_LATE_MAX` (3), `missed`: solo se avisa;
+  - la respuesta lleva `docKey`, el documento con que se pidió: una respuesta de la estrategia anterior no avisa.
+- **Preferencias** (`kitchen_run_v1`, por navegador, no por estrategia): `on` (avisar y armar la caja), `pause` y `mode` (`ask` o `auto`).
+- **La caja:** `onBox` llama a `MiniChart.addTPSLBox`, 8 velas de ancho, desde la vela que empieza. Es una caja libre como cualquier otra: se puede mover. Una propuesta sin usar se quita con `MiniChart.removeDrawing(id)` (nuevo) al descartarla, al vencer, al llegar otra señal, al cambiar la estrategia y al salir de la pestaña.
+- **La orden** (`latestRef.current.kitchenOrder` en `BacktestingApp`): `autoOrderType` decide como el panel en «Automática», `createOrder`, `order.kitchen` (`kitchenTag`: nombre, id, versión, hora y lado de la señal, velas de atraso, modo y de dónde salió el stop), su nota en `order.notes` y `afterOrderCreated`, lo que antes iba dentro de `onOrderCreated` del panel de trading.
+  - «Abrir la orden» lee la caja como esté en el gráfico; si se borró, usa lo propuesto y la orden arma su caja;
+  - en «Preguntar» muestra `OrderConfirmationModal`, como el panel;
+  - con una posición abierta o una orden esperando (`isBusy`), no hay orden ni caja.
+- **Solo con la pestaña abierta:** el aviso vive en `KitchenPanel`.
+
+**Probado en pantalla** el 27/11, en una copia aislada (backend 9320, página 9321) con BTC 15m desde el 01/01/2023 y una estrategia de un paso (vela con volumen alto, largos y cortos):
+- la capa 4, su ficha y la frase con la salida;
+- a 3000x: el aviso, la pausa y la caja al cerrar la vela de las 20:00 del 1 de enero, con la hora en 20:20;
+- «Abrir la orden»: la confirmación y el trade #1;
+- «Automática»: los trades #2, #3 y #4, cada uno al cerrarse el anterior, y el #5 con el stop cambiado a 10 ATR sin rearmar;
+- el historial con el trade #1 cerrado y su nota de la cocina; las imágenes de los trades quedaron guardadas;
+- una señal con el trade #5 abierto: solo avisó.
+
+**Sin ver en pantalla:** el stop detrás de la vela y en la zona, «Descartar», la propuesta vencida, la señal tarde o perdida, mover la caja antes de abrir, una orden que espera su precio, la fecha oculta (los textos pasan por `price` y `when`), largos o cortos solos, el Observador con estas órdenes, la ventana aparte y los otros estilos.
+
+**Visto al probar, sin tocar:** al cerrarse sola, `OrderConfirmationModal` llama a su `onClose` dentro de un `setState` y React lo avisa en la consola. Pasa igual desde el panel de trading.
+
+**Falta:** «Mis casos» (lo demás del paso 1.3 del plan) y el paso 1.4.
+
+### Pedido por adelantado (27/11)
+
+Idea del usuario, tras ver que a 50000x la cocina iba atrás y perdía señales: calcular antes lo de los próximos segundos de reproducción y, al avanzar, solo mostrar.
+
+- **Por qué se puede:** el motor no mira a la derecha. `test_un_pedido_por_adelantado_recortado_a_la_hora_es_igual_al_de_ese_momento` pide con 400 velas de más y compara el recorte, campo por campo, con el cálculo de ese momento: señales, pasos, contexto, zonas (nacimiento, final, bordes), líneas y cuentas.
+- **El pedido** (`closedWindow(..., ahead)`): las mismas velas de antes, desde la misma primera (el mismo calentamiento), más `ahead` velas del histórico que la simulación todavía no vivió. `view` crece en `ahead`.
+  - `aheadBars(velocidad, marco)`: las velas de `AHEAD.seconds` (30) segundos de reproducción, entre `AHEAD.min` (200) y `AHEAD.max` (2,000). El tope del motor es `MAX_VIEW` 3,000.
+  - se pide otro tramo cuando la hora pasa la mitad de lo adelantado (`refillAt`), o si la simulación retrocede antes de la vela del pedido. El tramo viejo sigue sirviendo mientras llega el nuevo.
+- **El recorte** (`asOf(full, lastTime, view)` en `kitchenDoc.js`): la respuesta como si el motor hubiera recibido las velas cerradas hasta `lastTime`, en las últimas 1,000.
+  - `KitchenPanel` guarda la respuesta entera en `result` y en `resultRef`, y **solo dibuja `fresh`**, el recorte. Si se suma algo que se muestre, tiene que salir de `fresh`;
+  - el motor suma a la respuesta lo que el recorte necesita: `doneAt` por paso, `arriveAt` de la zona y `spans` por zona elegida (las velas en que cuenta cada una). Una zona nacida antes de lo recorrido empieza en negativo;
+  - `as_of` en `test_kitchen.py` repite el recorte en Python para la prueba de paridad: si cambia uno, cambia el otro.
+- **La parada del reloj** (`TimeController.stopAt` y `onStopAt`): `nextSignalClose` da el cierre de la vela de la próxima señal; el reloj no lo pasa, queda en pausa justo ahí y avisa. `BacktestingApp` actualiza la pantalla (`kitchenStopHit`) y pasa `stopHit` a la pestaña.
+  - la pestaña atiende la señal con el efecto de siempre y, si no toca quedar en pausa, sigue (`onPlay`). En automático sin pausa, sigue antes de crear la orden: la imagen de apertura detiene y suelta el reloj como siempre;
+  - si nadie atiende la parada (la señal ya estaba vista, o el aviso se apagó), un efecto aparte sigue la reproducción;
+  - es solo una hora para el reloj: no se muestra.
+- **Series del gráfico** (`getKitchenSeries(velas, conocidas)`):
+  - el VWAP ya está calculado con todo el histórico; el CVD sale de las velas; el interés abierto se carga por tramos, y aquí se pide hasta la última vela adelantada;
+  - el delta de volumen se calcula solo con las velas ocurridas (puede ser el real, de los footprints ya vistos) y el Swing solo conoce lo ocurrido;
+  - `aheadWithoutData` mira las series que usa la estrategia: donde una no llega, se adelanta menos (`dropAhead`); con una marca, nada. Sin nada adelantado la pestaña lo dice («se calcula vela por vela») y vale la regla de las 3 velas.
+- **Costo:** en 15m a 50000x, un pedido de unas 6,000 velas cada 15 segundos de reproducción, en lugar de uno por vela.
+
+**Probado en pantalla** el 27/11, en una copia aislada (backend 9320, página 9321) con BTC 15m, a 50000x:
+- un bloque (vela con volumen alto), en automático y sin pausa: más de 100 órdenes, todas con la entrada en :00, :15, :30 o :45, y «Al día»;
+- «Preguntar» con pausa: la hora quedó en 07:15 para la señal de la vela de 07:00; «Descartar» quitó la caja;
+- el cruce del VWAP (`p:vwap`): un minuto seguido sin detenerse, y ningún pedido a `/api/kitchen/evaluate` en 10 segundos de reproducción.
+
+**Visto al probar, sin tocar:**
+- cada orden detiene el reloj unos 150 ms para su imagen (`CaptureHold`): con órdenes automáticas, 50000x rinde cerca de la mitad;
+- con muchas órdenes por segundo el backend responde 429 a parte de las imágenes: esos trades quedan sin imagen.
+
+**Sin ver en pantalla:** el interés abierto y el CVD adelantados, una estrategia con el delta o el Swing y su aviso, los otros marcos, retroceder con lo adelantado y cambiar la velocidad en plena reproducción.
+
+**Los footprints y los Elementos OF del gráfico** se adelantaron después, el mismo día: ver «ORDER FLOW SOBRE LAS VELAS» y «ELEMENTOS DE ORDER FLOW», «Por adelantado al reproducir (27/11)». Con eso, el delta de volumen del gráfico va adelantado en la cocina cuando es el estimado de las velas (`getKitchenSeries`); el real, de los footprints ya vistos, sigue vela por vela.
+
+### Variables de VPA, Williams, SMC y order flow (27/11)
+
+Pedido del usuario: cada variable editable junto a su bloque, también en estas cuatro familias.
+
+- **`EVENT_PARAMS`** (`kitchen.py`) admite ahora dos formas por campo: un número `(clave de la regla, campo, de fábrica, mínimo, máximo)` o una opción `(clave de la regla, campo, [opciones])`, con la de fábrica primero. `YES_NO` (`"si"`, `"no"`) llega a la regla como verdadero o falso. `event_fields(código)` las da en una sola forma.
+- **Son los campos de `clean_rule` del probador,** con sus rangos: `vpa` (fire, legAtr, rangeBars, maxRangeAtr, pullBars, meter, decay), `wise` (lookback, angBars, minGapAtr, requireAo, teeth) y `smc` (scope, break, internal, swing, pick, area, mitigation, eqLength, eqThreshold, reclaim). Cada código trae solo los que lo mueven. La prueba comprueba que la regla armada conserva cada valor.
+- **Con el modal del indicador** (`Facts.events_of`): un campo en su valor de fábrica deja mandar al ajuste de la sesión; uno cambiado en el bloque manda. Antes estas familias no tenían campos y siempre mandaba la sesión.
+- **Order flow:** `of_elements.detect` acepta tres valores para todos los elementos. Como campos del bloque: `target` (en %, los relativos: `oe.CATALOG[código][2]`), `vol` (`oe.VOLUME_FILTERED`) y `absorb` (RL).
+  - `Facts.flow_params(código, p)` da el juego `(target, filtro de volumen, velas de la absorción)` de un bloque, con lo que no es suyo de fábrica;
+  - `FlowBook` lleva sus parámetros y `flow_book(símbolo, marco, parámetros)` da un libro por juego; el de fábrica (`OF_FACTORY`) es el de siempre, con el delta y la tabla de la vela;
+  - `Facts.flow_more(parámetros)` lee los eventos de ese libro y `Facts.flow_state(bloque)` dice su estado. En `evaluate`, el «detectando» va por bloque, y `pending` es verdadero si alguno sigue leyendo;
+  - `FLOW_BOOKS` pasó de 6 a 12.
+- **Página** (`kitchenCatalog.js`): `ELEMENTS[código]` trae `p`, `fields`, `selects` y `selectsAfter`; los Elementos OF, según `OF_RELATIVE` y `OF_VOLUME`. `changedFields(def, p)` da los campos fuera de su valor de fábrica, y el texto del bloque suma «(con ajustes propios)».
+- **Paridad página y motor:** `tests/kitchen_fields.mjs` vuelca los campos de la página y `test_los_campos_de_cada_evento_son_los_mismos_en_la_pagina_y_en_el_motor` los compara con `event_fields`: valor de fábrica, rango y opciones. Para sumar un campo se pone en los dos lados.
+
+**Probado en pantalla** el 27/11 (copia aislada, BTC 15m, 1,000 velas): el umbral del medidor VPA de 1 a 0.4 (de 23 a 117 veces), el filtro de volumen del Stacked Imbalance de 2 a 4 («detectando…», y de 83 a 41), y la ruptura de estructura interna (de 10 a 57).
+
+**Sin ver en pantalla:** Williams, order block, breaker, iguales, `target`, `absorb` y el ajuste del modal sobre un campo de fábrica.
+
+**Lo que faltaba** (patrones de vela, cambio de carácter, cajas, Volumen de Respuesta, canal gaussiano y el umbral propio por Elemento OF) se hizo el 28/11: sección siguiente.
+
+### Las demás variables y el umbral propio por Elemento OF (28/11)
+
+- **`EVENT_PARAMS` suma** los campos de `clean_rule` de:
+  - `pat` (HM, EN, DJ): trend, trendBars, minPart, swingBefore, swingAfter y minZ (0 en la cocina es «sin filtro»: `events_of` lo pasa a la regla como `None`); HM, además, wick;
+  - `cc`: swing, legs, ref y closes. El marco de la estructura lo sigue poniendo la cocina;
+  - `bx` y `cp`: maxHeight, con 0 como «cualquier alto» (la regla lo lleva como `None`);
+  - `be`: share, maxBody, rejection y pattern (`NO_YES`: un sí o no apagado de fábrica);
+  - `rv`: RF con spike, leg y arrow; RB con leg y rombo;
+  - `gc`: period, poles, mult y trend. Su salida propia no es de la cocina.
+- **`of_elements.detect(..., overrides=None)`:** `{código: {campo: valor}}`, acotado por `clean_overrides` con `OWN_FIELDS` (campo → de fábrica, mínimo, máximo). Sin él, o con todo de fábrica, da lo de siempre.
+  - `target`: los relativos menos RL. `day_thresholds(d, share)` guarda los umbrales por día y parte; `limit(código)` da el general o el propio;
+  - `vol`: los de `VOLUME_FILTERED`, cada uno con el suyo (`heavy(código)`);
+  - `min`: ST, VI, SQ, SW, VL (su literal de `CATALOG`) e IV (`INVERSE_MIN`, 2). En SQ, SW y VL sigue valiendo también su umbral relativo: cuenta el mayor;
+  - RL: `absorb` (velas) y `cell` (parte de las celdas: 0.05 es el percentil 95 de siempre). `target` no le hace nada: su umbral es de celdas;
+  - OP: `margin` (ATR) y `bars`;
+  - BR y GR: `usd`, que se suma al umbral relativo (cuenta el mayor).
+- **En la cocina:** los campos de los Elementos OF salen de `oe.OWN_FIELDS`; `target` y `cell` se muestran en % (`OF_PERCENT`).
+  - `Facts.flow_params(código, p)` da `OF_FACTORY` si todo sigue de fábrica, o `(código, ((campo, valor), ...))` con lo cambiado;
+  - `FlowBook._detect` llama a `detect` con los generales de fábrica y `overrides={código: {...}}`: un libro por elemento y juego de valores. Antes el libro iba por `(target, filtro, velas)` y lo compartían elementos distintos.
+- **Página** (`kitchenCatalog.js`): `P_SHAPE`, `R_LEG`, `BOX_HIGH` y `OF_MIN`. RL salió de `OF_RELATIVE`. Un RL guardado con `target` se abre igual: ese campo se ignora.
+- **Pruebas:** `test_las_variables_de_patrones_cajas_respuesta_y_canal_cambian_lo_que_detectan` (`test_kitchen.py`) y `test_valores_propios_por_elemento_sin_ellos_nada_cambia_y_cada_uno_mueve_solo_el_suyo` (`test_of_elements.py`). La de paridad página y motor cubre los campos nuevos.
+
+**Medido con los trades reales de BTC** (15m, 1 al 6 de octubre de 2026, solo leyendo): cada valor propio movió solo su elemento (ST con 5 niveles, de 34 a 11; EX con 15 %, de 17 a 59; OP con 1 ATR, de 31 a 5; RL con 15 % de las celdas, de 6 a 30), y con todos los campos de fábrica el resultado fue igual.
+
+**Sin ver en pantalla:** nada de esta sección.
+
+Con el z-score mínimo del patrón de vela y el patrón de rechazo en el borde de caja (sumados después, el mismo día), todos los campos de estas familias en `clean_rule` están en la cocina, salvo la salida propia del canal gaussiano.
+
+### En disco y en vivo (28/11)
+
+Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»). Lo que cambió en App 1; lo de la suite está en `12.AltagraciaTradingSuite/CLAUDE.md`, "Central de estrategias en vivo (28/11)".
+
+- **Estrategias en disco** (`backend/kitchen_store.py`):
+  - `OrderFlowData/strategies/strategies.json` (`ORDERFLOW_STRATEGIES` cambia la carpeta), con escritura atómica y la forma del navegador: `{list: [{id, name, symbol, tf, versions: [{v, at, doc}]}]}`;
+  - el documento se guarda como lo arma la página, con su capa «Salida»; el motor lo acota al evaluarlo;
+  - una versión guardada no cambia: guardar otra vez la estrategia suma las versiones nuevas (`upsert`). La suite arma una versión exacta;
+  - un archivo ilegible responde error y no se pisa;
+  - rutas: `GET /api/kitchen/strategies`, `PUT` y `DELETE /api/kitchen/strategies/{id}` y `POST /api/kitchen/strategies/import`. `make_router()` las monta en App 1 y en la suite.
+- **La pestaña** (`KitchenPanel.jsx`, `kitchenApi.js`):
+  - al abrir, sube lo que había en el navegador (`import`) y une los dos (`mergeStores`): el disco manda, y lo que solo está en el navegador se sube;
+  - el navegador queda como copia (`kitchen_strategies_v1`). Si el backend no responde, se muestran y se guardan ahí, y la pestaña lo dice; al volver a abrirla se suben;
+  - borrar va primero al disco: si no responde, no se borra;
+  - props nuevas para la suite, que App 1 no pasa: `live` (sin aviso ni órdenes: la señal la da el servidor), `savedExtra` (lo que se suma a cada estrategia guardada), `onSaved` y `footNote`.
+- **Motor** (`kitchen.py`), sin cambiar lo que da `evaluate`:
+  - `status(symbol, tf, rows, doc, page, settings, back)`: por lado, `side_now()` en la última vela cerrada, y las señales de las últimas `back` velas con su ATR, su vela y su zona;
+  - (29/11, para los Semáforos de la suite) `status` trae también la vela de ahora (`high`, `low`) y el swing anterior (`swing`, el mismo de `Facts.swing_before`), y `side_now` da en la zona los precios de la más cercana (`lo`, `hi`, la misma de `distAtr`): con ellos la suite dibuja la franja de la zona y dice «Si se da». No cambia lo que se evalúa (`test_el_estado_dice_los_precios_de_la_zona_mas_cercana` y `test_el_estado_trae_la_vela_de_ahora_y_el_swing_anterior`);
+  - `side_now(facts, doc, s, i)`: `context` (`ok`, `bars`: velas seguidas en que se cumple), `zone` (`ok`, `touch`, `near`, `distAtr`), `steps` (por paso: `done`, `reachedAgo`, `live` y `left`, las velas que le quedan de plazo), `stepsLive`, `armed`, `near`, `signal` y `rank` (señal, pasos vigentes y escenario armado: para ordenar por etapas);
+  - `unavailable`: los bloques que no cuentan, con su motivo: `page` (lo calcula el gráfico y no vino en el pedido; `page_has`) o el estado del order flow. Un bloque así no se cumple;
+  - `LIVE`: con él, `FlowBook._detect` pide `of_elements.detect(..., live=True)`. Solo lo enciende la suite;
+  - `store_info(símbolo)`: (tiene almacén, días en vivo con que se calibra). Con `LIVE`, una moneda sin almacén oficial sirve con `LIVE_MIN_DAYS` (3) días grabados en vivo; la respuesta de `evaluate` lo dice en `flow.liveDays` y la de `status`, en `flowLiveDays`. Sin `LIVE` (App 1) vale la condición del probador, como siempre;
+  - `signal_plan(exit, signal, candle, entry)` y `clean_exit`: la cuenta de `signalPlan` y `normalizeExit` de la página.
+- **`MiniChart`** suma `getCandles()` a lo que expone: las velas cargadas.
+- **`IndicatorManager.getKitchenLiveSettings()`:** los ajustes del gráfico que la suite guarda al armar (tipo de VWAP y sus bandas, suavizado del flow del interés abierto, reinicio del CVD, y `session`: los de `getKitchenSettings`). Con ellos el servidor de la suite arma las mismas series (`kitchen_page.py`).
+- **Si cambia `getKitchenSeries`** (una serie nueva, o la cuenta de una), cambia también `kitchen_page.py` de la suite: `kitchen_page_checks.py` compara las dos.
+- **Pruebas:** `test_kitchen.py` suma 5 (60):
+  - el estado vela a vela es igual al cálculo de una sola vez, y las señales salen justo al cerrar su vela;
+  - el paso vigente y las velas que le quedan;
+  - lo que calcula la página sale como no disponible y no da señales;
+  - el order flow en vivo solo con `LIVE`;
+  - `signal_plan` contra `signalPlan` en 300 casos al azar (`tests/kitchen_plan.mjs`).
+
+  `test_kitchen_store.py` (6) y una más en `kitchen.test.mjs` (40).
+
+- **«+ Agregar un bloque a este paso»** (28/11, tras la duda del usuario: el gatillo «no me da casi opciones»): un clic en una vela ofrece solo los eventos que ocurrieron en ella; los demás bloques (los de order flow, el volumen alto) estaban en «Buscar un bloque», al final de la pestaña, y sumaban siempre al último paso. Ahora cada paso tiene su botón, que abre el buscador para ese paso (`openPalette`, `paletteStep`), y la tarjeta de la vela lo dice.
+
+- **Guardar otra estrategia sobre la misma moneda** (28/11, fallo que halló el usuario): el borrador de cada moneda recuerda de qué estrategia viene (`savedAs.id`), y «Guardar versión» guardaba siempre sobre ella. Ahora `saveTarget(store, id, nombre)` da esa estrategia solo si conserva su nombre; con otro nombre, o con «Guardar como nueva», se crea otra y la abierta no se toca. Cambiar el nombre ya no renombra.
+
+- **Stop «en el swing anterior»** (28/11, pedido del usuario): `exit.stop` suma `swing` (`EXIT_STOPS` en la página y en el motor).
+  - `Facts.swing_before(i)` da [mínimo, máximo]: el swing bajo confirmado más reciente bajo el cierre de la vela i y el swing alto más reciente sobre él. Un swing pide `SR_BARS` (5) velas a cada lado, la última cerrada en i o antes; se busca en `SWING_BACK` (300) velas.
+  - Cada señal de `evaluate` y de `status` trae `swing`. `signalPlan` y `signal_plan` usan el mínimo en un largo y el máximo en un corto, con el aire `buf`; sin swing de ese lado, o si queda del lado equivocado, vuelven al de ATR con su nota.
+
+### Tras la prueba en la suite (28/11)
+
+Pedidos del usuario al probar la cocina en la suite.
+
+- **Clusters de volumen de un VP fijo** (`components/volumeNodes.js`, lógica pura):
+  - `volumeNodes(levels)`: tramos seguidos de franjas cuyo volumen, suavizado con las vecinas, pasa `NODE_FACTOR` (1.5) veces el promedio del perfil. Las puntas que solas no llegan se recortan, un montón con menos de `NODE_MIN_SHARE` (2 %) del volumen se descarta y quedan los `NODE_MAX` (5) de más volumen;
+  - `IndicatorManager.getFixedRangeLevels()` los da en `nodes`; `profileZones` los vuelve zonas `vp` con `shape: 'node'`, su parte del volumen (`share`) y si su pico está en el área de valor (`inValue`);
+  - en el motor no cambia nada: es una zona fija más de la página.
+- **«Sale de la zona»** (`zone.rel` = `out`, con `outDir` y `outBars`; `ZONE_OUT`, `ZONE_OUT_DIRS`):
+  - `zone_layer` suma `left`: alguna de las `outBars` velas anteriores estuvo en la zona y esta cierra fuera, del lado pedido (`favor` y `contra` se resuelven con el lado del trade). Es lo que da `ok` con esa relación;
+  - cuenta también en las `outBars` velas que siguen al final de la zona, con los bordes que tenía al terminar, y la vela que la termina cuenta como «estuvo en ella»: un soporte roto con un cierre o un FVG que se llena de una vez salen así;
+  - los dos campos solo existen con `rel` = `out`: una zona guardada antes es igual a sí misma;
+  - `side_now` suma `rel` y `left` a la zona, para los semáforos.
+- **La vela elegida, en una ventana** (`KitchenPanel.jsx`): un portal a `usePortalTarget()` con las clases `level-menu kt-panel` (la del menú de niveles: trae el fondo, la sombra y el filtro del estilo Oscuro), en posición fija a la izquierda del panel (`popPlace`) y arrastrable por su título (`dragPop`). Pestañas `PICK_TABS`; un clic sobre un nivel abre «Zonas», y sobre una línea, «Líneas».
+- **En firme:** `added` guarda lo último sumado y dónde (`whereOf`); `isUsed` devuelve dónde está un bloque ya sumado. El resumen por capa va bajo la frase.
+- **El lado de un bloque:** `wayOf(bloque, lado que se mira)` da 1, −1 o 0; `wayEdge` y `WayMark` lo pintan (los colores de subida y bajada del estilo). En el bloque, dos botones en lugar de «Dar vuelta». En el buscador, `paletteWay` (de fábrica, alcistas o bajistas) y `paletteProto`.
+
+- **Para la suite (un gráfico por estrategia):** `strategyIndicators(doc)` da los indicadores del gráfico que usa una estrategia (el que dibuja cada bloque, el de cada serie o línea que lee, el Alligator y el de cada tipo de zona; las EMA no). `KitchenPanel` acepta `scope` y `preset`: un borrador aparte (`draftKey(moneda, scope)`) que arranca con una versión guardada. App 1 no los pasa.
+- **Cuánto lleva un paso:** los pasos de `Facts.side` traen `count`, `need` y `blocks`, y `side_now` da `have`, `need`, `of` y `win`. `evaluate` no cambia.
+
+**Visto en pantalla** el 28/11 en una copia aislada de la suite (BTC 15m, velas reales): todo lo anterior, menos arrastrar la ventana y el estilo Oscuro. En App 1, sin ver.
+
+**Sin ver en pantalla en App 1:** la pestaña con el guardado en disco, ni el stop en el swing anterior. Se vio en la suite, que usa la misma pestaña.
+
+### Lo resaltado de cada estrategia y su gráfico en App 1 (28/11)
+
+Pedido del usuario: «al definir una estrategia necesitamos resaltar diferentes variables y ocultar otras; en cada estrategia necesitamos que sea distinto lo que se muestre como importante». Y que lo hecho el 28/11 en la suite esté también en App 1.
+
+- **Una lista por estrategia** (`analysisLevels.js`): `strategyLevelsKey(moneda, id, scope)` da `<moneda>~k:s:<id>` para una guardada (la misma en todas sus versiones y pestañas) y `<moneda>~k:borrador[:scope]` para un borrador sin guardar. Usa el mismo almacén (`analysis_levels_v2_` + esa clave, en `localStorage`), el mismo menú, los mismos papeles y el mismo dibujo numerado. **Nunca pasa a una orden:** `takeLevels(moneda)` sigue tomando solo la lista del trade.
+- **`MiniChart` acepta `levelsKey`:** con ella, el menú de niveles («Resaltar en esta estrategia»), el número sobre el gráfico y la suscripción usan esa lista en lugar de la de la moneda. Las imágenes de las órdenes siguen con lo de su orden.
+- **`KitchenPanel`** da su lista con `onLevelsKey` (y `null` al cerrarse). App 1 se la pasa al gráfico solo con la pestaña «Cocina» abierta: en «Trading» vuelve la lista del trade. La pestaña suma la capa «Resaltado» (el mismo `AnalysisLevels` del panel de trading, con `title` y `hint`).
+- **Al guardar:** una estrategia nueva se lleva lo resaltado de donde salió (`copyLevels`); desde un borrador sin guardar, lo resaltado pasa a ella y el borrador queda vacío. «Vaciar la cocina» vacía lo del borrador; borrar una estrategia, lo suyo. No cuenta como una versión nueva y no va al disco: queda en el navegador.
+- **Lo que no es automático (decisión mía, por confirmar):** los bloques y las zonas de la estrategia no entran solos a lo resaltado: la cocina ya los pinta en sus filas y zonas. Lo resaltado es lo que el usuario marca.
+- **Sin futuro:** como la lista del trade, lo resaltado a una hora simulada no se ve al retroceder antes de ella.
+- **El gráfico de una estrategia en App 1** (el equivalente de «Ver su gráfico ↗» de la suite), dos botones bajo cada estrategia guardada (`onViewStrategy`, solo App 1):
+  - «Ver su gráfico»: la abre en la cocina (si no lo estaba) y enciende en los cinco marcos los indicadores que usa (`strategyIndicators`), sin apagar ninguno;
+  - «2.º gráfico ↗»: abre `?grafico=2&estrategia=<id>&v=<versión>` (`strategyChartUrl`), que sigue la reproducción, suma esos indicadores a los suyos y muestra lo resaltado de la estrategia. «Soltar» vuelve a la lista del trade. No tiene las filas de la cocina: viven en la principal.
+- Pruebas: `levels.test.mjs` suma 2 (58).
+
+**Visto en pantalla** el 28/11 en una copia aislada (backend 9330, página 9331, carpetas temporales, BTC 15m desde el 01/01/2023, a 1366×768):
+- el menú «Resaltar en esta estrategia» y el ① sobre el VAL; la lista solo en la clave del borrador;
+- al guardar «Prueba A», lo resaltado pasó a ella; «Prueba B» (guardada como nueva) arrancó con lo mismo, se le quitó y quedó vacía, sin tocar a la A;
+- «Ver su gráfico» de la A: volvió su ① y se encendió el FVG (de 4 a 5 indicadores); en «Trading», sin ①;
+- el 2.º gráfico abierto con su dirección: «Estrategia «Prueba A» v1», el ①, las zonas FVG y «Soltar».
+
+**Lo de la suite del 28/11, revisado en la pantalla de App 1** (la misma copia): la vela elegida en su ventana con pestañas (también arrastrada y con el estilo Oscuro), «✓ En firme» y dónde quedó, ▲/▼ con su borde de color, el selector del buscador y «sale de» la zona con su lado y sus velas (265 de 1,000 velas).
+
+**Hallado al verlo y corregido:** los dos botones nuevos no cabían en la fila de la estrategia guardada; van en una fila propia (`kt-row`).
+
+**Sin ver en pantalla:** los clusters de un VP fijo en App 1 (los dos modales del VP fijo se abren encimados, sin tocar: no se armó un rango; tienen sus pruebas), el panel en ventana aparte, el botón del 2.º gráfico abriendo la ventana (el panel de pruebas no abre ventanas; se probó con la dirección) y la suite en pantalla.
+
+### Varias estrategias en una sola reproducción: cuentas (etapa 1, 28/11)
+
+Pedido del usuario: varias estrategias a la vez, cada una con sus trades, su historial y su dashboard. Eligió una sola reproducción con una cuenta por estrategia, y para el gráfico, el «foco» (la estrategia elegida completa y una tira de señales de todas) con «Ver en su ventana ↗» como opción.
+
+**Etapas:** 1, cuentas (hecha); 2, varias estrategias armadas a la vez, con un corredor sin pantalla por estrategia y la parada del reloj compartida; 3, el foco y la tira de señales en el gráfico; 4, «Comparar» en el dashboard y el filtro por cuenta en el Observador.
+
+**Decisiones** (propuestas por mí, aceptadas): el mismo saldo de inicio para todas (10,000); las órdenes a mano siempre en «Manual»; un tope de 4 estrategias armadas al empezar (etapa 2); al retroceder, lo hecho queda como hoy.
+
+- **Un solo `OrderManager`,** como siempre: el reloj, el precio y las órdenes no cambian. Cada orden dice su cuenta (`order.account`, `accounts.js`): la cocina pone la de su estrategia (`accountForTag`: `k:<id>`, o `k:borrador` sin guardar); lo demás es «Manual» (`MANUAL`). Una sesión de antes no trae cuentas: todo es «Manual».
+- **`accountView(gestor, cuenta)`:** lo que reciben `PerformancePanel`, `TradeHistory` y `TradingDashboard`. Cada lectura sale de la cuenta en ese momento (`accountBook`, un `OrderManager` con solo sus órdenes, el mismo saldo de inicio y su saldo propio); cerrar, cancelar y escuchar eventos van al gestor de verdad. «Manual» con todo «Manual» da lo mismo que el gestor.
+- **Una posición a la vez, por cuenta** (`accountBusy`): la cocina no espera a que cierre una orden manual ni de otra estrategia.
+- **`AccountsBar`:** sobre métricas, historial y dashboard, un botón por cuenta con sus trades, su P&L, su acierto y ● si tiene algo abierto. Con solo «Manual» no aparece. La cuenta de la estrategia abierta en la cocina sale aunque no tenga órdenes (`onAccount` de `KitchenPanel`).
+- **La sesión** guarda la cuenta en cada orden, sin nada más: las cuentas salen de las órdenes (`listAccounts`).
+- **Todavía no:** la pestaña «Trading» (órdenes esperando y el panel) y el gráfico muestran todas las órdenes; el Observador no separa por cuenta; solo opera la estrategia abierta en la cocina, con la pestaña abierta.
+- Pruebas: `tests/accounts.test.mjs` (7).
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): con una compra a mano abierta, «Prueba A» en automático abrió y cerró 2 trades en su cuenta; la barra mostró «Manual · 0 trades · ●» y «Prueba A · 2 trades · −47.58 · 0 %»; métricas, historial y dashboard de cada una con solo lo suyo; la sesión guardada con la cuenta en cada orden. **Sin ver:** cargar esa sesión de nuevo (con su prueba) y el estilo Oscuro de la barra (se vio, pero sin mirarlo de cerca).
+
+### Varias estrategias armadas a la vez: corredores (etapa 2, 28/11)
+
+- **«Armar en esta simulación»** (`ArmControls.jsx`), bajo cada estrategia guardada de la pestaña Cocina de App 1 (por `savedExtra`): la versión, el modo («Automática» o «Solo avisa») y el botón. Armada, dice su versión, su modo y lo último que hizo, con «Desarmar». Hasta `MAX_ARMED` (4) a la vez. «Preguntar» queda solo en la pestaña: un corredor no tiene pantalla para proponer.
+- **El corredor** (`kitchenRunner.js`, `KitchenRunner`): la cocina sin pantalla, con las mismas funciones de `kitchenDoc.js` (`closedWindow` con lo adelantado, `asOf`, `freshSignal`, `signalPlan`, `kitchenTag`). Usa las velas de su marco (`item.tf`) y lo que calcula el gráfico de ese marco (`getKitchenSeries` del `MiniChart` de ese marco), con un pedido a la vez. Lo anterior a armar no avisa (`from`: la vela que cerró al armarla), una señal tarde (más de 3 velas) solo avisa, y al retroceder la vela que vuelve a cerrar avisa otra vez. Sin precio (en la parada del reloj), entra al cierre de la vela de la señal.
+- **La orden** va por `kitchenOrder`, como la de la pestaña, en la cuenta de su estrategia (etapa 1), una a la vez por cuenta.
+- **La parada del reloj es compartida** (`applyStop` en `BacktestingApp`): la más cercana entre la de la pestaña y la de cada corredor (`nextStop`). Al llegar (`kitchenStopHit`), cada corredor atiende su señal. Sin la pestaña Cocina abierta la reproducción sigue sola; con ella abierta, decide la pestaña, como antes.
+- **Sin doble orden:** si la estrategia abierta en la pestaña está armada (`armedIds`), la pestaña solo pinta y lo dice; la atiende su corredor, con la versión armada.
+- **Corregido al probar:** al abrir la pestaña Cocina, la reproducción arrancaba sola: tomaba como suya una parada vieja del reloj (de un corredor) y la «retomaba». Ahora la pestaña ignora las paradas de antes de abrirse (`hitRef` empieza en la de ese momento).
+- **La sesión** guarda lo armado (`kitchenArmed`: id, nombre, versión, marco, modo, desde qué vela y el documento) y lo vuelve a armar al cargarla, contando desde la vela de ese momento. Las preferencias del aviso de la pestaña ya no se guardan apagadas cuando la pestaña no avisa.
+- **Otra moneda** desarma todo.
+- Pruebas: `tests/runner.test.mjs` (7), con un motor de mentira: la orden en la vela de su señal y una sola vez, nada anterior a armar, nada adelantado antes de su vela, la cuenta ocupada, «solo avisa», la señal tarde, el retroceso y el corredor detenido.
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): «Prueba A» y «Prueba B» armadas en automático. Con la pestaña Cocina cerrada, cada una abrió sus trades en su cuenta, al cierre exacto de su vela (02:30 y 08:45). Con la pestaña abierta en «Prueba A», su aviso de «armada» y sin órdenes dobles (8 y 8 trades). La sesión guardada con las dos armadas. **Sin ver:** cargar esa sesión (que vuelvan a armarse), «Solo avisa», dos estrategias distintas en marcos distintos (las dos eran de 15m y la B, copia de la A) y una estrategia que lee una serie del gráfico de otro marco.
+
+### El foco del gráfico y la tira de señales (etapa 3, 28/11)
+
+- **El foco** es la cuenta que se ve completa en el gráfico: con la pestaña Cocina abierta, la de su estrategia; si no, la elegida en la barra de cuentas, que ahora sale también en la pestaña «Trading». La barra lista además las estrategias armadas aunque no tengan órdenes (`listAccounts` acepta varias extra).
+- **Con el foco en una estrategia armada:** sus filas bajo las velas (`kitchenBands` de lo calculado por su corredor, recortado a la hora: `runner.fresh(now)`), sus resaltados (`strategyLevelsKey`) y los indicadores que usa, que se suman al elegirla.
+- **Sus trades y nada más:** con más de una cuenta, las líneas verticales salen solo de las órdenes de la cuenta en foco y las cajas TP/SL de las demás se ocultan (`hiddenBoxIds`; `MiniChart` recibe `getHiddenShapes` y `DrawingToolManager.render` salta los ids de `hidden`). Las cajas siguen guardadas: no se borran.
+- **La tira** (`focus.js`): bajo las filas del foco, una línea por estrategia armada, con su nombre y su color (`STRIP_TONES`, por orden de armado): fuerte donde dio señal y clara donde estuvo en posición (`stripRow`, `positionSpans`). La del foco lleva «▸». Solo señales ya cerradas y posiciones hasta la hora simulada. `withStrip` la pone debajo y mueve con ella lo que se ubica por filas.
+- **El gráfico siempre recibe `getTradeBands`** (`getFocusBands`), con un caché por minuto simulado, corredor, órdenes y franjas de la pestaña: no recalcula en cada cuadro.
+- **Sin hacer:** cambiar el foco con un clic en la tira o con las teclas 1 a 4 (se cambia en la barra de cuentas), y «Ver en su ventana ↗» para una estrategia armada (existe «2.º gráfico ↗» en la pestaña Cocina).
+- Pruebas: `tests/focus.test.mjs` (4).
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x), con «Prueba A» en automática y «Prueba B» en «Solo avisa»: con el foco en «Manual», la tira con las dos (A con señales y posiciones, B solo con señales) y sin las cajas de A; con el foco en «Prueba A», sus filas, sus 2 trades con sus cajas y líneas, su resaltado ① y el FVG encendido; «Prueba B» en la barra sin trades. **Sin ver:** el estilo Nítido con la tira (se vio en Oscuro), 1m y 4h, y una estrategia que lee una serie del gráfico en foco.
+
+### «Comparar» y el Observador por cuenta (etapa 4, 28/11)
+
+- **«Comparar las cuentas»** (`CompareAccounts.jsx`), un botón sobre el dashboard cuando hay más de una cuenta: las curvas de P&L acumulado de todas en un solo SVG (sin fechas en el eje, por la fecha oculta), con el color de su línea en la tira, y una tabla por cuenta: trades, acierto, P&L, R por trade, caída mayor, peor racha de pérdidas y las señales de su corredor (con cuántas no abrieron por tener ya una posición). El mismo botón vuelve al dashboard de la cuenta elegida.
+- **`compareAccounts` y `tradeR`** (`accounts.js`): el R de un trade es su resultado, con comisiones, sobre lo que arriesgaba hasta su stop. Con el stop muy cerca (el mínimo de 0.25 ATR) las comisiones pesan: una pérdida en el stop da −1.6 R y no −1 R. Visto con las órdenes reales de la prueba: 10 USDT de riesgo, 6.5 y 17 USDT de comisiones.
+- **El corredor cuenta** qué pasó con cada señal (`runner.counts`: abrió, ocupada, tarde, solo avisó, error).
+- **El Observador anota la cuenta** de cada orden (`account`, y `strategy` con id, nombre y versión) al registrarla. Una orden de antes no la trae: es «manual».
+- **`observer.report(..., account)` y `patterns.report(..., account)`:** solo las órdenes de esa cuenta; el informe trae `accounts` (todas las cuentas que hay, con su nombre y cuántas órdenes, sin depender del filtro). Las rutas `/api/observer/report` y `/api/observer/patterns/{símbolo}` aceptan `account` (`manual` o `k:<id>`; otra cosa se ignora). El informe del Observador tiene un selector «Todas las cuentas» cuando hay más de una; «Qué te hace entrar» se filtra con él.
+- Pruebas: `accounts.test.mjs` suma 2 (9) y `test_observer.py` suma 1 (`test_informe_por_cuenta`).
+
+**Visto en pantalla** el 28/11 (copia aislada, BTC 15m, 3000x): «Comparar» con las dos estrategias armadas y «Manual» (7 trades cada una, −1.63 R por trade, 6 señales con 2 sin abrir); el informe del Observador con «Prueba A»: 4 órdenes, y «Qué te hace entrar» con sus 4 entradas y 40 momentos sin entrada (28 y 280 sin el filtro). **Sin ver:** «Comparar» con estrategias distintas (las dos de la prueba eran iguales: sus curvas se superponen) y con el estilo Nítido.
+
+**Con esto quedan las cuatro etapas.** Lo que se dejó fuera: cambiar el foco con un clic en la tira o con las teclas 1 a 4, y «Ver en su ventana ↗» para una estrategia armada.
+
+**Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
+
+### En el backtesting global (etapa 1, 29/11)
+
+Pedido del usuario (29/11): armar las estrategias del backtesting global con la cocina y no con el formulario de la regla. El concepto, aprobado en general, pone la cocina en las dos ventanas: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Esta es su etapa 1. Dos decisiones del usuario: el CVD y el OI acumulado sin ventana, en todos (abajo), y una versión guardada sin ajustes se prueba con los del gráfico, en una versión nueva.
+
+- **Pestaña «Armar»** del backtesting global, la primera y la que abre: el mismo `KitchenPanel`, con `global`, sobre el gráfico de la fase 1 de la moneda. La pestaña «Regla» pasa a llamarse **«Avanzado»** y no cambia.
+  - Cuenta en la fase 1 entera, en el marco del gráfico (5m, 15m, 1h o 4h; en 1m lo dice y no cuenta). Las filas bajo las velas cubren toda la fase, y un clic en una vela de la fase abre su ventana (a la derecha del panel, que aquí va a la izquierda).
+  - **Contar no gasta nada:** no queda en el registro ni cuenta como variante. Mientras se arma nunca hay R ni acierto, y las fases 2 y 3 no se ven.
+  - **El embudo:** velas con el contexto, con el contexto y la zona, cada paso encadenado, las señales y cuántas son largos.
+  - **Ayudas en palabras** (`kitchen_tester.costs`): la distancia mediana del stop en % del precio, la comisión de ida y vuelta en R, el acierto mínimo para ganar con esa salida y en cuántas señales la comisión pasa de 0.3 R (el probador no las opera). Un evento con menos de 30 veces en la fase dice «muy raro: no alcanza para 30 trades», y una estrategia con menos de 30 señales, «Muy pocas».
+  - **No ofrece** lo que solo vale en la simulación: las zonas fijas («Solo esta», tus dibujos, tus VP fijos, un nivel elegido con un clic), el resaltado, el aviso y las órdenes.
+  - **«Probar»:** guarda la versión (si cambió, con los ajustes de los indicadores de ese momento) y la corre como una regla del probador en la fase elegida arriba, o con «Probar en todas» en un grupo de monedas. El resultado sale en «Resumen» o «Todas» y queda en el tablero. Las fases 2 y 3 piden confirmar, como siempre. La capa dice en qué fases y monedas se probó cada versión (`GET /api/kitchen/global/spent/{id}`) y si la estrategia se cocinó en la simulación con fechas de la fase 2 o 3.
+  - **Desde una corrida:** el «Resumen» de una estrategia de la cocina trae «Abrir en «Armar»» y un enlace por bloque, que la abre con ese bloque a la vista; el tablero, «Abrir en «Armar»» en lugar de «Cargar en la pestaña Avanzado».
+- **El puente** (`backend/kitchen_tester.py`): una estrategia de la cocina es una regla del probador. `rule_tester.clean_rule` pasa a `kitchen_tester.clean_rule` una regla con `kitchen` (`{"kitchen": {"doc", "exit", "settings"}, "kitchenRef": {"id", "v", "name"}, "tf"}`).
+  - **Las señales:** el motor de la cocina en la fase entera (`kitchen.Facts(..., full=True)` y `kitchen.answer`), con las mismas velas de la corrida (el tramo del probador y su calentamiento) y el order flow de la detección de esa fase (`flow_source`). Un Elemento OF con valores propios se detecta aparte, por fase, y queda en disco. Entran a `run()` por donde entran las de una receta.
+  - **El trade:** a mercado en la apertura siguiente, con el stop y el objetivo de la capa «Salida» (`stop.type: "kitchen"`, con `kitchen.signal_plan`, la cuenta de la página y de la suite), sus costos, una posición a la vez y el tope de la comisión.
+  - **Los controles:** los tres de siempre, con la pared del azar de toda la fase (margen por semana y por mes). El azar entra solo donde dejan el contexto y la zona de la estrategia (`kitchenOK`), como con los filtros de lado.
+  - **Su huella:** el documento para el motor (sin los identificadores de sus bloques), su salida y sus ajustes. `kitchenRef` no entra: dos versiones iguales son la misma regla.
+  - **El trade elegido** trae las filas de la estrategia, con su valor en la vela de la señal: el contexto, cada paso y cada bloque (`context_rows`).
+  - **Lo que no se prueba, y lo dice** (`unsupported`): una zona fija; bloques de order flow en una moneda sin almacén de trades (o en 1D); el interés abierto en una moneda sin él guardado. «Correr en todas» salta esas monedas con su motivo.
+  - **Marcos:** 5m, 15m, 30m, 1h, 4h y 1D (no 45m: el motor no lo conoce). En la pestaña «Armar», los del gráfico.
+- **Paridad con el Impulso** (lo que se pidió para fijarlo): el Impulso de la cocina (un paso con el Impulso, stop de 1.5 ATR, 3R) da los mismos trades que la regla del Impulso del probador en la fase 1 de las 7 de siempre en 4h: 804 y 804.
+  - Con `SIGNAL_GAP` en 3 daba 801: tres señales a menos de 4 velas de otra, tras un trade que ya había salido (BTC 2, TRX 1).
+  - **`SIGNAL_GAP` pasó a 0,** y eso cambia también la simulación manual y la suite: dos señales del mismo lado ya pueden ir en velas seguidas. Lo que evita repetir es «una posición a la vez». Un paso final de solo estados sigue dando señal solo al empezar.
+- **Las series de los indicadores, en el servidor de App 1:** `kitchen_page.py` y `swing_rules.py` vienen de la suite, que los importa sin copiarlos. `full_series` arma en la fase entera el VWAP y sus bandas, el interés abierto en sus tres modos, el delta, el CVD y el Swing, con los ajustes de cada versión.
+  - **El CVD y el OI acumulado, sin ventana** (decidido por el usuario; vale en la página, en el global y en la suite): el CVD es la suma del delta de las últimas N velas (N, el reinicio del indicador CVD, 100 de fábrica), y el OI acumulado, el cambio del OI en las últimas 1,000 velas. Antes eran la suma desde el comienzo de las 1,000 velas a la vista, y cambiaban al correrse la ventana. Medido en BTC (fase 1, 4h y 15m): así «sobre cero» coincide en el 100 % de las velas con lo que veía la página en su última vela; acumulando desde el comienzo de la fase, en el 62 al 76 %.
+  - **A sabiendas:** el delta es siempre el estimado de las velas; el Swing de la fase entera no usa los rectángulos dibujados (su filtro VWAP).
+- **Ajustes por versión** (`kitchenDoc.withVersion`, `kitchen_store`): cada versión guarda los ajustes de los indicadores que lee su estrategia (`kitchen_page.settings_for`; la página los pide a `POST /api/kitchen/settings-for`). Con otros ajustes es otra versión. La pestaña avisa si el gráfico de ahora tiene otros. Una versión de antes, sin ajustes, se prueba con los del gráfico, guardados en una versión nueva, con aviso.
+- **Las fases que vio:** una versión guardada en la simulación manual anota las fases del probador que tocan sus fechas (la 2 desde el 01/01/2024 y la 3 desde el 01/07/2025, `seenPhases`), unidas en `seen` de la estrategia. El global lo dice en «Probar» y al confirmar esa fase.
+- **Las dos ventanas** (`kitchen/kitchenSync.js`, `BroadcastChannel('app1-kitchen-sync')`):
+  - la misma estrategia guardada, abierta en las dos, sigue igual en las dos; también una versión nueva, aunque el documento sea el mismo, y entonces la otra vuelve a leer la lista de versiones;
+  - «Probar en el backtesting global ↗» y «Verla en la simulación manual ↗» la guardan (si cambió) y la pasan a la otra ventana. Va también en el navegador (`kitchen_handoff_v1`), por si la otra se abre después: la espera 10 minutos;
+  - un backtesting global ya abierto en otra pestaña la toma y responde, y no se abre otro. Si nadie responde en 0.7 s, se abre una ventana con el global de esa moneda;
+  - la simulación manual no tiene 30m, 45m ni 1D: allí la cocina cuenta en el marco a la vista.
+
+**Costo medido** (29/11, BTC, fase 1, con un Impulso con contexto y FVG como zona; la detección de la fase del probador ya en disco):
+
+| | 4h (8,260 velas) | 15m (132,148 velas) |
+|---|---|---|
+| Contar, la primera vez | 0.3 s | 5.4 s |
+| Contar otra vez (cada cambio) | 0.1 s | 0.8 s |
+| La primera vela elegida | 3.8 s | 65 s |
+| Las siguientes | 0.1 a 0.6 s | 0.9 s |
+| «Probar», con sus controles | 0.8 s (158 trades) | 6 s (2,201 trades) |
+| Lo que responde contar | 66 KB | 1 MB |
+
+- La primera vela elegida calcula los eventos de todas las familias en la fase entera para listar los de esa vela: una vez por moneda y marco mientras el backend siga abierto. En 15m, la estructura SMC tarda unos 20 s y se calcula dos veces, para sus eventos y para las zonas de order blocks, con ajustes distintos (`smc.py` es compartido con la suite y no se tocó). La pantalla dice «Mirando esa vela…» mientras tanto.
+- La primera vez de cada fase, el probador detecta sus elementos (BTC 15m: 3 minutos), y «Armar» dice que está leyendo los trades de la fase.
+
+**Hallado al medir el costo y corregido** (BTC 15m, fase 1, 132 mil velas con su calentamiento):
+- contar otra vez la fase tardaba 12 s: la zona de cada señal (`zone_by`) recorría todas las zonas de la fase, y el order flow de la fase se rehacía en cada conteo (`span_flow`), con lo que `_set_flow` lo tomaba como otro y descartaba lo calculado de los bloques. Ahora cada lista de zonas tiene sus inicios, sus fines y sus bordes en arreglos (`Facts._bounds`) y el order flow de un tramo es siempre el mismo objeto;
+- la vela elegida tardaba 104 s la primera vez y 25 s las siguientes: armaba las zonas de liquidaciones de toda la fase (ahora, las de las 1,300 velas hasta esa, como en la simulación manual: `_liq_at`) y recorría una por una las zonas y sus bordes hacia atrás (ahora con `_bounds` y numpy);
+- una familia de eventos se calcula una vez aunque la pidan dos pedidos a la vez (`Facts.family`, un candado por familia);
+- **probado y descartado:** adelantar en segundo plano lo que lista la vela elegida. Con el GIL de Python, un conteo de 1 s pasaba a 70-90 s mientras corría.
+
+**Pruebas:** `test_kitchen_tester.py` (16, 18 con los casos del stop): la paridad con el Impulso, la fase entera igual vela a vela que con las velas de ese momento, el stop de cada trade, el azar donde deja la estrategia, la huella, lo que no se prueba, las filas del trade elegido, la zona de cada señal y las zonas de la vela elegida contra recorrerlas todas, las liquidaciones de la vela elegida contra la simulación manual, las ayudas, las series del servidor contra las de la página en la fase entera (`tests/kitchen_full_parity.mjs` corre el VWAP, el interés abierto, el CVD y el delta de la página en node), el OI de antes de la primera vela, los ajustes de S&R v2 en el global y en la simulación, y las versiones con sus ajustes y sus fases. En la página, `kitchensync.test.mjs` (11) y `kitchen.test.mjs` (46). Todas las del backend: 1,129 pasan y fallan las 13 de siempre; en la página, de 54 archivos solo falla `liquidations.test.mjs`. En la suite pasan `kitchen_page_checks.py` (35), `kitchen_checks.py` (45), `kitchen_auto_checks.py` (48), `run_checks.py` (48), `swing_checks.py` (103), `central.test.mjs` (14) y `centralboard.test.mjs` (13), y su página se arma.
+
+**Visto en pantalla** el 29/11 en una copia aislada (backend 9340, página 9341, carpetas temporales del Observador y de las estrategias, BTC 4h, a 1366×768):
+- «Armar» al abrir y «Avanzado»; un Impulso armado desde el buscador: 137 señales de cortos en la fase 1, y 303 con los dos lados (166 largos);
+- el embudo y las ayudas; la ventana de una vela, solo con «Todas»; los FVG como zona: 646 zonas y 139 señales;
+- «Probar» en la fase 1 de BTC: 216 trades y +69.57 R, lo mismo que la regla del Impulso del probador; el trade elegido con las filas de la estrategia, y «Abrir en «Armar»» con su bloque a la vista;
+- «Probar en todas» en las 7 de siempre: 453 trades, +0.051 R por trade, 5 de 7 monedas a favor; en el tablero, «Cocina · Impulso de la cocina v2», que no pasa ni en la exploración;
+- las dos ventanas: la estrategia pasó del global a la simulación manual y de vuelta, sin abrir otra ventana; un cambio del objetivo en una llegó a la otra; y una versión guardada en la simulación en marzo de 2024 llegó al global con «Se cocinó en la simulación manual con fechas de la fase 2».
+
+**Hallado al verlo y corregido:** la ventana de la vela tapaba el panel; al abrir desde una corrida se perdía el bloque elegido (el modo estricto de React corría dos veces el reinicio por moneda); el botón «Probar en el backtesting global ↗» abría otra ventana aunque ya hubiera una; y una versión nueva guardada en una ventana no llegaba a la otra si el documento era el mismo.
+
+**Sin ver en pantalla:** la confirmación de las fases 2 y 3 con el aviso de las fases vistas, una estrategia con una serie del gráfico (VWAP, interés abierto, CVD o Swing) en el global, una moneda sin almacén de trades, 5m y 15m en «Armar», los estilos Oscuro, Personalizado y Muhammad, y la suite con este código.
 
 ### Flujo
 
@@ -1074,9 +1487,12 @@ MiniChart (getTradeBands)   filas bajo las velas, señales, líneas, zonas y la 
 
 ```bash
 cd backend
-.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 35
+.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 65 desde el 28/11
+.venv\Scripts\python.exe -m pytest tests/test_kitchen_tester.py   # 18: la cocina en el backtesting global (29/11)
 cd ../frontend
-node tests/kitchen.test.mjs                                  # 25
+node tests/kitchen.test.mjs                                  # 46 desde el 29/11
+node tests/kitchensync.test.mjs                              # 11: las dos ventanas (29/11)
+node tests/clock.test.mjs                                    # 34: una es la parada del reloj en la vela de la señal
 node tests/levels.test.mjs                                   # 56: dos son de los VP fijos de la cocina
 ```
 
@@ -1104,7 +1520,7 @@ Con el paso 1.2 y los VP fijos, todas las del backend: 1,014 pasan y fallan 13, 
 - en la vela de la entrada, lo ya cumplido antes (el contexto, el paso 1) salía con ✗: ahora dice «se cumplió antes, dentro de su plazo»;
 - la cuenta de un bloque se partía en tres líneas junto a un texto largo.
 
-**Tutorial en PDF** (26/11, pedido del usuario): `GUIA_COCINA_ESTRATEGIAS.pdf`, 26 páginas con capturas reales de la app (copia aislada, BTC 15m, 2/10/2026) y marcas numeradas: un ejemplo de dos pasos clic por clic, cada parámetro y los 42 bloques con sus valores de fábrica. Generador y capturas en `OrderFlowData/research/central_estrategias/2026-11-26/guia_cocina/` (`guia_cocina.py`; el capturador es Electron sin ventana, en `capturador/`). Si cambia la cocina, se rehace desde ahí. Describe la cocina del paso 1.1: dice que la capa de zona «todavía no está», y no trae las zonas, los VP fijos ni los bloques de order flow del paso 1.2.
+**Tutorial en PDF** (26/11, pedido del usuario): `GUIA_COCINA_ESTRATEGIAS.pdf`, 34 páginas con capturas reales de la app (copia aislada, BTC 15m, 2/10/2026) y marcas numeradas: un ejemplo de dos pasos clic por clic, cada parámetro, la capa de zona (las dos maneras de sumar una zona, el rechazo como paso, la zona fija, tus dibujos y tus VP fijos), el order flow y todos los bloques con sus valores de fábrica. Generador y capturas en `OrderFlowData/research/central_estrategias/2026-11-26/guia_cocina/` (`guia_cocina.py`; el capturador es Electron sin ventana, en `capturador/`). Si cambia la cocina, se rehace desde ahí. Puesta al día con el paso 1.2 el mismo 26/11 (la versión anterior, solo con el 1.1, tenía 26 páginas).
 
 **El paso 1.2, probado en pantalla** el 26/11, en otra copia aislada (backend 9310, página 9311) con BTC desde el 01/01/2023, en 15m, 5m y 1h, con el almacén de trades y las liquidaciones reales, solo leyendo:
 - la tarjeta de una vela con sus zonas (la del clic primero), sus Elementos OF y los estados de delta y CVD;
@@ -1150,6 +1566,8 @@ Con el paso 1.2 y los VP fijos, todas las del backend: 1,014 pasan y fallan 13, 
 ## PROBADOR DE REGLAS DEL OBSERVADOR (17/11/2026)
 
 Pedido del usuario: probar reglas sobre el histórico por fases, para que lo que se decide en la primera parte se compruebe con datos frescos en las otras dos. Sin reproducción: toda la fase en pantalla, con cada trade a la vista.
+
+> **Desde el 29/11** la ventana abre en la pestaña «Armar», la cocina de estrategias sobre la fase 1, y la pestaña «Regla» se llama «Avanzado» (lo que sigue la nombra como «Regla»). Una estrategia de la cocina corre como cualquier regla, con sus fases, sus controles y su registro: ver «COCINA DE ESTRATEGIAS», «En el backtesting global (etapa 1, 29/11)».
 
 ### Flujo
 
@@ -2415,6 +2833,20 @@ Pedido del usuario: "no recuerdo cómo salieron las anteriores y dependo de Clau
 - **Resumen de cada corrida** en `cache/run_stats_v2.json` (con sus años). La primera vez se arma en segundo plano y la pestaña muestra el avance: con 430 corridas tardó unos 4 minutos, sobre todo por las viejas que reciben ahí el control del tramo. Después responde en décimas de segundo.
 - Pruebas: `tests/test_strategy_board.py` (4). Probado en la copia aislada con una copia del registro real: tabla, orden, detalle, ancho del panel (sin barra horizontal) y nota guardada.
 
+**Una sola pared: el azar (29/11).** Pedido del usuario, en dos pasos el mismo día:
+- **Primero,** dos niveles con el trimestre en la pared: «gana» (azar y azar de su trimestre y lado) y «gana más que la tendencia» (además el tramo). En las 40 celdas del consolidado ningún veredicto cambió: donde fallaba el tramo, también fallaba el del trimestre.
+- **Después,** tras la prueba de la misma vela (`docs/PLAN_CONTROL_MISMA_VELA.md`): lo que quitaba el azar del trimestre era seguir la tendencia, y en las estrategias que llegaron lejos ese mérito se repetía en los trimestres. El usuario pidió una sola pared («sí, hazlo pero cambia también la búsqueda genética»).
+
+Lo que quedó:
+- **Pasa** (`pass`, ✓): R medio positivo, 30 trades o más y ventaja con margen sobre el azar de toda la fase. Antes del 29/11 no se pedían los 30 trades.
+- **El margen** (`rule_tester.period_se`): los trades agrupados por la semana de su salida (B-08) y por el mes, el más ancho de los dos. El mes capta una tendencia de varias semanas. Vale para las tres ventajas, en el tablero, en «Resumen» y «Todas» (`edges`, y `public_run` las calcula otra vez para una corrida guardada antes) y en la búsqueda. Las celdas traen `seWeeks`, `seMonths` y `seMargin` (el usado).
+- **Información, no una pared:** `beatsQuarter` (le gana con margen al azar de su trimestre y lado) y `beatsLeg` (a seguir el tramo al azar); None sin ese control. En la etiqueta, «· trim» y «· tend».
+- **No pasa** (✗): `lacks` dice lo primero que le falta (los trades, ganar o el azar). Ojo: `short` de una celda son sus cortos.
+- **Veredicto:** cae si en una comprobación no pasa. Si pasa, dice en cuántas les gana también a su trimestre y a la tendencia, o que «gana lo que da el mercado» si en ninguna. «Las más sólidas» ordena por comprobaciones caídas, pasadas y cuántas veces les gana además a esos dos.
+- **El resumen de cada corrida** pasó a `cache/run_stats_v5.json`, con los meses: la primera vez se arma otra vez en segundo plano.
+- **Corregido de paso:** en «Las más sólidas», «N de M trimestres a favor» salía de la última estrategia revisada, no de la propia.
+- Pruebas: `test_strategy_board.py` (7) y `test_controles_b07_b08.py` (6, una del margen por mes). Visto en una página de prueba con datos inventados pasados por `strategy_board`: las marcas, «trim» y «tend», el motivo al pasar el mouse, la lectura y el orden.
+
 ### Monedas nuevas y búsqueda con todas las piezas (19/11)
 
 Pedido del usuario tras caer en la fase 3 la Ruptura de caja con EMA 200 y CVD: unas 50 monedas, para tener datos frescos, y que la búsqueda genética combine los elementos, el régimen, el trailing y las dos órdenes nuevas.
@@ -3045,6 +3477,18 @@ OrderFlowData/observer/tester/search/{id}.json   (RULE_SEARCH_DIR cambia la carp
   - Una búsqueda de antes (sin `controls`) sigue con el suyo, también al retomarla.
   - Pruebas: `test_rule_search.py` suma 3 (9). Probado en pantalla con una copia aislada: la casilla y una búsqueda corta
     de 10 reglas en 4h con sus 4 finalistas (las cuatro, "No les gana a los tres controles en la validación").
+
+- **El azar como pared (29/11, pedido del usuario: «cambia también la búsqueda genética… da aire a las búsquedas»):** una
+  búsqueda nueva (`controls: "azar"`) elige y juzga con la pared del tablero (ver "Tablero de estrategias", "Una sola
+  pared: el azar").
+  - La ventaja con que elige es la del azar con el mismo stop y salida (`against: "edge"`), con el margen por semana y por
+    mes, el más ancho (`_three` usa `rule_tester.period_se`). El tramo y el azar del trimestre y lado se calculan y se
+    muestran, pero no eligen (`_walls`).
+  - Con "constancia", cada trimestre se mide contra el azar de la moneda, no contra el de su trimestre y lado.
+  - Candidata: en la validación, o en la puerta del embudo, le gana al azar y sus vecinas aguantan. Con `holdMargin`, con
+    margen y R positivo. Los veredictos dicen "le gana al azar" (`_wall_words`).
+  - Una búsqueda de tres controles (del 23/11 al 29/11) sigue con su criterio al retomarla, y una de antes, con el suyo.
+  - Pruebas: `test_rule_search.py` (11: dos nuevas) y `test_search_funnel.py` (una nueva). No se corrió una búsqueda.
 
 ### Noche de búsquedas y fase 2 (20/11)
 
@@ -3807,7 +4251,7 @@ Pedido del usuario, del análisis de LuxAlgo Quant: su "bucle de backtest" prueb
 - **Aptitud por el peor tramo** (`fitness`): la búsqueda trabaja en los dos primeros y la nota de cada regla es la menor de las dos. Cada tramo pide la mitad de los trades mínimos. Una regla que gana en un tramo y no en el otro queda con la nota del malo. `train` sigue siendo los dos tramos juntos, y `parts` trae cada uno.
 - **La puerta** es el tercer tramo. Mientras se busca no se calcula para ninguna regla (`evaluate(..., gate=False)`: queda `hold.pending`). Antes, la validación se calculaba para todas, aunque no eligiera nada.
   - Al terminar la miran solo las `gateQuota` mejores por aptitud (10; de 5 a 20), distintas entre sí, y solo si su aptitud pasa de cero: la que no ganó en sus dos tramos no gasta una mirada. Si ninguna ganó, nadie mira la puerta y el informe lo dice.
-  - **Pasa la puerta** la que ahí les gana a los tres controles del tablero, con al menos 30 trades y con vecinas que aguantan.
+  - **Pasa la puerta** la que ahí les gana a los tres controles del tablero, con al menos 30 trades y con vecinas que aguantan. Desde el 29/11, en una búsqueda nueva, la que le gana al azar (ver "El azar como pared (29/11)").
   - **Con margen** (`strong`): les gana por más de `z` errores, donde `z` reparte el 5% entre todas las miradas a la puerta (`_gate_z`): 1.64 con una, 2.58 con 10, 2.81 con 20. Con "pedir también el margen" (`holdMargin`), sin él no pasa.
   - **A la fase 2** quedan como candidatas a lo sumo `phase2Quota` (5; de 3 a 5): las que más le sacan a su control más exigente. Las demás quedan "fuera del cupo".
 - **Lo ya gastado cuenta** (`_before`): las miradas a la puerta de búsquedas anteriores con el mismo corte suben `z` (el viaje de vuelta, buscar otra vez tras fallar, también gasta). Y el umbral de suerte se da además con todas las reglas probadas en las búsquedas guardadas (`luckAllR`), y por tramo (`luckParts`).
@@ -4365,6 +4809,17 @@ Observador: TradeImages muestra las miniaturas y abre ScreenshotModal con las me
 - Una imagen sale con el doble de píxeles que la pantalla, como mínimo (`CAPTURE_DENSITY`): el gráfico se redibuja a esa densidad solo para copiarla y vuelve antes de pintarse. Pesa unos 250 KB. `markers` se mide contra el tamaño CSS del lienzo (`drawnSizeRef`), no contra sus píxeles, y `screenshotMetadata` guarda los píxeles de la imagen. En el visor, "Ver a tamaño real" la muestra al doble del gráfico
 
 ---
+
+### Cajas al cargar una sesión (28/11)
+
+El usuario vio que, al cargar una sesión guardada, volvían las líneas verticales de cada trade pero no sus cajas TP/SL.
+
+- **Por qué:** las líneas salen de las órdenes (`tradeBoundaries`). La caja es un dibujo del gráfico (`order.tpslBoxId`), y al cargar la sesión los dibujos son los que tiene el gráfico en ese momento.
+- **Ahora:** `missingOrderBoxes(órdenes, dibujos, hora, { only, seen })` da las cajas de las órdenes cuyo dibujo no está, y `getRegistryBoxes` de `BacktestingApp` las suma a lo que dibuja `MiniChart` por `getTradeBoxes`. `orderBoxes(órdenes)` es la misma lista que ya recibía el 2.º gráfico.
+- **`only`:** las órdenes que volvieron con la sesión (`restoredOrdersRef`, puesto al cargar y vaciado al empezar una simulación nueva). Las de la corrida en curso no entran.
+- **`seen`:** los dibujos de caja vistos en el gráfico. Una caja que estuvo dibujada y ya no está la borró el usuario: no vuelve.
+- **Sin futuro:** con la hora simulada retrocedida, la caja no aparece antes de empezar y termina en esa hora.
+- Una caja recuperada no es un dibujo: no se mueve ni se borra.
 
 ## DASHBOARD DE TRADING, COMPARTIDO CON LA SUITE (13/11/2026)
 

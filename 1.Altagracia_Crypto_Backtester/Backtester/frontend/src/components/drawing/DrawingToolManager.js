@@ -344,8 +344,11 @@ class DrawingToolManager {
   render(ctx, scaleConverter) {
     if (!scaleConverter) return;
 
-    // Renderizar todos los shapes (excepto el que se está dibujando)
+    // Renderizar todos los shapes (excepto el que se está dibujando). `hidden` (28/11): los que no se dibujan por un rato,
+    // como las cajas TP/SL de las cuentas que no están en foco; siguen guardados
+    const hidden = this.hidden;
     this.shapes.forEach(shape => {
+      if (hidden?.has?.(shape.id)) return;
       const isSelected = shape === this.selectedShape;
       const isHovered = shape === this.hoveredShape;
       shape.render(ctx, scaleConverter, isSelected, isHovered);

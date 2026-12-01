@@ -196,6 +196,12 @@ class EventWatch:
             f.write(json.dumps(event, ensure_ascii=False) + "\n")
         return event
 
+    async def notify(self, kind: str, title: str, body: str, **extra) -> Dict[str, Any]:
+        """Un evento que no sale del bot (una senal de la central de estrategias): se anota y se avisa como los demas."""
+        event = self._emit(kind, title, body, **extra)
+        await self.deliver([event])
+        return event
+
     def since(self, after: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
         """Eventos posteriores a un id (o los ultimos), del mas viejo al mas nuevo."""
         items = self.events

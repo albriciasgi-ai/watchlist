@@ -12,6 +12,7 @@
 #   MOVER_STOP       mover el SL o el TP de una posicion (el SL nunca se quita)
 #   CANCELAR_ORDEN   cancelar una orden de entrada pendiente
 import re
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, HTTPException, Request
@@ -20,7 +21,7 @@ SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,20}$")
 ACCOUNT_RE = re.compile(r"^[a-f0-9]{12}$")
 ORDER_ID_RE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 TRADE_ID_RE = re.compile(r"^[A-Za-z0-9:._-]{1,160}$")
-ORIGINS = {"ANALIZADOR", "WATCHLIST", "ORDERFLOW"}
+ORIGINS = {"ANALIZADOR", "WATCHLIST", "ORDERFLOW", "CENTRAL"}   # CENTRAL: la semiautomatica de la central de estrategias
 DIRECTIONS = {"LONG", "SHORT", "BOTH", "DISABLED"}
 
 
@@ -56,6 +57,59 @@ async def _body(request: Request, word: str) -> dict:
     if not isinstance(body, dict) or body.get("confirm") != word:
         raise HTTPException(status_code=400, detail=f'se necesita "confirm": "{word}"')
     return body
+
+
+def trade_payload(b: dict) -> dict:
+    """La orden que va a /api/trade/manual del bot, validada: Market o Limit, cantidad, y stop y objetivo a cada lado de
+    la entrada. La usan el panel de trading y la semiautomatica de la central (kitchen_auto.py): un solo camino."""
+    symbol = _symbol(b.get("symbol"))
+    side = b.get("side")
+    if side not in ("Buy", "Sell"):
+        raise HTTPException(status_code=400, detail="side debe ser Buy o Sell")
+    order_type = b.get("order_type", "Market")
+    if order_type not in ("Market", "Limit"):
+        raise HTTPException(status_code=400, detail="order_type debe ser Market o Limit")
+    quantity = _number(b, "quantity")
+    stop, target = _number(b, "stop_loss"), _number(b, "take_profit")
+    ref = _number(b, "limit_price") if order_type == "Limit" else _number(b, "current_price")
+    long = side == "Buy"
+    if (long and not (stop < ref < target)) or (not long and not (target < ref < stop)):
+        raise HTTPException(status_code=400, detail="stop y objetivo deben quedar a cada lado del precio de entrada")
+    if order_type == "Limit":
+        current = _number(b, "current_price")
+        if (long and ref >= current) or (not long and ref <= current):
+            raise HTTPException(status_code=400, detail="una Limit asi cruza el precio y se llenaria a mercado")
+    payload = {"symbol": symbol, "side": side, "quantity": quantity, "stopLoss": stop, "takeProfit": target,
+               "custom_stop_loss": stop, "custom_take_profit": target, "currentPrice": _number(b, "current_price"),
+               "order_type": order_type}
+    if order_type == "Limit":
+        payload["limit_price"] = ref
+    return payload
+
+
+HISTORY_MAX_DAYS = 3650   # lo mas que se pide hacia atras: diez anos (en la practica, todo el historial)
+
+
+def order_time(order):
+    """La hora de una orden del historial del bot, como hora local sin zona (asi la escribe el bot: datetime.now()), o
+    None si no se puede leer. Una hora con zona se pasa a la hora local."""
+    text = order.get("timestamp") if isinstance(order, dict) else None
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when.astimezone().replace(tzinfo=None) if when.tzinfo else when
+
+
+def orders_in_window(orders, days, now=None):
+    """Las ordenes de los ultimos `days` dias (las que no tienen una hora que se lea quedan fuera); con 0, todas."""
+    orders = [o for o in (orders or []) if isinstance(o, dict)]
+    if not days:
+        return orders
+    cutoff = (now or datetime.now()) - timedelta(days=min(int(days), HISTORY_MAX_DAYS))
+    return [o for o in orders if (order_time(o) or datetime.min) >= cutoff]
 
 
 def make_router(bot, journal_store=None) -> APIRouter:
@@ -272,6 +326,21 @@ def make_router(bot, journal_store=None) -> APIRouter:
             raise HTTPException(status_code=400, detail="order_id invalido")
         return await bot("POST", "/api/orders/cancel", json={"symbol": _symbol(b.get("symbol")), "order_id": order_id})
 
+    # ---------- historial de ordenes (29/11, pedido del usuario: ver hasta 6 meses o todo, no solo las ultimas 50) ----------
+    @r.get("/orders/history")
+    async def orders_history(days: int = 7):
+        """Las ordenes del bot de los ultimos `days` dias, las mas nuevas primero; con days=0, todo su historial. El bot
+        las guarda todas (config/order_history.json): se piden enteras y se cortan aqui."""
+        if days < 0:
+            raise HTTPException(status_code=400, detail="days debe ser 0 (todo) o un numero de dias")
+        data = await bot("GET", "/api/orders/history", params={"limit": 0})
+        orders = data.get("orders") if isinstance(data, dict) else None
+        if not isinstance(orders, list):
+            raise HTTPException(status_code=502, detail="el bot no dio su historial de ordenes")
+        shown = orders_in_window(orders, days)
+        return {"success": True, "orders": shown, "count": len(shown), "total": data.get("total", len(orders)),
+                "days": min(days, HISTORY_MAX_DAYS)}
+
     # ---------- journal de trades reales (paso 4) ----------
     @r.get("/journal")
     async def journal(days: int = 30, symbol: str = None):
@@ -305,28 +374,6 @@ def make_router(bot, journal_store=None) -> APIRouter:
     @r.post("/trade")
     async def trade(request: Request):
         b = await _body(request, "ENVIAR_ORDEN_REAL")
-        symbol = _symbol(b.get("symbol"))
-        side = b.get("side")
-        if side not in ("Buy", "Sell"):
-            raise HTTPException(status_code=400, detail="side debe ser Buy o Sell")
-        order_type = b.get("order_type", "Market")
-        if order_type not in ("Market", "Limit"):
-            raise HTTPException(status_code=400, detail="order_type debe ser Market o Limit")
-        quantity = _number(b, "quantity")
-        stop, target = _number(b, "stop_loss"), _number(b, "take_profit")
-        ref = _number(b, "limit_price") if order_type == "Limit" else _number(b, "current_price")
-        long = side == "Buy"
-        if (long and not (stop < ref < target)) or (not long and not (target < ref < stop)):
-            raise HTTPException(status_code=400, detail="stop y objetivo deben quedar a cada lado del precio de entrada")
-        if order_type == "Limit":
-            current = _number(b, "current_price")
-            if (long and ref >= current) or (not long and ref <= current):
-                raise HTTPException(status_code=400, detail="una Limit asi cruza el precio y se llenaria a mercado")
-        payload = {"symbol": symbol, "side": side, "quantity": quantity, "stopLoss": stop, "takeProfit": target,
-                   "custom_stop_loss": stop, "custom_take_profit": target, "currentPrice": _number(b, "current_price"),
-                   "order_type": order_type}
-        if order_type == "Limit":
-            payload["limit_price"] = ref
-        return await bot("POST", "/api/trade/manual", json=payload)
+        return await bot("POST", "/api/trade/manual", json=trade_payload(b))
 
     return r

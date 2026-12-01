@@ -132,6 +132,16 @@ Informe original: `C:\Users\inven\AppData\Roaming\Claude\side-session-notes\loca
 
 **IMPORTANTE:** reiniciar el backend del bot (puerto 5000) y los de App 4 y App 5 para aplicar los cambios.
 
+## Origen CENTRAL (28 Noviembre 2026)
+
+La semiautomática de la central de estrategias de la suite (`12.AltagraciaTradingSuite/server/kitchen_auto.py`) envía sus órdenes por `/api/trade/manual`, con tres campos nuevos y opcionales (`ManualTradeRequest`): `origin`, `pattern` y `client_key`. Sin `origin`, la orden es del panel y nada cambia.
+
+- `CENTRAL` está en `DEFAULT_ALLOWED_ORIGINS`, **bloqueado de fábrica**. Bloqueado responde 403 y queda en `alerts_received.log` como `BLOCKED_ORIGIN:CENTRAL`. Se permite en "Alert Origins" (en la suite, Bot > "Configuración y riesgo").
+- Con origen: exige stop y objetivo (400), no ejecuta dos veces la misma `client_key` en 24 horas (409) y no entra con una posición abierta en la moneda, del lado que sea (409).
+- En el historial y en el journal queda con origen `CENTRAL`, fuente `ESTRATEGIA` y `pattern` (la estrategia y su versión).
+- Lo demás es lo de siempre: pausa, dirección de la moneda, riesgo diario, cuenta activa y candado por moneda.
+- Pruebas: `backend/tests/central_checks.py` (10), con un Bybit simulado. No se probó contra Bybit.
+
 ## Cuentas de Bybit (12 Noviembre 2026)
 
 Pedido del usuario: guardar otras claves de Bybit, para trading real o de otras cuentas, y manejarlas todas desde la suite (`12.AltagraciaTradingSuite`, Bot > "Configuración y riesgo"). Eligió **una activa a la vez**: el bot opera solo con la activa.

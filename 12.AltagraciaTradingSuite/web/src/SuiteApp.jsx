@@ -3,15 +3,20 @@ import { useUiTheme } from '@app1/components/useUiTheme.js';
 import ThemeSettings from '@app1/components/ThemeSettings.jsx';
 import ChartView from './ChartView.jsx';
 import WatchlistView from './WatchlistView.jsx';
-import BotView from './BotView.jsx';
+import BotCabin from './BotCabin.jsx';
+import BotActivity from './BotActivity.jsx';
 import BotConfig from './BotConfig.jsx';
 import JournalView from './JournalView.jsx';
-import TabsMenu from './TabsMenu.jsx';
 import LiquidityMapView from './LiquidityMapView.jsx';
 import CoinsView from './CoinsView.jsx';
 import FollowView from './FollowView.jsx';
-import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
+import CentralView from './CentralView.jsx';
+import SuiteShell from './SuiteShell.jsx';
+import { timeAgo } from './ux.js';
+import { UxLayer } from './uxDialogs.jsx';
+import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_STRATEGY, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
 import { useBotNotifications } from './botNotifications.js';
+import { useCentralNotifications } from './centralNotifications.js';
 
 const MODULE_KEY = `suite_module_${TAB}`;
 const loadModule = () => {
@@ -26,23 +31,46 @@ const saveModule = (id) => {
 };
 
 // Una pestaña abierta desde el menú "Pestañas" llega con su módulo en la dirección (?modulo=...): se toma y se guarda,
-// y la dirección queda sin él para que recargar no la devuelva a ese módulo si después se cambió
+// y la dirección queda sin él para que recargar no la devuelva a ese módulo si después se cambió.
+// Desde el 29/11/2026 el journal es un módulo propio (antes, una sección del bot)
 const START = (() => {
-  if (!MODULE_PARAM) return { module: loadModule(), botSection: 'status' };
-  const start = MODULE_PARAM === 'journal' ? { module: 'bot', botSection: 'journal' } : { module: MODULE_PARAM, botSection: 'status' };
+  if (!MODULE_PARAM) return { module: loadModule() };
+  const start = { module: MODULE_PARAM };
   saveModule(start.module);
   try { window.history.replaceState(null, '', tabUrl(TAB)); } catch { /* sin historial */ }
   return start;
 })();
+
+// La pestaña elegida dentro del Bot (29/11/2026), guardada por pestaña de la suite
+const BOT_TABS = [['cabina', 'Cabina'], ['actividad', 'Actividad'], ['config', 'Configuración']];
+// Lo que dice la franja de las pestañas en cada una
+const BOT_INFO = {
+  cabina: (pulse, now) => (pulse.book.at
+    ? `Posiciones al día por ${pulse.stream?.connected ? 'el WebSocket privado del bot' : 'el bot'} · ${timeAgo(pulse.book.at, now)}`
+    : 'Leyendo las posiciones del bot…'),
+  actividad: 'Órdenes, cierres, alertas y avisos del bot, con palabras',
+  config: 'Lo que cambies aquí vale para la cuenta activa y se confirma mostrando antes → después',
+};
+const BOT_TAB_KEY = `suite_bot_tab_${TAB}`;
+const loadBotTab = () => {
+  try {
+    const saved = localStorage.getItem(BOT_TAB_KEY);
+    return BOT_TABS.some(([id]) => id === saved) ? saved : 'cabina';
+  } catch {
+    return 'cabina';
+  }
+};
 // Una moneda del scanner abierta en esta pestaña (23/11) llega con su moneda y su marco en la dirección: el gráfico arranca
 // con ellas, como con un clic en la Watchlist, y las guarda como suyas
-const START_FOCUS = MODULE_PARAM === 'chart' && URL_SYMBOL ? { symbol: URL_SYMBOL, tf: URL_CHART_TIMEFRAME, at: Date.now() } : null;
+const START_FOCUS = MODULE_PARAM === 'chart' && URL_SYMBOL ? { symbol: URL_SYMBOL, tf: URL_CHART_TIMEFRAME, strategy: URL_STRATEGY, at: Date.now() } : null;
 
 export default function SuiteApp() {
   useUiTheme();
   useBotNotifications();
+  useCentralNotifications();
   const [module, setModule] = useState(START.module);
-  const [botSection, setBotSection] = useState(START.botSection);
+  const [botTab, setBotTab] = useState(loadBotTab);
+  const [botSection, setBotSection] = useState('monedas'); // la sección a la vista en Bot › Configuración
   const [showTheme, setShowTheme] = useState(false);
   const [focusTrade, setFocusTrade] = useState(null); // "Ver en el gráfico" desde el journal
   const [journalFocus, setJournalFocus] = useState(null); // "Volver al journal" desde el gráfico: el trade que se miraba
@@ -63,17 +91,19 @@ export default function SuiteApp() {
     setModule(id);
     saveModule(id);
   };
-  // Desde el menú "Pestañas" para esta misma pestaña: el journal es una sección del bot
-  const openModule = (name) => {
-    if (name === 'journal' || name === 'bot') {
-      setBotSection(name === 'journal' ? 'journal' : 'status');
-      choose('bot');
-    } else {
-      choose(name);
-    }
+  const chooseBotTab = (id) => {
+    setBotTab(id);
+    try { localStorage.setItem(BOT_TAB_KEY, id); } catch { /* sin almacenamiento */ }
   };
-  const openChart = (symbol, tf) => {
-    setFocusSymbol({ symbol, tf, at: Date.now() });
+  // Desde el menú "Pestañas" o la barra común, para esta misma pestaña. opts.tab: la pestaña del Bot que se abre
+  const openModule = (name, opts = null) => {
+    if (name === 'bot' && opts?.tab && BOT_TABS.some(([id]) => id === opts.tab)) chooseBotTab(opts.tab);
+    if (name === 'bot' && opts?.section) setBotSection(opts.section);
+    choose(name);
+  };
+  // extra: { kitchen: true } abre la pestaña Cocina del panel sin una estrategia guardada («Nueva en la Cocina»)
+  const openChart = (symbol, tf, strategy = null, extra = null) => {
+    setFocusSymbol({ symbol, tf, strategy, at: Date.now(), ...(extra || {}) });
     choose('chart');
   };
   const openCoins = (symbol) => {
@@ -93,7 +123,8 @@ export default function SuiteApp() {
           onModule={openModule}
           focusTrade={focusTrade}
           focusSymbol={focusSymbol}
-          onBackToJournal={(t) => { setJournalFocus({ trade: t }); setBotSection('journal'); choose('bot'); }}
+          onBackToJournal={(t) => { setJournalFocus({ trade: t }); choose('journal'); }}
+          onOpenLights={() => choose('central')}
         />
       </div>
       {watchlistOn && (
@@ -139,32 +170,28 @@ export default function SuiteApp() {
           onModule={openModule}
         />
       )}
+      {/* El Bot, el Journal y los Semáforos (29/11/2026) van con la barra común: módulos, cuenta, P&L, salud y pausa */}
+      {module === 'central' && (
+        <CentralView active onOpenChart={openChart} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
+          onNewInKitchen={() => openChart(null, null, null, { kitchen: true })} />
+      )}
+      {module === 'journal' && (
+        <JournalView active focus={journalFocus} onFocusDone={() => setJournalFocus(null)} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
+          onShowTrade={(t) => { setFocusTrade({ ...t, requestedAt: Date.now() }); choose('chart'); }} />
+      )}
       {module === 'bot' && (
-        <div className="suite-root">
-          <div className="suite-bar">
-            <button type="button" className="suite-btn" onClick={() => choose('chart')}>← Gráfico</button>
-            <button type="button" className="suite-btn" onClick={() => choose('watchlist')}>Watchlist</button>
-            <span className="suite-title">Bot{TAB > 1 ? ` · pestaña ${TAB}` : ''}</span>
-            {[['status', 'Estado'], ['journal', 'Journal'], ['config', 'Configuración y riesgo']].map(([id, label]) => (
-              <button key={id} type="button" className={`suite-btn ${botSection === id ? 'active' : ''}`} onClick={() => setBotSection(id)}>{label}</button>
-            ))}
-            <div className="suite-spacer" />
-            <TabsMenu onModule={openModule} />
-            <button type="button" className="suite-btn" onClick={() => setShowTheme(true)}>Estilo</button>
-          </div>
-          <div className="suite-main">
-            {botSection === 'status' && <BotView active />}
-            {botSection === 'journal' && (
-              <div className="bot-view">
-                <JournalView active focus={journalFocus} onFocusDone={() => setJournalFocus(null)}
-                  onShowTrade={(t) => { setFocusTrade({ ...t, requestedAt: Date.now() }); choose('chart'); }} />
-              </div>
-            )}
-            {botSection === 'config' && <div className="bot-view"><BotConfig active /></div>}
-          </div>
-        </div>
+        <SuiteShell module="bot" onNavigate={openModule} onOpenTheme={() => setShowTheme(true)} tabs={BOT_TABS} tab={botTab} onTab={chooseBotTab}
+          info={BOT_INFO[botTab]}>
+          {botTab === 'cabina' && (
+            <BotCabin active onOpenChart={(symbol) => openChart(symbol, null)}
+              onGoConfig={(section) => { setBotSection(section); chooseBotTab('config'); }} />
+          )}
+          {botTab === 'actividad' && <BotActivity active />}
+          {botTab === 'config' && <BotConfig active section={botSection} onSection={setBotSection} />}
+        </SuiteShell>
       )}
       {showTheme && <ThemeSettings onClose={() => setShowTheme(false)} />}
+      <UxLayer />
     </>
   );
 }

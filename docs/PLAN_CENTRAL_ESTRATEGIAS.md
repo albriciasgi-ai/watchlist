@@ -4,7 +4,11 @@ Estado al 26/11/2026: concepto, cuatro prototipos y **los pasos 1.1 y 1.2 constr
 - el 1.1, la pestaña «Cocina» de la simulación manual, con sus fichas con imágenes (sección 5, «El paso 1.1, construido»), y el botón «Una vela más». Está en main desde el PR #77 (9b136091);
 - el 1.2, las zonas (también los niveles de un VP fijo) y los bloques de order flow (sección 5, «El paso 1.2, construido»). Está en main desde el PR #79 (77578c57).
 
-Siguen el 1.3 y el 1.4: los avisos al reproducir y el paso al backtesting global.
+- del 1.3 (27/11), los avisos al reproducir, la caja TP/SL de la señal y la orden, preguntando o sola (sección 5, «El paso 1.3, construido»). Falta «Mis casos».
+
+- **La central en la suite, pasos 1 a 4 (28/11):** estrategias en disco, vigilante en el servidor, cocina y semáforos en la suite y semiautomática con ticket, apagada de fábrica (sección 5, «Etapa 3 adelantada»). En la rama de la sesión, sin unir a main.
+
+Sigue el 1.4: el paso al backtesting global. Después, la automática con la capa «Salida».
 
 ---
 
@@ -305,13 +309,106 @@ Lo pidió el usuario: «Incluye esto y construye la cocina», tras pedir fichas 
 
 **Lo que falta de la etapa 1:** «mis casos», los avisos al reproducir con su caja y la unión con el Observador (1.3); pasar la estrategia al backtesting global y abrir una regla ya probada (1.4). Para el 1.4, la composición por pasos y la capa de zona tienen que alimentar el simulador del probador.
 
+### El paso 1.3, construido (27/11)
+
+Lo pidió el usuario al probar: esperaba que la señal abriera el trade con su caja TP/SL.
+
+- **Capa 4 · Salida:** stop en ATR desde la entrada, detrás de la vela de la señal o en el borde lejano de la zona; objetivo en R; tamaño por riesgo o monto fijo. Va en la frase y en las versiones.
+- **Al cerrar una vela con señal:** aviso, pausa si se elige y la caja TP/SL en el gráfico.
+- **La orden:** «Preguntar» (la caja queda propuesta y un botón la abre) o «Automática». Es una orden manual más: historial, imágenes y Observador, marcada con el nombre y la versión de la estrategia. Esa es la unión con el Observador.
+- **Una posición a la vez,** sin futuro y solo con la pestaña abierta.
+
+**Decidido por mí, por confirmar con el usuario:** el stop de fábrica en ATR (1.5); una señal vale hasta 3 velas después de la suya, porque reproduciendo rápido el cálculo va atrás; una propuesta vence a las 3 velas.
+
+**No se hizo:** «Mis casos». La «caja fantasma» del prototipo es aquí la caja TP/SL de App 1.
+
+**Después, el mismo 27/11 (idea del usuario):** la cocina calcula por adelantado lo de los próximos segundos de reproducción y muestra solo el recorte a la hora simulada; el reloj se detiene en el cierre de la vela de cada señal. A 50000x en 15m quedó al día, con el VWAP, el interés abierto y el CVD incluidos. El delta del gráfico y el Swing siguen vela por vela. Falta lo mismo para los footprints y los Elementos OF del gráfico. Detalle en `Backtester/CLAUDE.md`, «Pedido por adelantado (27/11)».
+
+**Para el 1.4:** la salida de la cocina (stop, objetivo, tamaño) tiene que traducirse a la regla del probador. El stop en ATR y el objetivo en R tienen equivalente directo; el stop detrás de la vela y en la zona, también (vela del elemento y borde de la zona), pero el aire en ATR y el mínimo de 0.25 ATR hay que llevarlos.
+
+### Tras la primera prueba del usuario (27/11)
+
+El usuario probó los pasos 1.1 y 1.2 y pidió que la cocina lea todos los indicadores de App 1 con los valores de la sesión, y un indicador EMA.
+
+**Hecho:** el indicador EMA; un nivel de cualquier indicador como zona fija; el VWAP y sus bandas como líneas; el interés abierto, el delta y el CVD como series; el Swing como marca, y el clic sobre una línea, que ofrece sus condiciones sin atarlas a la vela.
+
+**Después, el mismo día:** los tres modos del interés abierto (histograma con umbral, acumulado en N velas, flow que cruza el cero o gira) y los ajustes del modal de SMC, los sabios, el Lector VPA, el Volumen de Respuesta y S&R v2 en el motor.
+
+**Falta:** los ajustes sin equivalente en el motor (FVG, Alligator, Rangos, patrones); las marcas de Double Top/Bottom, Rejection, Volumen de Respuesta y Lector VPA con esos ajustes; AO, AC, Gator y MFI como series.
+
+**Lo que hay que cuidar:** lo que manda la página no se puede probar en el backtesting global. Para el paso 1.4 hay que decidir qué pasa con una estrategia que usa esos bloques.
+
+**Después, el mismo 27/11:** el volumen y las casillas de la tabla de la vela como series del motor, el bloque «un valor pasa un umbral», más variables en cada bloque y un pedido a la vez al reproducir. El usuario preguntó por qué no se abre el trade ni se dibuja la caja al darse la señal: es el paso 1.3, sin construir.
+
 ### Etapa 2. Backtesting global de las mismas estrategias
 
 La central como se pidió: trades por moneda, clic al gráfico, dashboard, fases y controles, con el mismo documento de estrategia y el mismo motor. Las estrategias con zonas fijas o niveles dibujados no entran: no se pueden probar ahí.
 
+### La cocina en el backtesting global (decidido el 29/11/2026)
+
+El usuario prefirió armar las estrategias del backtesting global con la cocina, no con el formulario de la regla del probador. El concepto, aprobado en general, pone la cocina en las dos ventanas de App 1: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Reemplaza el paso 1.4 («pasar al backtesting global»).
+
+**Etapa 1, construida el 29/11** (detalle en `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, «COCINA DE ESTRATEGIAS», «En el backtesting global (etapa 1, 29/11)»):
+- **La pestaña «Armar»** del backtesting global, la primera: la cocina sobre la fase 1 entera de la moneda. Cuenta sin gastar nada (no es una variante), con el embudo y ayudas en palabras (el stop en % del precio, la comisión en R, el acierto mínimo, «muy raro» con menos de 30). Mientras se arma no hay R ni acierto, y las fases 2 y 3 no se ven. La pestaña «Regla» pasa a llamarse «Avanzado».
+- **«Probar»:** guarda la versión y la corre como una regla del probador (`kitchen_tester.py`), en una moneda o en todas, con sus fases y candados, los tres controles (la pared es el azar de toda la fase; el azar entra solo donde dejan el contexto y la zona), el registro de variantes, «Resumen», «Todas», el tablero y el trade elegido con las filas de la estrategia.
+- **Paridad:** el Impulso de la cocina da los mismos 804 trades que la regla del Impulso (fase 1, 4h, las 7 de siempre), con `SIGNAL_GAP` en 0 (era 3; cambia también la simulación manual y la suite).
+- **Las series del gráfico** (VWAP, interés abierto, CVD, delta y Swing) se arman en el servidor de App 1 (`kitchen_page.py`, que viene de la suite), con los ajustes de cada versión. Decidido por el usuario: el CVD y el OI acumulado sin ventana, en las tres; una versión de antes sin ajustes se prueba con los del gráfico, en una versión nueva.
+- **Las dos ventanas** comparten la estrategia abierta y se la pasan («Probar en el backtesting global ↗», «Verla en la simulación manual ↗»). Lo cocinado en la simulación con fechas de las fases 2 y 3 queda anotado, y el global lo avisa al probar esas fases (regla de la sección 6).
+- **Lo que no se prueba, y se dice:** las zonas fijas, el order flow en una moneda sin almacén y el interés abierto donde no hay.
+
+**Lo que sigue** lo decide el usuario con lo que deje ver la etapa 1 en su uso.
+
 ### Etapa 3. En el gráfico de la suite y en vivo
 
 La estrategia como una capa del gráfico en vivo, en el principal o en una pestaña nueva. El registro en vivo de cualquier versión fijada, generalizando `rule_watch.py`. Avisos. Las alertas de confluencia pendientes entran aquí como modo «solo avisar». Nada se envía al bot.
+
+### Etapa 3 adelantada: la central en la suite (decidido el 28/11/2026)
+
+El usuario decidió adelantar el vivo: llevar la cocina a la suite antes del paso 1.4.
+
+**Lo decidido:**
+1. **El servidor evalúa y la página dibuja.** Nada que decida vive en la ventana.
+2. **Un solo motor:** `kitchen.py` de App 1, importado por la suite sin copiarlo.
+3. **Orden:** pasos 1 a 4 (hasta la semiautomática) ahora; después el paso 1.4 (pasar la estrategia al backtesting global) y, al final, la automática con la capa «Salida».
+4. **Estrategias por moneda y por lista de monedas.** Una estrategia armada apunta a una versión exacta, con su marco.
+5. **La semiautomática vale hasta que el usuario la quite:** no vence sola.
+6. **La misma visualización** de filas de colores bajo las velas que en App 1, más una pestaña de **semáforos de proximidad** (por etapas, no con un porcentaje inventado).
+7. **Nada con dinero real por ahora:** ninguna estrategia ha pasado las tres fases del probador. La semiautomática se prueba contra un bot falso.
+
+**Los pasos:**
+
+| Paso | Qué queda funcionando |
+|---|---|
+| 1 | Las estrategias en disco (carpeta común, no el navegador) y un vigilante en el servidor que evalúa al cierre de cada vela y registra las señales. No envía nada |
+| 2 | La cocina en la suite: la misma pestaña y las mismas filas, en vivo, con armar y desarmar |
+| 3 | Pestaña «Semáforos» (contexto, zona, gatillo) y avisos de Windows y del celular |
+| 4 | Semiautomática: el ticket que deja listo el usuario se envía al bot cuando llega la señal, con sus frenos |
+| 5 (después del 1.4) | Automática, con la capa «Salida» |
+
+**Reglas del vigilante:**
+- una señal tiene clave única (estrategia, versión, moneda, marco, vela y lado); un reinicio no la repite ni dispara señales viejas; lo anterior a armar no cuenta;
+- lo que en la cocina calcula el gráfico (VWAP, interés abierto, CVD, delta y Swing) lo arma el servidor con la misma cuenta y con los ajustes del gráfico al armar; si una serie no se puede armar, ese bloque no se cumple: nunca da una señal falsa;
+- el order flow lee también los días en vivo (nube y PC).
+
+**Frenos de la semiautomática:** clave única por orden, siempre con stop, una posición por moneda, tope de órdenes por día, botón para desarmar todo, origen propio en el bot (`CENTRAL`, apagado de fábrica en su filtro de orígenes) y cada señal registrada, se opere o no. Una señal tarde, con hueco de datos o con el precio alejado solo avisa.
+
+**Construido el 28/11** (detalle en `12.AltagraciaTradingSuite/CLAUDE.md`, "Central de estrategias en vivo"):
+- los cuatro pasos, cada uno con sus pruebas;
+- visto en una copia aislada con velas reales de Bybit: los semáforos de tres monedas en 1 minuto con una señal real, la cocina con sus filas bajo las velas y el ticket.
+
+**Decidido por mí, por confirmar con el usuario:**
+- una señal vale para la semiautomática solo en su vela: una vela tarde o más de 90 s tras el cierre, solo avisa;
+- el precio puede alejarse hasta 0.5 ATR del cierre de la señal;
+- tope de 5 órdenes por día, entre todas las estrategias;
+- la orden entra a mercado (el bot no tiene órdenes stop);
+- una estrategia con bloques que no cuentan en vivo no opera, aunque dé señal;
+- tras un reinicio, lo que cerró con la suite apagada no se anota.
+
+**Lo que falta:**
+- ~~calcular en el servidor lo que hoy solo calcula la página~~: hecho el mismo 28/11, a pedido del usuario (`kitchen_page.py`: VWAP, interés abierto, CVD, delta y Swing, con prueba de paridad contra la página). El delta es el estimado de las velas;
+- probar el order flow en vivo con trades reales y medir el costo con muchas monedas en marcos cortos;
+- la semiautomática contra el bot real en una cuenta Demo;
+- ver en pantalla una orden, el aviso de Windows, el celular y Electron.
 
 ### Etapa 4. Mejoras
 
@@ -341,13 +438,13 @@ Reglas:
 
 ## 7. Decisiones pendientes
 
-1. ~~Si se construye el paso 1.1 en App 1~~: construido el 26/11, y el 1.2 el mismo día. Sigue decidir con qué se continúa: el 1.3 (avisos al reproducir) o el 1.4 (pasar al backtesting global), una vez que el usuario los pruebe en su App 1.
+1. ~~Si se construye el paso 1.1 en App 1~~: construido el 26/11, y el 1.2 el mismo día. El 1.3 (avisos, caja y orden) se construyó el 27/11, a pedido del usuario. El 1.4 lo reemplazó «La cocina en el backtesting global», con su etapa 1 el 29/11. Queda decidir si «Mis casos» hace falta.
 2. ~~Tres columnas como el prototipo 2~~: decidido el 26/11, no. Queda el gráfico grande y el panel a la derecha.
 3. Qué marcas vienen encendidas, y si las de order flow se eligen por elemento, como en el modal de Elementos OF.
 4. En App 1, las marcas son las que ya dibuja cada indicador encendido (decidido el 26/11, punto 15 de la sección 2). Hacerlas elegibles toca `MiniChart` y los indicadores, como «Incluir en el análisis». Queda por decidir cómo se ve un bloque cuyo indicador está apagado. Propuesta: la cocina lo enciende mientras el bloque esté en la estrategia, como hace el trade elegido del backtesting global con los indicadores de su regla. En el paso 1.1 no se hizo: el elemento se elige por su vela y se ve en su fila bajo las velas.
-5. Fechas para cocinar: solo la fase 1, o libres con un aviso.
+5. Fechas para cocinar: solo la fase 1, o libres con un aviso. Desde el 29/11 son libres, y cada versión anota las fases 2 y 3 que tocaron sus fechas en la simulación: el backtesting global lo avisa al probar esas fases.
 6. Las reglas de la sección 6, y si lleva avisos de control.
-7. Fases en la central (etapa 2): como en App 1 o todo el histórico a la vista.
+7. ~~Fases en la central (etapa 2)~~: como en App 1 (29/11): «Armar» cuenta solo en la fase 1, y «Probar» usa las fases y los candados del probador.
 8. Marco mayor: solo la última vela cerrada, o también la vela en formación armada con lo ya ocurrido.
 9. Del paso 1.2, por decidir cuando el usuario lo pruebe:
    - si las zonas de la cocina siguen con los valores de fábrica de cada detector, o toman los que el usuario cambió en el modal de su indicador (S&R v2, FVG, Estructura SMC);

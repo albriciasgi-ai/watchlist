@@ -41,6 +41,7 @@ DATA = Path(CONFIG["orderflow_data"])
 os.environ.setdefault("ORDERFLOW_STORE", str(DATA / "store"))
 os.environ.setdefault("ORDERFLOW_LIVE_STORE", str(DATA / "live" / "store"))
 os.environ.setdefault("ORDERFLOW_LIQ", str(DATA / "liquidations"))
+os.environ.setdefault("ORDERFLOW_STRATEGIES", str(DATA / "strategies"))   # las estrategias de la cocina (kitchen_store de App 1)
 sys.path.insert(0, CONFIG["app1_backend"])
 import footprint_store  # noqa: E402
 import liq_store  # noqa: E402
@@ -61,10 +62,16 @@ import book_defense  # noqa: E402  defensa de las zonas dibujadas, para la pesta
 import ladder  # noqa: E402  price ladder de la pestana "Mapa", del libro en memoria
 import swing_watch  # noqa: E402  Swing del servidor: detecta y anota, nunca envia
 import wise_smc_watch  # noqa: E402  Sabios de Williams y estructura SMC del servidor: detecta y anota, nunca envia
+import kitchen  # noqa: E402  App 1: el motor de la cocina de estrategias
+import kitchen_page  # noqa: E402  App 1 (29/11): lo que en la cocina calcula el grafico (VWAP, OI, CVD, delta, Swing), armado en el servidor
+import swing_rules  # noqa: E402  App 1 (29/11): las reglas del Swing Detector, en Python
+import kitchen_auto  # noqa: E402  La semiautomatica de la central: el ticket listo va al bot cuando llega la senal
+import kitchen_watch  # noqa: E402  La central de estrategias en vivo: evalua lo armado al cierre de cada vela y lo anota
 import rule_watch  # noqa: E402  Reglas en vivo (Impulso, FVG nuevo y B1 del probador de App 1): registra y nunca envia
 import dx_watch  # noqa: E402  DX en vivo: la regla del probador de App 1 sobre el almacen en vivo, registra y nunca envia
 import scanner  # noqa: E402  scanner de monedas (22/11): mira todos los perpetuos USDT de Bybit; nunca envia ni graba
 import scan_follow  # noqa: E402  seguimiento de los hallazgos del scanner (24/11): mide cada uno a las 24 h; nunca envia
+import watch_map  # noqa: E402  el mapa de la Watchlist (29/11): precio, cambio y linea de 24 h de cada moneda; solo lee
 import alpaca_data  # noqa: E402  acciones de EE. UU. desde Alpaca: footprints, velas y OI de opciones
 import mobile_devices  # noqa: E402  celulares emparejados y pedidos firmados
 import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos push
@@ -100,10 +107,40 @@ app.include_router(wise_smc_watch.make_router(WSMC))
 DX = dx_watch.DxWatch(Path(CONFIG["data_dir"]) / "dx", DATA, store_until=market_routes._store_until)
 app.include_router(dx_watch.make_router(DX))
 book_defense.ZONE_SOURCES.append(DX.zones)   # las limit de DX en la defensa de zona de la pestana Mapa
+# Central de estrategias (28/11, docs/PLAN_CENTRAL_ESTRATEGIAS.md): el motor de la cocina lee aqui tambien los dias en
+# vivo del order flow, y un bloque al que le falta la ultima vela se vuelve a detectar pronto (el almacen va 1-2 min atras)
+kitchen.LIVE = True
+kitchen.FLOW_STALE_S = 20
+async def _central_oi(symbol: str, minutes: int, start: int, end: int) -> list:
+    """El interes abierto que lee el indicador del grafico (/api/open-interest: local + Bybit), para esas velas."""
+    data = await market_routes.open_interest(symbol, str(minutes), start_timestamp_ms=start, end_timestamp_ms=end)
+    if not data.get("success"):
+        raise RuntimeError(data.get("error") or "sin interes abierto")
+    return data["data"]
+
+
+async def _central_swing(symbol: str, minutes: int, rows: list, own=None):
+    """Las senales del Swing del servidor sobre esas velas cerradas, con las reglas de la moneda. own (29/11): las de la
+    version armada (velas por lado, direccion y filtro de volumen), sobre las de la moneda (su filtro VWAP y sus zonas)."""
+    rules = SWING.rules_for(symbol)
+    if own:
+        rules = swing_rules.clean_rules(kitchen_page.clean_swing(own), base=rules)
+    signals, _ = await SWING._detect(symbol, str(minutes), [{**r, "in_progress": False} for r in rows], rules)
+    return signals, rules["swingBars"]
+
+
+CENTRAL = kitchen_watch.KitchenWatch(
+    Path(CONFIG["data_dir"]) / "kitchen", symbols_source=lambda: SYMBOLS.load(),
+    flow_until=lambda symbol: market_routes._store_until(symbol, int(time.time() * 1000)),
+    page_source=kitchen_page.PageSeries(market_routes.vwap_calculator.calculate_vwap_with_bands, _central_oi, _central_swing))
+app.include_router(kitchen_watch.make_router(CENTRAL))
 RULES = rule_watch.RuleWatch(Path(CONFIG["data_dir"]) / "rules")   # docs/PLAN_REGLAS_EN_VIVO.md
 app.include_router(rule_watch.make_router(RULES))
 SCANNER = scanner.Scanner(Path(CONFIG["data_dir"]) / "scanner", symbols_source=lambda: SYMBOLS.load())
 app.include_router(scanner.make_router(SCANNER))
+# El mapa de la Watchlist (29/11): precio, cambio y linea de 24 h de cada moneda, con los tickers del scanner si estan al dia
+WATCH_MAP = watch_map.WatchMap(ticker_source=lambda: (SCANNER.tickers, SCANNER.tickers_at))
+app.include_router(watch_map.make_router(WATCH_MAP))
 # Seguimiento de los hallazgos del scanner (24/11, docs/PLAN_SEGUIMIENTO_SCANNER.md): lee su registro y mide cada hallazgo
 # a las 24 h con la historia de Bybit. Nunca envia nada
 FOLLOW = scan_follow.FollowTracker(Path(CONFIG["data_dir"]) / "scanner",
@@ -136,6 +173,7 @@ async def _startup():
     await WSMC.start()
     await DX.start()
     await RULES.start()
+    await CENTRAL.start()
     await SCANNER.start()
     await FOLLOW.start()
     COINS.start()
@@ -154,6 +192,7 @@ async def _shutdown():
     await WSMC.stop()
     await DX.stop()
     await RULES.stop()
+    await CENTRAL.stop()
     await FOLLOW.stop()
     await SCANNER.stop()
     official.stop()
@@ -410,9 +449,15 @@ async def bot_positions():
     return await _bot("GET", "/api/positions", params={"all": "true"})
 
 
+ALERTS_ALL_MINUTES = 3650 * 1440   # diez anos: «todo el historial» de alertas del bot
+
+
 @app.get("/api/bot/alerts")
 async def bot_alerts(minutes: int = 240):
-    return await _bot("GET", "/api/alerts/recent", params={"minutes": max(1, min(minutes, 10_080))})
+    """Alertas recibidas por el bot en los ultimos `minutes` minutos; 0, todas (29/11, pedido del usuario: hasta 6 meses
+    o todo el historial; antes, hasta 7 dias). El bot las lee de su registro (logs/alerts_received.log)."""
+    minutes = ALERTS_ALL_MINUTES if minutes <= 0 else min(minutes, ALERTS_ALL_MINUTES)
+    return await _bot("GET", "/api/alerts/recent", params={"minutes": minutes})
 
 
 @app.post("/api/bot/pause")
@@ -438,6 +483,26 @@ MOBILE_GATE = mobile_gate.Gate(
     mobile_gate.make_app(MOBILE_DEVICES, MOBILE_EVENTS, lambda *a, **kw: _bot(*a, **kw), JOURNAL, app.version),
     CONFIG["mobile_host"], CONFIG["mobile_port"])
 app.include_router(mobile_gate.make_local_router(MOBILE_DEVICES, MOBILE_GATE, MOBILE_EVENTS))
+
+
+# ---------- central de estrategias: la semiautomatica y el aviso al celular (28/11) ----------
+async def _last_price(symbol: str) -> float:
+    return (await ticker(symbol))["price"]
+
+
+AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price)
+app.include_router(kitchen_auto.make_router(AUTO))
+
+
+async def _central_to_mobile(signal: dict):
+    """Cada senal de la central, tambien al celular, si la puerta movil esta encendida. No decide nada."""
+    if not MOBILE_GATE.host or os.environ.get("SUITE_MOBILE", "1") == "0":
+        return None
+    await MOBILE_EVENTS.notify("signal", signal["text"], f"Cierre {signal['close']} · vela de {signal['tf']}", symbol=signal["symbol"])
+    return {"kind": "mobile", "status": "pushed"}
+
+
+CENTRAL.listeners.append(_central_to_mobile)
 
 
 # ---------- monedas y precio ----------
@@ -544,7 +609,7 @@ async def suite_status():
             "local_tape": tape, "bot": bot_state,
             "recorder": recorder.status(), "book": book_recorder.brief(), "book_cloud": book_cloud.brief(),
             "hyperliquid": hl_recorder.brief(), "hyperliquid_cloud": hl_cloud.brief(),
-            "official": official.status(), "swing": SWING.brief(), "wsmc": WSMC.brief(), "dx": DX.brief(), "rules": RULES.brief(),
+            "official": official.status(), "swing": SWING.brief(), "wsmc": WSMC.brief(), "dx": DX.brief(), "rules": RULES.brief(), "central": CENTRAL.brief(),
             "scanner": SCANNER.brief(), "follow": FOLLOW.brief()}
 
 

@@ -11,6 +11,7 @@ import time
 import json
 import gzip
 import sys
+import re
 import numpy as np
 import footprint_store
 import liq_store
@@ -33,6 +34,8 @@ import structure
 import gaussian_channel
 import candidate_review
 import kitchen
+import kitchen_store
+import kitchen_tester
 import response_volume
 import vp_sessions
 from pathlib import Path
@@ -3501,9 +3504,11 @@ async def observer_orders(request: Request, limit: int = 50):
 
 @app.get("/api/observer/report")
 @limiter.limit("60/minute")
-async def observer_report(request: Request, symbol: Optional[str] = None, blind: str = "all", include_rewound: bool = False):
-    """Informe de condiciones, marcas y resultados de lo registrado."""
-    return await run_in_threadpool(observer.report, symbol, blind, include_rewound)
+async def observer_report(request: Request, symbol: Optional[str] = None, blind: str = "all", include_rewound: bool = False,
+                          account: Optional[str] = None):
+    """Informe de condiciones, marcas y resultados de lo registrado. account: solo las ordenes de esa cuenta (28/11)."""
+    account = account if account and re.fullmatch(r"manual|k:[\w-]{1,80}", account) else None
+    return await run_in_threadpool(observer.report, symbol, blind, include_rewound, account)
 
 
 @app.get("/api/observer/measures/{symbol}")
@@ -3519,9 +3524,11 @@ async def observer_measures(request: Request, symbol: str):
 
 @app.get("/api/observer/patterns/{symbol}")
 @limiter.limit("30/minute")
-async def observer_patterns(request: Request, symbol: str, blind: str = "all", include_rewound: bool = False, until: Optional[int] = None):
-    """Qué distingue las entradas de los momentos sin entrada, y las ganadoras de las perdedoras."""
-    return await run_in_threadpool(patterns.report, sanitize_filename(symbol), blind, include_rewound, until)
+async def observer_patterns(request: Request, symbol: str, blind: str = "all", include_rewound: bool = False, until: Optional[int] = None,
+                            account: Optional[str] = None):
+    """Qué distingue las entradas de los momentos sin entrada, y las ganadoras de las perdedoras. account: de una cuenta (28/11)."""
+    account = account if account and re.fullmatch(r"manual|k:[\w-]{1,80}", account) else None
+    return await run_in_threadpool(patterns.report, sanitize_filename(symbol), blind, include_rewound, until, account)
 
 
 @app.get("/api/observer/export/{symbol}")
@@ -3859,6 +3866,12 @@ def _json_response(data):
                     media_type="application/json")
 
 
+# Las estrategias de la cocina, en disco (28/11): las lee también la suite, que las vigila en vivo
+app.include_router(kitchen_store.make_router())
+# La cocina en el backtesting global (29/11): contar una estrategia en la fase 1 entera y qué fases gastó cada versión
+app.include_router(kitchen_tester.make_router())
+
+
 @app.get("/api/kitchen/catalog")
 @limiter.limit("120/minute")
 async def kitchen_catalog(request: Request):
@@ -3876,7 +3889,7 @@ async def kitchen_evaluate(request: Request, symbol: str):
     body = await request.json()
     result = await run_in_threadpool(kitchen.evaluate, sanitize_filename(symbol), body.get("tf") or 15, body.get("candles") or [],
                                      body.get("doc"), body.get("view") or 1000, body.get("pick"), body.get("pickPrice"),
-                                     body.get("offers"))
+                                     body.get("offers"), body.get("page"), body.get("settings"))
     return _json_response(result)
 
 

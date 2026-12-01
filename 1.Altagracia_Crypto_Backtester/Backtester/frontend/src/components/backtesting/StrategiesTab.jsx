@@ -40,17 +40,27 @@ const loadView = () => {
   }
 };
 
-/** Una celda fase × grupo, en una línea: trades, R y ventaja, con ✓ si pasa. */
+// Desde el 29/11 (backend/strategy_board.py) la pared es el azar: ✓ pasa, ✗ no pasa. Si pasa, «trim» y «tend» dicen
+// que además le gana al azar de su trimestre y lado y a seguir el tramo: información, no una pared
+const beyondText = (cell) => {
+  const said = [['a su trimestre', cell.beatsQuarter], ['a la tendencia', cell.beatsLeg]].filter(([, ok]) => ok != null)
+    .map(([name, ok]) => `${ok ? 'le gana' : 'no le gana'} ${name}`);
+  return said.join(' y ');
+};
+
+/** Una celda fase × grupo, en una línea: trades, R y ventaja, con ✓ si pasa (le gana al azar) y «trim» y «tend» si además les gana. */
 const Badge = ({ phase, group, cell, onClick }) => {
   if (!cell || !cell.n) return null;
   const fresh = phase > 1 || group === 'new';
   const mark = cell.edge ? (cell.pass ? '✓' : '✗') : '·';
   const kind = cell.edge ? (cell.pass ? 'good' : fresh ? 'bad' : 'warn') : 'info';
+  const said = !cell.edge ? '' : cell.pass ? `pasa (le gana al azar)${beyondText(cell) ? `; ${beyondText(cell)}` : ''}` : `no pasa: ${cell.lacks || 'no le gana al azar'}`;
   return (
     <button type="button" className="rt-chip" onClick={onClick} style={{ borderColor: color(kind), marginRight: 4, marginBottom: 3 }}
-      title={`Fase ${phase} en ${GROUP_NAME[group]}: ${cell.n} trades en ${cell.withTrades} monedas`
-        + `${cell.consistency?.total ? `; ${cell.consistency.positive} de ${cell.consistency.total} trimestres sobre el azar` : ''}. Clic: abre el informe de todas esas monedas`}>
+      title={`Fase ${phase} en ${GROUP_NAME[group]}: ${cell.n} trades en ${cell.withTrades} monedas${said ? `; ${said}` : ''}`
+        + `${cell.consistency?.total ? `; ${cell.consistency.positive} de ${cell.consistency.total} trimestres sobre el azar de su trimestre` : ''}. Clic: abre el informe de todas esas monedas`}>
       <b style={{ color: color(kind) }}>{mark}</b> F{phase} {GROUP[group]} <R value={cell.avgR} /> · {cell.n}
+      {cell.pass && cell.beatsQuarter ? ' · trim' : ''}{cell.pass && cell.beatsLeg ? ' · tend' : ''}
     </button>
   );
 };
@@ -116,7 +126,8 @@ export default function StrategiesTab({ onLoadRule, onOpenReport }) {
         <div className="rt-group">
           <h4>Las más sólidas</h4>
           <div className="rt-note" style={{ marginBottom: 4 }}>
-            Primero las que no cayeron en ninguna comprobación, después las que pasan más, y entre iguales la de peor margen más alto.
+            Primero las que no cayeron en ninguna comprobación, después las que pasan más, luego las que además les ganan más
+            veces a su trimestre y a la tendencia, y entre iguales la de peor margen sobre el azar más alto.
             Comprobación es todo lo que no se usó para elegir la regla: las fases 2 y 3, y cualquier fase de las monedas nuevas.
           </div>
           {data.ranking.map((r, i) => (
@@ -140,7 +151,9 @@ export default function StrategiesTab({ onLoadRule, onOpenReport }) {
       </div>
       <div className="rt-note" style={{ marginBottom: 6 }}>
         {shown.length} de {data.strategies.length} estrategias. Cada etiqueta es una fase (F1 a F3) en las monedas de siempre (S), las monedas nuevas (N) o las acciones (A), con el R por trade y los trades:
-        ✓ pasa (ventaja sobre los dos controles con margen que no toca el cero), ✗ no pasa.
+        ✓ pasa, ✗ no pasa. Pasa con R por trade positivo, 30 trades o más y ventaja con margen sobre el azar (el margen agrupa
+        los trades por semana y por mes, y usa el más ancho). «trim» y «tend» dicen que además le gana con margen al azar de su
+        trimestre y lado y a seguir el tramo al azar: información, no una pared.
       </div>
       {shown.map(s => {
         const isOpen = open === s.key;
@@ -191,7 +204,7 @@ export default function StrategiesTab({ onLoadRule, onOpenReport }) {
                   <select value={s.status || ''} onChange={(e) => saveNote(s.key, { status: e.target.value })}>
                     {STATUS.map(([value, label]) => <option key={value || 'none'} value={value}>{label}</option>)}
                   </select>
-                  <button type="button" className="rt-btn" onClick={() => onLoadRule(s.rule)} title="Carga la regla en la pestaña Regla">Cargar en la pestaña Regla</button>
+                  <button type="button" className="rt-btn" onClick={() => onLoadRule(s.rule)} title={s.rule?.kitchen ? 'Abre esta versión de la estrategia en la pestaña «Armar»' : 'Carga la regla en la pestaña Avanzado'}>{s.rule?.kitchen ? 'Abrir en «Armar»' : 'Cargar en la pestaña Avanzado'}</button>
                 </div>
                 <textarea rows={3} style={{ width: '100%', boxSizing: 'border-box', fontSize: 12 }} placeholder="Nota (se guarda al salir del campo)"
                   value={notes[s.key] ?? s.note ?? ''} onChange={(e) => setNotes(n => ({ ...n, [s.key]: e.target.value }))}

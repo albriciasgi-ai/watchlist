@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getJson, postJson } from './api.js';
+import { askText, confirmAction } from './uxDialogs.jsx';
+import { fixed } from './ux.js';
 
 /**
  * Cuentas de Bybit del bot (pedido del usuario el 12/11/2026): varias claves guardadas, reales o demo,
@@ -7,7 +9,8 @@ import { getJson, postJson } from './api.js';
  * ven saldo y posiciones. Las claves van directo al bot; esta app no las guarda ni las muestra.
  */
 
-const fmt = (value, digits = 2) => (value === null || value === undefined ? '—' : Number(value).toLocaleString('es-CO', { maximumFractionDigits: digits }));
+// Con separador de miles y punto decimal, como el resto del Bot (29/11/2026)
+const fmt = (value, digits = 2) => (value === null || value === undefined ? '—' : fixed(value, digits));
 
 export default function BotAccounts({ active, onError, onNotice }) {
   const [data, setData] = useState(null);
@@ -49,8 +52,9 @@ export default function BotAccounts({ active, onError, onNotice }) {
     return () => clearInterval(t);
   }, [active, readError, read]);
 
-  const act = async (text, path, body, done) => {
-    if (!window.confirm(text)) return null;
+  // spec: la confirmación propia (uxDialogs.jsx), con la cuenta y lo que pasa
+  const act = async (spec, path, body, done) => {
+    if (!(await confirmAction(spec))) return null;
     setBusy(true);
     try {
       const r = await postJson(path, body);
@@ -69,7 +73,14 @@ export default function BotAccounts({ active, onError, onNotice }) {
     const name = form.name.trim();
     if (!name || !form.api_key.trim() || !form.api_secret.trim()) return;
     const r = await act(
-      `Guardar la cuenta "${name}" (${form.demo ? 'DEMO' : 'REAL, dinero real'}) en el bot? No pasa a ser la activa hasta que la elijas.`,
+      {
+        title: 'Guardar la cuenta en el bot', subject: name, tone: form.demo ? 'info' : 'warn', account: false, confirmLabel: 'Guardar',
+        lines: [
+          form.demo ? 'Cuenta DEMO.' : 'Cuenta REAL: dinero real.',
+          'No pasa a ser la activa hasta que la elijas.',
+          'Las claves van directo al bot: la suite no las guarda ni las muestra.',
+        ],
+      },
       '/api/bot/accounts',
       { name, api_key: form.api_key, api_secret: form.api_secret, demo: form.demo, confirm: 'CAMBIAR_CLAVES' },
       `Cuenta "${name}" guardada`,
@@ -80,21 +91,43 @@ export default function BotAccounts({ active, onError, onNotice }) {
     }
   };
 
+  const activeName = (data?.accounts || []).find(a => a.active)?.name || 'la actual';
   const activate = (acc) => act(
-    `El bot pasará a operar con "${acc.name}" (${acc.demo ? 'DEMO' : 'REAL, dinero real'}): alertas automáticas y panel de trading.\n\n`
-      + 'Las posiciones abiertas en la cuenta actual siguen en Bybit con su stop y su objetivo, pero el bot deja de vigilarlas. ¿Continuar?',
+    {
+      title: 'Cambiar la cuenta con que opera el bot', tone: acc.demo ? 'warn' : 'danger', danger: !acc.demo, account: false,
+      before: activeName, after: `${acc.name} · ${acc.demo ? 'DEMO' : 'REAL'}`, confirmLabel: `Usar ${acc.name}`,
+      lines: [
+        acc.demo ? 'Cuenta DEMO.' : 'Cuenta REAL: las alertas y el panel operarán con dinero real.',
+        'El bot opera solo con la cuenta activa: alertas automáticas, semiautomática y panel de trading.',
+        'Las posiciones abiertas en la cuenta actual siguen en Bybit con su stop y su objetivo, pero el bot deja de vigilarlas.',
+      ],
+    },
     `/api/bot/accounts/${acc.id}/activate`, { confirm: 'CAMBIAR_CUENTA' }, `Cuenta activa: ${acc.name}`,
   );
 
-  const rename = (acc) => {
-    const name = window.prompt('Nuevo nombre de la cuenta', acc.name);
+  const rename = async (acc) => {
+    const name = await askText({
+      title: 'Renombrar la cuenta', subject: acc.name, tone: 'info', account: false, confirmLabel: 'Renombrar',
+      input: { label: 'Nuevo nombre', value: acc.name, maxLength: 40 },
+    });
     if (!name || !name.trim() || name.trim() === acc.name) return;
-    act(`Renombrar "${acc.name}" como "${name.trim()}"?`, `/api/bot/accounts/${acc.id}/rename`,
-      { name: name.trim(), confirm: 'CAMBIAR_CONFIG' }, 'Cuenta renombrada');
+    setBusy(true);
+    try {
+      await postJson(`/api/bot/accounts/${acc.id}/rename`, { name: name.trim(), confirm: 'CAMBIAR_CONFIG' });
+      onNotice?.('Cuenta renombrada');
+      await read();
+    } catch (e) {
+      onError?.(e.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const remove = (acc) => act(
-    `Borrar la cuenta "${acc.name}" del bot? Sus claves se eliminan del bot; en Bybit no cambia nada.`,
+    {
+      title: 'Borrar la cuenta del bot', subject: acc.name, tone: 'danger', danger: true, account: false, confirmLabel: 'Borrar',
+      lines: ['Sus claves se eliminan del bot.', 'En Bybit no cambia nada.'],
+    },
     `/api/bot/accounts/${acc.id}/delete`, { confirm: 'CAMBIAR_CLAVES' }, `Cuenta "${acc.name}" borrada`,
   );
 

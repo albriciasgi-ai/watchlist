@@ -21,6 +21,7 @@ import SwingDetectorSettings from '../SwingDetectorSettings';
 import OIVolumeConfluenceSettings from '../OIVolumeConfluenceSettings';
 import OrderFlowSettings from '../OrderFlowSettings';
 import FVGSettings from '../FVGSettings';
+import EMASettings from '../EMASettings';
 import WilliamsSettings from '../WilliamsSettings';
 import SMCSettings from '../SMCSettings';
 import { WILLIAMS_NAMES } from '../indicators/williams.js';
@@ -43,16 +44,27 @@ import SessionManager from './SessionManager';
 import SessionSaveModal from './SessionSaveModal';
 import ObserverPanel from './ObserverPanel';
 import KitchenPanel from '../kitchen/KitchenPanel.jsx';
+import { handoffFor, openChannel, readHandoff } from '../kitchen/kitchenSync.js';
 import PopupWindow, { openPopup } from './PopupWindow';
-import { HEARTBEAT_MS, SECONDARY_GONE_MS, openReplayChannel, secondaryChartUrl, stepTimeframes } from './replayChannel.js';
+import { HEARTBEAT_MS, SECONDARY_GONE_MS, openReplayChannel, secondaryChartUrl, stepTimeframes, strategyChartUrl } from './replayChannel.js';
 import { ruleTesterUrl } from './ruleTester.js';
 import { fetchBlindStart, rangesInUse, recordCancel, recordClose, recordFill, recordImage, recordOrder, registryChartView } from './observer.js';
 import { blindAnchor, blindScale, isBlind, maskDate, priceText, pricesHidden, scaleFromCandles, setBlindAnchor, setBlindScale } from './blindClock.js';
-import { CaptureHold, exitCaptureTime, exitCapturesDue, tradeBoundaries } from './tradeJournal.js';
-import { boxesFollowOrders, latestFreeBox } from './orderPlan.js';
+import { CaptureHold, exitCaptureTime, exitCapturesDue, missingOrderBoxes, orderBoxes, tradeBoundaries } from './tradeJournal.js';
+import { autoOrderType, boxesFollowOrders, latestFreeBox, orderQuantity } from './orderPlan.js';
 import { installCoach } from './coachState.js';
 import { drawingsForOrder } from './tradeContext.js';
 import { restoreLevels, takeLevels } from '../indicators/analysisLevels.js';
+import { MANUAL, accountBusy, accountForTag, accountView, strategyAccount } from './accounts.js';
+import AccountsBar from './AccountsBar.jsx';
+import CompareAccounts from './CompareAccounts.jsx';
+import ArmControls from '../kitchen/ArmControls.jsx';
+import { KitchenRunner, MAX_ARMED } from '../kitchen/kitchenRunner.js';
+import { kitchenBands, strategyIndicators } from '../kitchen/kitchenDoc.js';
+import { strategyLevelsKey } from '../indicators/analysisLevels.js';
+import { STRIP_TONES, hiddenBoxIds, positionSpans, stripRow, withStrip } from './focus.js';
+import { accountOf, listAccounts } from './accounts.js';
+import { evaluateKitchen } from '../kitchen/kitchenApi.js';
 import SessionLoadModal from './SessionLoadModal';
 import { API_BASE_URL } from '../../config';
 import '../../backtesting_styles.css';
@@ -66,15 +78,7 @@ const SCREEN_UPDATE_MS = 100; // Cada cuánto llega la hora simulada a la pantal
 function tradesForSecondary(orders = []) {
   return {
     trades: tradeBoundaries(orders),
-    boxes: orders
-      .filter(order => order.status !== 'cancelled' && (order.stopLoss || order.takeProfit))
-      .map(order => ({
-        side: order.side,
-        entry: order.executedPrice ?? order.entryPrice,
-        stop: order.stopLoss, target: order.takeProfit,
-        start: order.executedAt ?? order.entryTime,
-        end: order.exitTime ?? null
-      }))
+    boxes: orderBoxes(orders)
   };
 }
 
@@ -101,6 +105,7 @@ const BacktestingApp = () => {
       "OI-Volume Confluence": true, // 🎯 Confluencia OI-Volumen (muestra cuando movimientos son fuertes/débiles)
       "Order Flow": false, // 🎯 Order Flow con Footprints (overlays + sidebar)
       "FVG": false, // Fair value gaps abiertos
+      "EMA": false, // Medias móviles exponenciales, varias a la vez
       "Rangos horizontales": false, // Cajas de rango con los detectores de la pestaña Régimen
       "VP Periodic": false, // Un perfil por sesión
       "Volumen de Respuesta": false, // Velas principales de la tendencia contra las de la retracción
@@ -217,6 +222,7 @@ const BacktestingApp = () => {
   const [showOIVolumeConfluenceSettings, setShowOIVolumeConfluenceSettings] = useState(false);
   const [showOrderFlowSettings, setShowOrderFlowSettings] = useState(false);
   const [showFVGSettings, setShowFVGSettings] = useState(false);
+  const [showEMASettings, setShowEMASettings] = useState(false);
   const [williamsSettingsFor, setWilliamsSettingsFor] = useState(null); // Nombre del indicador de Williams cuyo modal está abierto
   const [showSMCSettings, setShowSMCSettings] = useState(false);
   const [showHorizontalRangesSettings, setShowHorizontalRangesSettings] = useState(false);
@@ -1192,6 +1198,7 @@ const BacktestingApp = () => {
       // Crear OrderManager
       if (!orderManagerRef.current) {
         orderManagerRef.current = new OrderManager(10000); // Balance inicial $10,000
+        restoredOrdersRef.current = { only: new Set(), seen: new Set() }; // Simulación nueva: ninguna orden viene de una sesión
 
         // 🎯 NUEVO: Conectar callback para cuando una orden pendiente se ejecuta
         orderManagerRef.current.onOrderExecuted = (executedOrder) => {
@@ -1412,6 +1419,8 @@ const BacktestingApp = () => {
     }
   };
 
+  latestRef.current.handlePlay = handlePlay;
+
   const handlePause = () => {
     console.log('[BacktestingApp] handlePause clicked');
     captureHold.cancel();
@@ -1549,10 +1558,19 @@ const BacktestingApp = () => {
     const now = timeControllerRef.current?.currentTime;
     return view?.line && Number.isFinite(now) && view.time <= now ? [view.line] : [];
   };
+  const restoredOrdersRef = useRef({ only: new Set(), seen: new Set() });
   const getRegistryBoxes = useCallback(() => {
     const view = registryViewRef.current;
     const now = timeControllerRef.current?.currentTime;
-    return view?.box && Number.isFinite(now) && view.time <= now ? [view.box] : [];
+    const registry = view?.box && Number.isFinite(now) && view.time <= now ? [view.box] : [];
+    // Las cajas TP/SL de los trades cuyo dibujo ya no está en el gráfico (28/11): al cargar una sesión guardada volvían
+    // las órdenes y sus líneas verticales, pero no sus cajas. Salen de las órdenes, como las líneas
+    // Solo las órdenes que volvieron con la sesión: las de esta corrida tienen su caja como dibujo, y si se borra no vuelve
+    const restored = restoredOrdersRef.current;
+    if (!restored.only.size) return registry;
+    const shapes = miniChartRefs.current[activeTimeframeRef.current]?.getDrawings?.() || [];
+    const missing = missingOrderBoxes(orderManagerRef.current?.orders, shapes, now, restored);
+    return missing.length ? [...registry, ...missing] : registry;
   }, []);
 
   // Cocina de estrategias (26/11/2026): la pestaña pinta en el gráfico dónde se cumple cada capa, y un clic en una vela
@@ -1564,8 +1582,30 @@ const BacktestingApp = () => {
     kitchenBandsRef.current = bands || [];
     miniChartRefs.current[activeTimeframeRef.current]?.redraw?.();
   }, []);
-  const handleKitchenPick = useCallback((time, price) => setKitchenPick({ time, price, nonce: Date.now() }), []);
+  // Con los niveles que quedaron bajo el clic (27/11): lo que dibuja cada indicador con los ajustes de la sesión
+  const handleKitchenPick = useCallback((time, price, levels = null) => setKitchenPick({
+    time, price, nonce: Date.now(),
+    levels: (levels || []).map(level => ({
+      id: level.id, kind: level.kind, source: level.source, price: level.price, low: level.low, high: level.high,
+      line: level.line, mark: !!level.mark, panel: !!level.panel, volumeBar: !!level.volumeBar
+    }))
+  }), []);
+  // Lo que calculan los indicadores encendidos del gráfico a la vista, con sus ajustes, en esas velas cerradas
+  const getKitchenPage = useCallback(
+    (candles, known) => miniChartRefs.current[activeTimeframeRef.current]?.getIndicatorManager?.()?.getKitchenSeries?.(candles, known) || null, []
+  );
   const getKitchenCandles = useCallback(() => marketDataRef.current?.timeframes?.[activeTimeframeRef.current]?.main || [], []);
+  // Los ajustes de los indicadores del gráfico a la vista (29/11): viajan con cada versión de una estrategia, para que el
+  // backtesting global y la suite la prueben con ellos
+  const getKitchenSettings = useCallback(
+    () => miniChartRefs.current[activeTimeframeRef.current]?.getIndicatorManager?.()?.getKitchenLiveSettings?.() || null, []
+  );
+  // Una estrategia que manda el backtesting global («Verla en la simulación manual ↗»): se abre la pestaña «Cocina», que la toma
+  useEffect(() => {
+    if (handoffFor(readHandoff(), 'sim')) setActivePanel('kitchen');
+    const channel = openChannel((message) => { if (message?.type === 'open' && message.to === 'sim') setActivePanel('kitchen'); });
+    return () => channel.close();
+  }, []);
   // Los dibujos del gráfico a la vista: un rectángulo o una línea horizontal puede ser una zona de la estrategia
   const getKitchenShapes = useCallback(() => miniChartRefs.current[activeTimeframeRef.current]?.getDrawings?.() || [], []);
   // Y sus perfiles de rango fijo, con los niveles que tienen a la hora simulada: también pueden ser una zona
@@ -1604,6 +1644,101 @@ const BacktestingApp = () => {
       levels: order.analysisItems
     }).then(() => setObserverRevision(value => value + 1));
   };
+
+  /** Lo que sigue a una orden recién creada, venga del panel de trading o de una señal de la cocina */
+  const afterOrderCreated = (order) => {
+    console.log('[BacktestingApp] Orden creada:', order);
+    observeOrder(order);
+    if (order.status === 'pending') {
+      captureHold.run(release => captureDecision(order, miniChartRefs.current[activeTimeframeRef.current], release));
+    }
+
+    // Una orden que usa la caja dibujada la lleva a su entrada al abrir
+    if (order.tpslBoxId) {
+      if (order.status === 'open') {
+        miniChartRefs.current[activeTimeframe]?.anchorTPSLBox?.(order.tpslBoxId, order.executedAt, order.executedPrice);
+      }
+    } else if (order.type === 'market' && (order.stopLoss || order.takeProfit)) {
+      // 🎯 NUEVO: Crear caja TP/SL automática solo para market orders con SL y TP
+      const miniChart = miniChartRefs.current[activeTimeframe];
+      if (miniChart && miniChart.addTPSLBox) {
+        order.tpslBoxId = miniChart.addTPSLBox(
+          order.entryPrice,
+          order.openTime || currentTime,
+          order.side, // 'long' o 'short'
+          order.stopLoss,
+          order.takeProfit,
+          5 // 5 velas de ancho
+        );
+      }
+    }
+
+    saveTradeSession();
+  };
+
+  // Cocina, paso 1.3 (27/11/2026): una señal de la estrategia propone su caja TP/SL y, confirmada o sola, abre la
+  // orden por el camino de las órdenes manuales (OrderManager, imágenes, sesión y Observador). Una posición a la vez
+  latestRef.current.currentPrice = currentPrice;
+  latestRef.current.currentTime = currentTime;
+  // Una posición a la vez, en la cuenta de la estrategia (28/11): lo de «Manual» o de otra estrategia no la frena
+  const kitchenBusy = useCallback((strategyId = null) => accountBusy(orderManagerRef.current, strategyAccount(strategyId)), []);
+  const kitchenBox = useCallback(
+    (plan) => miniChartRefs.current[activeTimeframeRef.current]?.addTPSLBox?.(plan.entry, plan.time, plan.side, plan.stop, plan.target, 8) ?? null, []
+  );
+  const kitchenDropBox = useCallback((boxId) => { miniChartRefs.current[activeTimeframeRef.current]?.removeDrawing?.(boxId); }, []);
+  latestRef.current.kitchenOrder = (plan) => {
+    const manager = orderManagerRef.current;
+    const price = latestRef.current.currentPrice;
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    if (!manager || !(price > 0) || !Number.isFinite(now)) return { ok: false, why: 'La simulación todavía no tiene precio ni hora.' };
+    if (kitchenBusy(plan.tag?.id || null)) return { ok: false, why: 'Esta estrategia ya tiene una posición abierta o una orden esperando: va una a la vez.' };
+    // Como el panel en «Automática»: junto al precio entra a mercado; si la caja se movió lejos, espera su precio
+    const type = autoOrderType(plan.entry, price, plan.side);
+    const fill = type === 'market' ? price : plan.entry;
+    const quantity = orderQuantity({ mode: plan.sizeMode, amount: plan.amount, entry: fill, stopLoss: plan.stop });
+    if (!(quantity > 0)) return { ok: false, why: 'El tamaño no da una cantidad válida.' };
+    const order = manager.createOrder({
+      type, side: plan.side, quantity, entryPrice: fill, currentTime: now, currentPrice: price,
+      stopLoss: plan.stop, takeProfit: plan.target, notes: plan.tag?.note || ''
+    });
+    order.kitchen = plan.tag || null;   // De qué estrategia y versión nació: va con la orden a la sesión
+    order.account = accountForTag(plan.tag);   // Y en qué cuenta cuenta (28/11): la de su estrategia, aparte de «Manual»
+    order.tpslBoxId = plan.boxId ?? null;
+    afterOrderCreated(order);
+    return { ok: true, order };
+  };
+  const kitchenOrder = useCallback((plan) => latestRef.current.kitchenOrder(plan), []);
+  // Con lo calculado por adelantado, la cocina sabe en qué vela cae la próxima señal: el reloj se detiene justo en su
+  // cierre (`stopAt`), la cocina la atiende y, si no toca quedar en pausa, sigue
+  const [kitchenStop, setKitchenStop] = useState(null);
+  latestRef.current.kitchenStopHit = (time) => {
+    setIsPlaying(false);
+    handleTimeUpdate(time);   // La pantalla queda en la hora exacta del cierre
+    setKitchenStop({ time, nonce: Date.now() });
+    // Sin la pestaña Cocina abierta nadie más decide: sigue antes de abrir las órdenes (la imagen de apertura detiene y
+    // suelta el reloj como siempre). Con ella abierta, la pestaña sigue si no le toca quedar en pausa
+    const tabOpen = !!latestRef.current.kitchenOpen;
+    if (!tabOpen && runnersRef.current.size) latestRef.current.handlePlay?.();
+    runnersRef.current.forEach(runner => runner.update({ now: time, playing: !tabOpen, speed: latestRef.current.playbackSpeed, price: null }));
+    latestRef.current.applyStop();
+  };
+  // La parada del reloj es compartida (28/11, etapa 2): la más cercana entre la de la pestaña Cocina y la de cada
+  // estrategia armada. Al llegar, cada corredor atiende su señal; sin la pestaña abierta, la reproducción sigue sola
+  const kitchenStopRef = useRef(null);
+  latestRef.current.applyStop = () => {
+    const controller = timeControllerRef.current;
+    if (!controller) return;
+    const now = controller.currentTime ?? latestRef.current.currentTime;
+    const times = [kitchenStopRef.current, ...[...runnersRef.current.values()].map(runner => runner.nextStop(now))]
+      .filter(time => Number.isFinite(time) && (!Number.isFinite(now) || time > now));
+    controller.stopAt = times.length ? Math.min(...times) : null;
+    controller.onStopAt = (hit) => latestRef.current.kitchenStopHit(hit);
+  };
+  const kitchenStopAt = useCallback((time) => {
+    kitchenStopRef.current = Number.isFinite(time) ? time : null;
+    latestRef.current.applyStop();
+  }, []);
+  const kitchenPlay = useCallback(() => latestRef.current.handlePlay?.(), []);
 
   // Imagen de cierre: la simulación ya pasó las velas que siguen al trade
   useEffect(() => {
@@ -1705,6 +1840,160 @@ const BacktestingApp = () => {
   const openSecondaryChart = useCallback(() => {
     const tab = window.open(secondaryChartUrl(), 'app1-grafico2');
     if (!tab) window.alert('El navegador bloqueó la pestaña. Permite las ventanas emergentes para esta página y vuelve a intentarlo.');
+  }, []);
+
+  // El gráfico de una estrategia de la cocina (28/11, como «Ver su gráfico» de la suite). En el principal se suman los
+  // indicadores que usa, en los cinco marcos, sin apagar ninguno; en el 2.º gráfico, otra pestaña con esos indicadores
+  const [kitchenLevelsKey, setKitchenLevelsKey] = useState(null);   // Lo resaltado de la estrategia de la cocina
+  // Cuentas (28/11, etapa 1): métricas, historial y dashboard muestran la cuenta elegida; la cocina dice cuál es la suya
+  const [viewAccount, setViewAccount] = useState(MANUAL);
+  const [kitchenAccount, setKitchenAccount] = useState(null);
+  const handleKitchenAccount = useCallback(({ strategyId, name }) => setKitchenAccount({ id: strategyAccount(strategyId), name }), []);
+  const accountOrders = useMemo(() => accountView(orderManagerRef.current, viewAccount), [viewAccount, orderManagerRef.current]);   // eslint-disable-line react-hooks/exhaustive-deps
+  latestRef.current.kitchenOpen = kitchenLevelsKey !== null;
+  latestRef.current.playbackSpeed = playbackSpeed;   // La pestaña Cocina está abierta: da su lista mientras lo está
+  // Estrategias armadas en la simulación (28/11, etapa 2): un corredor sin pantalla por estrategia, cada una en su cuenta
+  const runnersRef = useRef(new Map());
+  const [armed, setArmed] = useState([]);   // { id, name, version, tf, mode, from, doc }
+  const [runnersTick, setRunnersTick] = useState(0);
+  const bumpRunners = useCallback(() => setRunnersTick(tick => tick + 1), []);
+  const startRunner = useCallback((arm) => {
+    runnersRef.current.get(arm.id)?.stop();
+    const runner = new KitchenRunner(arm, {
+      symbol: latestRef.current.symbol,
+      candles: (tf) => marketDataRef.current?.timeframes?.[tf]?.main || [],
+      page: (tf, rows, known) => miniChartRefs.current[tf]?.getIndicatorManager?.()?.getKitchenSeries?.(rows, known) || null,
+      evaluate: evaluateKitchen,
+      busy: (strategyId) => accountBusy(orderManagerRef.current, strategyAccount(strategyId)),
+      order: (plan) => latestRef.current.kitchenOrder(plan),
+      changed: bumpRunners,
+      poke: bumpRunners
+    });
+    runnersRef.current.set(arm.id, runner);
+  }, [bumpRunners]);
+  const armStrategy = useCallback((item, version, mode) => {
+    if (runnersRef.current.size >= MAX_ARMED && !runnersRef.current.has(item.id)) return;
+    const tf = ['1m', '5m', '15m', '1h', '4h'].includes(item.tf) ? item.tf : '15m';
+    const main = marketDataRef.current?.timeframes?.[tf]?.main || [];
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    const index = Number.isFinite(now) ? lastClosedIndex(main, tf, now) : -1;
+    const arm = { id: item.id, name: item.name, version: version.v, tf, mode, from: index >= 0 ? main[index].timestamp : null, doc: version.doc };
+    startRunner(arm);
+    setArmed(list => [...list.filter(entry => entry.id !== arm.id), arm]);
+    setTimeout(() => saveTradeSession(), 300);   // La sesión guarda lo armado, ya con la pantalla al día
+  }, [startRunner]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const disarmStrategy = useCallback((id) => {
+    runnersRef.current.get(id)?.stop();
+    runnersRef.current.delete(id);
+    setArmed(list => list.filter(entry => entry.id !== id));
+    latestRef.current.applyStop?.();
+    setTimeout(() => saveTradeSession(), 300);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  latestRef.current.armed = armed;
+  latestRef.current.restoreArmed = (list) => {
+    runnersRef.current.forEach(runner => runner.stop());
+    runnersRef.current.clear();
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    // Al cargar la sesión cuentan desde la vela que cerró a esa hora: lo que pasó antes no vuelve a avisar
+    const kept = (Array.isArray(list) ? list : []).filter(arm => arm?.id && arm.doc).slice(0, MAX_ARMED).map(arm => {
+      const main = marketDataRef.current?.timeframes?.[arm.tf]?.main || [];
+      const index = Number.isFinite(now) ? lastClosedIndex(main, arm.tf, now) : -1;
+      return index >= 0 ? { ...arm, from: main[index].timestamp } : arm;
+    });
+    kept.forEach(startRunner);
+    setArmed(kept);
+  };
+  // Cada cambio de hora: cada corredor atiende la vela que cerró y pide lo que le falte; después, la parada del reloj
+  useEffect(() => {
+    if (!runnersRef.current.size) return;
+    runnersRef.current.forEach(runner => runner.update({
+      now: timeControllerRef.current?.currentTime ?? currentTime, playing: isPlaying, speed: playbackSpeed, price: currentPrice
+    }));
+    latestRef.current.applyStop?.();
+  }, [currentTime, isPlaying, playbackSpeed, runnersTick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Otra moneda: los corredores eran de la anterior
+  useEffect(() => () => { runnersRef.current.forEach(runner => runner.stop()); runnersRef.current.clear(); setArmed([]); }, [symbol]);
+  const armedIds = useMemo(() => armed.map(entry => entry.id), [armed]);
+  // «Comparar» (28/11, etapa 4): todas las cuentas, con el color de su línea en la tira; las señales de cada corredor
+  const armedAccounts = useMemo(() => armed.map(arm => ({ id: strategyAccount(arm.id), name: arm.name })), [armed]);
+  const [comparing, setComparing] = useState(false);
+  const accountTone = (id, index) => {
+    if (id === MANUAL) return '120, 120, 120';
+    const armedIndex = armed.findIndex(arm => strategyAccount(arm.id) === id);
+    return armedIndex >= 0 ? STRIP_TONES[armedIndex % STRIP_TONES.length] : ['96, 125, 139', '233, 30, 99', '121, 85, 72', '205, 220, 57'][index % 4];
+  };
+  const compareSignals = useCallback(() => Object.fromEntries([...runnersRef.current.values()].map(runner => (
+    [strategyAccount(runner.id), { signals: runner.signals, busy: runner.counts.busy }]
+  ))), []);
+
+  // ==================== El foco del gráfico (28/11, etapa 3) ====================
+  // Con la pestaña Cocina abierta, el foco es su estrategia; si no, la cuenta elegida en la barra. El gráfico muestra
+  // completa solo esa cuenta (sus filas, sus trades, sus resaltados) y, bajo las velas, la tira de las estrategias armadas
+  const kitchenTabActive = activePanel === 'kitchen';
+  const focusAccount = kitchenTabActive ? (kitchenAccount?.id || MANUAL) : viewAccount;
+  latestRef.current.focusAccount = focusAccount;
+  latestRef.current.kitchenTabActive = kitchenTabActive;
+  const focusLevelsKey = kitchenTabActive ? kitchenLevelsKey
+    : focusAccount === MANUAL ? null : strategyLevelsKey(symbol, focusAccount === 'k:borrador' ? null : focusAccount.slice(2));
+  const focusCacheRef = useRef({ key: null, bands: [] });
+  latestRef.current.focusBands = () => {
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    const focus = latestRef.current.focusAccount;
+    const list = latestRef.current.armed || [];
+    const orders = orderManagerRef.current?.orders || [];
+    const tab = latestRef.current.kitchenTabActive;
+    const runner = !tab && focus.startsWith('k:') ? runnersRef.current.get(focus.slice(2)) : null;
+    const key = [focus, tab, Math.floor((now || 0) / 60000), latestRef.current.runnersTick, orders.length, orders.filter(o => o.status === 'closed').length,
+      list.map(arm => arm.id).join(','), tab ? kitchenBandsRef.current : '', runner?.result ? runner.result.baseTime : ''].join('|');
+    const cached = focusCacheRef.current;
+    if (cached.key === key && (!tab || cached.tabBands === kitchenBandsRef.current)) return cached.bands;
+    const base = tab ? kitchenBandsRef.current : runner ? kitchenBands(runner.fresh(now), { tf: runner.tf }) : [];
+    const strip = list.map((arm, index) => {
+      const each = runnersRef.current.get(arm.id);
+      if (!each) return null;
+      return stripRow({
+        label: `${focus === strategyAccount(arm.id) ? '▸ ' : ''}${arm.name}`, tone: STRIP_TONES[index % STRIP_TONES.length], tfMs: TF_MS[each.tf],
+        signals: each.signalTimes(now), spans: positionSpans(orders, strategyAccount(arm.id), now)
+      });
+    }).filter(Boolean);
+    const bands = withStrip(base, strip);
+    focusCacheRef.current = { key, bands, tabBands: kitchenBandsRef.current };
+    return bands;
+  };
+  latestRef.current.runnersTick = runnersTick;
+  const getFocusBands = useCallback(() => latestRef.current.focusBands(), []);
+  // Con más de una cuenta, las cajas TP/SL y las líneas de los trades son solo las de la cuenta en foco
+  const severalAccounts = () => listAccounts(orderManagerRef.current?.orders || []).length > 1;
+  const getHiddenShapes = useCallback(
+    () => (severalAccounts() ? hiddenBoxIds(orderManagerRef.current?.orders, latestRef.current.focusAccount) : null), []   // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const focusOrders = () => {
+    const orders = orderManagerRef.current?.orders || [];
+    return severalAccounts() ? orders.filter(order => accountOf(order) === latestRef.current.focusAccount) : orders;
+  };
+  // Al cambiar el foco, el gráfico se dibuja ya; y una estrategia armada en foco enciende los indicadores que usa
+  useEffect(() => { miniChartRefs.current[activeTimeframeRef.current]?.redraw?.(); }, [focusAccount, runnersTick]);
+  useEffect(() => {
+    if (kitchenTabActive || !viewAccount.startsWith('k:')) return;
+    const arm = (latestRef.current.armed || []).find(entry => strategyAccount(entry.id) === viewAccount);
+    if (arm) handleKitchenView({ indicators: strategyIndicators(arm.doc), where: 'main' });
+  }, [viewAccount]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const kitchenSavedExtra = useCallback((item) => (
+    <ArmControls item={item} armed={armed.find(entry => entry.id === item.id)} runner={runnersRef.current.get(item.id)} count={armed.length}
+      onArm={armStrategy} onDisarm={disarmStrategy} />
+  ), [armed, runnersTick, armStrategy, disarmStrategy]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const handleKitchenView = useCallback(({ id, v, indicators, where }) => {
+    if (where === 'second') {
+      const tab = window.open(strategyChartUrl(id, v), 'app1-grafico2');
+      if (!tab) window.alert('El navegador bloqueó la pestaña. Permite las ventanas emergentes para esta página y vuelve a intentarlo.');
+      return;
+    }
+    if (!indicators?.length) return;
+    setTabStates(prev => Object.fromEntries(Object.entries(prev).map(([tf, state]) => {
+      const states = state?.indicatorStates || {};
+      const on = indicators.filter(name => name in states && !states[name]);
+      return [tf, on.length ? { ...state, indicatorStates: { ...states, ...Object.fromEntries(on.map(name => [name, true])) } } : state];
+    })));
   }, []);
 
   const popOutObserver = useCallback(() => {
@@ -2028,6 +2317,7 @@ const BacktestingApp = () => {
     setShowOIVolumeConfluenceSettings(false);
     setShowOrderFlowSettings(false);
     setShowFVGSettings(false);
+    setShowEMASettings(false);
     setWilliamsSettingsFor(null);
     setShowSMCSettings(false);
     setShowHorizontalRangesSettings(false);
@@ -2209,6 +2499,9 @@ const BacktestingApp = () => {
       // Estado de órdenes (global)
       orderManagerState,
 
+      // Estrategias armadas en la simulación (28/11, etapa 2): con su versión, su modo y desde qué vela cuentan
+      kitchenArmed: (latestRef.current.armed || []).map(({ id, name, version, tf, mode, from, doc }) => ({ id, name, version, tf, mode, from, doc })),
+
       // Observador
       blindAnchor: blindAnchor(),
       blindScale: blindScale(),
@@ -2291,6 +2584,9 @@ const BacktestingApp = () => {
       // Restaurar órdenes (global)
       if (orderManagerRef.current && session.orderManagerState) {
         orderManagerRef.current.importFromJSON(session.orderManagerState);
+        latestRef.current.restoreArmed?.(session.kitchenArmed);   // Una sesión de antes no trae estrategias armadas
+        // Sus cajas TP/SL se dibujan desde las órdenes si su dibujo ya no está en el gráfico (getRegistryBoxes)
+        restoredOrdersRef.current = { only: new Set(orderManagerRef.current.orders.map(order => order.id)), seen: new Set() };
         console.log('[BacktestingApp] Órdenes restauradas:', {
           open: orderManagerRef.current.openOrders.length,
           closed: orderManagerRef.current.closedOrders.length,
@@ -2563,42 +2859,19 @@ const BacktestingApp = () => {
             currentPrice={currentPrice}
             currentTime={currentTime}
             chartBox={latestFreeBox(chartShapes, orderManagerRef.current?.orders)}
-            onOrderCreated={(order) => {
-              console.log('[BacktestingApp] Orden creada:', order);
-              observeOrder(order);
-              if (order.status === 'pending') {
-                captureHold.run(release => captureDecision(order, miniChartRefs.current[activeTimeframeRef.current], release));
-              }
-
-              // Una orden que usa la caja dibujada la lleva a su entrada al abrir
-              if (order.tpslBoxId) {
-                if (order.status === 'open') {
-                  miniChartRefs.current[activeTimeframe]?.anchorTPSLBox?.(order.tpslBoxId, order.executedAt, order.executedPrice);
-                }
-              } else if (order.type === 'market' && (order.stopLoss || order.takeProfit)) {
-                // 🎯 NUEVO: Crear caja TP/SL automática solo para market orders con SL y TP
-                const miniChart = miniChartRefs.current[activeTimeframe];
-                if (miniChart && miniChart.addTPSLBox) {
-                  order.tpslBoxId = miniChart.addTPSLBox(
-                    order.entryPrice,
-                    order.openTime || currentTime,
-                    order.side, // 'long' o 'short'
-                    order.stopLoss,
-                    order.takeProfit,
-                    5 // 5 velas de ancho
-                  );
-                }
-              }
-
-              saveTradeSession();
-            }}
+            onOrderCreated={afterOrderCreated}
           />
         </>
       )}
 
+      {['trading', 'performance', 'history', 'dashboard'].includes(activePanel) && (
+        <AccountsBar orderManager={orderManagerRef.current} selected={viewAccount} onSelect={setViewAccount}
+          extra={[kitchenAccount, ...armed.map(arm => ({ id: strategyAccount(arm.id), name: arm.name }))]} />
+      )}
+
       {activePanel === 'performance' && (
         <PerformancePanel
-          orderManager={orderManagerRef.current}
+          orderManager={accountOrders}
           currentPrice={currentPrice}
           currentTime={currentTime}
         />
@@ -2606,14 +2879,28 @@ const BacktestingApp = () => {
 
       {activePanel === 'history' && (
         <TradeHistory
-          orderManager={orderManagerRef.current}
+          orderManager={accountOrders}
           onNavigateToTrade={handleNavigateToTrade}
         />
       )}
 
-      {activePanel === 'dashboard' && (
+      {activePanel === 'dashboard' && listAccounts(orderManagerRef.current?.orders || [], armedAccounts).length > 1 && (
+        <div className="kt-row" style={{ margin: '0 0 6px' }}>
+          <button type="button" className="btn-quick" onClick={() => setComparing(on => !on)} aria-pressed={comparing}
+            title="Las curvas y los números de todas las cuentas juntos, o el dashboard de la cuenta elegida">
+            {comparing ? 'Ver el dashboard de la cuenta elegida' : 'Comparar las cuentas'}
+          </button>
+        </div>
+      )}
+
+      {activePanel === 'dashboard' && comparing && (
+        <CompareAccounts orderManager={orderManagerRef.current} signals={compareSignals}
+          accounts={listAccounts(orderManagerRef.current?.orders || [], armedAccounts).map((account, index) => ({ ...account, tone: accountTone(account.id, index) }))} />
+      )}
+
+      {activePanel === 'dashboard' && !comparing && (
         <TradingDashboard
-          orderManager={orderManagerRef.current}
+          orderManager={accountOrders}
           symbol={symbol}
         />
       )}
@@ -2655,6 +2942,23 @@ const BacktestingApp = () => {
           shapes={chartShapes}
           getShapes={getKitchenShapes}
           getProfiles={getKitchenProfiles}
+          getPage={getKitchenPage}
+          currentPrice={currentPrice}
+          onPause={handlePause}
+          isBusy={kitchenBusy}
+          onBox={kitchenBox}
+          onDropBox={kitchenDropBox}
+          onOrder={kitchenOrder}
+          speed={playbackSpeed}
+          onPlay={kitchenPlay}
+          onStopAt={kitchenStopAt}
+          stopHit={kitchenStop}
+          onViewStrategy={handleKitchenView}
+          onLevelsKey={setKitchenLevelsKey}
+          onAccount={handleKitchenAccount}
+          armedIds={armedIds}
+          savedExtra={kitchenSavedExtra}
+          getSettings={getKitchenSettings}
         />
       )}
 
@@ -2905,6 +3209,7 @@ const BacktestingApp = () => {
                     'OI-Volume Confluence': () => setShowOIVolumeConfluenceSettings(true),
                     'Order Flow': () => setShowOrderFlowSettings(true),
                     'FVG': () => setShowFVGSettings(true),
+                    'EMA': () => setShowEMASettings(true),
                     'Rangos horizontales': () => setShowHorizontalRangesSettings(true),
                     'VP Periodic': () => setShowVPPeriodicSettings(true),
                     'Volumen de Respuesta': () => setShowResponseVolumeSettings(true),
@@ -3198,10 +3503,12 @@ const BacktestingApp = () => {
                   rejectionPatternConfig={tabStates[tf]?.rejectionPatternConfig}
                   currentTool={currentTool}
                   onToolChange={setCurrentTool}
-                  getTradeBoundaries={() => [...tradeBoundaries(orderManagerRef.current?.orders), ...registryLines()]}
+                  getTradeBoundaries={() => [...tradeBoundaries(focusOrders()), ...registryLines()]}
+                  getHiddenShapes={getHiddenShapes}
                   getTradeBoxes={getRegistryBoxes}
-                  getTradeBands={activePanel === 'kitchen' ? getKitchenBands : null}
+                  getTradeBands={getFocusBands}
                   onPickCandle={activePanel === 'kitchen' && activeTimeframe === tf ? handleKitchenPick : null}
+                  levelsKey={focusLevelsKey}
                   onRequestPause={handlePause}
                   onRequestTimeChange={(newTime) => {
                     // 🎯 FIX: Permitir navegación a cualquier timestamp del playback
@@ -3593,6 +3900,15 @@ const BacktestingApp = () => {
           activeTimeframe={activeTimeframe}
           onApply={(settings) => applyToAllTimeframes(manager => manager.getOrderFlowIndicator().updateConfig(settings))}
           onClose={() => setShowOrderFlowSettings(false)}
+        />
+      )}
+
+      {showEMASettings && indicatorManagerRef.current && (
+        <EMASettings
+          symbol={symbol}
+          indicator={indicatorManagerRef.current.getEMAIndicator()}
+          onApply={(settings) => applyToAllTimeframes(manager => manager.getEMAIndicator().updateConfig(settings))}
+          onClose={() => setShowEMASettings(false)}
         />
       )}
 

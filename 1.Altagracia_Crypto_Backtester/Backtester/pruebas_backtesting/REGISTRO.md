@@ -1019,7 +1019,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
     - **Lo que no separa:** la forma de la vela en el extremo del valor (saca o mueve el 270, Sí); el lado de la zona
       (en el swing saca el 165, Sí); lo hondo del barrido frente al rango de 20 velas (saca el 821, Sí).
 
-17. **Motor 10, la galería 3 decidida por el usuario (28-29/11), sin commit:** respondió las dos preguntas abiertas (el
+17. **Motor 10, la galería 3 decidida por el usuario (28-29/11), en main con el PR #90:** respondió las dos preguntas abiertas (el
     3.er sabio «siempre luego de los sabios 1 y 2»; la estructura mayor, la interna «o las dos», y el BOS «al retraerse
     luego del rompimiento»), y las demás propuestas quedaron como se recomendaron
     (`revision_visual/G3_RESPUESTAS.md`, secciones 6 y 7; `Backtester/CLAUDE.md`, «Motor 10»).
@@ -1051,7 +1051,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
         más allá del último fractal con 2 veces la mediana del volumen. Da 61 señales, el 50 entre ellas.
       - El usuario lo aprobó el mismo día: es el motor 12 (punto 19).
 
-18. **Motor 11, la galería 5 decidida por el usuario (29/11), sin commit:** sí a las propuestas 1, 3, 4, 5 y 6; la 2
+18. **Motor 11, la galería 5 decidida por el usuario (29/11), en main con el PR #90:** sí a las propuestas 1, 3, 4, 5 y 6; la 2
     «mejor a más tiempo, unas 8 horas»; y en la 4, «ese valor depende del timeframe» (`revision_visual/G5_RESPUESTAS.md`,
     secciones 6 y 7; `Backtester/CLAUDE.md`, «Motor 11»).
     - **Medido antes de llevarlo al motor** (`tests/audit/medir_galeria5_decision.py`): con 8 horas, la caja de 3 ATR

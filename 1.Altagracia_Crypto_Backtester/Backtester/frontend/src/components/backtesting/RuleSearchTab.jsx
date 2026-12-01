@@ -162,7 +162,7 @@ export default function RuleSearchTab({ onLoadRule }) {
   return (
     <>
       <div className="rt-note" style={{ marginBottom: 8 }}>
-        Un algoritmo genético arma reglas con las mismas casillas de la pestaña "Regla" (elementos, ventana, entrada, stop, salida y un filtro
+        Un algoritmo genético arma reglas con las mismas casillas de la pestaña «Avanzado» (elementos, ventana, entrada, stop, salida y un filtro
         de VWAP o EMA), las corre en todas las monedas y se queda con las mejores para cruzarlas y mutarlas. Usa solo la <b>fase 1</b>, partida
         en dos: elige con lo anterior a la fecha de corte y guarda lo posterior como <b>validación</b>, que no decide nada y solo se muestra al
         terminar. Corre en el backend, sin gastar tokens. Las fases 2 y 3 no se tocan.
@@ -215,7 +215,7 @@ export default function RuleSearchTab({ onLoadRule }) {
             <span>Puede usar</span>
             <Check checked={config.flow !== false} onChange={(flow) => patch({ flow })} title="Filtros de CVD de N velas a favor y de OI">filtros de CVD y OI</Check>
             <Check checked={config.regime !== false} onChange={(regime) => patch({ regime })} title="Solo dentro, solo fuera o solo tras romper un rango">régimen</Check>
-            <Check checked={config.market !== false} onChange={(market) => patch({ market })} title="El filtro de mercado de la pestaña Regla: sin subida con volatilidad alta, solo en rango, solo en tendencia, solo con volatilidad baja o solo con volatilidad alta, medido en velas de 4 horas">mercado</Check>
+            <Check checked={config.market !== false} onChange={(market) => patch({ market })} title="El filtro de mercado de la pestaña Avanzado: sin subida con volatilidad alta, solo en rango, solo en tendencia, solo con volatilidad baja o solo con volatilidad alta, medido en velas de 4 horas">mercado</Check>
             <Check checked={config.trailing !== false} onChange={(trailing) => patch({ trailing })} title="Trailing a 3 o 4 ATR o al 5% del mejor precio, con arranque y stop a la entrada">trailing</Check>
             <Check checked={config.straddle !== false} onChange={(straddle) => patch({ straddle })} title="Dos órdenes stop, una arriba y otra abajo: entra la primera">dos órdenes stop</Check>
             <Check checked={config.stopEntry !== false} onChange={(stopEntry) => patch({ stopEntry })} title="Una orden stop a favor en el borde de la zona del elemento, como los sabios de Williams, y la salida bajo el mínimo de las últimas 3 o 5 velas (con el trailing)">orden stop a favor</Check>
@@ -224,7 +224,7 @@ export default function RuleSearchTab({ onLoadRule }) {
             <Check checked={config.chain !== false} onChange={(chain) => patch({ chain })} title="Flujos on-chain diarios de Coin Metrics: flujo neto de BTC o ETH a los exchanges, o emisión de USDT y USDC, en 7 o 30 días, a favor del trade o que no vaya en contra">flujos on-chain</Check>
           </div>
           <div className="rt-row">
-            <span title="Promedio: la ventaja sobre el control que más le exige, de los tres del tablero (el azar con el mismo stop y salida, seguir el tramo al azar y el azar del trimestre y el lado de cada trade), menos su margen agrupado por semanas. Constancia: la mediana de la ventaja de cada trimestre del tramo de búsqueda (cada trade contra el azar de su trimestre); no la mueven uno o dos trimestres excepcionales, y premia las reglas que ganan un poco casi siempre">Elegir por</span>
+            <span title="Promedio: la ventaja sobre el azar con el mismo stop y salida (la pared del tablero), menos su margen agrupado por semana y por mes (el más ancho). Seguir el tramo y el azar del trimestre y el lado se calculan y se muestran, pero no eligen. Constancia: la mediana de la ventaja de cada trimestre del tramo de búsqueda (cada trimestre contra el azar de la moneda); no la mueven uno o dos trimestres excepcionales, y premia las reglas que ganan un poco casi siempre">Elegir por</span>
             <select value={config.fitness || 'promedio'} onChange={(e) => patch({ fitness: e.target.value })}>
               <option value="promedio">promedio de la ventaja</option>
               <option value="constancia">constancia por trimestre</option>
@@ -232,7 +232,7 @@ export default function RuleSearchTab({ onLoadRule }) {
           </div>
           <div className="rt-row">
             <Check checked={!!config.holdMargin} onChange={(holdMargin) => patch({ holdMargin })}
-              title="Una finalista es candidata si en la validación les gana a los tres controles del tablero y sus vecinas aguantan. Marcado, además tiene que ganarles con margen y con R positivo, como «pasa» en el tablero. En la validación hay pocos trades: con el margen casi ninguna queda, y se descartan reglas que podrían mejorarse. El margen lo pide después el tablero, en la fase 2">
+              title="Una finalista es candidata si en la validación (o en la puerta) le gana al azar, la pared del tablero, y sus vecinas aguantan. Marcado, además tiene que ganarle con margen y con R positivo, como «pasa» en el tablero. En la validación hay pocos trades: con el margen casi ninguna queda, y se descartan reglas que podrían mejorarse. El margen lo pide después el tablero, en la fase 2">
               {config.funnel !== false ? 'En la puerta, pedir también el margen (el de todas las miradas)' : 'En la validación, pedir también el margen'}</Check>
           </div>
           <div className="rt-row">
@@ -310,7 +310,8 @@ export default function RuleSearchTab({ onLoadRule }) {
             {cfg.funnel
               ? `embudo: tramos hasta el ${day(cfg.split1)} y del ${day(cfg.split1)} al ${day(cfg.split)}, puerta desde el ${day(cfg.split)}, hueco de ${cfg.gapDays} días, cupo ${cfg.gateQuota} y ${cfg.phase2Quota}`
               : `validación desde ${cfg.split}`}
-            {cfg.controls === 'tres' ? ` · con los tres controles · candidatas ${cfg.holdMargin ? 'con' : 'sin'} margen en la ${cfg.funnel ? 'puerta' : 'validación'}` : ''}
+            {cfg.controls === 'tres' || cfg.controls === 'azar'
+              ? ` · ${cfg.controls === 'azar' ? 'con el azar como pared' : 'con los tres controles'} · candidatas ${cfg.holdMargin ? 'con' : 'sin'} margen en la ${cfg.funnel ? 'puerta' : 'validación'}` : ''}
             {' '}· semilla {cfg.seed} · empezada {date(data.startedAt)}
           </div>
           {running && job && (
@@ -378,7 +379,8 @@ export default function RuleSearchTab({ onLoadRule }) {
               <div className={f.candidate ? 'rt-warn' : 'rt-note'} style={{ margin: '4px 0' }}><b>{f.verdict}</b></div>
               <table className="rt-table">
                 <thead><tr><th></th><th>Trades</th><th>R medio</th>
-                  <th title={f.train.three && cfg.controls === 'tres' ? 'Sobre el control que más le exige, de los tres del tablero, con su margen' : 'Sobre el mejor de los dos controles de cada moneda'}>Sobre controles</th>
+                  <th title={f.train.three && cfg.controls === 'azar' ? 'Sobre el azar con el mismo stop y salida (la pared del tablero), con su margen'
+                    : f.train.three && cfg.controls === 'tres' ? 'Sobre el control que más le exige, de los tres del tablero, con su margen' : 'Sobre el mejor de los dos controles de cada moneda'}>Sobre controles</th>
                   <th>Monedas a favor</th></tr></thead>
                 <tbody>
                   {f.parts && [['a', 'Tramo 1'], ['b', 'Tramo 2']].map(([name, label]) => (
@@ -390,7 +392,7 @@ export default function RuleSearchTab({ onLoadRule }) {
                   <tr><td>{f.parts ? 'Los dos tramos' : 'Búsqueda'}</td><td>{f.train.n}</td><td><R value={f.train.avgR} /></td><td><R value={f.train.edge} /> ±{f.train.se ? (1.96 * f.train.se).toFixed(2) : '—'}</td><td>{f.train.coinsUp} de {f.train.coinsWith}</td></tr>
                   <tr><td>{f.parts ? 'Puerta' : 'Validación'}</td><td>{f.hold.n}</td><td><R value={f.hold.avgR} /></td><td><R value={f.hold.edge} /> ±{f.hold.se ? (1.96 * f.hold.se).toFixed(2) : '—'}</td><td>{f.hold.coinsUp} de {f.hold.coinsWith}</td></tr>
                   {['train', 'hold'].filter(seg => f[seg]?.three).map(seg => (
-                    <tr key={`t${seg}`} title="Contra cada control del tablero, con el margen agrupado por semanas: el azar con el mismo stop y salida, seguir el tramo al azar y el azar del trimestre y el lado de cada trade">
+                    <tr key={`t${seg}`} title={`Contra cada control del tablero, con el margen agrupado ${cfg.controls === 'azar' ? 'por semana y por mes' : 'por semanas'}: el azar con el mismo stop y salida, seguir el tramo al azar y el azar del trimestre y el lado de cada trade${cfg.controls === 'azar' ? '. La pared es el azar; los otros dos son información' : ''}`}>
                       <td>{seg === 'train' ? 'Búsqueda' : f.parts ? 'Puerta' : 'Validación'}, cada control</td>
                       <td colSpan={4} style={{ whiteSpace: 'normal', textAlign: 'left' }}>{THREE.filter(([k]) => f[seg].three[k]).map(([k, label], j) => (
                         <span key={k}>{j ? ' · ' : ''}{label} <R value={f[seg].three[k].r} /> ({fmtR(f[seg].three[k].low, 2)} a {fmtR(f[seg].three[k].high, 2)})</span>
@@ -449,17 +451,17 @@ export default function RuleSearchTab({ onLoadRule }) {
               )}
               <div className="rt-note" style={{ marginTop: 4 }}>
                 Vecinas (un valor movido al de al lado): {f.neighborsUp} de {f.neighbors.length} con ventaja en la búsqueda.
-                {f.parts && f.passed && <> {f.strong ? 'Pasa la puerta con el margen de todas las miradas.' : 'Pasa la puerta sin ese margen: les gana a los tres controles, pero podría ser suerte.'}</>}
+                {f.parts && f.passed && <> {f.strong ? 'Pasa la puerta con el margen de todas las miradas.' : `Pasa la puerta sin ese margen: ${cfg.controls === 'azar' ? 'le gana al azar' : 'les gana a los tres controles'}, pero podría ser suerte.`}</>}
                 {' '}Por moneda en la {f.parts ? 'puerta' : 'validación'}: {f.coins.filter(c => c.hold?.n).map(c => `${c.symbol.replace('USDT', '')} ${fmtR(c.hold.edge, 2)} (${c.hold.n})`).join(' · ')}
               </div>
               <button type="button" className="rt-btn" style={{ marginTop: 4 }} onClick={() => onLoadRule(f.rule)}
-                title="Carga la regla en la pestaña Regla. Desde ahí se corre como cualquier otra, y la fase 2 pide confirmar como siempre">
-                Cargar en la pestaña Regla
+                title="Carga la regla en la pestaña Avanzado. Desde ahí se corre como cualquier otra, y la fase 2 pide confirmar como siempre">
+                Cargar en la pestaña Avanzado
               </button>
             </div>
           ))}
           <div className="rt-note">
-            Una candidata se corre en la pestaña "Regla" con "Correr en todas las monedas" en la fase 1 y, si te convence, en la fase 2. Lleva a la
+            Una candidata se corre en la pestaña «Avanzado» con "Correr en todas las monedas" en la fase 1 y, si te convence, en la fase 2. Lleva a la
             fase 2 solo dos o tres, elegidas ahora y sin ajustarlas después: cada regla que pasa por ahí la gasta un poco.
           </div>
         </div>
@@ -477,7 +479,7 @@ export default function RuleSearchTab({ onLoadRule }) {
                   <td style={{ maxWidth: 260, whiteSpace: "normal", textAlign: "left" }}>{describeRule(b.rule)}</td>
                   <td><R value={b.fitness} /></td><td>{b.train.n}</td><td><R value={b.train.edge} /></td>
                   {report && <td>{b.hold?.pending ? <span title="No fue finalista: nunca miró la puerta">sin mirar</span> : <><R value={b.hold?.edge} /> ({b.hold?.n ?? 0})</>}</td>}
-                  <td><button type="button" className="rt-btn" onClick={() => onLoadRule(b.rule)} title="Cargar en la pestaña Regla">Regla</button></td>
+                  <td><button type="button" className="rt-btn" onClick={() => onLoadRule(b.rule)} title="Cargar en la pestaña Avanzado">Regla</button></td>
                 </tr>
               ))}
             </tbody>

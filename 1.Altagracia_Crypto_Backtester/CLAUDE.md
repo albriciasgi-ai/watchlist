@@ -6,6 +6,22 @@ Sistema profesional de backtesting para criptomonedas con análisis avanzado de 
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Noviembre 2026: La Cocina en el Backtesting Global (etapa 1)
+
+El backtesting global abre en la pestaña «Armar»: la cocina sobre la fase 1 entera, que cuenta sin gastar nada y, con «Probar», corre la estrategia como una regla del probador, con sus fases, sus controles y su registro (`kitchen_tester.py`). La pestaña «Regla» pasa a llamarse «Avanzado». La simulación manual y el backtesting global comparten la estrategia abierta y se la pasan. Cada versión guarda los ajustes de los indicadores que lee; el CVD y el OI acumulado de la cocina van sin ventana (decidido por el usuario), y `SIGNAL_GAP` pasa de 3 a 0 para que el Impulso de la cocina dé los mismos trades que el del probador. `kitchen_page.py` y `swing_rules.py` pasan de la suite a App 1. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En el backtesting global (etapa 1, 29/11)".
+
+### Noviembre 2026: Las Estrategias de la Cocina en Disco y el Motor para el Vivo
+
+Las estrategias guardadas pasan del navegador a una carpeta común (`kitchen_store.py`, `OrderFlowData/strategies`), para que la suite las vigile en vivo. El motor suma `status()` («cómo va ahora» en la última vela cerrada), `signal_plan()` (la orden de una señal, con la cuenta de la página) y el interruptor `LIVE` del order flow, sin cambiar `evaluate()`. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En disco y en vivo (28/11)".
+
+### Noviembre 2026: La Señal de la Cocina Avisa, Dibuja la Caja y Abre el Trade
+
+Paso 1.3 de la central. La cocina suma la capa «Salida» (stop en ATR, detrás de la vela de la señal o en el borde lejano de la zona; objetivo en R; tamaño por riesgo o monto). Cuando cierra una vela con señal lo avisa, pausa si se elige, dibuja la caja TP/SL y abre la orden, preguntando o sola, por el camino de las órdenes manuales, marcada con el nombre y la versión de la estrategia. Una posición a la vez, sin futuro y solo con la pestaña abierta. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Salida, aviso y orden de una señal (paso 1.3, 27/11)".
+
+### Noviembre 2026: Indicador EMA y la Cocina con lo que Calcula el Gráfico
+
+Indicador «EMA» nuevo, con hasta 6 líneas de periodo propio. La cocina de estrategias recibe de la página lo que calculan los indicadores encendidos, con los ajustes de la sesión: el VWAP y sus bandas como líneas, el interés abierto, el delta y el CVD como series, y el Swing como marca. Un clic sobre un nivel de cualquier indicador lo suma como zona fija, y sobre una línea ofrece sus condiciones sin atarlas a la vela. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Lo que calcula el gráfico (27/11)".
+
 ### Noviembre 2026: Zonas y Order Flow en la Cocina de Estrategias
 
 La capa de zona de la cocina ya funciona: un clic en el gráfico lista las zonas de esa vela (soportes y resistencias, FVG abiertos, order blocks y zonas de liquidaciones) y cada una se suma como «todas las de este tipo» o «solo esta»; un rectángulo o una línea dibujados sirven de zona fija, y también el POC, el VAH, el VAL o el área de valor de un perfil de rango fijo (VP fijo). La capa pide que el precio se acerque o la toque, y deja dos eventos para los pasos: llegar a la zona y rechazarla. Además, los Elementos OF y el delta real como bloques, en las monedas con almacén de trades, detectados en segundo plano. Es el paso 1.2 de la central. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Zonas" y "Order flow".

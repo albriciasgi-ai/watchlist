@@ -180,11 +180,13 @@ def test_las_tres_ventajas_son_las_del_tablero():
     assert rs._three(rows[:1], coins) is None
 
 
-def test_la_busqueda_elige_con_el_control_que_mas_le_exige(monkeypatch):
+def test_una_busqueda_de_tres_controles_elige_con_el_que_mas_le_exige(monkeypatch):
+    """Las búsquedas del 23/11 al 29/11 ("controls": "tres") siguen eligiendo así al retomarlas."""
     fake_market(monkeypatch)
     rule = rt.clean_rule({"tf": TF, "recipe": {"slots": [{"codes": ["RF"]}]}, "stop": {"type": "atr", "atr": 2},
                           "exit": {"targetR": 2}, "rv": {"arrow": "any", "spike": 1.5}})
-    new = rs.Evaluator(config()).evaluate(rule)
+    tres = {**config(), "controls": "tres"}
+    new = rs.Evaluator(tres).evaluate(rule)
     old_cfg = {k: v for k, v in config().items() if k not in ("controls", "holdMargin")}  # Una búsqueda de antes del 23/11
     old = rs.Evaluator(old_cfg).evaluate(rule)
     for segment in ("train", "hold"):
@@ -194,8 +196,26 @@ def test_la_busqueda_elige_con_el_control_que_mas_le_exige(monkeypatch):
         assert seg["against"] == name and seg["edge"] == three[name]["r"] and seg["se"] == three[name]["se"]
         # La de dos controles queda como estaba, y una búsqueda de antes sigue eligiendo con ella
         assert seg["edgeTwo"] == before["edge"] and seg["seTwo"] == before["se"] and "against" not in before
-    cfg, t = config(), new["train"]
-    assert t["n"] >= cfg["minTrades"]
+    t = new["train"]
+    assert t["n"] >= tres["minTrades"]
+    expected = t["edge"] - t["se"] - rs.COIN_R * max(0, min(tres["minCoins"], t["coinsWith"]) - t["coinsUp"])
+    assert rs.fitness({"train": t, "complexity": 1}, tres) == round(expected, 4)
+
+
+def test_una_busqueda_nueva_elige_con_el_azar_y_muestra_los_otros_dos(monkeypatch):
+    """Desde el 29/11 (pedido del usuario) la pared es el azar, como en el tablero; el tramo y el azar del trimestre y
+    lado se calculan y se muestran, pero no eligen."""
+    fake_market(monkeypatch)
+    rule = rt.clean_rule({"tf": TF, "recipe": {"slots": [{"codes": ["RF"]}]}, "stop": {"type": "atr", "atr": 2},
+                          "exit": {"targetR": 2}, "rv": {"arrow": "any", "spike": 1.5}})
+    cfg = config()
+    assert cfg["controls"] == "azar"
+    found = rs.Evaluator(cfg).evaluate(rule)
+    for segment in ("train", "hold"):
+        seg = found[segment]
+        assert set(seg["three"]) == {"edge", "legEdge", "quarterEdge"}
+        assert seg["against"] == "edge" and seg["edge"] == seg["three"]["edge"]["r"] and seg["se"] == seg["three"]["edge"]["se"]
+    t = found["train"]
     expected = t["edge"] - t["se"] - rs.COIN_R * max(0, min(cfg["minCoins"], t["coinsWith"]) - t["coinsUp"])
     assert rs.fitness({"train": t, "complexity": 1}, cfg) == round(expected, 4)
 
@@ -216,16 +236,30 @@ def test_candidata_con_o_sin_el_margen_en_la_validacion(monkeypatch, tmp_path):
     three = {"edge": {"r": 0.08, "low": -0.1, "high": 0.26, "se": 0.09}, "legEdge": {"r": 0.05, "low": -0.12, "high": 0.22, "se": 0.09},
              "quarterEdge": {"r": 0.1, "low": -0.07, "high": 0.27, "se": 0.09}}
     hold = {"n": 150, "edge": 0.05, "se": 0.09, "avgR": 0.1, "three": three}
-    # De fábrica: les gana a los tres controles, aunque no con margen
-    assert _finished(monkeypatch, tmp_path, hold)["verdict"] == "Candidata a la fase 2"
+    # Una búsqueda de tres controles (23/11 al 29/11). De fábrica: les gana a los tres, aunque no con margen
+    assert _finished(monkeypatch, tmp_path, hold, controls="tres")["verdict"] == "Candidata a la fase 2"
     # Pidiendo el margen, como "pasa" en el tablero
-    found = _finished(monkeypatch, tmp_path, hold, holdMargin=True)
+    found = _finished(monkeypatch, tmp_path, hold, controls="tres", holdMargin=True)
     assert found["verdict"].startswith("Les gana a los tres controles en la validación, pero no con margen") and not found["candidate"]
     clear = {k: {**v, "low": 0.01} for k, v in three.items()}
-    assert _finished(monkeypatch, tmp_path, {**hold, "three": clear}, holdMargin=True)["candidate"]
-    assert not _finished(monkeypatch, tmp_path, {**hold, "three": clear, "avgR": -0.02}, holdMargin=True)["candidate"]
+    assert _finished(monkeypatch, tmp_path, {**hold, "three": clear}, controls="tres", holdMargin=True)["candidate"]
+    assert not _finished(monkeypatch, tmp_path, {**hold, "three": clear, "avgR": -0.02}, controls="tres", holdMargin=True)["candidate"]
     # Uno de los tres por debajo de cero
     below = {**three, "quarterEdge": {**three["quarterEdge"], "r": -0.01}}
-    assert _finished(monkeypatch, tmp_path, {**hold, "three": below})["verdict"].startswith("No les gana a los tres controles")
+    assert _finished(monkeypatch, tmp_path, {**hold, "three": below}, controls="tres")["verdict"].startswith("No les gana a los tres controles")
     # Una búsqueda de antes del 23/11 juzga como entonces: la ventaja sobre el mejor de dos controles
     assert _finished(monkeypatch, tmp_path, {**hold, "three": below}, controls=None)["verdict"] == "Candidata a la fase 2"
+
+
+def test_una_busqueda_nueva_juzga_la_validacion_contra_el_azar(monkeypatch, tmp_path):
+    """Desde el 29/11: la pared es el azar; el tramo y el azar del trimestre y lado no frenan a una candidata."""
+    edge = lambda r, low: {"r": r, "low": low, "high": r + 0.18, "se": 0.09}
+    three = {"edge": edge(0.08, -0.1), "legEdge": edge(-0.02, -0.2), "quarterEdge": edge(-0.01, -0.19)}
+    hold = {"n": 150, "edge": 0.08, "se": 0.09, "avgR": 0.1, "three": three}
+    assert _finished(monkeypatch, tmp_path, hold)["verdict"] == "Candidata a la fase 2"
+    lost = {**three, "edge": edge(-0.01, -0.19)}
+    assert _finished(monkeypatch, tmp_path, {**hold, "three": lost})["verdict"].startswith("No le gana al azar en la validación")
+    found = _finished(monkeypatch, tmp_path, hold, holdMargin=True)
+    assert found["verdict"].startswith("Le gana al azar en la validación, pero no con margen") and not found["candidate"]
+    clear = {**three, "edge": edge(0.2, 0.02)}
+    assert _finished(monkeypatch, tmp_path, {**hold, "three": clear}, holdMargin=True)["candidate"]
