@@ -406,3 +406,51 @@ En `of_elements.py`, con el número de motor 9 en el probador (`rule_tester.ENGI
   - los 4 de la orden grande, con el marco nuevo;
   - el Thin Print 3823 y la recarga 593 y 2072: sus imágenes se rehicieron el 26/11 con un marco por celda, y la marca
     y la nota que tienen son de antes.
+
+## 7. Tercera revisión del usuario (01/12), con la página del motor 9
+
+**Sí 116 · No 3 · No sé 1** de 120. Sus marcas, tal como las copió: `evidencia/etapa7/galeria_marcas_4c.txt`.
+
+- **Nuevos del motor 9:** los 7 marcados. Seis en Sí; el barrido real 587, No.
+- **Las demás notas y marcas tienen el texto de antes, palabra por palabra:** el Thin Print 3823 (No), la orden grande
+  1705 (No), el Zero Print 2513 (No sé) y las notas del Orderflows Gap, la recarga y el Small Min/Max. Parecen las de
+  la revisión anterior, que la página conserva con su caso.
+  - **Thin Print 3823:** la imagen de cerca del 26/11 enmarca sus tres celdas, 4.8 | 0, 6.8 | 0 y 7.9 | 0: venta sin
+    compra, no parejas. Vale la pena mirarla otra vez.
+  - **Orden grande 1705:** el marco de O-43 va en las celdas de la venta de 100 BTC de un solo instante (43560 a
+    43585). Los 99.7 BTC del POC son muchas compras chicas (sección 6). El usuario decidió el 27/11 que la orden grande
+    sea la verdadera orden grande.
+  - Las demás ya tienen respuesta en las secciones 1, 3 y 6.
+
+### Barrido real 587: No, «al menos 5 celdas seguidas»
+
+La orden de la 587 es una venta de 44.4 BTC (2.29 M USD) de 51627.5 a 51631: cruza 12 precios pero solo **2 celdas** de
+5 USD. Hoy basta con 3 precios. Medido en BTC 15m, fase 1 (`tests/audit/medir_galeria4c.py` y
+`medir_galeria4c_eleccion.py`; salidas en `evidencia/etapa7/`):
+
+| Caso | Marca | Celdas que cruza su orden |
+|---|---|---|
+| 138 | Sí | 7 celdas de 1 USD |
+| 315 | Sí | **4 celdas** de 2 USD |
+| 587 | No | 2 celdas de 5 USD |
+| 953 | Sí | 18 celdas de 2 USD |
+
+- **Como definición del barrido** (en cada vela, la mayor orden que cruza N celdas o más; el umbral relativo y la
+  dominancia del motor 9 igual):
+  - **con 4 celdas: 3,782 → 3,344 señales**, y los cuatro casos quedan como los ve el usuario. La 587 sale: su mayor
+    orden de 4 celdas es de 0.26 M USD, bajo el umbral;
+  - **con 5 celdas: 2,984**, pero sale también la 315, que el usuario marcó Sí (su orden de 5 celdas es otra, de
+    0.95 M USD, y no domina).
+- **Como filtro de la orden de hoy** (sin elegir otra): con 4 celdas 2,507 y con 5, 1,869; la 315 sale con 5.
+- **Propuesta:** la definición con 4 celdas. Si el usuario prefiere 5, la 315 deja de ser barrido.
+
+**Estado:** nada cambió en la app. Si se aplica, iría en un motor 15, solo con las corridas del barrido real fuera.
+
+### Lo que decidió el usuario y lo que se hizo (01/12): el motor 15
+
+**«4 celdas».** En `of_elements.py` (`SWEEP_MIN_CELLS` = 4), con el motor 15 en el probador:
+- el barrido real es la mayor orden de la vela que cruza 3 precios o más y 4 celdas seguidas del step de análisis o más;
+  el umbral, la dominancia y la orden grande no cambian;
+- quedan fuera solo las corridas con el barrido real; el caché de la fase se arma otra vez (`SPAN_VERSION` 5);
+- en BTC 15m, fase 1: 3,782 → 3,344 señales; la 138, la 315 y la 953 siguen y la 587 sale;
+- sin galería nueva, como dijo el usuario. Pruebas: `test_motor15.py` (4).

@@ -8,7 +8,8 @@ Reglas leídas en las láminas del módulo 1 y calibradas en BTC de 2020 a 2026
 - Los umbrales relativos salen de las velas de los 30 días anteriores al día de cada vela, para que
   el elemento marque cerca de `target` de las velas. Nunca usan el día en curso ni el futuro.
 - Una vela cuenta solo si cerró antes de known_until. La VA abandonada se conoce al cerrar la siguiente, y el
-  Exhaustion Print (motor 9, en un swing), al cerrar la segunda siguiente.
+  Exhaustion Print (motor 9, en un swing), al cerrar la segunda siguiente. El barrido real es, desde el motor 15, la
+  mayor orden de la vela que cruza 4 celdas seguidas del step de análisis o más (SWEEP_MIN_CELLS).
 
 Orientación: índice 0 = extremo donde empieza el movimiento de la vela (el mínimo en una verde, el
 máximo en una roja). A = lado agresor a favor del color, P = lado contrario.
@@ -45,6 +46,8 @@ SWEEP_DOMINANCE = 2.0     # y en ellas la agresión del lado del barrido suma al
 ABSORB_WICK = 1 / 3       # Absorción: en la vela de la señal, la mecha del lado del rechazo mide un tercio del rango o más,
 ABSORB_FLAT = 0.05        # o la del otro lado no pasa del 5% del rango
 EX_CONFIRM = 2            # Exhaustion Print: solo en un swing, que las 2 velas siguientes confirman sin alcanzar su extremo
+# Motor 15 (01/12/2026, tercera revisión de la galería 4, decidido por el usuario)
+SWEEP_MIN_CELLS = 4       # Barrido real: la mayor orden de la vela que cruza 4 celdas seguidas del step de análisis o más
 CONFIRM_BARS = EX_CONFIRM  # Velas después de la suya que puede tardar en conocerse un elemento (las del Exhaustion Print)
 MAX_RANGE_DAYS = 70
 MAX_CACHED_DAYS = 400
@@ -388,7 +391,11 @@ def _flow_facts(flow, f, t0_min, tf, delta_minutes):
     if hi <= lo:
         return
     usd = flow["oq"][lo:hi] / qs * (flow["op0"][lo:hi] + flow["op1"][lo:hi]) / 2 / ps
-    sweeps = np.nonzero(flow["on"][lo:hi] >= 3)[0]
+    # El barrido cruza 3 precios o más (lo que guarda el almacén) y, desde el motor 15, SWEEP_MIN_CELLS celdas del step
+    # de análisis o más: en la vela, la mayor de esas órdenes
+    step = f["step"]
+    cells = (np.floor(flow["op1"][lo:hi] / ps / step + 1e-9) - np.floor(flow["op0"][lo:hi] / ps / step + 1e-9) + 1)
+    sweeps = np.nonzero((flow["on"][lo:hi] >= 3) & (cells >= SWEEP_MIN_CELLS))[0]
     if len(sweeps):
         k = sweeps[np.argmax(usd[sweeps])]
         f["sweep_real"] = (float(usd[k]), int(flow["os"][lo + k]), flow["op0"][lo + k] / ps, flow["op1"][lo + k] / ps,

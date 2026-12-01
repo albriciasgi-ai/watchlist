@@ -461,7 +461,8 @@ def clean_rule(raw):
         # requireAo: el AO en contra; teeth: el 3.º solo del lado correcto de los dientes
         extra["wise"] = {"lookback": int(_num(wise.get("lookback"), 1, 1, 20)), "angBars": int(_num(wise.get("angBars"), 5, 1, 50)),
                          "minGapAtr": _num(wise.get("minGapAtr"), 0.0, 0.0, 10.0), "requireAo": wise.get("requireAo") is not False,
-                         "teeth": wise.get("teeth") is not False, **_wise10(wise, codes_used)}
+                         "teeth": wise.get("teeth") is not False, **_wise10(wise, codes_used), **_wise12(wise, codes_used),
+                         **_wise13(wise, codes_used), **_wise14(wise, codes_used)}
     if codes_used & set(smc.CODES):
         sm = raw.get("smc") or {}
         extra["smc"] = {"internal": int(_num(sm.get("internal"), 5, 2, 50)), "swing": int(_num(sm.get("swing"), 50, 5, 300)),
@@ -470,7 +471,7 @@ def clean_rule(raw):
                         "pick": "opposite" if sm.get("pick") == "opposite" else "extreme", "area": "body" if sm.get("area") == "body" else "full",
                         "mitigation": "wick" if sm.get("mitigation") == "wick" else "close", "eqLength": int(_num(sm.get("eqLength"), 3, 2, 20)),
                         "eqThreshold": _num(sm.get("eqThreshold"), 0.1, 0.01, 2.0), "reclaim": sm.get("reclaim") is not False,
-                        **_smc10(sm, codes_used)}
+                        **_smc10(sm, codes_used), **_smc12(sm, codes_used), **_smc13(sm, codes_used)}
         if extra["smc"]["internal"] >= extra["smc"]["swing"]:
             extra["smc"]["internal"] = max(2, extra["smc"]["swing"] - 1)
     vpf = raw.get("vpaf") or {}
@@ -737,6 +738,86 @@ def _smc10(sm, codes):
     return out
 
 
+def _wise12(wise, codes):
+    """Lo del motor 12 de los sabios (segunda revisión de la galería 3, 29/11/2026): la cauchera de la barra divergente
+    (su distancia a la línea más cercana del Alligator, en ATR, y la mecha del giro, en parte del rango; 0 apaga cada
+    una), que cambia el 1.º y con él lo que piden el 2.º y el 3.º, y el sabio breakout (las velas con el Alligator dormido
+    antes de la ruptura y su volumen, en veces la mediana; 0 no pide volumen). Como en _wise10, cada cifra solo entra a la
+    regla si la regla usa ese sabio y no es lo de fábrica."""
+    d, out = williams.DEFAULTS, {}
+    if codes & {"WD", "WA", "WF"}:
+        dist = round(_num(wise.get("minDistAtr"), d["minDistAtr"], 0.0, 10.0), 2)
+        wick = round(_num(wise.get("minWick"), d["minWick"], 0.0, 0.95), 2)
+        if dist != d["minDistAtr"]:
+            out["minDistAtr"] = dist
+        if wick != d["minWick"]:
+            out["minWick"] = wick
+    if "WB" in codes:
+        bars = int(_num(wise.get("wbBars"), d["wbBars"], 1, 50))
+        vol = round(_num(wise.get("wbVol"), d["wbVol"], 0.0, 20.0), 2)
+        if bars != d["wbBars"]:
+            out["wbBars"] = bars
+        if vol != d["wbVol"]:
+            out["wbVol"] = vol
+    return out
+
+
+def _smc12(sm, codes):
+    """Lo del motor 12 de SMC: el impulso de la vela del primer toque que no cuenta como rebote del order block (en ATR;
+    0 lo apaga). Solo con el OB en el rebote y si no es lo de fábrica."""
+    if "OB" not in codes or sm.get("obAt") == "created":
+        return {}
+    value = round(_num(sm.get("obImpulse"), smc.DEFAULTS["obImpulse"], 0.0, 10.0), 2)
+    return {} if value == smc.DEFAULTS["obImpulse"] else {"obImpulse": value}
+
+
+def _wise13(wise, codes):
+    """Lo del motor 13 de los sabios (tercera revisión de la galería 3, 30/11/2026): la boca del Alligator abierta en la
+    barra divergente (y con ella el 2.º y el 3.º que la piden), el AO del otro lado del cero en el 2.º (también en la
+    cadena del 3.º) y las líneas casi horizontales del sabio breakout (sus velas y la franja en ATR; 0 no lo pide). La
+    distancia de 1.3 ATR es la de fábrica de _wise12. Como en _wise10, cada cifra solo entra a la regla si la regla usa ese
+    sabio y no es lo de fábrica."""
+    d, out = williams.DEFAULTS, {}
+    if codes & {"WD", "WA", "WF"} and wise.get("openMouth") is False:
+        out["openMouth"] = False
+    if codes & {"WA", "WF"} and wise.get("secondAoSide") is False:
+        out["secondAoSide"] = False
+    if "WB" in codes:
+        flat = round(_num(wise.get("wbFlatAtr"), d["wbFlatAtr"], 0.0, 10.0), 2)
+        # Sin la franja, sus velas no hacen nada: quedan en lo de fábrica (una sola regla)
+        bars = int(_num(wise.get("wbFlatBars"), d["wbFlatBars"], 1, 50)) if flat > 0 else d["wbFlatBars"]
+        if flat != d["wbFlatAtr"]:
+            out["wbFlatAtr"] = flat
+        if bars != d["wbFlatBars"]:
+            out["wbFlatBars"] = bars
+    return out
+
+
+def _smc13(sm, codes):
+    """Lo del motor 13 de SMC: la opción de esperar a que el precio llegue a la mitad de la zona del order block antes del
+    rebote (apagada de fábrica). Solo con el OB en el rebote y si se pide."""
+    if "OB" not in codes or sm.get("obAt") == "created" or sm.get("obHalf") is not True:
+        return {}
+    return {"obHalf": True}
+
+
+def _wise14(wise, codes):
+    """Lo del motor 14 de los sabios (cuarta revisión de la galería 3, 30/11/2026): la barra divergente como swing y las
+    velas de la tendencia de la que viene (0 no lo pide), que cambian el 1.º y con él lo que piden el 2.º y el 3.º, y la
+    opción de los labios por fuera del sabio breakout (apagada de fábrica). Como en _wise10, cada cifra solo entra a la
+    regla si la regla usa ese sabio y no es lo de fábrica."""
+    d, out = williams.DEFAULTS, {}
+    if codes & {"WD", "WA", "WF"}:
+        if wise.get("firstSwing") is False:
+            out["firstSwing"] = False
+        trend = int(_num(wise.get("minTrendBars"), d["minTrendBars"], 0, williams.TREND_BACK))
+        if trend != d["minTrendBars"]:
+            out["minTrendBars"] = trend
+    if "WB" in codes and wise.get("wbLipsOut") is True:
+        out["wbLipsOut"] = True
+    return out
+
+
 def _absorb(raw, recipe):
     """Las velas en que puede llegar el segundo intento de la absorción (RL, motor 8; el usuario las elige, hasta 50).
     Solo entran a la regla si la usa y no son las de fábrica: así las demás reglas conservan su identidad."""
@@ -961,8 +1042,9 @@ def rule_hash(symbol, rule):
 
 # 2 (22/11/2026): los bordes del área de valor y del POC sin el ruido de coma flotante (F-14). 3 (26/11/2026): los
 # elementos de order flow del motor 8 (galería 4) y las velas de la absorción en la clave. 4 (27/11/2026): el barrido
-# real, la absorción y el Exhaustion Print del motor 9 (segunda revisión de la galería 4)
-SPAN_VERSION = 4
+# real, la absorción y el Exhaustion Print del motor 9 (segunda revisión de la galería 4). 5 (01/12/2026): el barrido real
+# del motor 15, de 4 celdas o más (tercera revisión de la galería 4)
+SPAN_VERSION = 5
 # Motor 9: el Exhaustion Print se conoce dos velas después de la suya (la que confirma el swing). Su voto cae en esa vela,
 # y el stop "extremo de la vela del elemento" cubre desde la del Exhaustion Print, como los patrones del motor 7 (H16)
 SPAN_FIRST_AT_T = {"EX"}
@@ -2272,8 +2354,12 @@ def _vpa_series(rule, ctx):
     return cache[key]
 
 
+WISE_ENGINE_KEYS = ("minAngle", "secondAfterFirst", "thirdClose", "thirdAfterSecond", "minDistAtr", "minWick", "wbBars", "wbVol",
+                    "openMouth", "secondAoSide", "wbFlatBars", "wbFlatAtr", "firstSwing", "minTrendBars", "wbLipsOut")
+
+
 def _williams_events(rule, span):
-    """Los tres sabios de Bill Williams (williams.py) sobre las velas de la fase."""
+    """Los tres sabios de Bill Williams y el sabio breakout (williams.py) sobre las velas de la fase."""
     wise = rule.get("wise")
     bars = span["bars"]
     if not wise or not bars:
@@ -2287,8 +2373,8 @@ def _williams_events(rule, span):
     if found is None:
         cfg = {"lookback": wise["lookback"], "angBars": wise["angBars"], "minGapAtr": wise["minGapAtr"], "requireAo": wise["requireAo"],
                "alligatorFilter": wise["teeth"],
-               # Motor 10: lo que no viene en la regla es lo de fábrica (williams.DEFAULTS)
-               **{key: wise[key] for key in ("minAngle", "secondAfterFirst", "thirdClose", "thirdAfterSecond") if key in wise}}
+               # Motores 10 y 12: lo que no viene en la regla es lo de fábrica (williams.DEFAULTS)
+               **{key: wise[key] for key in WISE_ENGINE_KEYS if key in wise}}
         # Con la orden stop, una orden por fractal, se rompa o no (F-06): la señal no depende de lo que viene después
         found = williams.events(bars, rule["tf"], cfg, codes, at_hit=at_hit, orders=not at_hit)
         with _lock:
@@ -2339,7 +2425,7 @@ def _smc_range(rule, ctx):
 
 
 # Nombres cortos para los mensajes: los mismos de frontend/src/components/backtesting/elementLabels.js
-LABELS = {"WD": "Barra divergente", "WA": "AO tres barras", "WF": "Ruptura de fractal", "BS": "Ruptura de estructura",
+LABELS = {"WD": "Barra divergente", "WA": "AO tres barras", "WF": "Ruptura de fractal", "WB": "Sabio breakout", "BS": "Ruptura de estructura",
           "OB": "Order block", "BK": "Breaker", "EQ": "Barrido de iguales", "CP": "Compresión", "IM": "Impulso", "LIQ": "Barrido de liquidaciones", "VH": "Volumen alto", "VR": "Regreso al valor", "VF": "Fallo fuera del valor",
           "VX": "Aceptación fuera del valor", "VE": "Borde del valor", "CC": "Cambio de carácter", "HM": "Martillo o estrella",
           "EN": "Envolvente", "DJ": "Doji", "RF": "Flecha de volumen", "RB": "Rombo de volumen", "GC": "Canal gaussiano",
@@ -3421,7 +3507,7 @@ def _runs_path():
 # esperan (limit, orden stop, dos órdenes) y una posición a la vez, si dos se llenan en la misma vela entra la que se llenó
 # primero (_fill_time); antes, la de la señal más vieja, que con limit suele estar más adentro y llenarse después a mejor
 # precio (F-04 del protocolo de pruebas: en BTC 4h, fase 1, la limit en el borde cercano del FVG pasa de +0.241 a +0.200 R)
-ENGINE = 11
+ENGINE = 15
 
 
 def _stale(record):
@@ -3470,12 +3556,29 @@ def _stale(record):
       barrido de la zona de liquidaciones (una zona barrida no vuelve a contar). El rechazo, la variante nueva del barrido,
       no toca las reglas guardadas: traen la suya. Quedan fuera las corridas con el fallo, la aceptación, el extremo del
       valor tras tocar el borde o el barrido de la zona.
+    - 12 (29/11/2026, segunda revisión de la galería 3, decidido por el usuario): la barra divergente con la cauchera (a
+      1 ATR o más de las líneas y con la mecha del giro de 0.33 del rango), y con ella el 2.º y el 3.º que la piden, y el
+      rebote del order block sin la vela del toque si es un impulso en contra. El sabio breakout (WB) es nuevo. Quedan
+      fuera las corridas con la barra divergente, el 2.º o el 3.º que piden el 1.º, o el order block en el rebote.
+    - 13 (30/11/2026, tercera revisión de la galería 3, decidido por el usuario): la barra divergente a 1.3 ATR de las
+      líneas (antes 1) y con la boca del Alligator abierta hacia la tendencia, y con ella el 3.º que la pide; el 2.º con el
+      AO del otro lado del cero; el sabio breakout con las líneas casi horizontales en las 12 velas de antes. El order
+      block suma una opción apagada (esperar a la mitad de la zona): no cambia las corridas guardadas. Quedan fuera las
+      corridas con la barra divergente, el 2.º, el 3.º que pide el 1.º y el 2.º, o el sabio breakout.
+    - 14 (30/11/2026, cuarta revisión de la galería 3, decidido por el usuario): la barra divergente como swing (un
+      fractal de su lado, sabido 2 velas después o más) y tras una tendencia de 20 velas o más, y con ella el 2.º y el 3.º
+      que la piden. El sabio breakout suma una opción apagada (los labios por fuera): no cambia las corridas guardadas.
+      Quedan fuera las corridas con la barra divergente, o con el 2.º o el 3.º que piden el 1.º.
+    - 15 (01/12/2026, tercera revisión de la galería 4, decidido por el usuario): el barrido real es la mayor orden de la
+      vela que cruza 4 celdas seguidas del step de análisis o más (antes, 3 precios). Quedan fuera las corridas con él.
     """
     engine = record.get("engine", 1)
     rule = record.get("rule") or {}
     return (engine < 6 or (engine < 7 and _touched_by_engine7(rule)) or (engine < 8 and _touched_by_engine8(rule))
             or (engine < 9 and _touched_by_engine9(rule)) or (engine < 10 and _touched_by_engine10(rule))
-            or (engine < 11 and _touched_by_engine11(rule)))
+            or (engine < 11 and _touched_by_engine11(rule)) or (engine < 12 and _touched_by_engine12(rule))
+            or (engine < 13 and _touched_by_engine13(rule)) or (engine < 14 and _touched_by_engine14(rule))
+            or (engine < 15 and _touched_by_engine15(rule)))
 
 
 # Lo que cambió con el motor 7: los patrones, el rombo, las cajas y el cambio de carácter (galería 1) y los elementos del
@@ -3540,6 +3643,50 @@ def _touched_by_engine11(rule):
     if "VE" in codes and (rule.get("vp") or {}).get("veEntry") != "resting":
         return True
     return "LIQ" in codes and (rule.get("liq") or {}).get("what") == "zone"
+
+
+def _touched_by_engine12(rule):
+    """La regla usa algo que cambió con el motor 12 (ver _stale): la barra divergente; el 2.º o el 3.º si piden el 1.º; el
+    order block en el rebote."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])}
+    wise, sm = rule.get("wise") or {}, rule.get("smc") or {}
+    if "WD" in codes:
+        return True
+    if "WA" in codes and wise.get("secondAfterFirst") is not False:
+        return True
+    if "WF" in codes and wise.get("thirdAfterSecond") is not False:
+        return True
+    return "OB" in codes and sm.get("obAt") != "created"
+
+
+def _touched_by_engine13(rule):
+    """La regla usa algo que cambió con el motor 13 (ver _stale): la barra divergente, el 2.º (el AO del otro lado del
+    cero no depende del 1.º), el 3.º si pide el 1.º y el 2.º, y el sabio breakout."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])}
+    if codes & {"WD", "WA", "WB"}:
+        return True
+    return "WF" in codes and (rule.get("wise") or {}).get("thirdAfterSecond") is not False
+
+
+def _touched_by_engine14(rule):
+    """La regla usa algo que cambió con el motor 14 (ver _stale): la barra divergente, y el 2.º o el 3.º si piden el 1.º.
+    El sabio breakout no cambió: los labios por fuera son una opción que las corridas de antes no podían tener."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])}
+    wise = rule.get("wise") or {}
+    if "WD" in codes:
+        return True
+    if "WA" in codes and wise.get("secondAfterFirst") is not False:
+        return True
+    return "WF" in codes and wise.get("thirdAfterSecond") is not False
+
+
+# Lo que cambió con el motor 15 (tercera revisión de la galería 4): el barrido real
+ENGINE15_CODES = {"BR"}
+
+
+def _touched_by_engine15(rule):
+    """La regla usa algo que cambió con el motor 15 (ver _stale)."""
+    return bool({c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])} & ENGINE15_CODES)
 
 
 def _run_path(run_id):

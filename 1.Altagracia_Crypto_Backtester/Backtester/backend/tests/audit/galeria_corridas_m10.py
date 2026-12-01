@@ -183,7 +183,7 @@ def main():
         if code in williams.CODES:
             ctx["s"] = williams.compute(ctx["h"], ctx["l"], ctx["c"])
             full = {**williams.DEFAULTS, **wise_cfg(rule)}
-            ctx["firsts"], ctx["seconds"] = williams.first_second(ctx["h"], ctx["l"], ctx["c"], ctx["s"], full)
+            ctx["firsts"], ctx["seconds"] = williams.first_second(ctx["o"], ctx["h"], ctx["l"], ctx["c"], ctx["s"], full)
         else:
             ctx["s"], ctx["firsts"], ctx["seconds"] = None, [], []
         trades = sorted(result.get("trades") or [], key=lambda t: t["n"])

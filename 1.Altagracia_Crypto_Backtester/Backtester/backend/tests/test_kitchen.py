@@ -1215,8 +1215,10 @@ def test_los_detectores_calculan_con_los_ajustes_de_la_sesion():
     base = count()
     assert count({}) == base and count({"sr": {"bars": 5, "cluster": 0.3}}) == base
     # Desde el motor 10 (galería 3) el barrido de iguales pide iguales recientes y el giro: en estas velas sale con
-    # iguales más cortos y una tolerancia más ancha
-    for name, settings, moves in (("smc", {"eqLength": 2, "eqThreshold": 1.0}, "EQ"), ("wise", {"requireAo": False, "lookback": 3}, "WD"),
+    # iguales más cortos y una tolerancia más ancha. Con los sabios de los motores 12 a 14 (la cauchera, la boca abierta, el
+    # swing y la tendencia) estas velas no dan barras divergentes: se apagan para que el ajuste se note
+    for name, settings, moves in (("smc", {"eqLength": 2, "eqThreshold": 1.0}, "EQ"), ("wise", {"requireAo": False, "lookback": 3, "firstSwing": False, "minTrendBars": 0, "minDistAtr": 0,
+                                            "openMouth": False, "minWick": 0, "minAngle": 0}, "WD"),
                                   ("vpa", {"legAtr": 4, "fire": 0.8}, "QA"), ("sr", {"bars": 12, "cluster": 1.5}, "zone")):
         moved = count({name: settings})
         assert moved[moves] != base[moves], name                                  # Cada familia toma los suyos

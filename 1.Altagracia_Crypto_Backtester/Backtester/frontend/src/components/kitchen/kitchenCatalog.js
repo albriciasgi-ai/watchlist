@@ -382,6 +382,7 @@ const ELEMENTS = {
     selectsAfter: [['requireAo', 'Pide el AO en contra', YES_NO]] },
   WA: { fam: 'williams', shown: 'Tres sabios' },
   WF: { fam: 'williams', shown: 'Tres sabios', p: { teeth: 'si' }, selects: [['teeth', 'Solo del lado correcto de los dientes', YES_NO]] },
+  WB: { fam: 'williams', shown: 'Tres sabios' },  // El sabio breakout (motor 12): en el indicador, con «Sabio breakout» encendido
   BS: { fam: 'estructura', shown: 'Estructura SMC', p: { scope: 'swing', break: 'any', internal: 5, swing: 50 },
     selects: [S_SCOPE, ['break', 'Ruptura', [['any', 'cualquiera'], ['bos', 'solo BOS (sigue la tendencia)'], ['choch', 'solo CHoCH (cambia el carácter)']]]],
     fields: [S_IN, S_SW] },

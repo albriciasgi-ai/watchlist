@@ -191,7 +191,7 @@ test('el AO, el AC, el Gator y el MFI como filtros: en palabras, ida y vuelta, y
   assert.match(describeRule(back), /AO con la barra a favor y del lado del cero · AC con la barra a favor · Gator despierto · MFI vela verde o squat/);
   // La angulación y el AO en contra son de la barra divergente: con solo el AO de tres barras no se nombran
   assert.doesNotMatch(describeRule(back), /angulación|AO en contra/);
-  assert.match(describeRule(toBackendRule({ ...rule, codes: ['WD', 'WA'] })), /angulación de 5 velas y ≥ 20° contra los labios, AO en contra/);
+  assert.match(describeRule(toBackendRule({ ...rule, codes: ['WD', 'WA'] })), /angulación de 5 velas y ≥ 20° contra los labios, a 1.3 ATR o más de las líneas, mecha ≥ 0.33, boca abierta, AO en contra/);
   // Los detalles de la flecha de volumen salen en el resumen (hasta el 21/11 nunca salían)
   assert.match(describeRule(toBackendRule({ ...defaultRule(), codes: ['RF'] })), /flecha ≥ 2x a favor del tramo/);
   // La corrida con otro modo lo avisa con su nombre
@@ -277,6 +277,48 @@ test('motor 11 (galería 5): el barrido de liquidaciones y el perfil por sesión
   assert.match(facet(toBackendRule({ ...vpForm, vpFailSecond: false, vpOutsideBox: 0, vpEdgePush: 3 }), 'vp'),
     /fallo de un intento, sin caja, cierra a ≤ 0.5 ATR, impulso ≤ 3 ATR$/);
   assert.match(facet(toBackendRule({ ...vpForm, vpOutsideMin: 360, vpOutsidePre: false }), 'vp'), /fuera 360 min, sin los cierres de antes de la sesión/);
+});
+
+test('motor 12: la cauchera de la barra divergente, el sabio breakout y el toque de impulso del OB, en palabras', () => {
+  const back = toBackendRule({ ...defaultRule(), name: 'm12', tf: 240, codes: ['WD', 'WB', 'OB'] });
+  const facets = Object.fromEntries(ruleFacets(back).map(f => [f.key, f.text]));
+  assert.match(facets.wise, /a 1.3 ATR o más de las líneas, mecha del giro ≥ 0.33 del rango, con la boca del Alligator abierta/);
+  assert.match(facets.wise, /breakout tras 5 velas con el Alligator dormido, las líneas en 1 ATR en las 12 velas de antes, volumen ≥ 2x la mediana de 20/);
+  assert.match(facets.smc, /OB en el rebote \(hasta 3 velas tras tocarlo; un toque de impulso de 1.5 ATR o más no cuenta\)/);
+  const loose = toBackendRule({ ...defaultRule(), name: 'm12', tf: 240, codes: ['WA', 'WB'], wiseMinDist: 0, wiseMinWick: 0, wiseBreakoutVol: 0 });
+  const words = Object.fromEntries(ruleFacets(loose).map(f => [f.key, f.text]));
+  assert.match(words.wise, /1\.er sabio sin la cauchera/);
+  assert.match(words.wise, /sin pedir volumen/);
+  assert.deepEqual(ruleDifferences(toBackendRule(fromBackendRule(back)), back), [], 'de ida y vuelta, igual');
+});
+
+test('motor 13: la boca abierta, el AO del otro lado del cero, las líneas casi horizontales y la mitad de la zona, en palabras', () => {
+  const back = toBackendRule({ ...defaultRule(), name: 'm13', tf: 240, codes: ['WA', 'WB', 'OB'] });
+  const facets = Object.fromEntries(ruleFacets(back).map(f => [f.key, f.text]));
+  assert.match(facets.wise, /2\.º tras un 1\.er sabio que vale, con el AO del otro lado del cero/);
+  assert.doesNotMatch(facets.wise, /1\.er sabio a|sin mirar la boca/, 'de fábrica no se dice');
+  const loose = toBackendRule({ ...defaultRule(), name: 'm13', tf: 240, codes: ['WA', 'WB', 'OB'], wiseOpenMouth: false, wiseSecondAoSide: false,
+    wiseBreakoutFlatAtr: 0, smcObHalf: true });
+  const words = Object.fromEntries(ruleFacets(loose).map(f => [f.key, f.text]));
+  assert.match(words.wise, /1\.er sabio a 1.3 ATR o más de las líneas, mecha del giro ≥ 0.33 del rango, sin mirar la boca del Alligator/);
+  assert.doesNotMatch(words.wise, /AO del otro lado|líneas en/);
+  assert.match(words.smc, /espera a que el precio llegue a la mitad de la zona/);
+  assert.deepEqual(ruleDifferences(toBackendRule(fromBackendRule(loose)), loose), [], 'de ida y vuelta, igual');
+});
+
+test('motor 14: la barra divergente como swing y tras una tendencia, y los labios por fuera del breakout, en palabras', () => {
+  const back = toBackendRule({ ...defaultRule(), name: 'm14', tf: 240, codes: ['WD', 'WB'] });
+  const facets = Object.fromEntries(ruleFacets(back).map(f => [f.key, f.text]));
+  assert.match(facets.wise, /AO en contra, es un swing \(fractal\), tras 20 velas o más de tendencia/);
+  assert.doesNotMatch(facets.wise, /labios por fuera/);
+  const chain = toBackendRule({ ...defaultRule(), name: 'm14', tf: 240, codes: ['WA'] });
+  assert.doesNotMatch(Object.fromEntries(ruleFacets(chain).map(f => [f.key, f.text])).wise, /swing|tendencia/, 'de fábrica no se dice');
+  const loose = toBackendRule({ ...defaultRule(), name: 'm14', tf: 240, codes: ['WA', 'WB'], wiseFirstSwing: false, wiseMinTrend: 0,
+    wiseBreakoutLipsOut: true });
+  const words = Object.fromEntries(ruleFacets(loose).map(f => [f.key, f.text]));
+  assert.match(words.wise, /1\.er sabio sin pedir el swing, sin mirar la tendencia/);
+  assert.match(words.wise, /con los labios por fuera a su favor/);
+  assert.deepEqual(ruleDifferences(toBackendRule(fromBackendRule(loose)), loose), [], 'de ida y vuelta, igual');
 });
 
 let failed = 0;

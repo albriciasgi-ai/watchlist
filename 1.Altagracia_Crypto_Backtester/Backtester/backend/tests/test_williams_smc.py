@@ -83,7 +83,10 @@ def test_la_salida_bajo_el_minimo_de_n_velas_sigue_al_precio_y_solo_se_acerca():
 
 def test_los_sabios_en_la_corrida_entran_con_su_orden_stop_y_el_azar_tambien():
     bars = walk(2500, seed=9)
-    rule = rule_of(("WD", "WA"), entry={"type": "stop", "expiry": 5}, stop={"type": "candle", "maxAtr": 20}, exit={"targetR": 2})
+    # Sin la cauchera del motor 12 ni el swing y la tendencia del 14 (lo que se prueba aquí es la orden stop en la vela de
+    # la señal): con ellos quedan pocas barras en estas velas. La orden stop de la barra como swing, en test_motor14.py
+    rule = rule_of(("WD", "WA"), entry={"type": "stop", "expiry": 5}, stop={"type": "candle", "maxAtr": 20}, exit={"targetR": 2},
+                   wise={"minDistAtr": 0, "minWick": 0, "firstSwing": False, "minTrendBars": 0})
     rule["recipe"]["mode"] = "threshold"
     rule["recipe"]["min"] = 1
     span = {"bars": bars, "events": []}
@@ -319,7 +322,11 @@ def test_gator_y_mfi_como_el_grafico_y_los_filtros_del_ao_el_ac_el_gator_y_el_mf
 def test_la_corrida_y_el_azar_con_el_ao_de_tres_barras_y_los_filtros_nuevos(monkeypatch):
     bars = walk(2500, seed=9)
     piece = {"ao": "zero", "gator": "open", "mfi": "volume"}
-    base = dict(entry={"type": "stop", "expiry": 5}, stop={"type": "candle", "maxAtr": 20}, exit={"targetR": 2})
+    # Sin la cauchera del motor 12 ni lo del 13: el AO de tres barras sigue a un 1.er sabio, y con ellos quedan pocos en
+    # estas velas. Además, el filtro del AO del lado del cero a favor es lo contrario del 2.º del motor 13 (el AO del otro
+    # lado del cero): juntos no dejan ningún trade
+    base = dict(entry={"type": "stop", "expiry": 5}, stop={"type": "candle", "maxAtr": 20}, exit={"targetR": 2},
+                wise={"minDistAtr": 0, "minWick": 0, "openMouth": False, "secondAoSide": False})
     plain = rt.run("TEST", rule_of(("WA",), **base), {"bars": bars, "events": []}, PHASE)
     result = rt.run("TEST", rule_of(("WA",), bwf=piece, **base), {"bars": bars, "events": []}, PHASE)
     assert 0 < result["summary"]["n"] < plain["summary"]["n"], "el filtro quita trades"
@@ -344,8 +351,10 @@ def test_el_trade_elegido_muestra_una_fila_por_filtro_de_williams_y_smc(tmp_path
     span = {"bars": bars, "events": []}
     monkeypatch.setattr(rt, "detect_span", lambda *a, **k: span)
     rt._replays.clear()
+    # Sin lo de los motores 12 y 13 (aquí se prueban las filas de los filtros): con ellos quedan pocos 2.º sabios
     rule = rule_of(("WA",), bwf={"alligator": "side", "zone": True, "ao": "color", "ac": "both", "gator": "open", "mfi": "notFake"},
-                   smcf={"bias": True, "swing": 20}, smc={"swing": 20}, stop={"type": "atr", "atr": 1.5, "maxAtr": 20}, exit={"targetR": 2})
+                   smcf={"bias": True, "swing": 20}, smc={"swing": 20}, stop={"type": "atr", "atr": 1.5, "maxAtr": 20}, exit={"targetR": 2},
+                   wise={"minDistAtr": 0, "minWick": 0, "openMouth": False, "secondAoSide": False})
     result = rt.run("TEST", rule, span, PHASE, None, base=False)
     assert result["trades"], "con todos los filtros quedan trades"
     run_id = rt._save(result, "sabios")

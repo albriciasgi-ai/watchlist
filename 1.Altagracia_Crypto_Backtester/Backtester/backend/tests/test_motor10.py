@@ -18,6 +18,10 @@ import williams
 from tests.test_williams_smc import MS, PHASE, rule_of, walk
 
 
+# Los motores 12 y 13 apagados: aquí se prueba el 10 (con ellos, en estas velas al azar casi no quedan sabios)
+LATER = {"minDistAtr": 0, "minWick": 0, "openMouth": False, "secondAoSide": False}
+
+
 def columns(bars):
     return ([b["o"] for b in bars], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars])
 
@@ -77,9 +81,9 @@ def test_la_ruptura_de_fractal_cierra_mas_alla_y_sigue_al_primero_y_al_segundo()
     bars = walk(3000, seed=8)
     o, h, l, c = columns(bars)
     s = williams.compute(h, l, c)
-    out = williams.wise_men(o, h, l, c, s)
+    out = williams.wise_men(o, h, l, c, s, LATER)
     firsts = [x for x in out if x["wise"] == 1]
-    raw_seconds = [x for x in williams.wise_men(o, h, l, c, s, {"secondAfterFirst": False}) if x["wise"] == 2]
+    raw_seconds = [x for x in williams.wise_men(o, h, l, c, s, {**LATER, "secondAfterFirst": False}) if x["wise"] == 2]
     thirds = [x for x in out if x["wise"] == 3]
     assert thirds
     for x in thirds:
@@ -87,7 +91,7 @@ def test_la_ruptura_de_fractal_cierra_mas_alla_y_sigue_al_primero_y_al_segundo()
         assert (c[j] > level) if d > 0 else (c[j] < level), "la vela cierra más allá del fractal"
         assert any(any(v["dir"] == d and w["index"] < v["index"] <= j for v in raw_seconds) for w in first_valid(firsts, h, l, j, d)), \
             "tras un 1.er sabio que vale y un 2.º después de él"
-    before = williams.wise_men(o, h, l, c, s, {"minAngle": 0, "secondAfterFirst": False, "thirdClose": False, "thirdAfterSecond": False})
+    before = williams.wise_men(o, h, l, c, s, {**LATER, "minAngle": 0, "secondAfterFirst": False, "thirdClose": False, "thirdAfterSecond": False})
     old = [x for x in before if x["wise"] == 3]
     assert len(old) > len(thirds)
     assert any((h[x["hit"]] > x["entry"] >= c[x["hit"]]) for x in old if x["dir"] > 0), "antes bastaba la mecha"
@@ -102,7 +106,7 @@ def test_con_la_orden_stop_el_fractal_espera_al_primero_y_al_segundo():
     assert len(stop) == len(before), "una orden por fractal, se llene o no (F-06)"
     filled = [e for e in stop if e["info"]["broken"]]
     assert 0 < len(filled) < sum(e["info"]["broken"] for e in before)
-    firsts, seconds = williams.first_second(h, l, c, s, williams.DEFAULTS)
+    firsts, seconds = williams.first_second(o, h, l, c, s, williams.DEFAULTS)
     chain = williams.first_chains(firsts, seconds, h, l, len(h))[1]
     index = {b["t"]: i for i, b in enumerate(bars)}
     for e in filled:
@@ -198,8 +202,8 @@ def test_lo_conocido_no_cambia_con_velas_posteriores():
     short = bars[:2000]
     last = short[-1]["t"] + MS
     key = lambda e: (e["code"], e["dir"], e["t"], e["known"], e["lo"], e["hi"])
-    a = williams.events(short, 240, None, ("WD", "WA", "WF"), at_hit=True)
-    b = williams.events(bars, 240, None, ("WD", "WA", "WF"), at_hit=True)
+    a = williams.events(short, 240, LATER, ("WD", "WA", "WF"), at_hit=True)
+    b = williams.events(bars, 240, LATER, ("WD", "WA", "WF"), at_hit=True)
     assert a and {key(e) for e in a} == {key(e) for e in b if e["known"] <= last}
     for scope in ("swing", "both"):
         cfg = {"swing": 20, "internal": 5, "scope": scope}
@@ -228,11 +232,15 @@ def test_el_motor_10_deja_fuera_solo_las_corridas_de_los_sabios_y_smc():
     def record(engine, codes):
         return {"engine": engine, "rule": {"recipe": {"slots": [{"codes": list(codes)}]}}}
 
-    assert rt.ENGINE >= 10  # Después vino el motor 11 (galería 5), que no toca estos elementos
+    assert rt.ENGINE >= 10  # Después vinieron el motor 11 (galería 5), que no toca estos elementos, y el 12 (abajo)
     for code in ("WD", "WA", "WF", "BS", "OB", "BK", "EQ"):
-        assert rt._stale(record(9, (code,))) and not rt._stale(record(10, (code,)))
+        assert rt._stale(record(9, (code,)))
+        # El motor 12 (segunda revisión de la galería 3) cambió la barra divergente, el 2.º y el 3.º que la piden y el
+        # order block en el rebote: esas corridas del 10 también quedan fuera
+        assert rt._stale(record(10, (code,))) == (code in ("WD", "WA", "WF", "OB")), code
     for code in ("FV", "BR", "HM", "QB", "LIQ"):
-        assert not rt._stale(record(9, (code,))), f"{code} no cambió con el motor 10"
+        assert not rt._stale(record(10, (code,))) or code == "BR", f"{code} no cambió con el motor 10"
+    assert not rt._stale(record(15, ("BR",))), "el barrido real cambió con el motor 15, no con el 10"
 
 
 def test_el_probador_entra_en_la_retraccion_con_el_stop_detras_de_ella():

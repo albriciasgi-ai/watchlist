@@ -1049,7 +1049,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
         dos No pasan a la vela que el usuario señaló o a la siguiente, y los Sí quedan igual.
       - **Sabio breakout** (propuesta 14, pedido por el usuario): con las líneas del Alligator cruzadas, una vela cierra
         más allá del último fractal con 2 veces la mediana del volumen. Da 61 señales, el 50 entre ellas.
-      - Todo espera la decisión del usuario. Sería el motor 12: la galería 5 tomó el 11.
+      - El usuario lo aprobó el mismo día: es el motor 12 (punto 19).
 
 18. **Motor 11, la galería 5 decidida por el usuario (29/11), en main con el PR #90:** sí a las propuestas 1, 3, 4, 5 y 6; la 2
     «mejor a más tiempo, unas 8 horas»; y en la 4, «ese valor depende del timeframe» (`revision_visual/G5_RESPUESTAS.md`,
@@ -1073,6 +1073,94 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
       página 5, rehecha con 24 casos. Conservan su marca el 270 del extremo y el 165 del swing; la señal nueva del 99, el 296
       y el 592 de la aceptación y del 55 y el 377 del extremo entra como caso nuevo. El 1157 y el 821 tienen su señal nueva
       donde se midió, pero no dan trade con la regla de la galería (el POC a menos de 0.3 R y la comisión).
+
+19. **Motor 12, la segunda revisión de la galería 3 decidida por el usuario (29/11), sin commit:** «sí, aplícalas», con
+    tres precisiones: el 1.er sabio, «es mejor medirlo por distancia, más que por ángulo»; el sabio breakout, con el
+    Alligator entrecruzado «durante varias velas», configurables; y «otra galería sólo con los cambios»
+    (`revision_visual/G3_RESPUESTAS.md`, secciones 9 y 10; `Backtester/CLAUDE.md`, «Motor 12»).
+    - **Los sabios** (`williams.py` y `williams.js`, con paridad): la barra divergente con la cauchera (a 1 ATR o más de
+      las líneas y mecha del giro de 0.33 del rango); el ángulo de 20° sigue, porque sin él volvía el 246 de la primera
+      revisión. El 2.º y el 3.º piden ese 1.er sabio (la pregunta 12: salen el 16 y el 23).
+    - **El sabio breakout (WB), nuevo:** con el Alligator dormido en las 5 velas anteriores, una vela cierra más allá del
+      último fractal con 2 veces la mediana del volumen. «Dormido» y no «cruzado»: en el 50 las líneas se cruzaban solo en
+      las 2 velas de antes, pero el Alligator dormía desde hacía 12.
+    - **El order block** (`smc.py`): un toque de impulso de 1.5 ATR o más contra la zona no es el rebote.
+    - **Medido en BTC 4h f1** (`tests/audit/medir_motor12.py`): barra divergente 309 → 143, AO 169 → 120 (29 nuevas),
+      fractal 95 → 75 (24 nuevas), order block 33 → 33 (9 en una vela posterior), sabio breakout 62 (34 con 8 velas, 28
+      con 10).
+    - **Pruebas:** `test_motor12.py` (10); todas las del backend, 1,076 pasan y fallan las 13 de siempre; en la página, 47
+      de 48 (`liquidations.test.mjs`, como desde el 13/11); en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48
+      de 48 y `rule_checks.py` 53 de 53.
+    - **La galería de los cambios:** los cinco, en la copia aislada (`G12_<código>`, `tests/audit/galeria_corridas_m12.py`),
+      en una página aparte, `GALERIA_3b_cambios_motor12.html`, con 20 casos: 4 barras divergentes que quedan, 4 señales
+      nuevas del 2.º y 4 del 3.º (al pie, la barra que antes las cancelaba), los 4 order blocks que se movieron (con el 4
+      y el 7 del usuario) y 4 breakouts (con el 50). La página 3 queda como estaba, con sus marcas.
+20. **Galería de los cambios del motor 12 revisada por el usuario (30/11):** Sí 13 y No 7 de 20
+    (`evidencia/etapa7/galeria_marcas_3c.txt`). Revisado con las velas en `revision_visual/G3_RESPUESTAS.md`, secciones
+    11 y 12, sin tocar la app; medido con `tests/audit/medir_galeria3c.py` (salida en
+    `evidencia/etapa7/medir_galeria3c.txt`). Sin fallos del motor.
+    - **La ruptura de fractal y el order block:** todos Sí. En el order block, que se entra antes de tiempo: la ventana
+      del rebote no lo cambia (el rebote llega en la vela siguiente al toque), y seguir la tendencia que lo crea ya es la
+      opción «al crearse» (+0.08 R por trade en la fase 1, contra −0.52 el rebote).
+    - **La barra divergente y el 1.er sabio del AO:** el Alligator «despierto» de la app no separa los casos (saca 7 de
+      10 Sí). Los separan la distancia (los No a 1.16 ATR o menos, los Sí a 1.46 o más) y la boca cruzada.
+    - **El AO tres barras:** con el AO del otro lado del cero quedan justo los dos 2.º sabios que el usuario dio por
+      buenos en su caso 12.
+    - **El sabio breakout:** los No tenían las líneas planas en las 5 velas de antes, pero no en las 12.
+    - **Cuatro propuestas, que el usuario aprobó el mismo día** (motor 13, punto 21): el 1.er sabio a 1.3 ATR y con la boca abierta (143 → 88), el 2.º con
+      el AO del otro lado del cero (con la anterior, 120 → 64), el breakout con las líneas en una franja de 1 ATR en 12
+      velas (62 → 38) y, en el order block, la opción apagada de esperar a la mitad de la zona.
+21. **Motor 13, la tercera revisión de la galería 3 decidida por el usuario (30/11), sin commit:** «sí, aplícalas»
+    (`revision_visual/G3_RESPUESTAS.md`, secciones 13 y 14; `Backtester/CLAUDE.md`, «Motor 13»).
+    - **Los sabios** (`williams.py` y `williams.js`, con paridad): la barra divergente a 1.3 ATR y con la boca del
+      Alligator abierta (`openMouth`); el 2.º con el AO del otro lado del cero (`secondAoSide`), también en la cadena del
+      3.º; el breakout con las líneas en una franja de 1 ATR en las 12 velas de antes (`wbFlatBars`, `wbFlatAtr`).
+    - **El order block** (`smc.py`): la opción apagada de esperar a la mitad de la zona (`obHalf`).
+    - **Medido en BTC 4h f1** (las corridas de la galería): barra divergente 143 → 88, AO 120 → 64, fractal 75 → 55 (2
+      nuevas), breakout 62 → 38, order block con la opción 14.
+    - **Pruebas:** `test_motor13.py` (11); todas las del backend, 1,087 pasan y fallan las 13 de siempre; en la página, 47
+      de 48 (`liquidations.test.mjs`, como desde el 13/11); en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48
+      de 48 y `rule_checks.py` 53 de 53.
+    - **La galería de los cambios:** en la copia aislada (`G13_<código>`, `tests/audit/galeria_corridas_m13.py`), en una
+      página aparte, `GALERIA_3c_cambios_motor13.html`, con 20 casos. Las páginas 3 y 3b quedan como estaban.
+22. **Galería de los cambios del motor 13 revisada por el usuario (30/11):** Sí 19 y No 1 de 20
+    (`evidencia/etapa7/galeria_marcas_3d.txt`). Revisado con las velas en `revision_visual/G3_RESPUESTAS.md`, secciones
+    15 y 16, sin tocar la app; medido con `tests/audit/medir_galeria3d.py` (salida en `evidencia/etapa7/medir_galeria3d.txt`).
+    Sin fallos del motor.
+    - **La barra divergente como swing** (lo pidió el usuario): como fractal de su lado, 88 → 50. Salen el 24 y el 81
+      (el precio hizo un extremo nuevo 1 y 2 velas después, en una vela que no es barra divergente); el 66 pasa a la
+      barra que el usuario vio mejor.
+    - **El 22 (No) y el 1.er sabio del AO 34:** ninguna medida los separa de los Sí.
+    - **El sabio breakout con el Alligator alineado** (opción que pidió): con las tres líneas en orden, 38 → 14.
+    - **El order block en contra** ya existe («Invertir»): en la fase 1 gana con margen (+0.76 R por trade en 29 trades;
+      con la mitad de la zona, +0.97 en 14).
+    - **El caso 9 del order block, con 50 velas:** capturado en `evidencia/pantalla/G13_OB50/`.
+    - **Dos propuestas por decidir** (motor 14): la barra divergente como fractal y la opción del breakout alineado.
+23. **Motor 14, la cuarta revisión de la galería 3 decidida por el usuario (30/11), sin commit:** «sí, que sea un swing»,
+    los labios por fuera en el breakout y, sobre el 22, la tendencia como filtro (`revision_visual/G3_RESPUESTAS.md`,
+    secciones 17 y 18; `Backtester/CLAUDE.md`, «Motor 14»).
+    - **Los sabios** (`williams.py` y `williams.js`, con paridad): la barra divergente es un fractal de su lado, que se
+      sabe 2 velas después (`firstSwing`), y viene de 20 velas o más de tendencia, desde el extremo de las 100 anteriores
+      (`minTrendBars`); el 2.º y el 3.º la cuentan desde que se sabe. El breakout suma la opción apagada de los labios por
+      fuera (`wbLipsOut`).
+    - **Medido en BTC 4h f1** (las corridas de la galería): barra divergente 88 → 45, AO 64 → 56, fractal 55 → 56 (1
+      nueva), breakout con la opción 18 de 38. Salen el No 22, el AO 34 (su 1.er sabio, mal), los Sí 24 y 81 (no son un
+      swing), el 66 (queda la barra de su derecha) y el AO 26 de la segunda revisión (su 1.er sabio, 17 velas).
+    - **Pruebas:** `test_motor14.py` (9); todas las del backend, 1,096 pasan y fallan las 13 de siempre; en la página, 47
+      de 48 (`liquidations.test.mjs`, como desde el 13/11); en la suite, `wise_smc_checks.py` 40 de 40 (una al día: la
+      barra divergente se sabe al confirmarse su swing), `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+    - **La galería de los cambios:** en la copia aislada (`G14_<código>`, `tests/audit/galeria_corridas_m14.py`), en una
+      página aparte, `GALERIA_3d_cambios_motor14.html`, con 16 casos. Las páginas 3, 3b y 3c quedan como estaban.
+24. **Galería de los cambios del motor 14 revisada por el usuario (30/11):** Sí 16 de 16
+    (`evidencia/etapa7/galeria_marcas_3e.txt`; `revision_visual/G3_RESPUESTAS.md`, sección 19). Confirmó la tendencia
+    mínima de 20 velas. La galería 3 queda sin pendientes: lo último de cada elemento quedó en Sí (los sabios y el
+    breakout con el motor 14, el order block con los motores 12 y 13, y la ruptura de estructura, el breaker y el
+    barrido de iguales con el 10).
+
+25. **Tercera revisión de la galería 4 (01/12) y motor 15, sin commit:** Sí 116, No 3 y No sé 1 de 120
+    (`evidencia/etapa7/galeria_marcas_4c.txt`; `revision_visual/G4_RESPUESTAS.md`, sección 7). El barrido real pasa a
+    pedir 4 celdas seguidas del step de análisis (lo eligió el usuario: con 5 salía la 315, que marcó Sí). En BTC 15m,
+    fase 1, 3,782 → 3,344 señales. Las demás marcas tenían el texto de la revisión anterior.
 
 ### Etapa 3 · R02, R03 y R06 a R15 (capa C, ARB salvo R02, R03 y R12)
 

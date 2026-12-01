@@ -91,7 +91,12 @@ try:
     check("la ruptura de fractal se sabe al cerrar la vela que lo pasa", wf and ok_wf)
     hit_ok = all(bars[index[e["t"]] + e["info"]["expiry"]]["h" if e["dir"] > 0 else "l"] * e["dir"] >= e["info"]["level"] * e["dir"] for e in wf)
     check("en esa vela el precio pasa el fractal", hit_ok)
-    check("las demas se saben al cerrar su vela", all(e["known_at"] == e["t"] + H4 for e in found if e["code"] != "WF"))
+    # Desde el motor 14 de App 1 (30/11/2026) la barra divergente es un swing: se sabe al cerrar la vela que lo confirma,
+    # 2 velas después o más
+    wd = [e for e in found if e["code"] == "WD"]
+    check("las demas se saben al cerrar su vela, y la barra divergente al confirmarse su swing",
+          all(e["known_at"] == (e["info"]["confirmed"] if e["code"] == "WD" else e["t"]) + H4 for e in found if e["code"] != "WF")
+          and wd and all(e["info"]["confirmed"] >= e["t"] + 2 * H4 for e in wd), f"{len(wd)} barras divergentes")
     check("las dos estructuras van marcadas", {e["info"]["scope"] for e in found if e["code"] in ("BS", "OB", "BK")} == {"swing", "internal"})
     check("los iguales salen una vez (no dependen de la estructura)",
           len([e for e in found if e["code"] == "EQ"]) == len([e for e in struct if e["code"] == "EQ"]))

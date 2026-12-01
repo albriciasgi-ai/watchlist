@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   alligatorState, barsOf, cleanWilliamsSettings, computeWilliams, defaultWilliamsConfig, directions, formingValues, fractals,
-  shifted, sma, smma, wiseMen
+  shifted, sma, smma, trendBars, wiseMen
 } from '../src/components/indicators/williams.js';
 
 const tests = [];
@@ -110,9 +110,10 @@ test('primer sabio: barra divergente alcista lejos de la boca, con angulación y
   candles.push({ timestamp: 71 * 60000, open: prev.close - 0.8, high: prev.close + 1, low: prev.close - 1.2, close: prev.close + 0.8, volume: 10 });
   const bars = barsOf(candles);
   // La forma de la barra, sin la angulación del motor 10: la bajada empieza con las líneas sin calcular, así que no hay
-  // contacto con el Alligator (la angulación, en tests/williamssmc.parity.test.mjs y backend/tests/test_motor10.py)
+  // contacto con el Alligator (la angulación, en tests/williamssmc.parity.test.mjs y backend/tests/test_motor10.py). Y sin
+  // el swing del motor 14: con una sola vela después, su fractal no se sabe todavía (el swing, en la prueba del motor 14)
   assert.equal(computeWilliams(bars).signals.filter(s => s.wise === 1).length, 0, 'sin contacto no hay angulación');
-  const before = { wise: { ...defaultWilliamsConfig().wise, minAngle: 0 } };
+  const before = { wise: { ...defaultWilliamsConfig().wise, minAngle: 0, firstSwing: false } };
   const r = computeWilliams(bars, before);
   const w1 = r.signals.filter(s => s.wise === 1);
   assert.equal(w1.length, 1, JSON.stringify(w1));
@@ -213,6 +214,69 @@ test('rendimiento: 3,000 velas en pocos milisegundos', () => {
   const ms = (performance.now() - t0) / 10;
   assert.ok(ms < 30, `${ms.toFixed(1)} ms`);
   assert.equal(typeof wiseMen, 'function');
+});
+
+test('sabio breakout (motor 12): rompe el fractal con el Alligator dormido y volumen, y solo se dibuja si se pide', () => {
+  // Velas quietas que alternan (no hacen fractales), un fractal en 101.5 y una ruptura con 10 veces el volumen
+  const candles = [];
+  const flat = (i, up) => ({ timestamp: i * 14400000, open: 100, close: up ? 100.05 : 99.95, high: up ? 100.25 : 100.15, low: up ? 99.85 : 99.75, volume: 100 });
+  for (let i = 0; i < 100; i += 1) candles.push(flat(i, i % 2 === 0));
+  candles.push({ ...flat(100, true), high: 101.5 });
+  for (let i = 101; i < 110; i += 1) candles.push(flat(i, i % 2 === 0));
+  candles.push({ timestamp: 110 * 14400000, open: 100, close: 102, high: 102.2, low: 99.9, volume: 1000 });
+  for (let i = 111; i < 116; i += 1) candles.push({ ...flat(i, i % 2 === 0), open: 102, close: 102.05, high: 102.3, low: 101.9 });
+  const bars = barsOf(candles);
+  const pick = (wise) => computeWilliams(bars, { wise: { ...defaultWilliamsConfig().wise, ...wise } }).signals.filter(s => s.wise === 'B');
+  assert.equal(pick({}).length, 0, 'apagado de fábrica en el gráfico');
+  const found = pick({ breakout: true });
+  assert.equal(found.length, 1, JSON.stringify(found));
+  assert.deepEqual([found[0].dir, found[0].index, found[0].entry, found[0].fractal, found[0].fractalKnown], [1, 110, 101.5, 100, 102]);
+  assert.ok(Math.abs(found[0].volume - 10) < 1e-9, 'diez veces la mediana de las 20 anteriores');
+  assert.equal(pick({ breakout: true, breakoutVol: 12 }).length, 0, 'con más volumen pedido, no');
+  assert.equal(pick({ breakout: true, breakoutBars: 9 }).length, 1, 'dormido las 9 velas de antes');
+  // Un cierre más allá sin volumen gasta el fractal: la vela de después, con volumen, ya no lo rompe
+  const quiet = barsOf(candles.map((k, i) => (i === 110 ? { ...k, volume: 100 } : i === 111 ? { ...k, close: 102.5, volume: 2000 } : k)));
+  assert.equal(computeWilliams(quiet, { wise: { ...defaultWilliamsConfig().wise, breakout: true } }).signals.filter(s => s.wise === 'B').length, 0);
+  const clean = cleanWilliamsSettings({ wise: { breakoutBars: 0, breakoutVol: 99, minDistAtr: -1, minWick: 2 } }).wise;
+  assert.deepEqual([clean.breakoutBars, clean.breakoutVol, clean.minDistAtr, clean.minWick], [1, 20, 0, 0.95], 'los números en su rango');
+});
+
+test('motor 14: la barra divergente como swing y tras una tendencia, y los labios por fuera del breakout', () => {
+  // La tendencia: las velas desde el máximo (en una alcista; el mínimo en una bajista) de las 100 anteriores, con la barra;
+  // con extremos iguales, el más reciente
+  const h = Float64Array.from([5, 9, 7, 9, 6, 5, 4]);
+  const l = Float64Array.from([4, 8, 6, 8, 5, 4, 3]);
+  assert.equal(trendBars(h, l, 6, 1), 3, 'el máximo de 9 más reciente es la vela 3');
+  assert.equal(trendBars(h, l, 6, -1), 0, 'la barra misma es el mínimo');
+  assert.equal(trendBars(h, l, 2, -1), 2, 'el mínimo de 4 es la vela 0');
+  const tall = new Float64Array(150).fill(1);
+  tall[10] = 50; // Hace 139 velas: fuera de las 100
+  assert.equal(trendBars(tall, new Float64Array(150), 149, 1), 0, 'más allá de 100 velas no cuenta');
+  // La barra divergente con la cauchera más corta (para que haya varias en velas al azar): cada una es un fractal de su
+  // lado, se sabe cuando se sabe él (2 velas después o más) y su entrada espera desde ahí
+  const bars = barsOf(randomCandles(3000, 17));
+  const loose = { ...defaultWilliamsConfig().wise, minDistAtr: 0.5, minTrendBars: 0 };
+  const result = computeWilliams(bars, { wise: loose });
+  const firsts = result.signals.filter(s => s.wise === 1);
+  assert.ok(firsts.length > 2, `barras divergentes: ${firsts.length}`);
+  for (const s of firsts) {
+    const f = result.fractals.find(x => x.index === s.index && x.dir === -s.dir);
+    assert.ok(f && f.known === s.known && s.known >= s.index + 2, `la barra ${s.index} es un fractal sabido en ${s.known}`);
+    if (s.filledAt !== undefined) assert.ok(s.filledAt > s.known, `la ${s.index} se llena después de saberse`);
+    if (s.endAt !== null && s.end !== 'replaced') assert.ok(s.endAt > s.known, `la ${s.index} espera desde que se sabe`);
+  }
+  const without = computeWilliams(bars, { wise: { ...loose, firstSwing: false } }).signals.filter(s => s.wise === 1);
+  assert.ok(without.length > firsts.length && without.every(s => s.known === s.index), `sin el swing: ${without.length}, en su vela`);
+  assert.ok(firsts.every(s => without.some(x => x.index === s.index)), 'el swing solo quita barras');
+  // Con 30 velas de tendencia quedan las que vienen de 30 o más
+  const trend30 = computeWilliams(bars, { wise: { ...loose, minTrendBars: 30 } }).signals.filter(s => s.wise === 1);
+  assert.deepEqual(trend30.map(s => s.index), firsts.filter(s => s.trend >= 30).map(s => s.index));
+  assert.ok(trend30.length < firsts.length, 'la tendencia quita alguna');
+  // De fábrica: el swing y 20 velas; los labios del breakout, apagados. Los números, en su rango
+  const wise = defaultWilliamsConfig().wise;
+  assert.deepEqual([wise.firstSwing, wise.minTrendBars, wise.breakoutLipsOut], [true, 20, false]);
+  assert.deepEqual([cleanWilliamsSettings({ wise: { minTrendBars: 500 } }).wise.minTrendBars,
+    cleanWilliamsSettings({ wise: { minTrendBars: -3 } }).wise.minTrendBars], [100, 0]);
 });
 
 let failed = 0;

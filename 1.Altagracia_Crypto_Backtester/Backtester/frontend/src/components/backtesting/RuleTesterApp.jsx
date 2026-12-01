@@ -1349,7 +1349,7 @@ const RuleTesterApp = () => {
             </div>
           </>
         )}
-        {rule.codes.some(code => ['WD', 'WA', 'WF'].includes(code)) && (
+        {rule.codes.some(code => ['WD', 'WA', 'WF', 'WB'].includes(code)) && (
           <>
             {/* La barra divergente, también cuando el 2.º o el 3.º la piden antes (motor 10) */}
             {(rule.codes.includes('WD') || (rule.codes.includes('WA') && rule.wiseSecondAfterFirst) || (rule.codes.includes('WF') && rule.wiseThirdAfterSecond)) && (
@@ -1368,7 +1368,42 @@ const RuleTesterApp = () => {
                   <span title="El ángulo entre la recta del precio y la de los labios del Alligator, desde la última vela que lo tocó hasta la barra: el precio se aleja con fuerza, como una cauchera. 1 ATR por vela son 45°. 0 no lo pide">ángulo contra los labios ≥</span>
                   <Num value={rule.wiseMinAngle} min={0} max={80} step={1} onChange={(wiseMinAngle) => patch({ wiseMinAngle })} /><span>°</span>
                 </div>
+                <div className="rt-row">
+                  <span title="La cauchera (motor 12): la barra entera, a esa distancia o más de la línea más cercana del Alligator, y la mecha del lado del giro (la de abajo en la alcista) de esa parte del rango o más. 0 apaga cada una">a ≥</span>
+                  <Num value={rule.wiseMinDist} min={0} max={10} step={0.1} onChange={(wiseMinDist) => patch({ wiseMinDist })} /><span>ATR de las líneas, mecha del giro ≥</span>
+                  <Num value={rule.wiseMinWick} min={0} max={0.95} step={0.01} onChange={(wiseMinWick) => patch({ wiseMinWick })} /><span>del rango</span>
+                </div>
+                <div className="rt-row">
+                  <Check checked={rule.wiseOpenMouth} onChange={(wiseOpenMouth) => patch({ wiseOpenMouth })} title="Motor 13: la boca del Alligator abierta hacia la tendencia de la que viene la barra: los labios (verde) más allá de la mandíbula (azul), bajo ella en una barra alcista. Con las líneas cruzadas al revés no hay barra divergente">con la boca del Alligator abierta hacia la tendencia</Check>
+                </div>
+                <div className="rt-row">
+                  <Check checked={rule.wiseFirstSwing} onChange={(wiseFirstSwing) => patch({ wiseFirstSwing })} title="Motor 14: la barra es un swing, un fractal de su lado (dos velas a cada lado: un mínimo en una alcista). Se sabe cuando se confirma, 2 velas después o más: la señal y su orden van desde ahí">es un swing</Check>
+                  <span title="Motor 14: las velas desde el máximo (en una alcista; el mínimo en una bajista) de las 100 anteriores, lo que lleva la tendencia de la que viene la barra. Con poca tendencia, el precio suele seguir en su dirección. 0 no lo pide">tras una tendencia de ≥</span>
+                  <Num value={rule.wiseMinTrend} min={0} max={100} onChange={(wiseMinTrend) => patch({ wiseMinTrend })} /><span>velas</span>
+                </div>
               </>
+            )}
+            {rule.codes.includes('WB') && (
+              <>
+                <div className="rt-row">
+                  <span title="El sabio breakout (motor 12, idea del usuario): con el Alligator dormido (las líneas cruzadas o casi juntas) en cada una de esas velas, una vela cierra más allá del último fractal de su lado con ese volumen o más, en veces la mediana de las 20 anteriores. 0 no pide volumen">Sabio breakout: Alligator dormido</span>
+                  <Num value={rule.wiseBreakoutBars} min={1} max={50} onChange={(wiseBreakoutBars) => patch({ wiseBreakoutBars })} /><span>velas, volumen ≥</span>
+                  <Num value={rule.wiseBreakoutVol} min={0} max={20} step={0.1} onChange={(wiseBreakoutVol) => patch({ wiseBreakoutVol })} /><span>veces la mediana</span>
+                </div>
+                <div className="rt-row">
+                  <span title="Motor 13: las tres líneas casi horizontales antes de la ruptura: en esas velas caben en una franja de ese alto, en ATR de la vela anterior a la ruptura. 0 no lo pide">líneas casi horizontales: en</span>
+                  <Num value={rule.wiseBreakoutFlatBars} min={1} max={50} onChange={(wiseBreakoutFlatBars) => patch({ wiseBreakoutFlatBars })} /><span>velas, en una franja de</span>
+                  <Num value={rule.wiseBreakoutFlatAtr} min={0} max={10} step={0.1} onChange={(wiseBreakoutFlatAtr) => patch({ wiseBreakoutFlatAtr })} /><span>ATR</span>
+                </div>
+                <div className="rt-row">
+                  <Check checked={rule.wiseBreakoutLipsOut} onChange={(wiseBreakoutLipsOut) => patch({ wiseBreakoutLipsOut })} title="Motor 14 (opción): en la vela de la ruptura, los labios (verde) más allá de los dientes (rojo) y de la mandíbula (azul), del lado de la ruptura: sobre las dos en un largo, bajo las dos en un corto">con los labios por fuera, a favor de la ruptura</Check>
+                </div>
+              </>
+            )}
+            {(rule.codes.includes('WA') || (rule.codes.includes('WF') && rule.wiseThirdAfterSecond)) && (
+              <div className="rt-row">
+                <Check checked={rule.wiseSecondAoSide} onChange={(wiseSecondAoSide) => patch({ wiseSecondAoSide })} title="Motor 13: el AO del otro lado del cero en la vela del 2.º sabio: bajo el cero en un largo, sobre él en un corto. Vale también para el 2.º que pide el 3.º">AO tres barras con el AO del otro lado del cero</Check>
+              </div>
             )}
             {rule.codes.includes('WA') && (
               <div className="rt-row">
@@ -1387,7 +1422,11 @@ const RuleTesterApp = () => {
               "Orden stop" en la vela de la señal y el stop "Extremo de la vela del elemento", como el libro. <b>Ruptura de fractal</b>: la orden stop espera en el
               fractal hasta que el precio lo pasa o llega otro; su stop, el swing anterior. La salida del libro: bajo el mínimo de las últimas 3 a 5 velas.
               Desde el 28/11 (motor 10, lo decidió el usuario en la galería): la barra divergente con el ángulo contra los labios, el 2.º solo tras un 1.º que
-              vale, y el 3.º con el cierre más allá del fractal y solo tras el 1.º y el 2.º.
+              vale, y el 3.º con el cierre más allá del fractal y solo tras el 1.º y el 2.º. Desde el 29/11 (motor 12): la barra divergente lejos de las
+              líneas y con mecha del giro, y el <b>Sabio breakout</b>, idea del usuario: con el Alligator dormido, una vela cierra más allá del fractal con volumen.
+              Desde el 30/11 (motor 13): la barra divergente a 1.3 ATR o más y con la boca del Alligator abierta, el 2.º con el AO del otro lado del cero, y el
+              breakout con las líneas casi horizontales antes de la ruptura. Con el motor 14: la barra divergente es un swing (se sabe 2 velas después) y viene
+              de una tendencia de 20 velas o más; el breakout suma la opción de los labios por fuera.
             </div>
           </>
         )}
@@ -1485,6 +1524,18 @@ const RuleTesterApp = () => {
                   <option value="created">al crearse (para una limit en la zona)</option>
                 </select>
                 {rule.smcObAt !== 'created' && <><span>hasta</span><Num value={rule.smcObWait} min={0} max={50} onChange={(smcObWait) => patch({ smcObWait })} /><span>velas tras tocarlo</span></>}
+              </div>
+            )}
+            {rule.codes.includes('OB') && rule.smcObAt !== 'created' && (
+              <div className="rt-row">
+                <span title="Motor 12: si la vela del primer toque es un impulso contra la zona (su cuerpo de tantos ATR o más, del color contrario), no cuenta como rebote aunque cierre fuera; se espera desde la vela siguiente. 0 lo apaga">toque de impulso ≥</span>
+                <Num value={rule.smcObImpulse} min={0} max={10} step={0.1} onChange={(smcObImpulse) => patch({ smcObImpulse })} /><span>ATR: se espera desde la vela siguiente</span>
+              </div>
+            )}
+            {rule.codes.includes('OB') && rule.smcObAt !== 'created' && (
+              <div className="rt-row">
+                {/* Motor 13: al encenderla, la ventana sube a 10 velas si era menor: el precio tarda en llegar a la mitad */}
+                <Check checked={rule.smcObHalf} onChange={(smcObHalf) => patch({ smcObHalf, ...(smcObHalf && rule.smcObWait < 10 ? { smcObWait: 10 } : {}) })} title="Motor 13: el rebote espera a que el precio llegue a la mitad de la zona del order block; después, la primera vela que cierra fuera, en la misma ventana. Al encenderla, la ventana sube a 10 velas si era menor">esperar a que el precio llegue a la mitad de la zona</Check>
               </div>
             )}
             {rule.codes.includes('BK') && (

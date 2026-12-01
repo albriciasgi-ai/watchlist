@@ -309,7 +309,7 @@ export class WiseMenIndicator extends WilliamsBase {
     if (first < 0) return;
     const center = (index) => bounds.x + (index - first) * barWidth + barWidth / 2;
     const right = bounds.x + bounds.width;
-    const show = { 1: cfg.first, 2: cfg.second, 3: cfg.third };
+    const show = { 1: cfg.first, 2: cfg.second, 3: cfg.third, B: cfg.breakout === true };
     const radius = Math.max(5, Math.min(8, barWidth * 0.45));
     const nitido = isNewTheme();
     const digits = priceDecimals(visibleCandles);
@@ -322,7 +322,10 @@ export class WiseMenIndicator extends WilliamsBase {
       const endIndex = s.endAt ?? (lastVisible >= 0 ? Math.max(lastVisible, s.index) : s.index);
       if (endIndex < first || s.index - first > visibleCandles.length + 2) continue;
       const color = s.dir > 0 ? cfg.upColor : cfg.downColor;
-      const x0 = center(s.wise === 3 ? (s.fractalKnown ?? s.index) : s.index);
+      const fromFractal = s.wise === 3 || s.wise === 'B';
+      // La orden espera desde que se sabe: el 3.º y el breakout, desde su fractal; la barra divergente (motor 14), desde la
+      // vela que confirma su swing
+      const x0 = center(fromFractal ? (s.fractalKnown ?? s.index) : (s.known ?? s.index));
       const x1 = s.endAt !== null ? center(s.endAt) : right;
       const yEntry = priceContext.priceToY(s.entry);
 
@@ -336,7 +339,7 @@ export class WiseMenIndicator extends WilliamsBase {
         ctx.lineTo(Math.min(right, x1), alignY(yEntry));
         ctx.stroke();
       }
-      if (cfg.showStops && s.wise !== 3 && x1 > bounds.x) {
+      if (cfg.showStops && !fromFractal && x1 > bounds.x) {
         const yStop = priceContext.priceToY(s.stop);
         ctx.strokeStyle = 'rgba(140, 140, 140, 0.7)';
         ctx.setLineDash([2, 3]);
@@ -360,7 +363,9 @@ export class WiseMenIndicator extends WilliamsBase {
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(String(s.wise), xs, y + 0.5);
       const state = s.end === 'filled' ? 'llenada' : s.end === 'stop' ? 'cancelada: tocó su stop' : s.end === 'expired' ? 'vencida' : s.end === 'replaced' ? 'reemplazada' : 'esperando';
-      const kind = `${s.wise}.º sabio, ${WISE_NAMES[s.wise].toLowerCase()} ${s.dir > 0 ? 'alcista' : 'bajista'} · entrada ${priceText(s.entry, digits)} · ${state}`;
+      const kind = s.wise === 'B'
+        ? `Sabio breakout ${s.dir > 0 ? 'alcista' : 'bajista'} · rompe ${priceText(s.entry, digits)}${s.volume ? ` con ${s.volume.toFixed(1)} veces el volumen` : ''}`
+        : `${s.wise}.º sabio, ${WISE_NAMES[s.wise].toLowerCase()} ${s.dir > 0 ? 'alcista' : 'bajista'} · entrada ${priceText(s.entry, digits)} · ${state}`;
       this.items.push({
         id: candleItemId('Tres sabios', `${s.wise}|${s.dir}`, bars.t[s.index], null, this.interval), source: 'Tres sabios', kind,
         price: s.entry, time: bars.t[s.index], mark: true, x: xs, y, r: radius + 3

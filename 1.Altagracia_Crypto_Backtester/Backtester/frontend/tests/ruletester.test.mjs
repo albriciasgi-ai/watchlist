@@ -397,6 +397,86 @@ test('motor 11 (galería 5): el perfil y el barrido de liquidaciones, de ida y v
   assert.ok(!old.includes('Abre la sesión') && !old.includes('1.er intento'), 'una corrida de antes no lo trae');
 });
 
+test('motor 12 (segunda revisión de la galería 3): la cauchera, el sabio breakout y el toque de impulso del OB, de ida y vuelta', () => {
+  const form = { ...defaultRule(), tf: 240, codes: ['WD', 'WB', 'OB'] };
+  // La distancia de fábrica es 1.3 desde el motor 13
+  assert.deepEqual([form.wiseMinDist, form.wiseMinWick, form.wiseBreakoutBars, form.wiseBreakoutVol, form.smcObImpulse], [1.3, 0.33, 5, 2, 1.5]);
+  const rule = toBackendRule(form);
+  assert.deepEqual([rule.wise.minDistAtr, rule.wise.minWick, rule.wise.wbBars, rule.wise.wbVol, rule.smc.obImpulse], [1.3, 0.33, 5, 2, 1.5]);
+  // Una regla guardada no trae lo de fábrica (el backend no lo guarda): vuelve con lo de fábrica, y con lo suyo si lo trae
+  const saved = { ...rule, wise: { lookback: 1, angBars: 5, minGapAtr: 0, requireAo: true, teeth: true }, smc: { ...rule.smc } };
+  delete saved.smc.obImpulse;
+  const back = fromBackendRule(saved);
+  assert.deepEqual([back.wiseMinDist, back.wiseMinWick, back.wiseBreakoutBars, back.wiseBreakoutVol, back.smcObImpulse], [1.3, 0.33, 5, 2, 1.5]);
+  const custom = fromBackendRule({ ...saved, wise: { ...saved.wise, minDistAtr: 0, minWick: 0.5, wbBars: 8, wbVol: 0 }, smc: { ...saved.smc, obImpulse: 0 } });
+  assert.deepEqual([custom.wiseMinDist, custom.wiseMinWick, custom.wiseBreakoutBars, custom.wiseBreakoutVol, custom.smcObImpulse], [0, 0.5, 8, 0, 0]);
+  // En palabras
+  const text = describeRule(saved);
+  assert.match(text, /a 1.3 ATR o más de las líneas, mecha ≥ 0.33/);
+  assert.match(text, /breakout tras 5 velas con el Alligator dormido y las líneas en 1 ATR en 12 velas, volumen ≥ 2x/);
+  // Al elegir un trade: el sabio breakout enciende los sabios, el Alligator y los fractales, con sus ajustes
+  const breakout = toBackendRule({ ...defaultRule(), tf: 240, codes: ['WB'], wiseBreakoutBars: 8, wiseBreakoutVol: 1.5 });
+  const names = ruleIndicators(breakout);
+  assert.ok(['Tres sabios', 'Alligator', 'Fractales'].every(name => names.includes(name)), names.join(', '));
+  const w = ruleWilliamsConfig({ ...breakout, wise: { ...breakout.wise, wbBars: 8, wbVol: 1.5 } }, defaultWilliamsConfig()).wise;
+  assert.deepEqual([w.first, w.second, w.third, w.breakout, w.breakoutBars, w.breakoutVol], [false, false, false, true, 8, 1.5]);
+  const wd = ruleWilliamsConfig(toBackendRule({ ...defaultRule(), tf: 240, codes: ['WD'] }), defaultWilliamsConfig()).wise;
+  assert.deepEqual([wd.first, wd.breakout, wd.minDistAtr, wd.minWick], [true, false, 1.3, 0.33], 'la barra divergente con su cauchera');
+  assert.equal(defaultWilliamsConfig().wise.breakout, false, 'en el gráfico, el breakout viene apagado');
+});
+
+test('motor 13 (tercera revisión de la galería 3): la boca abierta, el AO del otro lado del cero, las líneas casi horizontales y la mitad de la zona, de ida y vuelta', () => {
+  const form = { ...defaultRule(), tf: 240, codes: ['WD', 'WA', 'WB', 'OB'] };
+  assert.deepEqual([form.wiseMinDist, form.wiseOpenMouth, form.wiseSecondAoSide, form.wiseBreakoutFlatBars, form.wiseBreakoutFlatAtr, form.smcObHalf],
+    [1.3, true, true, 12, 1, false]);
+  const rule = toBackendRule(form);
+  assert.deepEqual([rule.wise.openMouth, rule.wise.secondAoSide, rule.wise.wbFlatBars, rule.wise.wbFlatAtr, rule.smc.obHalf], [true, true, 12, 1, false]);
+  // Una regla guardada no trae lo de fábrica (el backend no lo guarda): vuelve con lo de fábrica, y con lo suyo si lo trae
+  const saved = { ...rule, wise: { lookback: 1, angBars: 5, minGapAtr: 0, requireAo: true, teeth: true }, smc: { ...rule.smc } };
+  delete saved.smc.obHalf;
+  const back = fromBackendRule(saved);
+  assert.deepEqual([back.wiseMinDist, back.wiseOpenMouth, back.wiseSecondAoSide, back.wiseBreakoutFlatBars, back.wiseBreakoutFlatAtr, back.smcObHalf],
+    [1.3, true, true, 12, 1, false]);
+  const custom = fromBackendRule({ ...saved, wise: { ...saved.wise, openMouth: false, secondAoSide: false, wbFlatBars: 20, wbFlatAtr: 0 }, smc: { ...saved.smc, obHalf: true } });
+  assert.deepEqual([custom.wiseOpenMouth, custom.wiseSecondAoSide, custom.wiseBreakoutFlatBars, custom.wiseBreakoutFlatAtr, custom.smcObHalf], [false, false, 20, 0, true]);
+  // En palabras
+  const text = describeRule(saved);
+  assert.match(text, /a 1.3 ATR o más de las líneas, mecha ≥ 0.33, boca abierta, AO en contra/);
+  assert.match(text, /2\.º con el AO del otro lado del cero/);
+  assert.match(text, /breakout tras 5 velas con el Alligator dormido y las líneas en 1 ATR en 12 velas, volumen ≥ 2x/);
+  // Al elegir un trade, el indicador con lo de la regla
+  const w = ruleWilliamsConfig({ ...rule, wise: { ...rule.wise, openMouth: false, secondAoSide: false, wbFlatBars: 20, wbFlatAtr: 0.5 } }, defaultWilliamsConfig()).wise;
+  assert.deepEqual([w.openMouth, w.secondAoSide, w.breakoutFlatBars, w.breakoutFlatAtr], [false, false, 20, 0.5]);
+  const plain = ruleWilliamsConfig(saved, defaultWilliamsConfig()).wise;
+  assert.deepEqual([plain.minDistAtr, plain.openMouth, plain.secondAoSide, plain.breakoutFlatBars, plain.breakoutFlatAtr], [1.3, true, true, 12, 1]);
+});
+
+test('motor 14 (cuarta revisión de la galería 3): la barra divergente como swing y tras una tendencia, y los labios por fuera del breakout, de ida y vuelta', () => {
+  const form = { ...defaultRule(), tf: 240, codes: ['WD', 'WA', 'WB'] };
+  assert.deepEqual([form.wiseFirstSwing, form.wiseMinTrend, form.wiseBreakoutLipsOut], [true, 20, false]);
+  const rule = toBackendRule(form);
+  assert.deepEqual([rule.wise.firstSwing, rule.wise.minTrendBars, rule.wise.wbLipsOut], [true, 20, false]);
+  // Una regla guardada no trae lo de fábrica (el backend no lo guarda): vuelve con lo de fábrica, y con lo suyo si lo trae
+  const saved = { ...rule, wise: { lookback: 1, angBars: 5, minGapAtr: 0, requireAo: true, teeth: true } };
+  const back = fromBackendRule(saved);
+  assert.deepEqual([back.wiseFirstSwing, back.wiseMinTrend, back.wiseBreakoutLipsOut], [true, 20, false]);
+  const own = { ...saved, wise: { ...saved.wise, firstSwing: false, minTrendBars: 0, wbLipsOut: true } };
+  const custom = fromBackendRule(own);
+  assert.deepEqual([custom.wiseFirstSwing, custom.wiseMinTrend, custom.wiseBreakoutLipsOut], [false, 0, true]);
+  // En palabras
+  const text = describeRule(saved);
+  assert.match(text, /boca abierta, AO en contra, swing, tras 20 velas de tendencia/);
+  assert.doesNotMatch(text, /labios por fuera/);
+  const ownText = describeRule(own);
+  assert.doesNotMatch(ownText, /, swing|velas de tendencia/);
+  assert.match(ownText, /volumen ≥ 2x, labios por fuera/);
+  // Al elegir un trade, el indicador con lo de la regla
+  const w = ruleWilliamsConfig({ ...rule, wise: { ...rule.wise, firstSwing: false, minTrendBars: 35, wbLipsOut: true } }, defaultWilliamsConfig()).wise;
+  assert.deepEqual([w.firstSwing, w.minTrendBars, w.breakoutLipsOut], [false, 35, true]);
+  const plain = ruleWilliamsConfig(saved, defaultWilliamsConfig()).wise;
+  assert.deepEqual([plain.firstSwing, plain.minTrendBars, plain.breakoutLipsOut], [true, 20, false]);
+});
+
 let failed = 0;
 for (const [name, run] of tests) {
   try {

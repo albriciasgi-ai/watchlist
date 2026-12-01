@@ -33,6 +33,26 @@
  *   - el 2.º solo con un 1.er sabio del mismo lado que todavía vale (`secondAfterFirst`): el precio no pasó su otro
  *     extremo, no hubo después uno del otro lado y tiene FIRST_LIFE velas o menos;
  *   - el 3.º, la vela cierra más allá del fractal (`thirdClose`) y solo tras el 1.º y el 2.º (`thirdAfterSecond`).
+ *   Motor 12 (29/11/2026, segunda revisión de la galería 3, decidido por el usuario; igual que backend/williams.py):
+ *   - la barra divergente pide además la «cauchera»: entera a `minDistAtr` ATR o más de la línea más cercana y con la
+ *     mecha del lado del giro de `minWick` del rango o más. El 2.º y el 3.º piden este 1.er sabio;
+ *   - el sabio breakout (B): con el Alligator dormido en cada una de las `breakoutBars` velas anteriores, una vela cierra
+ *     más allá del último fractal de su lado con `breakoutVol` veces o más la mediana del volumen de las 20 anteriores
+ *     (0 no pide volumen). No pide el 1.º ni el 2.º. Se dibuja solo con `breakout` (apagado de fábrica).
+ *   Motor 13 (30/11/2026, tercera revisión de la galería 3, decidido por el usuario; igual que backend/williams.py):
+ *   - la barra divergente a 1.3 ATR o más de las líneas (`minDistAtr`, antes 1) y con la boca del Alligator abierta hacia
+ *     la tendencia de la que viene (`openMouth`): los labios más allá de la mandíbula (bajo ella en una alcista);
+ *   - el 2.º con el AO del otro lado del cero (`secondAoSide`): bajo el cero en un largo, sobre él en un corto;
+ *   - el sabio breakout, además, con las tres líneas casi horizontales: en las `breakoutFlatBars` velas de antes caben en
+ *     una franja de `breakoutFlatAtr` ATR de la vela anterior a la ruptura (0 no lo pide).
+ *   Motor 14 (30/11/2026, cuarta revisión de la galería 3, decidido por el usuario; igual que backend/williams.py):
+ *   - la barra divergente es un swing (`firstSwing`): un fractal de su lado (un mínimo en una alcista), y se sabe cuando
+ *     se sabe el fractal (`known`), 2 velas después o más. Su entrada espera desde ahí, y el 2.º y el 3.º la cuentan
+ *     desde ahí;
+ *   - y viene de una tendencia de `minTrendBars` velas o más (0 no lo pide): las velas desde el máximo (en una alcista; el
+ *     mínimo en una bajista) de las TREND_BACK velas anteriores;
+ *   - el sabio breakout, la opción de los labios por fuera (`breakoutLipsOut`, apagada): en la vela de la ruptura, los
+ *     labios más allá de los dientes y de la mandíbula, en el sentido de la ruptura.
  */
 
 const SETTINGS_KEY = 'williams_settings_';
@@ -40,7 +60,7 @@ const SETTINGS_KEY = 'williams_settings_';
 /** Los nombres de los ocho indicadores en la lista del gráfico (todos abren el mismo modal de ajustes) */
 export const WILLIAMS_NAMES = ['Alligator', 'Fractales', 'Tres sabios', 'Zonas de Williams', 'AO', 'AC', 'Gator', 'MFI'];
 
-export const WISE_NAMES = { 1: 'Barra divergente', 2: 'AO, tres barras', 3: 'Ruptura de fractal' };
+export const WISE_NAMES = { 1: 'Barra divergente', 2: 'AO, tres barras', 3: 'Ruptura de fractal', B: 'Sabio breakout' };
 export const MFI_TYPES = { 1: 'green', 2: 'fade', 3: 'fake', 4: 'squat' };
 export const MFI_LABELS = { 1: 'Verde', 2: 'Fade', 3: 'Fake', 4: 'Squat' };
 
@@ -77,6 +97,18 @@ export function defaultWilliamsConfig() {
       secondAfterFirst: true, // Motor 10: el 2.º solo tras un 1.er sabio del mismo lado que todavía vale
       thirdClose: true,       // Motor 10: el 3.º, la vela cierra más allá del fractal
       thirdAfterSecond: true, // Motor 10: el 3.º solo tras el 1.º y el 2.º
+      minDistAtr: 1.3,   // Motores 12 y 13: la barra divergente a tantos ATR o más de la línea más cercana (0 no lo pide)
+      minWick: 0.33,     // Motor 12: su mecha del lado del giro, en parte del rango (0 no la pide)
+      openMouth: true,   // Motor 13: la boca del Alligator abierta hacia la tendencia (los labios más allá de la mandíbula)
+      secondAoSide: true, // Motor 13: el 2.º con el AO del otro lado del cero (bajo el cero en un largo)
+      firstSwing: true,  // Motor 14: la barra divergente es un swing (un fractal de su lado), sabido 2 velas después o más
+      minTrendBars: 20,  // Motor 14: velas de la tendencia de la que viene la barra divergente, como mínimo (0 no lo pide)
+      breakout: false,   // Motor 12: dibujar el sabio breakout (B)
+      breakoutBars: 5,   // Motor 12: velas con el Alligator dormido antes de la ruptura
+      breakoutVol: 2,    // Motor 12: volumen de la ruptura, en veces la mediana de las 20 anteriores (0 no lo pide)
+      breakoutFlatBars: 12, // Motor 13: velas antes de la ruptura con las líneas casi horizontales
+      breakoutFlatAtr: 1,   // Motor 13: la franja en que caben las tres líneas en esas velas, en ATR (0 no lo pide)
+      breakoutLipsOut: false, // Motor 14: en la ruptura, los labios más allá de los dientes y la mandíbula, a su favor
       showEntries: true, showStops: true,
       upColor: '#089981', downColor: '#F23645'
     }
@@ -112,11 +144,15 @@ const LIMITS = {
   fractals: { maxRight: [2, 100, true] },
   ao: { fast: [1, 200, true], slow: [2, 500, true] },
   ac: { signal: [1, 200, true] },
-  wise: { lookback: [1, 20, true], angBars: [1, 50, true], minGapAtr: [0, 10], pendingBars: [1, 100, true], minAngle: [0, 80] }
+  wise: { lookback: [1, 20, true], angBars: [1, 50, true], minGapAtr: [0, 10], pendingBars: [1, 100, true], minAngle: [0, 80],
+    minDistAtr: [0, 10], minWick: [0, 0.95], breakoutBars: [1, 50, true], breakoutVol: [0, 20],
+    breakoutFlatBars: [1, 50, true], breakoutFlatAtr: [0, 10], minTrendBars: [0, 100, true] }
 };
 
+export const TREND_BACK = 100;   // Velas hacia atrás para buscar el extremo donde empezó la tendencia (motor 14)
 export const CONTACT_BACK = 150; // Velas hacia atrás para buscar el último contacto con el Alligator (angulación, motor 10)
 export const FIRST_LIFE = 50;    // Velas que vale un 1.er sabio para el 2.º y el 3.º (motor 10)
+export const BREAKOUT_VOL_BARS = 20; // Velas con que se compara el volumen del sabio breakout (motor 12)
 
 /** Valores listos para aplicar: números dentro de su rango y la AO rápida más corta que la lenta */
 export function cleanWilliamsSettings(values) {
@@ -262,12 +298,14 @@ export function alligatorState(jaw, teeth, lips, atr, sleepAtr) {
   return out;
 }
 
-/** El cierre de una entrada stop: llenada, tocado su stop antes, vencida o reemplazada por una señal nueva */
+/** El cierre de una entrada stop: llenada, tocado su stop antes, vencida o reemplazada por una señal nueva. Espera desde la
+ * vela con que se sabe la señal (motor 14: la barra divergente, desde la que confirma su swing) */
 function resolveEntry(signal, bars, pendingBars, nextSame) {
   const { o, h, l } = bars;
   const n = h.length;
-  const last = signal.index + pendingBars;
-  for (let j = signal.index + 1; j < n && j <= last; j += 1) {
+  const from = signal.known ?? signal.index;
+  const last = from + pendingBars;
+  for (let j = from + 1; j < n && j <= last; j += 1) {
     if (nextSame !== null && j > nextSame) {
       signal.end = 'replaced';
       signal.endAt = nextSame;
@@ -320,14 +358,103 @@ export function angulation(bars, lines, atr, i, d) {
 }
 
 /**
+ * La «cauchera» de la barra divergente (motor 12): la distancia de la barra i a la línea más cercana del Alligator, en ATR
+ * de la barra (en una alcista, de su máximo a la línea más baja), y la mecha del lado del giro (la de abajo en una
+ * alcista), en parte del rango. Como backend/williams.py (stretch).
+ */
+export function stretch(bars, i, d, J, T, L, atr) {
+  const { o, h, l, c } = bars;
+  const rng = h[i] - l[i];
+  const wick = rng > 0 ? (d > 0 ? Math.min(o[i], c[i]) - l[i] : h[i] - Math.max(o[i], c[i])) / rng : 0;
+  const dist = atr[i] > 0 ? (d > 0 ? Math.min(J, T, L) - h[i] : l[i] - Math.max(J, T, L)) / atr[i] : 0;
+  return { dist, wick };
+}
+
+/** La mediana de values[from..to) (la de statistics.median de Python) */
+function medianOf(values, from, to) {
+  const sorted = Array.from(values.slice(from, to)).sort((a, b) => a - b);
+  const m = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2;
+}
+
+/**
+ * El sabio breakout (motor 12, idea del usuario): con el Alligator dormido (estado 0) en cada una de las `breakoutBars`
+ * velas anteriores, una vela cierra más allá del último fractal de su lado con `breakoutVol` veces o más la mediana del
+ * volumen de las BREAKOUT_VOL_BARS anteriores (0 no pide volumen). Cada fractal espera hasta que un cierre lo pasa o llega
+ * otro del mismo lado; un cierre más allá sin lo demás también lo gasta. Motor 13: además, en las `breakoutFlatBars`
+ * velas de antes las tres líneas caben en una franja de `breakoutFlatAtr` ATR de la vela anterior a la ruptura (0 no lo
+ * pide). Como backend/williams.py (breakouts).
+ */
+export function breakouts(bars, lines, state, fractalList, cfg, atr = null) {
+  const { o, c, v } = bars;
+  const { jaw, teeth, lips } = lines;
+  const n = c.length;
+  const asleepBars = Math.max(1, Math.round(cfg.breakoutBars ?? 5));
+  const volX = Number(cfg.breakoutVol ?? 2) || 0;
+  const flatBars = Math.max(1, Math.round(cfg.breakoutFlatBars ?? 12));
+  const flatAtr = Number(cfg.breakoutFlatAtr ?? 1) || 0;
+  const lipsOut = cfg.breakoutLipsOut === true; // Motor 14
+  const pending = { 1: null, '-1': null };
+  const out = [];
+  let f = 0;
+  for (let j = 0; j < n; j += 1) {
+    for (const dir of [1, -1]) {
+      const p = pending[dir];
+      if (!p || !(dir > 0 ? c[j] > p.price : c[j] < p.price)) continue;
+      pending[dir] = null; // El cierre más allá lo gasta, valga o no
+      if (j < asleepBars) continue;
+      let asleep = true;
+      for (let q = j - asleepBars; q < j && asleep; q += 1) {
+        asleep = Number.isFinite(jaw[q]) && Number.isFinite(teeth[q]) && Number.isFinite(lips[q]) && state[q] === 0;
+      }
+      if (!asleep) continue;
+      let flat = null;
+      if (atr && j >= flatBars && atr[j - 1] > 0) {
+        let top = -Infinity;
+        let bottom = Infinity;
+        let finite = true;
+        for (let q = j - flatBars; q < j && finite; q += 1) {
+          finite = Number.isFinite(jaw[q]) && Number.isFinite(teeth[q]) && Number.isFinite(lips[q]);
+          top = Math.max(top, jaw[q], teeth[q], lips[q]);
+          bottom = Math.min(bottom, jaw[q], teeth[q], lips[q]);
+        }
+        if (finite) flat = (top - bottom) / atr[j - 1];
+      }
+      if (flatAtr > 0 && (flat === null || flat > flatAtr)) continue;
+      // Motor 14: los labios por fuera, del lado de la ruptura (sobre los dientes y la mandíbula en un largo)
+      if (lipsOut && !(Number.isFinite(jaw[j]) && Number.isFinite(teeth[j]) && Number.isFinite(lips[j])
+        && (dir > 0 ? lips[j] > Math.max(teeth[j], jaw[j]) : lips[j] < Math.min(teeth[j], jaw[j])))) continue;
+      let volume = null;
+      if (j >= BREAKOUT_VOL_BARS) {
+        const base = medianOf(v, j - BREAKOUT_VOL_BARS, j);
+        if (base > 0) volume = v[j] / base;
+        if (volX > 0 && !(base > 0 && v[j] >= volX * base)) continue;
+      } else if (volX > 0) {
+        continue;
+      }
+      out.push({
+        wise: 'B', dir, index: j, known: j, entry: p.price, fractal: p.index, fractalKnown: p.known, volume, flat,
+        end: 'filled', endAt: j, filledAt: j, fillPrice: dir > 0 ? Math.max(p.price, o[j]) : Math.min(p.price, o[j])
+      });
+    }
+    while (f < fractalList.length && fractalList[f].known === j) {
+      pending[fractalList[f].dir] = fractalList[f];
+      f += 1;
+    }
+  }
+  return out;
+}
+
+/**
  * En qué velas vale un 1.er sabio (motor 10): desde la siguiente, mientras el precio no pase su otro extremo, no llegue uno
  * del otro lado y tenga FIRST_LIFE velas o menos. valid[lado][j]: alguno vale en j; chain[lado][j]: además hubo después
- * de él, hasta j, un 2.º del mismo lado. Como backend/williams.py (first_chains).
+ * de él, hasta j, un 2.º del mismo lado. Motor 14: uno que se sabe después de su vela (`known`, el swing) vale desde que se
+ * sabe, y uno del otro lado lo corta desde que se sabe ese otro. Como backend/williams.py (first_chains).
  */
 export function firstChains(firsts, seconds, h, l, n) {
   const valid = { 1: new Uint8Array(n), '-1': new Uint8Array(n) };
   const chain = { 1: new Uint8Array(n), '-1': new Uint8Array(n) };
-  const bySide = { 1: firsts.filter(w => w.dir > 0).map(w => w.index), '-1': firsts.filter(w => w.dir < 0).map(w => w.index) };
+  const bySide = { 1: firsts.filter(w => w.dir > 0), '-1': firsts.filter(w => w.dir < 0) };
   const secondAt = {
     1: seconds.filter(x => x.dir > 0).map(x => x.index).sort((a, b) => a - b),
     '-1': seconds.filter(x => x.dir < 0).map(x => x.index).sort((a, b) => a - b)
@@ -342,10 +469,11 @@ export function firstChains(firsts, seconds, h, l, n) {
         break;
       }
     }
-    const opposite = bySide[-d].find(x => x > k);
-    if (opposite !== undefined) end = Math.min(end, opposite - 1);
+    let opposite = Infinity;
+    for (const x of bySide[-d]) if (x.index > k) opposite = Math.min(opposite, x.known ?? x.index);
+    if (opposite !== Infinity) end = Math.min(end, opposite - 1);
     const follow = secondAt[d].find(x => x > k);
-    for (let j = k + 1; j <= end; j += 1) {
+    for (let j = Math.max(k + 1, w.known ?? k); j <= end; j += 1) {
       valid[d][j] = 1;
       if (follow !== undefined && follow <= j) chain[d][j] = 1;
     }
@@ -353,14 +481,36 @@ export function firstChains(firsts, seconds, h, l, n) {
   return { valid, chain };
 }
 
-/** Las señales de los tres sabios, en el orden de la vela con que se saben */
-export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
+/**
+ * Motor 14: cuántas velas lleva la tendencia de la que viene una barra de dirección d en la vela i: las velas desde el
+ * máximo (d > 0: viene de una bajada) o el mínimo (d < 0) de las TREND_BACK velas anteriores; con extremos iguales, el más
+ * reciente. Como backend/williams.py (trend_bars).
+ */
+export function trendBars(h, l, i, d) {
+  let q = i;
+  for (let k = i - 1; k >= Math.max(0, i - TREND_BACK); k -= 1) {
+    if (d > 0 ? h[k] > h[q] : l[k] < l[q]) q = k;
+  }
+  return i - q;
+}
+
+/** Las señales de los tres sabios (y del sabio breakout, con `breakout`), en el orden de la vela con que se saben */
+export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg, state = null) {
   const { o, h, l, c } = bars;
   const { jaw, teeth, lips } = lines;
   const n = h.length;
   const k = Math.max(1, Math.round(cfg.angBars));
   const back = Math.max(1, Math.round(cfg.lookback));
   const minAngle = Number(cfg.minAngle) || 0;
+  const minDist = Number(cfg.minDistAtr) || 0;
+  const minWick = Number(cfg.minWick) || 0;
+  const mouthOpen = cfg.openMouth !== false;   // Motor 13
+  const aoSide = cfg.secondAoSide !== false;   // Motor 13
+  // Motor 14: la barra es un fractal de su lado (un mínimo en una alcista) y se sabe cuando se sabe el fractal
+  const swing = cfg.firstSwing !== false;
+  const minTrend = Math.max(0, Math.trunc(Number(cfg.minTrendBars) || 0));
+  const swingKnown = new Map();
+  if (swing) for (const f of fractalList) swingKnown.set(`${f.index}|${f.dir}`, f.known);
   // Motor 10: el 2.º y el 3.º miran los sabios anteriores, aunque no se muestren
   const firsts = [];
   const seconds = [];
@@ -381,26 +531,40 @@ export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
         const gap = J - h[i];
         const before = jaw[i - k] - h[i - k];
         if (gap > before && gap >= cfg.minGapAtr * atr[i] && (!cfg.requireAo || aoDir[i] === -1)) {
-          const angle = angulation(bars, lines, atr, i, 1);
-          if (minAngle <= 0 || (angle !== null && angle >= minAngle)) {
-            firsts.push({ wise: 1, dir: 1, index: i, known: i, entry: h[i], stop: l[i], gap: gap / atr[i], angle });
+          const { dist, wick } = stretch(bars, i, 1, J, T, L, atr);
+          // Motor 13: la boca abierta hacia la bajada de la que viene, los labios bajo la mandíbula
+          if (dist >= minDist && wick >= minWick && (!mouthOpen || J - L > 0)) {
+            const angle = angulation(bars, lines, atr, i, 1);
+            const known = swing ? swingKnown.get(`${i}|-1`) : i;
+            const trend = trendBars(h, l, i, 1);
+            if ((minAngle <= 0 || (angle !== null && angle >= minAngle)) && known !== undefined && trend >= minTrend) {
+              const mouth = atr[i] > 0 ? (J - L) / atr[i] : 0;
+              firsts.push({ wise: 1, dir: 1, index: i, known, entry: h[i], stop: l[i], gap: gap / atr[i], angle, dist, wick, mouth, trend });
+            }
           }
         }
       } else if (h[i] > highest && c[i] < mid && l[i] > Math.max(J, T, L)) {
         const gap = l[i] - J;
         const before = l[i - k] - jaw[i - k];
         if (gap > before && gap >= cfg.minGapAtr * atr[i] && (!cfg.requireAo || aoDir[i] === 1)) {
-          const angle = angulation(bars, lines, atr, i, -1);
-          if (minAngle <= 0 || (angle !== null && angle >= minAngle)) {
-            firsts.push({ wise: 1, dir: -1, index: i, known: i, entry: l[i], stop: h[i], gap: gap / atr[i], angle });
+          const { dist, wick } = stretch(bars, i, -1, J, T, L, atr);
+          if (dist >= minDist && wick >= minWick && (!mouthOpen || L - J > 0)) {
+            const angle = angulation(bars, lines, atr, i, -1);
+            const known = swing ? swingKnown.get(`${i}|1`) : i;
+            const trend = trendBars(h, l, i, -1);
+            if ((minAngle <= 0 || (angle !== null && angle >= minAngle)) && known !== undefined && trend >= minTrend) {
+              const mouth = atr[i] > 0 ? (L - J) / atr[i] : 0;
+              firsts.push({ wise: 1, dir: -1, index: i, known, entry: l[i], stop: h[i], gap: gap / atr[i], angle, dist, wick, mouth, trend });
+            }
           }
         }
       }
     }
     if (i >= 3) {
       const s = aoDir[i];
-      if (s !== 0 && aoDir[i - 1] === s && aoDir[i - 2] === s && aoDir[i - 3] === -s) {
-        seconds.push({ wise: 2, dir: s, index: i, known: i, entry: s > 0 ? h[i] : l[i], stop: s > 0 ? l[i] : h[i] });
+      // Motor 13: el AO del otro lado del cero (bajo el cero en un largo); las tres barras lo están
+      if (s !== 0 && aoDir[i - 1] === s && aoDir[i - 2] === s && aoDir[i - 3] === -s && (!aoSide || (Number.isFinite(ao[i]) && ao[i] * s < 0))) {
+        seconds.push({ wise: 2, dir: s, index: i, known: i, entry: s > 0 ? h[i] : l[i], stop: s > 0 ? l[i] : h[i], ao: ao[i] });
       }
     }
   }
@@ -410,12 +574,12 @@ export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
     ...(cfg.second !== false ? seconds.filter(x => cfg.secondAfterFirst === false || valid[x.dir][x.index]) : [])
   ].sort((a, b) => a.index - b.index || a.wise - b.wise);
 
-  // Cada entrada stop espera; la siguiente del mismo sabio y lado la reemplaza
+  // Cada entrada stop espera; la siguiente del mismo sabio y lado la reemplaza desde que se sabe
   const following = new Map();
   for (let e = entries.length - 1; e >= 0; e -= 1) {
     const key = `${entries[e].wise}|${entries[e].dir}`;
     entries[e].next = following.has(key) ? following.get(key) : null;
-    following.set(key, entries[e].index);
+    following.set(key, entries[e].known ?? entries[e].index);
   }
   for (const signal of entries) {
     signal.end = null;
@@ -460,7 +624,10 @@ export function wiseMen(bars, lines, ao, aoDir, atr, fractalList, cfg) {
     }
   }
 
-  return [...entries, ...thirds].sort((a, b) => a.known - b.known || a.wise - b.wise || b.dir - a.dir);
+  // Motor 12: el sabio breakout, solo si se pide (y con el estado del Alligator)
+  const breaks = cfg.breakout === true && state ? breakouts(bars, lines, state, fractalList, cfg, atr) : [];
+  const rank = (s) => (s.wise === 'B' ? 4 : s.wise);
+  return [...entries, ...thirds, ...breaks].sort((a, b) => a.known - b.known || rank(a) - rank(b) || b.dir - a.dir);
 }
 
 /** Todos los indicadores de Williams sobre velas cerradas (columnas de barsOf) */
@@ -520,7 +687,7 @@ export function computeWilliams(bars, config = defaultWilliamsConfig()) {
   }
 
   const fractalList = fractals(h, l, cfg.fractals.maxRight);
-  const signals = wiseMen(bars, { jaw, teeth, lips }, ao, aoDir, atr, fractalList, cfg.wise);
+  const signals = wiseMen(bars, { jaw, teeth, lips }, ao, aoDir, atr, fractalList, cfg.wise, state);
 
   return {
     n, med, atr, jawRaw, teethRaw, lipsRaw, jaw, teeth, lips, state,
