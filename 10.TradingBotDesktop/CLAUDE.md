@@ -132,6 +132,114 @@ Informe original: `C:\Users\inven\AppData\Roaming\Claude\side-session-notes\loca
 
 **IMPORTANTE:** reiniciar el backend del bot (puerto 5000) y los de App 4 y App 5 para aplicar los cambios.
 
+## Broker Alpaca: acciones de EE. UU. (30 Noviembre 2026)
+
+Fase 8 del plan de acciones de la suite (`docs/PLAN_ACCIONES_SUITE.md`, «El bot con Alpaca»): el bot también opera acciones con Alpaca. Decidido por el usuario el 30/11: todo listo para los trades reales. Se construye y se prueba ahora, queda **apagado para las estrategias** y se usa al pasar al plan de pago (Algo Trader Plus). Mientras tanto, las acciones de la suite van a su simulador.
+
+- **Capa de broker** (`trading/brokers.py`):
+  - cada broker tiene su `BrokerSlot`: cliente, gestor de órdenes, cuenta en vivo, cuenta activa, si está cambiando de cuenta y su riesgo diario (`DailyRisk`);
+  - lo de Bybit quedó detrás de la capa sin cambiar su comportamiento: `state.bybit_client`, `order_manager`, `stream`, `active_account`, `account_switching`, `risk_lock` y `daily_risk_*` son propiedades sobre su slot;
+  - **ruteo:** lo que termina en USDT (o USDC / PERP) es de Bybit; lo demás es una acción y va siempre a Alpaca. Las rutas de Bybit rechazan una acción (400, o `REJECTED_STOCK` en las alertas) sin llamar a Bybit; las de acciones rechazan un perpetuo;
+  - una orden de acciones en curso no frena el cambio de la cuenta de Bybit, ni al revés.
+- **Cuentas** (`config/accounts.json`):
+  - cada cuenta dice su `broker` (`bybit` o `alpaca`) y su modo: Demo o Real en Bybit; Paper o Live en Alpaca. Una guardada antes, sin broker, es de Bybit;
+  - una activa por broker: `active` sigue siendo la de Bybit (la que leen App 10 y la suite) y `active_by_broker` tiene la de cada uno;
+  - `POST /api/accounts` acepta `broker` y `mode` (Alpaca lo pide). Valida en Alpaca con `/v2/account`, en paper o en live según el modo;
+  - `GET /api/accounts` sigue dando las de Bybit; `?broker=alpaca` o `?broker=all`;
+  - activar una cuenta de Alpaca no toca la de Bybit. **Una cuenta Live de Alpaca solo se activa con `live_allowed` encendido** en sus ajustes (de fábrica, apagado);
+  - `GET /api/accounts/{id}/summary` de una de Alpaca: patrimonio, efectivo, poder de compra y posiciones.
+- **Riesgo diario por broker y una sola pausa:** `/api/settings/daily-risk-limit` y `daily-risk-reset` aceptan `broker` (sin él, Bybit, como siempre). `/api/settings` suma `daily_risk_by_broker` y `allowed_origins_by_broker`. La pausa vale para los dos.
+- **Entrada** (`POST /api/stocks/order`, `trading/alpaca_broker.py`):
+  - orden **bracket**: Market o Limit, con el stop (orden stop) y el objetivo (limit) colgados. Vigencia `day` o `gtc`; nada en horario extendido ni fraccionarias;
+  - **tamaño en acciones enteras por riesgo:** `risk_amount` (o el de los ajustes, 10 USD), con la distancia al stop más las tasas de la venta. Si 1 acción arriesga más que lo fijado, la orden no sale. También acepta `quantity` (acciones enteras);
+  - **`client_order_id`** sale de la `client_key` de la señal y la cuenta (`atb-e-…`): un reintento no duplica. El bot busca primero esa orden en Alpaca y, si ya existe, devuelve la misma (`status: "duplicate"`). Sin `client_key`, uno nuevo;
+  - **respuesta perdida:** la orden nunca se reenvía a ciegas. Se busca por su `client_order_id`; si no aparece, queda `unknown` con aviso crítico y el riesgo sigue reservado;
+  - una por acción: sin posición ni orden abierta en ella;
+  - a mercado espera el llenado hasta 4 s. Llena, sus patas deben estar vivas; si falta el stop, lo pone (o cierra). Una Limit queda `pending`.
+- **Frenos**, en orden (cada uno responde con su `reason`):
+  - pausa (423), origen (403), señal vieja (`signal_at`, 120 s);
+  - mercado abierto según `/v2/clock`; el cierre del día cerca si la posición se cierra antes del cierre;
+  - cuenta activa y sin bloqueos; la acción se opera; un corto pide cortos en la cuenta y una acción `shortable` y `easy_to_borrow`;
+  - cotización al día: sin bid y ask de los últimos 60 s puede estar en halt (Alpaca no da el halt por REST). La suite también puede mandar `halted: true`;
+  - precio de la señal: el último no puede haberse alejado más de 0.5 R de `current_price`, ni haber pasado el stop;
+  - spread de una orden a mercado: hasta 0.10 R y 0.5% del precio;
+  - una Limit que ya cruza el mercado no sale;
+  - valor máximo (0 = sin tope), poder de compra, órdenes automáticas por día (5) y riesgo diario de Alpaca.
+- **Protección** (cada 10 s):
+  - una posición que se queda sin su stop por 20 s recibe uno nuevo en el precio que tenía (GTC). Si el precio ya lo pasó, o no se puede poner, se cierra con el mercado abierto y se avisa; con el mercado cerrado, avisa una vez y reintenta;
+  - **entrada a medias:** Alpaca no activa el stop del bracket hasta que la entrada se llena entera. Lo ya lleno queda sin stop, así que a los 20 s se cancela el resto de la entrada y lo lleno queda con su stop y su objetivo (OCO);
+  - una posición de la que el bot nunca supo el stop (abierta a mano en Alpaca sin él) solo se avisa, como en Bybit.
+- **Mover el stop o el objetivo** (`POST /api/stocks/position/protection`): el stop nunca se quita y el objetivo se quita con 0. El stop de un long va bajo el precio y el objetivo encima. Con la misma forma, la pata se reemplaza (`PATCH /v2/orders/{id}`, otro id). Quitar o poner el objetivo cambia la forma: en Alpaca cancelar una pata cancela su grupo, así que se cancelan las salidas y se pone un stop solo, o una OCO. Si el cambio falla, vuelve lo de antes.
+  - En paper, el stop «held» de un bracket se movió con PATCH: el nuevo sigue en el bracket, con su vigencia.
+  - Justo después del PATCH, la lista de Alpaca todavía daba el viejo como «held» junto al nuevo, aunque ya estaba `replaced`. El bot descarta una orden si en la misma lista está viva la que la reemplaza (`replaces`; `superseded_ids` en `alpaca_client.py`).
+- **Cerrar** (`POST /api/stocks/position/close`): cancela antes el stop y el objetivo, espera que se vayan (también las que siguen `pending_cancel`) y vende (o compra) a mercado. También en pausa. Con el mercado cerrado no cierra (409). Si la orden no sale, vuelve a poner las salidas.
+- **Cerrar antes del cierre:** por ticket. Lo decide `close_before_close`; sin él, sí en marcos intradía (`timeframe` 1m a 4h) y no en 1D o mayor. De fábrica, 5 minutos antes del cierre del día según el reloj de Alpaca: las 15:55 de Nueva York, o las 12:55 en un día de cierre temprano. Lo que falta se mide con la hora de Alpaca, no la del PC.
+  - Al llegar ese momento, también se cancelan las entradas pendientes de esos tickets.
+  - Una posición que pasa la noche pide `gtc`: con `day` su stop y su objetivo vencerían al cierre (400).
+- **Cuenta en vivo** (`trading/alpaca_stream.py`):
+  - WebSocket `trade_updates` (paper: `wss://paper-api.alpaca.markets/stream`): auth `{"action": "auth", "key", "secret"}` y listen. Los mensajes llegan en marcos binarios. Pings del protocolo cada 20 s; reconecta solo (5 a 60 s; 5 minutos si rechaza las claves);
+  - Alpaca no tiene stream de posiciones: una foto por REST (posiciones y órdenes abiertas, cada pata aparte) cada 4 s y otra enseguida tras cada ejecución;
+  - **las órdenes «held» no salen como abiertas** (visto en paper): ni con `status=open` ni con `nested=true`. Son el stop de un bracket lleno y el de una OCO.
+    - La foto pide además las de `status=all` de las acciones con posición u orden (`list_recent_orders`, por páginas): desde la orden viva más vieja que ya conoce, y cada 5 minutos los 95 días enteros (una GTC vence a los 90).
+    - Lo que actúa (una orden nueva, cerrar, mover, proteger) revisa siempre los 95 días (`list_live_orders`).
+    - Sin todo eso, la posición se veía sin stop.
+  - al conectar pide las ejecuciones que no vio (actividades FILL), y cada 5 minutos las de las últimas 6 horas;
+  - `BOT_ALPACA_STREAM=0` la apaga; `BOT_ALPACA_WS_URL` y `BOT_ALPACA_SNAPSHOT_S` solo para pruebas.
+- **Journal de acciones** (`trading/alpaca_journal.py`, `journal/alpaca_trades.jsonl`, fuera de git, aparte del de Bybit):
+  - un trade sale de juntar las ejecuciones de la acción, la primera que entra con la primera que sale (FIFO), con cierres parciales y vuelta de lado;
+  - cada ejecución se anota una vez, venga del WebSocket o de las actividades (`order_id:cum_qty`);
+  - la primera vez que se activa una cuenta se anota lo que ya tenía abierto: esos trades quedan como «anterior»;
+  - origen, fuente y patrón, stop y objetivo iniciales, vigencia y ticket salen de la orden del bot (`meta`). Sin ella, «externa», y el stop inicial es el primero que se vio;
+  - **P&L neto de las tasas regulatorias de las ventas** (Alpaca no cobra comisión): SEC por monto (20.60 USD por millón desde el 04/04/2026) y TAF de la FINRA por acción (0.000195 USD, tope de 9.79 por orden, 2026), cada una redondeada al centavo por orden. Son tarifas de los ajustes: el trade dice `fees_estimated`;
+  - R contra el stop inicial, como en Bybit;
+  - `GET /api/journal/trades?broker=alpaca` (o `/api/stocks/journal/trades`); las notas, con la ruta de siempre (`alpaca:…`).
+- **Rutas de acciones** (el bot exige aquí las palabras de la suite en el cuerpo, `"confirm"`):
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/stocks/status` | Cuenta activa, modo, cuenta en vivo, reloj (lo pide si no lo tiene), orígenes, riesgo diario y ajustes (sin claves) |
+| `GET /api/stocks/positions` | Posiciones con su stop y su objetivo (de sus órdenes) |
+| `GET /api/stocks/orders/open?symbol` | Órdenes abiertas, cada pata aparte, con su papel: `entry`, `stop_loss` o `take_profit` |
+| `GET /api/stocks/executions/recent`, `/api/stocks/stream/status` | Ejecuciones recibidas y estado del WebSocket |
+| `POST /api/stocks/order` | `ENVIAR_ORDEN_REAL`. symbol, side, order_type, limit_price, current_price, stop_loss, take_profit, quantity o risk_amount, time_in_force, timeframe, close_before_close, close_minutes_before, origin, pattern, client_key, signal_at |
+| `POST /api/stocks/position/close` | `CERRAR_POSICION` |
+| `POST /api/stocks/position/protection` | `MOVER_STOP`: stop_loss (positivo) o take_profit (0 lo quita) |
+| `POST /api/stocks/orders/cancel` | `CANCELAR_ORDEN`: solo una entrada pendiente (cancela su bracket) |
+| `GET/POST /api/stocks/settings` | `CAMBIAR_CONFIG`: frenos, tasas, orígenes y `live_allowed`. Valida todo antes de cambiar nada |
+| `POST /api/stocks/account/deactivate` | `CAMBIAR_CUENTA`: apaga Alpaca (sin cuenta activa); lo abierto sigue en Alpaca con sus órdenes |
+| `POST /api/stocks/journal/sync` | Pide ya las ejecuciones de la cuenta |
+
+- **Apagado para las estrategias:** los orígenes automáticos de acciones (ANALIZADOR, WATCHLIST, ORDERFLOW, CENTRAL) vienen bloqueados, aparte de los de Bybit. Se permiten con `/api/settings/allowed-origins` y `"broker": "alpaca"`. Una orden sin origen es manual (el panel).
+- **Ajustes** (`bot_settings.json`, clave `alpaca`): `default_risk_amount` 10, `max_spread_r` 0.10, `max_spread_pct` 0.5, `max_drift_r` 0.5, `max_signal_age_s` 120, `max_quote_age_s` 60, `max_auto_orders_per_day` 5, `max_order_value` 0, `eod_minutes` 5, `live_allowed` false y las tasas.
+- **Pruebas:** `backend/tests/alpaca_checks.py` (129) con un Alpaca falso (`tests/alpaca_fake.py`). El REST va por `httpx.MockTransport`, sin red, y comprueba las claves en cada pedido. El WebSocket `trade_updates` corre en 127.0.0.1 con marcos binarios. Imita lo verificado en la documentación de Alpaca: patas `held` hasta llenarse la entrada, cancelar una pata cancela su grupo, el reemplazo da otro id, y el `client_order_id` repetido responde 422. Desde la prueba en paper imita también lo que se vio ahí:
+  - `status=open` sin las «held», y `after`, `until` y páginas en la lista;
+  - el `order_class` vacío de una orden simple;
+  - el aviso de cancelación por el WebSocket;
+  - la lista atrasada tras un PATCH.
+
+  Las cinco pruebas de Bybit siguen pasando igual (129).
+
+**IMPORTANTE:**
+- Hay que reiniciar el bot. Sin una cuenta de Alpaca activa, todo esto queda quieto y Bybit sigue como siempre.
+- **Probado en Alpaca paper** el 30/11, con el visto bueno del usuario: 2 acciones de F (unos 24 USD), en un bot aislado sin Bybit, en tres vueltas. La última pasó 25 de 25 y la cuenta quedó sin posiciones ni órdenes vivas.
+  - Lo que se vio:
+    - la cuenta y el `trade_updates` real;
+    - el freno del spread con IEX real (PLTR: 0.20 R y 3.1%);
+    - el bracket a mercado lleno en 2.6 a 4 s (a veces en dos ejecuciones de 1 acción) y su reintento sin duplicar;
+    - mover el stop, quitar y poner el objetivo;
+    - cancelar una pata de la OCO (Alpaca cancela la otra) y el bot reponiendo el stop (`STOP_RESTORED`);
+    - cerrar;
+    - el journal (P&L −0.04: −0.02 bruto y 0.02 de tasas estimadas; R −0.12), sin repetir las actividades FILL;
+    - una Limit con sus patas «held» y cancelarla;
+    - el `client_order_id` repetido (422, código 40010001, «client_order_id must be unique»).
+  - Lo que falló y se corrigió: las órdenes «held» que no salen como abiertas, la lista atrasada tras un PATCH y el reloj que faltaba en `/api/stocks/status`.
+  - Live nunca: la prueba comprueba la dirección de paper antes de cualquier orden.
+- **Para usarlo:** agregar la cuenta paper (`POST /api/accounts` con `broker: "alpaca"` y `mode: "paper"`) y activarla. La suite todavía no tiene la interfaz.
+- **El halt se estima por la cotización:** Alpaca no lo da por REST, y su stream de datos admite una sola conexión, que será del grabador de la suite.
+- **Confirmado en paper:** las patas del bracket heredan la vigencia `day`, y una orden simple trae `order_class` vacío. Las órdenes traen `group_id`, `group_role` (`entry`, `take_profit`, `stop_loss`) y `position_intent`.
+- **Sin probar:** qué hace Alpaca con las patas al cancelar el resto de una entrada a medias (el bot cancela el grupo y pone las salidas él mismo), el halt, cerrar antes del cierre a las 15:55, un corto y live.
+- **La TAF podría pausarse** del 01/10 al 31/12/2026 (propuesta de FINRA sin confirmar): las tasas son estimadas y se cambian en los ajustes.
+
 ## Origen CENTRAL (28 Noviembre 2026)
 
 La semiautomática de la central de estrategias de la suite (`12.AltagraciaTradingSuite/server/kitchen_auto.py`) envía sus órdenes por `/api/trade/manual`, con tres campos nuevos y opcionales (`ManualTradeRequest`): `origin`, `pattern` y `client_key`. Sin `origin`, la orden es del panel y nada cambia.

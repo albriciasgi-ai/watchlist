@@ -55,6 +55,51 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### TradingBot - 30 Noviembre 2026: El Bot con Alpaca, Probado en Alpaca Paper (fase 8 del plan de acciones)
+
+**Pedido:** el usuario decidió el 30/11 llevar las acciones de Alpaca a la suite: plan gratis, todo simulado en diferido y todo listo para los trades reales. Esta es la fase 8 de ese plan: el adaptador de Alpaca en el bot, probado y apagado para las estrategias. Lo usará al pasar al plan de pago, con la cuenta real que está abriendo.
+
+**Cambios** (`3.TradingBot_Python/backend`; la suite no cambia):
+1. **Capa de broker** (`trading/brokers.py`): Bybit quedó detrás de ella sin cambiar su comportamiento. Una acción (símbolo sin USDT) va siempre a Alpaca: las rutas de Bybit la rechazan sin llamar a Bybit.
+2. **Cuentas por broker:** cada cuenta dice su broker y su modo (Demo o Real; Paper o Live), con una activa por broker. Riesgo diario por broker y una sola pausa. Una cuenta Live de Alpaca se activa solo con `live_allowed`.
+3. **Orden de acciones** (`trading/alpaca_broker.py`):
+   - bracket Market o Limit con stop y objetivo, vigencia de día o GTC;
+   - acciones enteras por riesgo: si 1 acción arriesga más de lo fijado, no sale;
+   - un `client_order_id` que sale de la señal: un reintento no la duplica.
+4. **Frenos:** mercado abierto, cierre del día cerca, cuenta y acción que se pueden operar, corto prestable, sin posición ni orden pendiente, cotización al día (si no, puede estar en halt), precio cerca de la señal, spread, poder de compra, órdenes automáticas por día y riesgo diario; además pausa, origen y señal vieja.
+5. **Protección:**
+   - una posición sin su stop recibe uno nuevo; si no se puede, se cierra con el mercado abierto y se avisa;
+   - mover el stop o el objetivo reemplaza su pata; cerrar cancela antes las patas;
+   - «cerrar antes del cierre» por ticket: de fábrica en marcos intradía, 5 minutos antes del cierre según el reloj de Alpaca.
+6. **Cuenta en vivo** (`trading/alpaca_stream.py`): el WebSocket `trade_updates` (marcos binarios) y una foto por REST cada 4 s, con las órdenes «held» que Alpaca no da como abiertas.
+7. **Journal de acciones** (`trading/alpaca_journal.py`, aparte del de Bybit): trades FIFO con las ejecuciones, P&L neto de las tasas de las ventas (SEC y TAF, estimadas), R contra el stop inicial y su origen.
+8. **Rutas** `/api/stocks/*`: orden, cerrar, mover el stop, cancelar, posiciones, órdenes, ajustes, apagar y journal, con las palabras de confirmación de la suite.
+9. **Pruebas:** `alpaca_checks.py` (129) con un Alpaca falso (`alpaca_fake.py`: REST por `httpx.MockTransport` y WebSocket local), que imita también lo visto en paper. Las cinco de Bybit siguen pasando igual (129).
+10. **Prueba en Alpaca paper,** con el visto bueno del usuario: 2 acciones de F (unos 24 USD), en tres vueltas. La última pasó 25 de 25 y la cuenta quedó sin posiciones ni órdenes.
+    - Se vieron la orden y su reintento sin duplicar, el stream, mover el stop, quitar y poner el objetivo, reponer un stop cancelado, cerrar y el journal (R −0.12).
+    - También una Limit con sus patas y su cancelación, y el rechazo de un `client_order_id` repetido.
+
+**IMPORTANTE:**
+- Hay que reiniciar el bot. Sin una cuenta de Alpaca activa nada cambia: Bybit sigue como siempre.
+- **Apagado para las estrategias:** los orígenes automáticos de acciones vienen bloqueados, aparte de los de Bybit. Las órdenes de acciones de la suite siguen yendo a su simulador.
+- **Hallado al revisar:** Alpaca no activa el stop de un bracket hasta que la entrada se llena entera. Una entrada a medias deja lo lleno sin stop: a los 20 s el bot cancela el resto y lo protege con su stop y su objetivo.
+- **El halt se estima por la cotización:** Alpaca no lo da por REST.
+- **Hallado en paper y corregido:**
+  - Alpaca no da como abiertas (`status=open`, ni con `nested=true`) las órdenes «held»: el stop de un bracket lleno y el de una OCO. El bot veía la posición sin stop. Ahora pide también las de `status=all`;
+  - justo después de mover el stop, la lista todavía daba el viejo como «held» junto al nuevo: el bot descarta el que ya fue reemplazado;
+  - el estado no traía el reloj de Alpaca hasta la primera orden.
+- **Confirmado en paper:**
+  - las patas heredan la vigencia del bracket;
+  - el stop «held» se mueve con PATCH y sigue en su bracket;
+  - cancelar una pata de una OCO cancela la otra.
+- **Sin probar:** una entrada que se queda a medias, el halt, cerrar a las 15:55, un corto y live.
+- La suite todavía no tiene la interfaz (Cabina, selector de broker): es de otra fase.
+- Sin commit todavía.
+
+**Ver:** `10.TradingBotDesktop/CLAUDE.md` sección "Broker Alpaca: acciones de EE. UU. (30 Noviembre 2026)" y `docs/PLAN_ACCIONES_SUITE.md`, «El bot con Alpaca»
+
+---
+
 ### Altagracia Trading Suite - 29 Noviembre 2026: La Actividad del Bot hasta Todo el Historial y el Clic del Mapa
 
 **Pedido:** tras probar el mapa, el usuario pidió dos cosas. En el Bot, la «Actividad» llegaba a lo sumo a 7 días, «muy poco»: varias opciones hasta 6 meses y otra con todo el historial. En la Watchlist, que un clic en una moneda del mapa abra su gráfico en una pestaña aparte.
