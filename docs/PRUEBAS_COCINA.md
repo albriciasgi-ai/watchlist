@@ -207,3 +207,23 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 
 1. **Una estrategia que no se adelanta veía sus señales una vela tarde.** Una que lee marcas del gráfico (el Swing) se calcula vela por vela. Cuando lo calculado llegaba justo a la última vela cerrada, el reloj no paraba en el cierre de la vela en curso: pasaba de largo y la señal se veía después. En la primera corrida, T27 tuvo 11 órdenes tarde y 3 señales perdidas. Ahora, si lo calculado no llega a la vela en curso, el reloj se detiene en su cierre y espera la respuesta (`nextStop`). Con eso T27 no tuvo ninguna tarde. Es más lento: con una estrategia así armada, la reproducción para en cada vela.
 2. **Retenida esperando un cálculo, la reproducción se veía en pausa pero seguía sola.** Mientras el reloj esperaba a una estrategia, la pantalla mostraba «Reproducir». Al llegar la respuesta seguía sola, y no había un «Pausa» que lo evitara. Ahora, retenida, se ve reproduciendo: «Pausa» la detiene y no sigue sola (probado cuatro veces con T27). Mientras espera, los pedidos no se espacian como al reproducir.
+
+## Tanda 8: 1 hora, junio y julio de 2026
+
+| | Estrategia | Contexto y zona | Gatillo | Salida |
+|---|---|---|---|---|
+| T29 | Volumen de Respuesta | lejos de la EMA 50 (2 ATR), en contra | rombo (giro) o flecha (cualquiera, en 2 velas) | stop detrás de la vela, 2R |
+| T30 | Alligator dormido | el Alligator dormido | ruptura de caja | stop 1.5 ATR, 3R |
+| T31 | Cruce de EMA y medidor VPA | — | cruce de las EMA 50 y 200, el medidor gira o cruza el umbral (cualquiera) | stop en el swing, 2R |
+| T32 | Zona mirada en la señal | en una zona de liquidaciones, mirada en la señal | barrido de iguales, martillo o envolvente | stop en la zona, 2R |
+
+**Referencia (01/06 al 01/08/2026, desde las 05:00 UTC):** T29 22 señales, T30 23, T31 83 y T32 60.
+
+**Reproducción, las cuatro armadas a la vez:** exactamente las señales del motor. Las 97 órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T29 | 13 | 23 % | −49.82 | 22 (9 con la posición ocupada) |
+| T30 | 18 | 22 % | −42.00 | 23 (5) |
+| T31 | 14 | 43 % | +22.66 | 83 (69) |
+| T32 | 52 | 27 % | −282.55 | 60 (8) |
