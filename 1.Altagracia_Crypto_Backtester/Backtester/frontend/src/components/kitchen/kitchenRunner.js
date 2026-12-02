@@ -15,6 +15,10 @@ export const RUN_MODES = { auto: 'Automática', alert: 'Solo avisa' };
 const PLAYING_GAP_MS = 250;
 const PENDING_GAP_MS = 900;
 const LOG_SIZE = 6;
+// Solo para mirar (el 2.º gráfico de una estrategia, 02/12): si el pedido salió sin una serie del gráfico que la estrategia
+// lee (el gráfico todavía no la calculaba), se vuelve a pedir, hasta estas veces
+export const LACK_GAP_MS = 2000;
+export const LACK_TRIES = 10;
 
 /** Las claves de la página que lee la estrategia: [grupo, clave] */
 function pageKeysOf(doc) {
@@ -29,12 +33,18 @@ function pageKeysOf(doc) {
 }
 
 /**
- * arm: { id, name, version, doc, tf, mode, from }. deps: { symbol, candles(tf), page(tf, velas, conocidas), evaluate(símbolo,
+ * arm: { id, name, version, doc, tf, mode, from, watch }. deps: { symbol, candles(tf), page(tf, velas, conocidas), evaluate(símbolo,
  * cuerpo, señal), order(plan), busy(idEstrategia), changed() }. `from` es la última vela cerrada al armarla: lo anterior no avisa.
+ * `watch` (02/12): solo mira. Calcula y recorta igual, pero no atiende señales ni abre órdenes: lo usa el 2.º gráfico de una
+ * estrategia para pintar sus filas. Ahí también vuelve a pedir si faltó una serie del gráfico, y `invalidate()` pide de nuevo
  */
 export class KitchenRunner {
   constructor(arm, deps) {
     this.arm = { ...arm, mode: arm.mode === 'alert' ? 'alert' : 'auto' };
+    this.watch = arm.watch === true;
+    this.stale = false;          // Lo calculado ya no vale (cambiaron los indicadores del gráfico): se pide aunque alcance
+    this.lackTries = 0;
+    this.lackTimer = 0;
     this.doc = normalizeDoc(arm.doc);
     this.engine = docForEngine(this.doc);
     this.exit = normalizeExit(this.doc.exit);
@@ -59,6 +69,14 @@ export class KitchenRunner {
   stop() {
     this.stopped = true;
     this.flight?.abort?.();
+    clearTimeout(this.again);
+    clearTimeout(this.lackTimer);
+  }
+
+  /** Lo calculado deja de valer (se encendió o se cambió un indicador del gráfico): el próximo `update` pide otra vez */
+  invalidate() {
+    this.stale = true;
+    this.lackTries = 0;
   }
 
   /** La última vela cerrada del marco de la estrategia en esa hora simulada */
@@ -95,7 +113,7 @@ export class KitchenRunner {
     if (last === null) return;
     // Si la simulación retrocede, las velas que vuelven a cerrar avisan otra vez
     if (this.seenUntil === null || last < this.seenUntil) this.seenUntil = last;
-    this.attend(last, price);
+    if (!this.watch) this.attend(last, price);
     this.request(now, last, playing, speed);
   }
 
@@ -134,7 +152,7 @@ export class KitchenRunner {
 
   request(now, last, playing, speed) {
     const have = this.result;
-    const covered = have && have.symbol === this.deps.symbol && last >= have.baseTime && last <= have.refillAt && !have.pending;
+    const covered = have && have.symbol === this.deps.symbol && last >= have.baseTime && last <= have.refillAt && !have.pending && !this.stale;
     if (covered || this.flight) return;
     const wait = (have?.pending ? PENDING_GAP_MS : playing ? PLAYING_GAP_MS : 0) - (Date.now() - this.lastAt);
     if (wait > 0) {
@@ -149,9 +167,12 @@ export class KitchenRunner {
     const drop = this.keys.some(([group]) => group === 'marks') ? window_.ahead : aheadWithoutData(window_, page, this.keys);
     if (drop > 0) ({ window: window_, page } = dropAhead(window_, page, drop));
     const hasPage = page && ['lines', 'nums', 'marks'].some(group => Object.keys(page[group] || {}).length);
+    // Una serie del gráfico que la estrategia lee y que todavía no llegó: sin ella esos bloques no cuentan en esta respuesta
+    const lacking = this.keys.some(([group, key]) => !page?.[group]?.[key]);
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     this.flight = controller || {};
     this.lastAt = Date.now();
+    this.stale = false;
     const symbol = this.deps.symbol;
     Promise.resolve(this.deps.evaluate(symbol, {
       tf: TF_MINUTES[this.tf], candles: window_.rows, view: window_.view, doc: this.engine, pick: null,
@@ -160,10 +181,23 @@ export class KitchenRunner {
     }, controller?.signal)).then(data => {
       if (this.stopped) return;
       this.result = {
-        ...data, symbol, baseTime: window_.lastTime, endTime: window_.endTime,
+        ...data, symbol, baseTime: window_.lastTime, endTime: window_.endTime, lacking,
         refillAt: window_.atEnd ? Infinity : window_.lastTime + Math.floor(window_.ahead / 2) * this.tfMs
       };
       this.error = null;
+      // Solo para mirar: con la reproducción en pausa nadie más vuelve a pedir, así que la serie que faltó se pide aquí,
+      // un rato después (el gráfico la está calculando)
+      if (this.watch && lacking && this.lackTries < LACK_TRIES) {
+        this.lackTries += 1;
+        clearTimeout(this.lackTimer);
+        this.lackTimer = setTimeout(() => {
+          if (this.stopped) return;
+          this.stale = true;
+          this.deps.poke?.();
+        }, this.deps.lackGapMs ?? LACK_GAP_MS);
+      } else if (!lacking) {
+        this.lackTries = 0;
+      }
     }).catch(problem => {
       if (problem?.name !== 'AbortError') this.error = problem?.message || 'No se pudo consultar el backend';
     }).finally(() => {

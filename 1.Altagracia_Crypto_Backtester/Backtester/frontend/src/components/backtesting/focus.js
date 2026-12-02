@@ -47,3 +47,21 @@ export function withStrip(bands, strip) {
 export function hiddenBoxIds(orders, account) {
   return new Set((orders || []).filter(order => order.tpslBoxId && accountOf(order) !== account).map(order => order.tpslBoxId));
 }
+
+/**
+ * Las líneas y las cajas de los trades que manda la principal, con el foco en una cuenta (el 2.º gráfico de una
+ * estrategia, 02/12): con más de una cuenta, solo las de esa, como en el gráfico principal. Sin foco, o con una sola
+ * cuenta, todas. Cada una trae `account` (la principal la pone); sin ella es «Manual»
+ */
+export function focusTrades(trades, boxes, account) {
+  const lines = trades || [];
+  const shapes = boxes || [];
+  if (!account) return { trades: lines, boxes: shapes };
+  const accounts = new Set([...lines, ...shapes].map(accountOf));
+  if (accounts.size <= 1) return { trades: lines, boxes: shapes };
+  const mine = (item) => accountOf(item) === account;
+  return { trades: lines.filter(mine), boxes: shapes.filter(mine) };
+}
+
+/** Las mismas líneas o cajas, cada una con la cuenta de su orden: para el 2.º gráfico (02/12) */
+export const withAccounts = (orders, make) => (orders || []).flatMap(order => make([order]).map(item => ({ ...item, account: accountOf(order) })));

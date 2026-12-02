@@ -62,7 +62,7 @@ import ArmControls from '../kitchen/ArmControls.jsx';
 import { KitchenRunner, MAX_ARMED } from '../kitchen/kitchenRunner.js';
 import { kitchenBands, strategyIndicators } from '../kitchen/kitchenDoc.js';
 import { strategyLevelsKey } from '../indicators/analysisLevels.js';
-import { STRIP_TONES, hiddenBoxIds, positionSpans, stripRow, withStrip } from './focus.js';
+import { STRIP_TONES, hiddenBoxIds, positionSpans, stripRow, withAccounts, withStrip } from './focus.js';
 import { accountOf, listAccounts } from './accounts.js';
 import { evaluateKitchen } from '../kitchen/kitchenApi.js';
 import SessionLoadModal from './SessionLoadModal';
@@ -74,11 +74,14 @@ import '../drawing/DrawingSidebar.css'; // 🎯 OPTIMIZACIÓN UI
 const OBSERVER_NOTICE_MS = 8000;
 const SCREEN_UPDATE_MS = 100; // Cada cuánto llega la hora simulada a la pantalla mientras reproduce
 
-/** Líneas y cajas TP/SL de los trades para el 2.º gráfico: pendientes desde que se crean, las demás desde su ejecución */
+/**
+ * Líneas y cajas TP/SL de los trades para el 2.º gráfico: pendientes desde que se crean, las demás desde su ejecución.
+ * Cada una con su cuenta (02/12): el 2.º gráfico de una estrategia muestra solo las suyas, como el foco de aquí
+ */
 function tradesForSecondary(orders = []) {
   return {
-    trades: tradeBoundaries(orders),
-    boxes: orderBoxes(orders)
+    trades: withAccounts(orders, tradeBoundaries),
+    boxes: withAccounts(orders, orderBoxes)
   };
 }
 

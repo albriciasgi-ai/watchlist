@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const log = console.log;
 console.log = () => {};
-const { hiddenBoxIds, positionSpans, stripRow, withStrip } = await import('../src/components/backtesting/focus.js');
+const { focusTrades, hiddenBoxIds, positionSpans, stripRow, withAccounts, withStrip } = await import('../src/components/backtesting/focus.js');
 
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
@@ -50,6 +50,27 @@ test('se ocultan las cajas de las otras cuentas', () => {
   const orders = [{ tpslBoxId: 'b1' }, { account: 'k:a', tpslBoxId: 'b2' }, { account: 'k:b', tpslBoxId: 'b3' }, { account: 'k:a' }];
   assert.deepEqual([...hiddenBoxIds(orders, 'k:a')].sort(), ['b1', 'b3']);
   assert.deepEqual([...hiddenBoxIds(orders, 'manual')].sort(), ['b2', 'b3']);
+});
+
+test('el 2.º gráfico de una estrategia: solo los trades de su cuenta, si hay más de una (02/12)', () => {
+  const trades = [{ tradeNumber: 1, account: 'manual' }, { tradeNumber: 2, account: 'k:a' }, { tradeNumber: 3 }];
+  const boxes = [{ id: 1, account: 'manual' }, { id: 2, account: 'k:a' }, { id: 4, account: 'k:b' }];
+  const mine = focusTrades(trades, boxes, 'k:a');
+  assert.deepEqual(mine.trades.map(t => t.tradeNumber), [2]);
+  assert.deepEqual(mine.boxes.map(b => b.id), [2]);
+  assert.deepEqual(focusTrades(trades, boxes, 'k:z'), { trades: [], boxes: [] }, 'una estrategia sin trades no muestra los de las demás');
+  const all = focusTrades(trades, boxes, null);
+  assert.equal(all.trades, trades, 'sin estrategia, todos');
+  const one = [{ tradeNumber: 1 }, { tradeNumber: 2, account: 'manual' }];
+  assert.equal(focusTrades(one, [], 'k:a').trades, one, 'con una sola cuenta, todos, como en la principal');
+  assert.deepEqual(focusTrades(undefined, undefined, 'k:a'), { trades: [], boxes: [] });
+});
+
+test('cada línea y caja que va al 2.º gráfico lleva la cuenta de su orden', () => {
+  const orders = [{ id: 1, account: 'k:a' }, { id: 2 }, { id: 3, account: 'k:b', skip: true }];
+  const make = (list) => list.filter(order => !order.skip).map(order => ({ id: order.id }));
+  assert.deepEqual(withAccounts(orders, make), [{ id: 1, account: 'k:a' }, { id: 2, account: 'manual' }]);
+  assert.deepEqual(withAccounts(undefined, make), []);
 });
 
 let failed = 0;

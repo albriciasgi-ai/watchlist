@@ -6,7 +6,9 @@ import { isBlind, maskDate, setBlindAnchor, setBlindScale } from './blindClock.j
 import { withoutSubdivisions } from './marketData';
 import { HEARTBEAT_MS, openReplayChannel, replayBasics, reportOf, sameBasics, secondaryChartUrl } from './replayChannel.js';
 import { createFollower, createSourcePicker } from './replayFollower.js';
-import { lastClosedIndex } from './replayClock';
+import { TF_MS, lastClosedIndex } from './replayClock';
+import { strategyAccount } from './accounts.js';
+import { focusTrades } from './focus.js';
 import VolumeProfileSettings from '../VolumeProfileSettings';
 import RangeDetectionSettings from '../RangeDetectionSettings';
 import RejectionPatternSettings from '../RejectionPatternSettings';
@@ -29,8 +31,9 @@ import VPASettings from '../VPASettings';
 import WilliamsSettings from '../WilliamsSettings';
 import SMCSettings from '../SMCSettings';
 import { WILLIAMS_NAMES } from '../indicators/williams.js';
-import { fetchStrategies } from '../kitchen/kitchenApi.js';
-import { strategyIndicators } from '../kitchen/kitchenDoc.js';
+import { evaluateKitchen, fetchStrategies } from '../kitchen/kitchenApi.js';
+import { kitchenBands, pageIndicators, strategyIndicators } from '../kitchen/kitchenDoc.js';
+import { KitchenRunner } from '../kitchen/kitchenRunner.js';
 import { strategyLevelsKey } from '../indicators/analysisLevels.js';
 import '../../backtesting_styles.css'; // El gráfico llena su panel, como en la principal
 
@@ -53,7 +56,9 @@ const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h'];
 const MAX_DAYS = { '1m': 730, '5m': 1825, '15m': 1825, '1h': 1825, '4h': 1825 };
 const SETTINGS_KEY = 'app1_grafico2';
 // ?grafico=2&estrategia=<id>&v=<versión> (28/11): el gráfico de una estrategia de la cocina, abierto desde la pestaña Cocina.
-// Enciende los indicadores que usa (se suman a los de este gráfico) y muestra lo resaltado de esa estrategia
+// Enciende los indicadores que usa (se suman a los de este gráfico) y muestra lo resaltado de esa estrategia. Desde el
+// 02/12 también sus filas bajo las velas (contexto, zona, cada paso y la señal), en el marco de este gráfico, y solo los
+// trades de su cuenta: lo mismo que el gráfico principal con esa estrategia en la pestaña Cocina
 const STRATEGY_ASKED = (() => {
   if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
@@ -164,6 +169,8 @@ const MAX_COMMIT_GAP_MS = 250;
 
 // ?grafico=2&medir=1 muestra en el encabezado cuántas veces por segundo llega la hora y cuántas se dibuja
 const MEASURING = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('medir') === '1';
+// Las filas de la estrategia (02/12): si el backend no respondió, se vuelve a preguntar tras esto
+const ERROR_RETRY_MS = 5000;
 
 const SecondaryChartApp = () => {
   useUiTheme();
@@ -187,7 +194,7 @@ const SecondaryChartApp = () => {
       const item = (data?.list || []).find(entry => entry.id === STRATEGY_ASKED.id);
       const version = item?.versions?.find(entry => entry.v === STRATEGY_ASKED.v) || item?.versions?.[item.versions.length - 1];
       if (!item || !version) { setStrategy({ ...STRATEGY_ASKED, missing: true }); return; }
-      setStrategy({ id: item.id, v: version.v, name: item.name });
+      setStrategy({ id: item.id, v: version.v, name: item.name, doc: version.doc });
       const wanted = strategyIndicators(version.doc).filter(name => INDICATORS.includes(name));
       if (wanted.length) setIndicatorStates(states => ({ ...states, ...Object.fromEntries(wanted.map(name => [name, true])) }));
     }).catch(() => { if (alive) setStrategy({ ...STRATEGY_ASKED, missing: true }); });
@@ -216,6 +223,19 @@ const SecondaryChartApp = () => {
       basics: null, drawn: '', shown: null, frame: 0, committedAt: 0, reports: 0, commits: 0
     };
   }
+  // Las filas de la estrategia (02/12): su corredor solo para mirar, lo último que se armó para el gráfico y la cuenta en foco
+  const viewerRef = useRef(null);
+  const viewCacheRef = useRef({ runner: null, result: null, last: null, view: null });
+  const shownRef = useRef(null);
+  shownRef.current = shownTime;
+  const marketRef = useRef(null);
+  marketRef.current = market;
+  const strategyDoc = strategy && !strategy.missing ? strategy.doc || null : null;
+  const neededIndicators = useMemo(() => (strategyDoc ? pageIndicators(strategyDoc) : []), [strategyDoc]);
+  const focusAccount = strategy && !strategy.missing ? strategyAccount(strategy.id) : null;
+  const focusRef = useRef(null);
+  focusRef.current = focusAccount;
+  const [, setViewerTick] = useState(0);
 
   // Un cuadro de la pantalla: pregunta al seguidor qué hora toca y, si cambió, la pasa al gráfico.
   // Sigue pidiendo cuadros solo mientras queda tramo por recorrer
@@ -360,6 +380,86 @@ const SecondaryChartApp = () => {
     saveSettings({ timeframe, indicators: indicatorStates, vpConfig });
   }, [timeframe, indicatorStates, vpConfig]);
 
+  // ==================== Las filas de la estrategia (02/12, pedido del usuario) ====================
+  // Las mismas de la pestaña Cocina del gráfico principal (contexto, zona, cada paso y la señal), calculadas aquí en el
+  // marco de este gráfico, con sus velas y lo que calculan sus indicadores, por un corredor solo para mirar: no atiende
+  // señales ni abre órdenes. Así se siguen dos estrategias a la vez, una en cada gráfico. Lo calculado por adelantado se
+  // recorta a la última vela cerrada en la hora que se dibuja, que nunca pasa de la de la principal
+  const runnerArgs = useCallback(() => {
+    const { playing, speed } = followRef.current.follower.state();
+    return { now: shownRef.current, playing, speed };
+  }, []);
+  const viewReady = !!(strategyDoc && replay?.symbol && market?.symbol === replay.symbol);
+  useEffect(() => {
+    if (!viewReady) return undefined;
+    let retry = 0;
+    // Tras cada respuesta: se dibuja y se ve si falta pedir algo, como hacen los corredores de la principal. Una respuesta a
+    // medias (el order flow todavía se está leyendo) vuelve a preguntar en un momento; tras un error se espera un poco más
+    const changed = () => {
+      setViewerTick(tick => tick + 1);
+      chartRef.current?.redraw?.();
+      clearTimeout(retry);
+      if (!runner.error) {
+        runner.update(runnerArgs());
+        return;
+      }
+      retry = setTimeout(() => {
+        runner.invalidate();   // Aunque lo de antes alcance: así se sabe si el backend volvió
+        runner.update(runnerArgs());
+      }, ERROR_RETRY_MS);
+    };
+    const runner = new KitchenRunner(
+      { id: strategy.id, name: strategy.name, version: strategy.v, doc: strategyDoc, tf: timeframe, mode: 'alert', watch: true },
+      {
+        symbol: replay.symbol,
+        candles: (tf) => marketRef.current?.data?.timeframes?.[tf]?.main || [],
+        page: (tf, rows, known) => chartRef.current?.getIndicatorManager?.()?.getKitchenSeries?.(rows, known) || null,
+        evaluate: evaluateKitchen,
+        changed,
+        poke: () => runner.update(runnerArgs())
+      }
+    );
+    viewerRef.current = runner;
+    runner.update(runnerArgs());
+    return () => {
+      clearTimeout(retry);
+      runner.stop();
+      if (viewerRef.current === runner) viewerRef.current = null;
+      chartRef.current?.redraw?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewReady, strategy?.id, strategy?.v, strategyDoc, replay?.symbol, replay?.simulationStartTime, timeframe, runnerArgs]);
+  // Cada hora nueva: pide lo que falte (lo calculado por adelantado alcanza para muchas velas)
+  useEffect(() => {
+    if (shownTime !== null) viewerRef.current?.update(runnerArgs());
+  }, [shownTime, runnerArgs]);
+  // Un indicador encendido, apagado o con otros ajustes cambia lo que la estrategia lee del gráfico: se pide de nuevo
+  const refreshRows = useCallback(() => {
+    const runner = viewerRef.current;
+    if (!runner) return;
+    runner.invalidate();
+    runner.update(runnerArgs());
+  }, [runnerArgs]);
+  useEffect(() => { refreshRows(); }, [indicatorStates, refreshRows]);
+  // Lo que se dibuja de la estrategia a la hora que se muestra: sus filas y su cuenta de señales, armadas una vez por vela
+  // cerrada o por respuesta nueva (el gráfico las pide en cada cuadro)
+  const strategyView = useCallback(() => {
+    const runner = viewerRef.current;
+    const now = shownRef.current;
+    if (!runner || !Number.isFinite(now)) return null;
+    const last = runner.lastTime(now);
+    const cache = viewCacheRef.current;
+    if (cache.runner === runner && cache.result === runner.result && cache.last === last) return cache.view;
+    const fresh = runner.fresh(now);
+    const evalTime = fresh?.times?.length ? fresh.times[fresh.times.length - 1] : null;
+    // Reproduciendo, lo calculado puede ir unas velas atrás de la última cerrada: la última fila lo dice («faltan N»)
+    const behind = evalTime !== null && last !== null && last > evalTime ? Math.round((last - evalTime) / TF_MS[runner.tf]) : 0;
+    const view = { bands: kitchenBands(fresh, { tf: runner.tf, behind }), fresh, behind };
+    viewCacheRef.current = { runner, result: runner.result, last, view };
+    return view;
+  }, []);
+  const getStrategyBands = useCallback(() => strategyView()?.bands || [], [strategyView]);
+
   const toggle = (name) => setIndicatorStates(previous => ({ ...previous, [name]: !previous[name] }));
 
   // Los modales cambian los indicadores de este gráfico y lo redibujan
@@ -369,6 +469,7 @@ const SecondaryChartApp = () => {
     if (!current) return;
     change(current);
     chartRef.current?.forceRedraw?.();
+    refreshRows();
   };
   const closeSettings = () => setSettingsFor(null);
   const candlesOfChart = () => market?.data?.timeframes?.[timeframe]?.main || [];
@@ -460,6 +561,7 @@ const SecondaryChartApp = () => {
                   vwap._calculationValid = false;
                 }
                 chartRef.current?.forceRedraw?.();
+                refreshRows();
               }}
               currentSymbol={symbol}
               interval={timeframe}
@@ -492,6 +594,7 @@ const SecondaryChartApp = () => {
               onConfigChange={async (next) => {
                 await current.applyConfig('Swing Detector', next);
                 chartRef.current?.forceRedraw?.();
+                refreshRows();
               }}
               onClose={closeSettings}
             />
@@ -607,8 +710,10 @@ const SecondaryChartApp = () => {
         return null;
     }
   };
-  const getTradeBoundaries = useCallback(() => tradesRef.current, []);
-  const getTradeBoxes = useCallback(() => boxesRef.current, []);
+  // Con una estrategia, y más de una cuenta, solo los trades de la suya (02/12): como el foco del gráfico principal
+  const getTradeBoundaries = useCallback(() => focusTrades(tradesRef.current, boxesRef.current, focusRef.current).trades, []);
+  const getTradeBoxes = useCallback(() => focusTrades(tradesRef.current, boxesRef.current, focusRef.current).boxes, []);
+  useEffect(() => { chartRef.current?.redraw?.(); }, [focusAccount]);
   const noop = useCallback(() => {}, []);
 
   // Solo cambia con la simulación o el marco. Calculado en cada render cambiaría al pasar la medianoche,
@@ -635,6 +740,27 @@ const SecondaryChartApp = () => {
   }, []);
   const enabledCount = Object.values(indicatorStates).filter(Boolean).length;
 
+  // Lo que dice el encabezado de las filas de la estrategia: cuántas señales en lo recorrido, o qué les falta
+  const rowsNote = (() => {
+    if (!strategyDoc) return null;
+    const off = neededIndicators.filter(name => INDICATORS.includes(name) && !indicatorStates[name]);
+    if (off.length) {
+      return { text: `⚠ enciende ${off.join(', ')}`, title: `Esta estrategia lee lo que calcula ${off.join(', ')} en este gráfico, con sus ajustes: apagado, esos bloques no cuentan.` };
+    }
+    const runner = viewerRef.current;
+    const fresh = runner ? strategyView()?.fresh : null;
+    const failed = runner?.error ? `No se pudieron calcular sus filas: ${runner.error}. Se vuelve a intentar en unos segundos.` : null;
+    if (!fresh) {
+      return failed ? { text: '⚠ sin filas', title: failed } : { text: 'calculando sus filas…', title: 'Sus filas bajo las velas: contexto, zona, cada paso y la señal.' };
+    }
+    const count = (fresh.signals || []).length;
+    const reading = fresh.flow?.state === 'loading' || runner.result?.pending;
+    return {
+      text: `${count === 1 ? '1 señal' : `${count.toLocaleString('es-CO')} señales`}${reading ? ' · leyendo el order flow…' : ''}${failed ? ' · ⚠ sin respuesta' : ''}`,
+      title: `${failed ? `${failed} Lo que se ve es lo último que respondió. ` : ''}Sus filas bajo las velas, en ${timeframe.toUpperCase()}: contexto, zona, cada paso y la señal, en las últimas ${fresh.seen.toLocaleString('es-CO')} velas ya cerradas, como la pestaña Cocina del gráfico principal. Solo mira: aquí no avisa ni abre órdenes.`
+    };
+  })();
+
   return (
     <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--t-page, #fff)', color: 'var(--t-text, #222)' }}>
       <div style={{ height: 38, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', borderBottom: '1px solid var(--t-line, #ddd)', fontSize: 13, flexShrink: 0 }}>
@@ -644,7 +770,8 @@ const SecondaryChartApp = () => {
         {strategy && (
           <span style={{ opacity: 0.85 }} title="Lo resaltado en el gráfico es el de esta estrategia: un clic en un nivel lo resalta en ella, no en el análisis del trade">
             {strategy.missing ? 'La estrategia ya no está guardada' : `Estrategia «${strategy.name || '…'}»${strategy.v ? ` v${strategy.v}` : ''}`}
-            {' '}<button type="button" onClick={dropStrategy} title="Vuelve a lo resaltado para el análisis del trade. Los indicadores quedan como están"
+            {rowsNote && <span title={rowsNote.title} style={{ marginLeft: 6, fontSize: 11 }}>· {rowsNote.text}</span>}
+            {' '}<button type="button" onClick={dropStrategy} title="Quita sus filas, vuelve a mostrar todos los trades y a lo resaltado para el análisis del trade. Los indicadores quedan como están"
               style={{ padding: '1px 6px', fontSize: 11, cursor: 'pointer', borderRadius: 3, border: '1px solid var(--t-line, #ccc)', background: 'var(--t-control, #f5f5f5)', color: 'inherit' }}>Soltar</button>
           </span>
         )}
@@ -738,6 +865,7 @@ const SecondaryChartApp = () => {
               onToolChange={setCurrentTool}
               getTradeBoundaries={getTradeBoundaries}
               getTradeBoxes={getTradeBoxes}
+              getTradeBands={getStrategyBands}
               onRequestPause={noop}
               onRequestTimeChange={noop}
               onDrawingsChange={noop}

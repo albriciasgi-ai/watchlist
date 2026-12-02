@@ -1283,7 +1283,7 @@ Pedido del usuario: «al definir una estrategia necesitamos resaltar diferentes 
 - **Sin futuro:** como la lista del trade, lo resaltado a una hora simulada no se ve al retroceder antes de ella.
 - **El gráfico de una estrategia en App 1** (el equivalente de «Ver su gráfico ↗» de la suite), dos botones bajo cada estrategia guardada (`onViewStrategy`, solo App 1):
   - «Ver su gráfico»: la abre en la cocina (si no lo estaba) y enciende en los cinco marcos los indicadores que usa (`strategyIndicators`), sin apagar ninguno;
-  - «2.º gráfico ↗»: abre `?grafico=2&estrategia=<id>&v=<versión>` (`strategyChartUrl`), que sigue la reproducción, suma esos indicadores a los suyos y muestra lo resaltado de la estrategia. «Soltar» vuelve a la lista del trade. No tiene las filas de la cocina: viven en la principal.
+  - «2.º gráfico ↗»: abre `?grafico=2&estrategia=<id>&v=<versión>` (`strategyChartUrl`), que sigue la reproducción, suma esos indicadores a los suyos y muestra lo resaltado de la estrategia. «Soltar» vuelve a la lista del trade. Desde el 02/12 tiene también las filas de la estrategia y solo los trades de su cuenta: ver «Las filas de una estrategia en el 2.º gráfico (02/12)».
 - Pruebas: `levels.test.mjs` suma 2 (58).
 
 **Visto en pantalla** el 28/11 en una copia aislada (backend 9330, página 9331, carpetas temporales, BTC 15m desde el 01/01/2023, a 1366×768):
@@ -1356,6 +1356,27 @@ Pedido del usuario: varias estrategias a la vez, cada una con sus trades, su his
 **Con esto quedan las cuatro etapas.** Lo que se dejó fuera: cambiar el foco con un clic en la tira o con las teclas 1 a 4, y «Ver en su ventana ↗» para una estrategia armada.
 
 **Si cambia `signalPlan` o `normalizeExit`,** cambia también `signal_plan` y `clean_exit`: la prueba de paridad lo vigila.
+
+### Las filas de una estrategia en el 2.º gráfico (02/12)
+
+Pedido del usuario al probar el paso 1.3, el foco y la tira: el 2.º gráfico de una estrategia («2.º gráfico ↗») no tenía las filas que la pestaña Cocina pinta bajo las velas, «no sé cómo está evolucionando y no puedo comparar entre las 2 estrategias al tiempo».
+
+- **Las filas** (`SecondaryChartApp.jsx`): contexto, zona, cada paso y la señal, con sus triángulos, las líneas que mira la estrategia y su zona fija, como en la principal (`kitchenBands`). Se calculan en el marco de ese gráfico, como la pestaña Cocina calcula en el marco a la vista de la principal: con la estrategia en un gráfico y otra en la Cocina de la principal, en el mismo marco, se comparan vela por vela.
+- **Un corredor solo para mirar** (`kitchenRunner.js`, `watch: true`): el mismo de las estrategias armadas, con las velas de ese gráfico y lo que calculan sus indicadores (`getKitchenSeries`). Pide con lo adelantado y recorta a la última vela cerrada en la hora que se dibuja, que nunca pasa de la de la principal. No atiende señales ni abre órdenes. Si el pedido salió sin una serie del gráfico que la estrategia lee (el gráfico todavía no la calculaba), la vuelve a pedir a los 2 s, hasta 10 veces (`LACK_GAP_MS`, `LACK_TRIES`); `invalidate()` vuelve a pedir al encender, apagar o cambiar un indicador. Una estrategia armada en la principal no cambia: sin `watch` hace lo de siempre.
+- **El 2.º gráfico pide lo que falta tras cada respuesta,** como los corredores de la principal con su aviso de cambio: una respuesta a medias (el order flow todavía se lee) vuelve a preguntar en un momento, y tras un error se espera 5 s (`ERROR_RETRY_MS`).
+- **El encabezado** dice, junto a la estrategia, cuántas señales da en las últimas 1,000 velas cerradas («· 15 señales»), «leyendo el order flow…» mientras tanto, «⚠ enciende VWAP» si un indicador del que lee una serie está apagado (`pageIndicators`) y «⚠ sin respuesta» si el backend no respondió. Al pasar el mouse, lo explica.
+- **Solo los trades de su cuenta:** con más de una cuenta, las líneas y las cajas TP/SL que llegan de la principal son solo las de esa estrategia, como el foco de la principal con la pestaña Cocina abierta (`focusTrades`). La principal manda cada una con la cuenta de su orden (`withAccounts` en `tradesForSecondary`). «Soltar» quita las filas y vuelve a mostrar todos los trades.
+- Pruebas: `runner.test.mjs` suma 4 (11), `focus.test.mjs` 2 (6) y `kitchen.test.mjs` una comprobación de `pageIndicators` (46). En la página, de 54 archivos solo falla `liquidations.test.mjs`, como desde el 13/11.
+
+**Visto en pantalla** el 02/12 en una copia aislada (backend 9330, página 9331, caché, estrategias y Observador en el scratchpad, con las dos estrategias del usuario, BTC 15m desde el 28/11):
+- la principal con «Prueba Shorts» en la Cocina y el 2.º gráfico con «prueba 2_bajista», en la misma hora, cada uno con sus filas: 15 señales en el 2.º gráfico el 30/11 a las 05:06;
+- «Prueba Shorts» en el 2.º gráfico (lee el VWAP y el delta): la primera respuesta salió sin el VWAP, que el gráfico todavía no calculaba, y a los 2 s volvió a pedir con él (de 0 a 8 señales); apagado, «⚠ enciende VWAP»; en pausa, ningún pedido de más;
+- con un trade de «prueba 2_bajista» (armada en automático) y una orden a mano: su 2.º gráfico mostró solo su trade, el de «Prueba Shorts» ninguno, y «Soltar» los dos;
+- la última fila llegó a la vela de las 03:30 UTC con la hora en las 03:55: nada de la vela en formación.
+
+**Hallado al probar y corregido:** tras una respuesta a medias (el order flow de «prueba 2_bajista» se estaba leyendo), el 2.º gráfico no volvía a preguntar: en la principal lo hace el aviso de cambio de cada corredor.
+
+**Sin ver:** el 2.º gráfico en otra ventana del navegador del usuario (en las pruebas, otra pestaña), los estilos oscuros y una estrategia que lee el interés abierto o el Swing. El navegador de las pruebas no le daba cuadros a la pestaña del 2.º gráfico (la ventana estaba detrás de otra): se simularon desde la página, cambiando `requestAnimationFrame` por un temporizador.
 
 ### En el backtesting global (etapa 1, 29/11)
 

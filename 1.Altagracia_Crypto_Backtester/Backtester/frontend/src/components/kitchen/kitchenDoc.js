@@ -988,3 +988,16 @@ export function strategyIndicators(doc) {
   for (const pick of doc?.zone?.picks || []) add(ZONE_TYPES[pick.kind]?.shown);
   return [...names].sort();
 }
+
+/**
+ * De esos, los que calculan una serie que la estrategia lee del gráfico (02/12): apagados, sus bloques no cuentan. Los
+ * demás solo muestran lo que la estrategia usa; el motor lo calcula aunque estén apagados
+ */
+export function pageIndicators(doc) {
+  const names = new Set();
+  for (const block of allBlocksOf(doc || blankDoc())) {
+    const source = pageSource(block);
+    if (source) names.add(CHART_NAMES[source] || source);
+  }
+  return [...names].sort();
+}
