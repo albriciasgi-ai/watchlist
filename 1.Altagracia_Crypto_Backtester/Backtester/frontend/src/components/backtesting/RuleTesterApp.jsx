@@ -106,8 +106,8 @@ const Num = ({ value, onChange, min, max, step = 1, disabled }) => (
   <input type="number" value={value} min={min} max={max} step={step} disabled={disabled} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />
 );
 
-const Check = ({ checked, onChange, children, title }) => (
-  <label title={title}><input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} />{children}</label>
+const Check = ({ checked, onChange, children, title, disabled }) => (
+  <label title={title}><input type="checkbox" checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />{children}</label>
 );
 
 /** Interruptor de una opción de la regla: encendido toma el color de acento; apagado queda gris */
@@ -1771,9 +1771,11 @@ const RuleTesterApp = () => {
             {rule.codes.includes('VE') && rule.vpVeEntry !== 'resting' && (
               <div className="rt-row">
                 <Check checked={rule.vpEdgeCalm !== false} onChange={(vpEdgeCalm) => patch({ vpEdgeCalm })}
-                  title="Motor 11: la vela que toca el borde cierra dentro del valor o cerca del borde, y no llega con impulso. Una vela que toca sin cumplirlo no gasta el borde. Sin marcar, la primera vela que lo toca (lo de antes)">Borde: cierra a</Check>
+                  title="Motores 11 y 16: la vela que toca el borde cierra dentro del valor (0) o a lo sumo a esos ATR del borde, y no llega con impulso. Una vela que toca sin cumplirlo no gasta el borde. Sin marcar, la primera vela que lo toca (lo de antes)">Borde: cierra a</Check>
                 <Num value={rule.vpEdgeClose} min={0} max={10} step={0.25} disabled={rule.vpEdgeCalm === false} onChange={(vpEdgeClose) => patch({ vpEdgeClose })} /><span>ATR o menos de él, sin avanzar más de</span>
                 <Num value={rule.vpEdgePush} min={0.1} max={50} step={0.5} disabled={rule.vpEdgeCalm === false} onChange={(vpEdgePush) => patch({ vpEdgePush })} /><span>ATR en 4 velas</span>
+                <Check checked={rule.vpEdgeTurn !== false} disabled={rule.vpEdgeCalm === false} onChange={(vpEdgeTurn) => patch({ vpEdgeTurn })}
+                  title="Motor 16: la vela de la señal cierra hacia el POC: verde en un largo (en el VAL), roja en un corto (en el VAH). Sin marcar, de cualquier color, como en el motor 11">y hacia el POC</Check>
               </div>
             )}
             {rule.codes.includes('VE') && rule.vpVeEntry === 'resting' && (
@@ -1781,7 +1783,7 @@ const RuleTesterApp = () => {
             )}
             <div className="rt-note">
               Todo se mide contra el POC, el VAH y el VAL de la sesión anterior, con volumen real. Regreso al valor: abre fuera del valor y vuelve a sostenerse dentro (va al borde contrario).
-              Fallo fuera del valor: sale del valor y cierra de vuelta dentro (va al POC); desde el motor 11, en un segundo intento. Aceptación fuera del valor: se sostiene fuera (sigue la salida); desde el motor 11, 8 horas en una caja. Borde del valor: abre dentro y llega a un borde (compra en el VAL, vende en el VAH; pensado para perfiles D). Para el stop detrás del extremo usa "Borde lejano de la zona".
+              Fallo fuera del valor: sale del valor y cierra de vuelta dentro (va al POC); desde el motor 11, en un segundo intento. Aceptación fuera del valor: se sostiene fuera (sigue la salida); desde el motor 11, 8 horas en una caja. Borde del valor: abre dentro y llega a un borde (compra en el VAL, vende en el VAH; pensado para perfiles D); desde el motor 16, la vela cierra dentro del valor y hacia el POC. Para el stop detrás del extremo usa "Borde lejano de la zona".
             </div>
           </>
         )}

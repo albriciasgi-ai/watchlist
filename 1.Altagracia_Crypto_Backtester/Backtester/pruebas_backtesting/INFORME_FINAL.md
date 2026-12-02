@@ -27,7 +27,7 @@ trade mal dibujado ni mal contado.
   a la fase 2) por F-16, y lo de las 43 monedas nuevas por F-02 y F-03.
 
 Ya está corregido **F-04** (crítico): el orden de las órdenes que se llenan en la misma vela (motor 5, 21/11). Está en
-la rama del protocolo, sin commit.
+main desde el 23/11 (PR #53).
 
 ## 2. Qué se probó
 

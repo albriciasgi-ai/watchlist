@@ -53,6 +53,10 @@ M13 = ("WD", "WA", "WF", "WB", "OB")
 # claves de galeria_corridas_m14.json. Las páginas 3, 3b y 3c quedan como estaban
 RUNS_M14 = RUNS.with_name("galeria_corridas_m14.json")
 M14 = ("WD", "WA", "WF", "WB")
+# Motor 16 (02/12/2026, segunda revisión de la galería 5): una página aparte solo con el extremo del valor, en G16_VE, con
+# las claves de galeria_corridas_m16.json. La página 5 queda como estaba, con sus marcas
+RUNS_M16 = RUNS.with_name("galeria_corridas_m16.json")
+M16 = ("VE",)
 H4, M15 = "BTC · 4h", "BTC · 15m"
 PER_ELEMENT = 4
 
@@ -167,6 +171,13 @@ E14 = {
 PAGE_M14 = ("3d_cambios_motor14", "Williams y SMC · los cambios del motor 14", list(M14),
             "Lo que decidiste en tu cuarta revisión (30/11): la barra divergente es un swing (la propuesta 19) y viene de una tendencia de 20 velas o más (tu idea sobre el 22); el sabio breakout suma la opción de los labios por fuera. Solo van los cambios. Las páginas 3, 3b y 3c quedan como estaban, con tus marcas. Con el motor 14 salen tu No 22 (14 velas de tendencia) y el AO 34, cuyo 1.er sabio marcaste mal (17 velas). También salen tus Sí 24 y 81, que no son un swing (una vela de después bajó más); el 66, al que reemplaza la barra de su derecha que viste mejor (va aquí); y el AO 26 de la segunda revisión, cuyo 1.er sabio viene de 17 velas. Con 15 velas, en vez de 20, solo saldría el 22.")
 
+# La página de los cambios del motor 16: el extremo del valor con la vela que ya va hacia el POC
+E16 = {
+    "VE": ("Extremo del valor de la sesión anterior", M15, "La sesión abre dentro del área de valor de la anterior y el precio llega a un borde: en el VAL compra y en el VAH vende, con el objetivo en el POC. Lo del motor 11 (no llega con impulso: las 4 velas hasta la vela que toca avanzan 2 ATR o menos hacia el borde) y desde el 02/12 lo que decidiste tras tu segunda revisión («debería apuntar al poc anterior, acá va para el otro lado»), las dos condiciones: la vela que toca el borde cierra dentro del valor (antes bastaba a 0.5 ATR de él) y hacia el POC, verde en un largo y roja en un corto. Una vela que toca sin cumplirlo no gasta el borde: la señal pasa a la siguiente que lo toca y cumple. Van tus tres No en su vela nueva y un corto que no habías visto.", "que la vela resaltada toque el borde y cierre dentro del valor, del color que va hacia el POC; en tus tres casos, que la vela de antes (la roja que se alejaba) quede a su izquierda. Al pie, el cierre, el impulso y de qué caso viene."),
+}
+PAGE_M16 = ("5b_cambios_motor16", "Perfil por sesión · los cambios del motor 16", list(M16),
+            "Lo que decidiste tras tu segunda revisión de la página 5 (01/12; el 02/12, la propuesta 7 con las dos condiciones): en el extremo del valor, la vela que toca el borde cierra dentro del valor y hacia el POC. Solo va el extremo, lo único que cambió. La página 5 queda como estaba, con tus marcas; tu Sí, el 358, no cambia y queda ahí. En la fase 1 el extremo pasa de 953 señales a 853.")
+
 PAGES = [
     ("1_velas", "Velas, patrones y cajas", ["FV", "IM", "SP", "VH", "RF", "RBg", "RBs", "HM", "EN", "DJ", "GC", "BX", "BE", "CP", "CC"],
      ""),
@@ -222,14 +233,16 @@ def pick(items, k):
 
 
 def build_page(slug, title, codes, note, runs, nav_pages, per_element=PER_ELEMENT, runs_m7=None, runs_m8=None, runs_m9=None, runs_m10=None,
-               runs_m11=None, runs_m12=None, runs_m13=None, runs_m14=None):
+               runs_m11=None, runs_m12=None, runs_m13=None, runs_m14=None, runs_m16=None):
     runs_m7, runs_m8, runs_m9, runs_m10, runs_m11 = runs_m7 or {}, runs_m8 or {}, runs_m9 or {}, runs_m10 or {}, runs_m11 or {}
     parts, nav, total, missing = [], [], 0, []
-    # Las páginas de los cambios (motor 12 o 13) van con sus carpetas, sus claves y sus fichas
-    change = 14 if runs_m14 is not None else 13 if runs_m13 is not None else 12 if runs_m12 is not None else None
-    runs_change = runs_m14 if change == 14 else runs_m13 if change == 13 else runs_m12
+    # Las páginas de los cambios (motores 12, 13, 14 y 16) van con sus carpetas, sus claves y sus fichas
+    change = (16 if runs_m16 is not None else 14 if runs_m14 is not None else 13 if runs_m13 is not None
+              else 12 if runs_m12 is not None else None)
+    runs_change = runs_m16 if change == 16 else runs_m14 if change == 14 else runs_m13 if change == 13 else runs_m12
     for code in codes:
-        name, market, definition, look = (E14 if change == 14 else E13 if change == 13 else E12)[code] if change else E[code]
+        name, market, definition, look = ((E16 if change == 16 else E14 if change == 14 else E13 if change == 13 else E12)[code]
+                                          if change else E[code])
         m11 = change is None and code in M11 and any((SHOTS / f"G11_{code}").glob("trade_*.jpg"))
         m10 = change is None and not m11 and code in M10 and any((SHOTS / f"G10_{code}").glob("trade_*.jpg"))
         m9 = change is None and not m10 and code in M9 and (SHOTS / f"G9_{code}").exists()
@@ -472,8 +485,24 @@ def main_m14(out_dir):
     print(f"{path.name}: {total} casos" + (f" · sin capturas: {', '.join(missing)}" if missing else "") + f" ({path.stat().st_size / 1e6:.1f} MB)")
 
 
+def main_m16(out_dir):
+    """Solo la página de los cambios del motor 16 (las demás no se tocan): con todos sus casos."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    runs = json.loads(RUNS.read_text(encoding="utf-8"))
+    runs_m16 = json.loads(RUNS_M16.read_text(encoding="utf-8"))
+    nav_pages = [(s, t) for s, t, _, _ in PAGES] + [PAGE_M12[:2], PAGE_M13[:2], PAGE_M14[:2], PAGE_M16[:2]]
+    slug, title, codes, note = PAGE_M16
+    page, total, missing = build_page(slug, title, codes, note, runs, nav_pages, 0, runs_m16=runs_m16)
+    path = out_dir / f"GALERIA_{slug}.html"
+    path.write_text(page, encoding="utf-8")
+    print(f"{path.name}: {total} casos" + (f" · sin capturas: {', '.join(missing)}" if missing else "") + f" ({path.stat().st_size / 1e6:.1f} MB)")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[2] == "m14":
+    if len(sys.argv) > 2 and sys.argv[2] == "m16":
+        main_m16(sys.argv[1])
+    elif len(sys.argv) > 2 and sys.argv[2] == "m14":
         main_m14(sys.argv[1])
     elif len(sys.argv) > 2 and sys.argv[2] == "m13":
         main_m13(sys.argv[1])

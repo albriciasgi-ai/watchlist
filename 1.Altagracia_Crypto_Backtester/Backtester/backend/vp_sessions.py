@@ -50,9 +50,12 @@ FAIL_WINDOW = 24        # VF: el primer intento, en las últimas 24 velas de la 
 FAIL_REACH = 0.5        # ... y el segundo llega al menos a la mitad de su distancia al borde, sin pasar su extremo
 OUTSIDE_MINUTES = 480   # VX: 8 horas de cierres seguidos fuera (el usuario: «mejor a más tiempo, unas 8 horas»)
 OUTSIDE_BOX = 6.0       # ... que caben en 6 ATR: los 3 ATR propuestos para 2 horas, crecidos con la raíz del tiempo
-EDGE_CLOSE = 0.5        # VE: la vela que toca el borde cierra dentro del valor o a 0.5 ATR o menos de él...
+EDGE_CLOSE = 0.0        # VE: la vela que toca el borde cierra dentro del valor (motor 16; en el 11, o a 0.5 ATR de él)...
 EDGE_PUSH = 2.0         # ... y desde la apertura de EDGE_PUSH_BARS velas antes no avanzó más de 2 ATR hacia él
 EDGE_PUSH_BARS = 3      # (las 4 velas que terminan en la que toca)
+# Motor 16 (segunda revisión de la galería 5, 02/12/2026): ... y cierra hacia el POC: verde en un largo, roja en un corto
+# (el usuario: «debería apuntar al poc anterior, acá va para el otro lado»)
+EDGE_TURN = True
 
 
 def session_start(t, hours):
@@ -178,9 +181,10 @@ def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch", atr
       empieza con la vela que pasa el borde sin que el cierre anterior estuviera ya del otro lado de ese borde.
     - outside = {"bars": N, "pre": bool, "box": K}: la aceptación pide N cierres seguidos fuera del mismo lado (con pre,
       contando los de antes de la sesión, comparados con este valor) que quepan en K ATR (0: sin caja).
-    - edge = {"close": T, "push": K}: en el extremo del valor tras tocar el borde, la primera vela que lo toca y cierra
-      dentro del valor o a T ATR o menos del borde, sin haber avanzado más de K ATR hacia él desde la apertura de
-      EDGE_PUSH_BARS velas antes. Una vela que toca sin cumplirlo no gasta el borde.
+    - edge = {"close": T, "push": K, "turn": bool}: en el extremo del valor tras tocar el borde, la primera vela que lo
+      toca y cierra dentro del valor o a T ATR o menos del borde, sin haber avanzado más de K ATR hacia él desde la
+      apertura de EDGE_PUSH_BARS velas antes. Con turn (motor 16), además cierra hacia el POC: verde en un largo (el
+      VAL), roja en un corto (el VAH). Una vela que toca sin cumplirlo no gasta el borde.
     Sin ellos, lo de antes: el fallo de un intento, la aceptación con `accept` y la primera vela que toca.
     """
     tf_ms = int(tf) * 60000
@@ -232,7 +236,7 @@ def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch", atr
                         "info": {**info, **(extra or {})}})
 
         # VE: la sesión abrió dentro del valor y el precio toca un borde por primera vez (motor 11: la primera que lo toca
-        # y cierra cerca de él, sin llegar con impulso)
+        # y cierra cerca de él, sin llegar con impulso; motor 16: dentro del valor y hacia el POC)
         if ve_entry == "touch" and s["open"] == 0:
             for d, border, touched in ((1, val, b["l"] <= val), (-1, vah, b["h"] >= vah)):
                 if not touched or d in s["ve"]:
@@ -248,6 +252,8 @@ def events(bars, tf, levels, hours, accept=2, fail_bars=3, ve_entry="touch", atr
                         push = (start_open - b["c"]) if d > 0 else (b["c"] - start_open)  # Cuánto avanzó hacia el borde
                         if push > edge["push"] * unit:
                             continue
+                    if edge.get("turn") and not (b["c"] > b["o"] if d > 0 else b["c"] < b["o"]):
+                        continue  # Motor 16: la vela todavía se aleja del POC
                     extra.update(closeAtr=round(max(0.0, beyond) / unit, 3), pushAtr=None if push is None else round(push / unit, 3))
                 s["ve"].add(d)
                 if d > 0:

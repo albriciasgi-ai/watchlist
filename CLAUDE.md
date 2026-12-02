@@ -73,6 +73,42 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 - 2 Diciembre 2026: Motor 16, la Segunda Revisión de la Galería del Perfil y las Liquidaciones
+
+**Pedido:** el usuario revisó la galería 5 con el motor 11: Sí 21 y No 3 de 24. Los tres No eran del extremo del valor
+(56, 261 y 290): «debería apuntar al poc anterior, acá va para el otro lado». Se revisaron con sus velas y se midieron
+variantes (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, sección 8); eligió «Sí, las dos».
+
+**Cambios:**
+1. **El extremo del valor tras tocar el borde** (`vp_sessions.py`): la vela que toca cierra dentro del valor (antes, a
+   0.5 ATR del borde) y hacia el POC: verde en un largo, roja en un corto. Una vela que toca sin cumplirlo no gasta el
+   borde: la señal pasa a la siguiente.
+2. **Motor 16** en el probador: quedan fuera las corridas con el extremo tras tocar el borde. En la regla, la casilla «y
+   hacia el POC» y el cierre de fábrica en 0 ATR; lo del motor 11 queda como opción.
+3. **Galería de los cambios** (`GALERIA_5b_cambios_motor16.html`): los tres No en su vela nueva y un corto que no vio. La
+   página 5 queda como estaba, con sus marcas; el 358, su Sí, no cambia.
+4. **La guía** `GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf`, al día: la ficha del extremo con su esquema nuevo y sus casos,
+   y las marcas de la segunda revisión.
+5. **Pruebas:** `test_motor16.py` (7) y `test_motor11.py`, al día.
+
+**IMPORTANTE:**
+- **En main desde el 02/12** (PR #104). Hay que reiniciar el backend de App 1 (9000) y recargar su página. La suite no
+  cambia: no usa el perfil por sesión.
+- **Medido en BTC 15m, fase 1:** 953 → 853 señales; la app da exactamente lo medido. Los tres No pasan a la primera vela
+  verde que toca el VAL y cierra dentro, 1 o 2 velas después. La corrida de la galería: 553 → 461 trades, −0.07 R por
+  trade, sin margen sobre el azar.
+- **Otra lectura que se le dio:** la caja (el stop detrás del mínimo anterior es el doble del objetivo en los tres No).
+  Eso no es del elemento sino del stop de la regla.
+- **Pruebas:** todas las del backend, 1,172 pasan y fallan las 13 de siempre; en la página, 53 de 54 (falla
+  `liquidations.test.mjs`, como desde el 13/11).
+- **La página 5b, revisada el mismo día:** Sí 4 de 4. La galería 5 queda sin pendientes: lo último de cada elemento quedó
+  en Sí (`G5_RESPUESTAS.md`, sección 10).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 16", y
+`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, secciones 8 a 10
+
+---
+
 ### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: la Suite ya no Tarda al Cambiar de Pestaña
 
 **Pedido:** cada vez que el usuario elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión. Medido con su suite: no era la red ni el bot. El servidor de la suite usaba 0.93 núcleos sin parar, sobre todo en el VWAP, y cada pedido esperaba turno. Después pidió corregirlo («Sí, corrígelo»).
@@ -410,7 +446,7 @@ todo simulado en diferido, mientras él abre su cuenta real.
   - cancelar una pata de una OCO cancela la otra.
 - **Sin probar:** una entrada que se queda a medias, el halt, cerrar a las 15:55, un corto y live.
 - La suite todavía no tiene la interfaz (Cabina, selector de broker): es de otra fase.
-- Sin commit todavía.
+- En main desde el 01/12 (PR #101).
 
 **Ver:** `10.TradingBotDesktop/CLAUDE.md` sección "Broker Alpaca: acciones de EE. UU. (30 Noviembre 2026)" y `docs/PLAN_ACCIONES_SUITE.md`, «El bot con Alpaca»
 
@@ -501,7 +537,7 @@ Sin código todavía.
 **IMPORTANTE:**
 - **La galería 5 tiene casos nuevos sin tu marca:** cada caso dice si es tuyo (Sí), si viene de uno tuyo o si es nuevo.
 - **Lo medido es de la galería** (BTC 15m, fase 1): ninguna regla se distingue del azar con margen.
-- **Sin commit.**
+- **En main desde el 01/12** (PR #98). El 02/12 se puso al día con el motor 16 (PR #104).
 
 ---
 
@@ -527,7 +563,7 @@ intuitivo y fácil de entender», en PDF.
 - **Lo medido es de la galería:** BTC 4h, fase 1, a mercado, stop de 1.5 ATR y 3R, de 14 a 44 trades. Ninguna regla se
   distingue del azar con margen; la guía lo dice.
 - **Los esquemas son dibujos** para entender la regla, no datos reales; los casos reales van debajo.
-- **Sin commit.**
+- **En main desde el 01/12** (PR #97).
 
 ---
 
@@ -545,8 +581,8 @@ galería nueva. Con 5 celdas salía también la 315, que marcó Sí, y eligió �
 4. **Pruebas:** `test_motor15.py` (4) y las del motor 9 y 10, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas. Después de unirla a main, reiniciar
-  el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 01/12** (PR #96, con los motores 12 a 14). Hay que reiniciar el backend de App 1 (9000) y
+  recargar su página; la suite se reinicia sola.
 - **Medido en BTC 15m, fase 1:** 3,782 → 3,344 señales. La 138, la 315 y la 953 siguen; la 587 sale.
 - **Las demás marcas** (Thin Print 3823, orden grande 1705, Zero Print 2513 y las notas) tenían el texto de la revisión
   anterior, palabra por palabra. La imagen del Thin Print 3823 ya enmarca sus tres celdas, de venta sin compra.
@@ -587,9 +623,8 @@ Como con los motores 12 y 13, otra galería solo con los cambios.
 5. **Pruebas:** `test_motor14.py` (9) y las que ya había, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** encima de los motores 12 y 13, también sin commit, en la rama del protocolo de pruebas: llega a la app
-  del usuario al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia
-  sola.
+- **En main desde el 01/12** (PR #96, con los motores 12, 13 y 15). Hay que reiniciar el backend de App 1 (9000) y
+  recargar su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** las de la barra divergente, y las del 2.º o el 3.º que piden el 1.º. El breakout no
   cambia de fábrica.
 - **Medido en BTC 4h, fase 1:**
@@ -645,8 +680,8 @@ Como con los motores 12 y 13, otra galería solo con los cambios.
 5. **Pruebas:** `test_motor13.py` (11) y las que ya había, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** encima del motor 12, también sin commit, en la rama del protocolo de pruebas: llega a la app del usuario
-  al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 01/12** (PR #96, con los motores 12, 14 y 15). Hay que reiniciar el backend de App 1 (9000) y
+  recargar su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** las de la barra divergente, el 2.º, el 3.º que pide el 1.º y el 2.º, y el sabio breakout.
   El order block no cambia de fábrica.
 - **«Bien abiertos» no es el Alligator despierto de la app:** pedir las tres líneas en orden sacaba 7 de los 10 Sí del
@@ -711,8 +746,8 @@ tres precisiones:
 5. **Pruebas:** `test_motor12.py` (10) y las que ya había, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** en la rama del protocolo de pruebas: llega a la app del usuario al unirla a main. Después, reiniciar el
-  backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 01/12** (PR #96, con los motores 13 a 15). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** las de la barra divergente, las del 2.º o el 3.º que piden el 1.º y las del order block
   en el rebote.
 - **Medido en BTC 4h, fase 1:**
@@ -1103,7 +1138,7 @@ Y para el BOS: «me parece mejor hacerlo al retraerse luego del rompimiento». L
 - **El R por trade incluye las comisiones:** con el stop mínimo de la cocina (0.25 ATR), una pérdida en el stop da cerca de −1.6 R, no −1 R.
 - Las órdenes de estrategias registradas antes de este cambio quedan como «Manual» en el Observador.
 - **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): «Comparar» con tres cuentas, y el informe del Observador filtrado a una estrategia (4 órdenes y sus 4 entradas contra 40 momentos sin entrada).
-- **Con esto quedan las cuatro etapas** en la rama, sin unir a main. Lo que se dejó fuera: cambiar el foco con un clic en la tira o con teclas, y «Ver en su ventana» para una estrategia armada.
+- **Con esto quedan las cuatro etapas,** en main desde el 28/11 (avance directo, f73525c2). Lo que se dejó fuera: cambiar el foco con un clic en la tira o con teclas, y «Ver en su ventana» para una estrategia armada.
 
 **Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "«Comparar» y el Observador por cuenta (etapa 4, 28/11)"
 
