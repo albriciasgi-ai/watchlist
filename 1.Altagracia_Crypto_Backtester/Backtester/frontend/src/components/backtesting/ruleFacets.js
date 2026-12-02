@@ -278,7 +278,12 @@ export function ruleFacets(rule, labels = {}) {
     }
     if (has('VE') && !resting) {
       if (vp.edgeCalm === false) extra.push('cualquier toque del borde');
-      else if (Number(vp.edgeClose ?? 0.5) !== 0.5 || Number(vp.edgePush ?? 2) !== 2) extra.push(`cierra a ≤ ${n(vp.edgeClose ?? 0.5)} ATR, impulso ≤ ${n(vp.edgePush ?? 2)} ATR`);
+      else {
+        // Motor 16: de fábrica cierra dentro del valor y hacia el POC
+        if (Number(vp.edgeClose ?? 0) !== 0) extra.push(`cierra a ≤ ${n(vp.edgeClose)} ATR`);
+        if (Number(vp.edgePush ?? 2) !== 2) extra.push(`impulso ≤ ${n(vp.edgePush)} ATR`);
+        if (vp.edgeTurn === false) extra.push('sin pedir la vela hacia el POC');
+      }
     }
     add('vp', `sesión de ${vp.hours} h, sostenido ${vp.accept} min, fallo en ${vp.failBars} velas${shapes}${ve}${extra.map(x => `, ${x}`).join('')}`);
   }

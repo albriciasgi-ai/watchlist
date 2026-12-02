@@ -1162,6 +1162,33 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
     pedir 4 celdas seguidas del step de análisis (lo eligió el usuario: con 5 salía la 315, que marcó Sí). En BTC 15m,
     fase 1, 3,782 → 3,344 señales. Las demás marcas tenían el texto de la revisión anterior.
 
+26. **Galería 5, segunda revisión del usuario (01/12):** Sí 21 y No 3 de 24 (`evidencia/etapa7/galeria_marcas_5b.txt`;
+    `revision_visual/G5_RESPUESTAS.md`, sección 8). Los tres No son del extremo del valor (56, 261 y 290: «debería
+    apuntar al poc anterior, acá va para el otro lado»); lo demás queda en Sí. Revisados con sus velas y medidos con
+    `tests/audit/medir_galeria5b.py`, que repite exactamente las señales de la app (BTC 15m f1).
+    - **Sin fallos del motor.** En los tres No la vela de la señal es roja en un largo y cierra apenas fuera del VAL (0.02
+      a 0.11 ATR); en el Sí (358), roja en un corto y dentro del VAH. La sesión, el lado y el resultado son iguales en
+      los cuatro.
+    - **Propuesta 7, que decide el usuario:** la vela de la señal cierra hacia el POC y dentro del valor (953 → 853); los
+      tres No pasan a la vela verde que gira, 1 o 2 velas después, y el 358 queda. Cada condición sola mueve igual sus
+      casos (890 y 919).
+    - **No separan:** la mitad de la vela (deja el 56) y la mecha (mueve el 358).
+    - **Otra lectura posible:** la caja. En los tres No el stop, detrás del mínimo de la sesión anterior, está al doble
+      que el objetivo (1:0.47 a 1:0.58); en el 64 % de los trades de la galería el objetivo está más cerca que el stop.
+
+27. **Motor 16, la propuesta 7 decidida por el usuario (02/12), sin commit:** «Sí, las dos». En el extremo del valor tras
+    tocar el borde, la vela que toca cierra dentro del valor (antes, a 0.5 ATR) y hacia el POC (`vp_sessions.EDGE_TURN`;
+    en la regla, `edgeClose` 0 y `edgeTurn`). En BTC 15m f1, 953 → 853 señales, igual a lo medido (`medir_galeria5b.py`
+    lo comprueba). Galería 5b solo con el extremo (`GALERIA_5b_cambios_motor16.html`, `G16_VE`, `galeria_corridas_m16.py`):
+    los tres No en su vela nueva (48, 215 y 240) y un corto nuevo (209); la corrida, 553 → 461 trades. La guía de perfil y
+    liquidaciones, al día. Pruebas: `test_motor16.py` (7); todas las del backend, 1,172 pasan y fallan las 13 de siempre;
+    en la página, 53 de 54 (`liquidations.test.mjs`, como desde el 13/11). Sección 9 de `G5_RESPUESTAS.md`.
+
+28. **Galería 5b revisada por el usuario (02/12):** Sí 4 de 4 (`evidencia/etapa7/galeria_marcas_5c.txt`;
+    `revision_visual/G5_RESPUESTAS.md`, sección 10). La galería 5 queda sin pendientes: lo último de cada elemento quedó
+    en Sí (el regreso al valor desde la primera revisión; el fallo, la aceptación y los dos barridos con el motor 11; el
+    extremo del valor con el motor 16).
+
 ### Etapa 3 · R02, R03 y R06 a R15 (capa C, ARB salvo R02, R03 y R12)
 
 | Regla | Qué prueba | Trades | Revisión | Hallado |
