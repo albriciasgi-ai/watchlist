@@ -4,7 +4,7 @@ import AnalysisLevels from '@app1/components/backtesting/AnalysisLevels.jsx';
 import { chosenLabel, dropLevels, knownLevels } from '@app1/components/indicators/analysisLevels.js';
 import { getJson, postJson } from './api.js';
 import TapePanel from './TapePanel.jsx';
-import { runSimAction, simLinesFor, subscribeSim, simBook } from './simBook.js';
+import { execInfo, runSimAction, simLinesFor, subscribeSim, simBook } from './simBook.js';
 
 /**
  * El panel de trading de acciones (01/12/2026, docs/PLAN_ACCIONES_SUITE.md, fase 3): órdenes SIMULADAS en diferido, sin
@@ -144,6 +144,7 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
     if (!(entry > 0)) return 'Escribe el precio de entrada';
     if (finalType === 'limit' && (side === 'long' ? entry >= price : entry <= price)) return 'Una Limit así cruza el precio y se llenaría a mercado';
     if (finalType === 'stop' && (side === 'long' ? entry <= price : entry >= price)) return 'Un stop de entrada va del otro lado del precio';
+    if (finalType === 'stop' && execInfo().real) return 'Con Alpaca la entrada es a mercado o Limit: el bracket no lleva una orden stop de entrada';
     if (!(stop > 0) || !(target > 0)) return 'Falta el stop o el objetivo';
     if ((side === 'long' && !(stop < refPrice && refPrice < target)) || (side === 'short' && !(target < refPrice && refPrice < stop))) return 'El stop o el objetivo están del lado equivocado';
     if (!(quantity >= 1)) return size.mode === 'risk' ? 'Con ese riesgo no alcanza para una acción' : 'Con ese monto no alcanza para una acción';
@@ -168,14 +169,16 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
       shot = (await onDecision?.({ symbol: confirm.symbol, levels })) || shot;
     } catch { /* la orden sale igual sin imagen */ }
     try {
-      const r = await postJson('/api/stocks/sim/order', {
+      const r = await postJson('/api/stocks/exec/order', {
         symbol: confirm.symbol, side: confirm.side, type: confirm.type, qty: confirm.qty, entry: confirm.entry,
         stop: confirm.stop, target: confirm.target, eod: confirm.eod,
         decision: { note: note.trim(), levels, image: shot.image, frame: shot.frame },
       });
       dropLevels(confirm.symbol, levels);          // como en App 1: lo elegido pasa a este trade
       setNote('');
-      setResult({ ok: true, message: r.order.type === 'market'
+      setResult({ ok: true, message: r.executor === 'bot'
+        ? `Orden enviada al bot ${execInfo().tag}: ${r.order.bot_status === 'pending' ? 'espera su precio' : 'quedó puesta con su stop y su objetivo'}.`
+        : r.order.type === 'market'
         ? 'Orden simulada: se llena con el siguiente trade después del reloj.'
         : `Orden ${r.order.type === 'limit' ? 'Limit' : 'Stop'} simulada: espera su precio en los trades que siguen (orden del día).` });
     } catch (e) {
@@ -191,6 +194,7 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
     if (outcome) setPosNotice(outcome);
   };
 
+  const exec = execInfo();
   const lines = simLinesFor(symbol);
   const orders = simBook().orders.filter(o => o.symbol === symbol);
   const recent = simBook().recent.filter(o => o.symbol === symbol).slice(-6).reverse();
@@ -199,8 +203,8 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
   return (
     <>
       <div className="sidebar-header">
-        <span className="sidebar-title" title="Órdenes simuladas con los trades reales que siguen al reloj en diferido: sin dinero">
-          Panel de Trading · SIMULADO
+        <span className="sidebar-title" title={exec.real ? 'Las órdenes van al bot con Alpaca, en su cuenta activa' : 'Órdenes simuladas con los trades reales que siguen al reloj en diferido: sin dinero'}>
+          Panel de Trading · {exec.label}
         </span>
         <button className="btn-collapse" onClick={onClose} title="Ocultar panel">✕</button>
       </div>
@@ -219,7 +223,8 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
           <div className="trading-controls">
             <h3>{symbol} {price > 0 && <span style={{ fontWeight: 400, fontSize: 13 }}>· {fmt(price)}</span>}</h3>
             <div className="price-hint" style={{ marginBottom: 8 }}>
-              Entrenamiento en diferido: la orden se llena con los trades reales que siguen al reloj, sin dinero{delayedNote ? ` (${delayedNote})` : ''}.
+              {exec.real ? `La orden va al bot con Alpaca ${exec.tag}: bracket con su stop y su objetivo, con los frenos del bot.`
+                : <>Entrenamiento en diferido: la orden se llena con los trades reales que siguen al reloj, sin dinero{delayedNote ? ` (${delayedNote})` : ''}.</>}
             </div>
 
             <div className="control-section">
@@ -316,7 +321,7 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
 
             <div className="control-actions">
               <button className={`btn-create-order ${side === 'long' ? 'btn-long' : 'btn-short'}`} onClick={prepare} disabled={!!blocked} title={blocked || ''}>
-                {side === 'long' ? '🟢 COMPRAR (LONG) · simulada' : '🔴 VENDER (SHORT) · simulada'}
+                {side === 'long' ? `🟢 COMPRAR (LONG) · ${exec.real ? exec.label : 'simulada'}` : `🔴 VENDER (SHORT) · ${exec.real ? exec.label : 'simulada'}`}
               </button>
             </div>
             {blocked && <div className="price-hint" style={{ color: '#c62828' }}>{blocked}</div>}
@@ -365,7 +370,7 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
       {confirm && (
         <div onClick={() => setConfirm(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 4000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div onClick={(e) => e.stopPropagation()} className="suite-confirm">
-            <h3 style={{ marginTop: 0 }}>Confirmar orden SIMULADA (entrenamiento)</h3>
+            <h3 style={{ marginTop: 0 }}>{exec.real ? `Confirmar orden ${exec.tag}` : 'Confirmar orden SIMULADA (entrenamiento)'}</h3>
             <table className="bot-table">
               <tbody>
                 <tr><td>Acción</td><td><b>{confirm.symbol}</b></td></tr>
@@ -388,7 +393,7 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
             <div style={{ display: 'flex', gap: 8, marginTop: 14, justifyContent: 'flex-end' }}>
               <button className="btn-quick" onClick={() => setConfirm(null)}>Cancelar</button>
               <button className={`btn-create-order ${confirm.side === 'long' ? 'btn-long' : 'btn-short'}`} style={{ width: 'auto', padding: '6px 14px' }} onClick={send} disabled={sending}>
-                {sending ? 'Poniendo…' : 'Poner la orden simulada'}
+                {sending ? 'Poniendo…' : exec.real ? `Enviar al bot (${exec.label})` : 'Poner la orden simulada'}
               </button>
             </div>
           </div>

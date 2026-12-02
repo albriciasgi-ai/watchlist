@@ -3,7 +3,8 @@
  * bot de Bybit, pero del simulador de la suite (server/stock_sim.py), que llena con los trades reales que siguen al
  * reloj en diferido. Nunca va al bot ni a Alpaca.
  *
- * - Una lectura cada 2 s para toda la página mientras alguien escucha (/api/stocks/sim/state).
+ * - Una lectura cada 2 s para toda la página mientras alguien escucha (/api/stocks/exec/state: el ejecutor de las
+ *   acciones, que de fábrica es el simulador y con "stocks_executor": "bot" es el bot con Alpaca, con la misma forma).
  * - Líneas para el gráfico con la forma de positionLines.js de App 1 (simLinesFor) y acciones con confirmación
  *   (runSimAction): cerrar, cancelar, mover el SL o el TP y quitar el TP. Lo valida otra vez el servidor.
  */
@@ -13,7 +14,8 @@ import { pnlAt, validLevel } from '@app1/components/positionLines.js';
 const POLL_MS = 2000;
 const PENDING_MS = 8000;
 
-const book = { orders: [], recent: [], at: 0, error: null, clock: null, feedUntil: null, fee: 0.0002, eodBefore: 5 };
+const book = { orders: [], recent: [], at: 0, error: null, clock: null, feedUntil: null, fee: 0.0002, eodBefore: 5,
+  executor: 'simulador', account: null, note: null };
 const pending = new Map();
 const listeners = new Set();
 let timer = null;
@@ -28,7 +30,7 @@ const notify = () => {
 
 async function read() {
   try {
-    const d = await getJson('/api/stocks/sim/state');
+    const d = await getJson('/api/stocks/exec/state');
     book.orders = d.orders || [];
     book.recent = d.recent || [];
     book.clock = d.clock ?? null;
@@ -36,6 +38,9 @@ async function read() {
     book.fee = d.fee ?? book.fee;
     book.eodBefore = d.eod_before_min ?? book.eodBefore;
     book.error = d.error || null;
+    book.executor = d.executor || 'simulador';
+    book.account = d.account || null;
+    book.note = d.note || null;
     book.at = Date.now();
   } catch (e) {
     book.error = e.message;
@@ -63,6 +68,13 @@ export function subscribeSim(fn) {
 
 export const refreshSim = () => read();
 export const simBook = () => book;
+
+/** Quién ejecuta las órdenes de acciones: { real, label, tag }. Con el bot, la cuenta de Alpaca (paper o live). */
+export function execInfo() {
+  if (book.executor !== 'bot') return { real: false, label: 'SIMULADO', tag: 'SIMULADA (entrenamiento, sin dinero)' };
+  const mode = String(book.account?.mode || 'paper').toUpperCase();
+  return { real: true, live: mode === 'LIVE', label: `ALPACA ${mode}`, tag: `en ALPACA ${mode}${mode === 'LIVE' ? ' (DINERO REAL)' : ' (papel)'}` };
+}
 
 /** Las órdenes activas (por llenarse o abiertas) de una acción. */
 export const simOrdersFor = (symbol) => book.orders.filter(o => o.symbol === symbol);
@@ -116,8 +128,8 @@ export async function runSimAction(action, options = {}) {
   const { type, line, lastPrice } = action;
   if (!line?.simId) return null;
   const ask = async (text) => (options.confirm ? options.confirm(text) : window.confirm(text));
-  const base = `/api/stocks/sim/${encodeURIComponent(line.simId)}`;
-  const tag = 'SIMULADA (entrenamiento, sin dinero)';
+  const base = `/api/stocks/exec/${encodeURIComponent(line.simId)}`;
+  const tag = execInfo().tag;
   if (type === 'close') {
     const pnl = Number.isFinite(lastPrice) ? `\n\nP&L ahora ≈ ${money(pnlAt(line, lastPrice))} (sin el costo).` : '';
     if (!await ask(`¿Cerrar a mercado el ${sideText(line)} de ${line.size} ${line.symbol}? ${tag}.\n\nSale con el siguiente trade después del reloj.${pnl}`)) return null;
@@ -153,6 +165,7 @@ export async function runSimAction(action, options = {}) {
 /** El P&L sin realizar y el «precio marca» de las posiciones simuladas, para el Journal: { 'AAPL:Buy': {...} } */
 export function simLiveMap() {
   const map = {};
+  if (book.executor === 'bot') return map;     // las de Alpaca no son trades de entrenamiento
   for (const o of book.orders) {
     if (o.status !== 'open') continue;
     const side = o.side === 'long' ? 'Buy' : 'Sell';

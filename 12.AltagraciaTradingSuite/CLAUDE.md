@@ -108,12 +108,13 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── stock_scanner.py   El scanner de acciones en diferido (fase 4): el universo líquido, minuto a minuto hasta el reloj, y sus listas
 │   ├── stock_detect.py    El Swing y los sabios y SMC en las acciones, en diferido (fase 6): las reglas de cripto con las velas numeradas seguidas
 │   ├── stock_stream.py    Listo para el vivo (fase 7): el grabador por WebSocket de Alpaca, con la curación al momento; apagado de fábrica
+│   ├── stock_exec.py      El ejecutor de las órdenes de acciones (01/12): el simulador de fábrica, o el bot con Alpaca (fase 8) con los datos en vivo
 │   ├── stock_history_run.py   Baja la historia del núcleo (días oficiales con Lee-Ready) sin levantar la suite; sigue donde iba si se corta
 │   ├── mobile_devices.py  Celulares emparejados y pedidos firmados (ver "Puerta móvil")
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (57), stocks_checks.py (85), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), run_checks.py (49), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
+│   └── tests/             alpaca_checks.py (57), stocks_checks.py (85), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (18), run_checks.py (49), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -2324,3 +2325,41 @@ adelantado entre el minuto a minuto y el grabador. La vela en curso de un minuto
 - **Sin ver:** el flujo real con la bolsa abierta (IEX o SIP), el pre y el post en vivo, un halt real, una noche entera
   con el grabador, Electron y la página con «En vivo».
 - Lo que sigue según el plan es la fase 8 (el bot con Alpaca), que otra sesión ya empezó el 30/11.
+
+## Acciones: el ejecutor de las órdenes, el simulador o el bot con Alpaca (01/12)
+
+**Pedido:** tras unir a main la fase 8 (el bot con Alpaca, PR #101), «Sí, empieza» con el cambio de ejecutor del plan:
+que las órdenes de acciones puedan ir al bot con Alpaca en vez del simulador, apagado de fábrica.
+
+**`stock_exec.py`:** una sola puerta para el panel de trading de acciones, las posiciones del gráfico y la semiautomática.
+- `"stocks_executor": ""` (de fábrica): el simulador, como en las fases 3 a 5.
+- `"stocks_executor": "bot"`: el bot con Alpaca, en su cuenta de Alpaca activa (paper o live). **Solo con los datos en
+  vivo** (`stocks_live`): con el reloj 17.5 minutos atrás la señal llegaría vieja y su precio no sería el del mercado (el
+  bot la frenaría igual). Sin el vivo sigue con el simulador, lo escribe al arrancar y la ruta lo dice en `note`.
+- **La misma orden:** el ejecutor «bot» traduce la de la suite a `/api/stocks/order` del bot con `ENVIAR_ORDEN_REAL`:
+  long/short a Buy/Sell, mercado o Limit con su precio, acciones enteras, stop, objetivo, «cerrar antes del cierre» con su
+  vigencia (day o gtc), el precio de la señal y, desde la semiautomática, CENTRAL, el patrón, la clave de la señal (sin
+  duplicar) y su hora. Sin entrada stop: el bracket de Alpaca no la tiene. Un rechazo del bot vuelve con su motivo.
+- **Su estado con la forma del simulador:** las posiciones (`pos:<acción>:<lado>`) y las entradas pendientes
+  (`ord:<acción>:<id>`), sin las patas; cerrar, cancelar y mover van a las rutas del bot con `CERRAR_POSICION`,
+  `CANCELAR_ORDEN` y `MOVER_STOP`. El stop no se quita.
+- Rutas `/api/stocks/exec/state`, `/order` y `/{id}/{acción}`. Las de `/api/stocks/sim/*` siguen (imágenes, notas,
+  journal y medidas del entrenamiento).
+
+**La página:** `simBook.js` lee `/api/stocks/exec/state`. Con el bot, el panel dice «Panel de Trading · ALPACA PAPER» (o
+LIVE), la confirmación «en ALPACA PAPER (papel)» o «(DINERO REAL)», el botón «Enviar al bot», y una entrada stop queda
+frenada. Las imágenes de apertura y cierre del gráfico y el P&L del Journal de entrenamiento no toman las de Alpaca.
+
+**IMPORTANTE:**
+- Apagado de fábrica. Para usarlo: el bot con su cuenta de Alpaca activa (paper), `"stocks_live": "sip"` (plan de pago)
+  y `"stocks_executor": "bot"`. Los orígenes automáticos de acciones vienen bloqueados en el bot: la semiautomática con
+  acciones necesita además CENTRAL permitido para Alpaca.
+- **Pruebas:** `tests/stock_exec_checks.py` (18), con un simulador y un bot falsos: de fábrica el simulador; el «bot» sin
+  el vivo; la traducción de cada orden y de cada acción; el estado; la semiautomática por el ejecutor. Pasan
+  `kitchen_auto_checks.py` (48), `central_stock_checks.py` (22), `stock_sim_checks.py` (48), `stock_stream_checks.py`
+  (16), `run_checks.py` (49), `bot_checks.py` (66) y las de la página, y la página se arma.
+- **Visto en una copia aislada** con el ejecutor de fábrica: el panel y la orden de AAPL en el gráfico por la ruta nueva,
+  como antes.
+- **Sin probar con el bot real ni con Alpaca paper:** pedir órdenes en tu cuenta paper es algo que se pregunta antes.
+- **Falta:** la decisión (imagen y lo elegido) de una orden de Alpaca en un journal, y la Cabina del Bot con las
+  posiciones de Alpaca.

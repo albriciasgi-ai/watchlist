@@ -83,6 +83,7 @@ import stock_sim  # noqa: E402  el simulador de órdenes de acciones y el journa
 import stock_candles  # noqa: E402  las velas de las acciones en diferido (17.5 minutos atrás), para el gráfico
 import stock_detect  # noqa: E402  el Swing y los sabios de Williams y SMC en las acciones, en diferido (fase 6)
 import stock_stream  # noqa: E402  listo para el vivo: el grabador por WebSocket (fase 7), apagado de fabrica
+import stock_exec  # noqa: E402  el ejecutor de las ordenes de acciones: el simulador o el bot con Alpaca
 import mobile_devices  # noqa: E402  celulares emparejados y pedidos firmados
 import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos push
 import mobile_gate  # noqa: E402  puerta movil: otro puerto, apagada de fabrica
@@ -610,8 +611,17 @@ async def _last_price(symbol: str) -> float:
     return (await ticker(symbol))["price"]
 
 
+# El ejecutor de las ordenes de acciones (01/12/2026): el simulador de fabrica; el bot con Alpaca (fase 8) con
+# "stocks_executor": "bot" y los datos en vivo. El panel, el grafico y la semiautomatica le hablan a el
+_STOCKS_EXECUTOR = str(CONFIG.get("stocks_executor") or "").strip().lower() or "simulador"
+STOCK_EXEC = stock_exec.Executor(
+    STOCK_SIM, stock_exec.BotStockExec(lambda *a, **kw: _bot(*a, **kw), STOCK_SIM) if _STOCKS_EXECUTOR == "bot" else None,
+    _STOCKS_EXECUTOR, live=STOCK_STREAM is not None)
+if STOCK_EXEC.note:
+    print(f"[SUITE] acciones: {STOCK_EXEC.note}")
+app.include_router(stock_exec.make_router(STOCK_EXEC))
 AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price,
-                                sim=STOCK_SIM)   # las senales de una accion van al simulador (fase 5)
+                                sim=STOCK_EXEC)   # las senales de una accion van a su ejecutor (fase 5: el simulador)
 app.include_router(kitchen_auto.make_router(AUTO))
 
 
