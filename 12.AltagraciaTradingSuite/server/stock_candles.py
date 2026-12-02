@@ -10,6 +10,7 @@
 # cada sesión (la última más corta, como en App 1), día (medianoche de Nueva York), semana (lunes) y mes.
 # candles.py la usa para /api/historical y los indicadores del servidor; stock_routes, para el vivo (stream), la cinta
 # y el mapa.
+import asyncio
 import json
 import time
 from collections import OrderedDict
@@ -295,6 +296,10 @@ class StockCandles:
             if part:
                 todays = todays + [part]
             bars += todays
+        # armar las velas es lo que más pesa: en un hilo aparte, para no frenar los pedidos de la página (01/12)
+        return await asyncio.to_thread(self._shape, bars, interval, clock)
+
+    def _shape(self, bars: list, interval: str, clock: int) -> list:
         rows = self.aggregate(bars, interval)
         return [candle_dict(k, o, h, l, c, v, self._end(k, interval) > clock) for k, o, h, l, c, v in rows]
 

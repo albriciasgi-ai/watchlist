@@ -13,6 +13,7 @@
 #   live/store/ y live/flow/                  el almacén y el flujo del día en curso (los lee footprint_store con live)
 #   live/bars/<año>/<día>.jsonl               las velas de 1 minuto del día, de todas las acciones del registro
 # Estado de la suite en data/stocks: registry.json, calendar.json, feed.json y history.json.
+import functools
 import json
 import os
 import re
@@ -144,8 +145,10 @@ def _hhmm(s: str) -> int:
     return int(s[:2]) * 60 + int(s[2:4])
 
 
+@functools.lru_cache(maxsize=65536)
 def et_to_utc_ms(day: str, minutes: int, ny_offset) -> int:
-    """Hora de Nueva York de un día (minutos desde la medianoche) -> milisegundos UTC, con el horario de verano."""
+    """Hora de Nueva York de un día (minutos desde la medianoche) -> milisegundos UTC, con el horario de verano.
+    Guardada (01/12): las velas de cada acción la piden una y otra vez con los mismos días."""
     base = int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp() * 1000) + minutes * MINUTE_MS
     off = int(ny_offset([base + 5 * 3_600_000])[0])          # -4 h o -5 h; las sesiones nunca caen en el cambio
     return base - off

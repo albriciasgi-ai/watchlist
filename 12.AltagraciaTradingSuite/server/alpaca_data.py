@@ -23,6 +23,7 @@
 # Sirven las de una cuenta paper. Las claves nunca salen en una respuesta.
 import asyncio
 import calendar
+import functools
 import json
 import math
 import os
@@ -150,6 +151,7 @@ def _nth_sunday(year: int, month: int, n: int) -> int:
     return (first + timedelta(days=(6 - first.weekday()) % 7 + 7 * (n - 1))).day
 
 
+@functools.lru_cache(maxsize=256)
 def dst_bounds_ms(year: int):
     """Horario de verano de Nueva York (EDT) en UTC: del 2.o domingo de marzo a las 2:00 EST (07:00 UTC)
     al 1.er domingo de noviembre a las 2:00 EDT (06:00 UTC). Sin tzdata: Windows no lo trae."""
@@ -160,6 +162,9 @@ def dst_bounds_ms(year: int):
 
 def ny_offset_ms(t_ms: np.ndarray) -> np.ndarray:
     """Diferencia de Nueva York con UTC (-4 h o -5 h) para cada instante."""
+    if isinstance(t_ms, (list, tuple)) and len(t_ms) <= 8:
+        # pocos instantes (lo usual: uno a la vez): sin numpy, con las fechas del cambio guardadas por año (01/12)
+        return np.array([_ny_offset_one(int(t)) for t in t_ms], dtype=np.int64)
     t_ms = np.asarray(t_ms, dtype=np.int64)
     out = np.full(t_ms.shape, -5 * 3_600_000, dtype=np.int64)
     if t_ms.size == 0:
@@ -170,6 +175,22 @@ def ny_offset_ms(t_ms: np.ndarray) -> np.ndarray:
         a, b = dst_bounds_ms(y)
         out[(t_ms >= a) & (t_ms < b)] = -4 * 3_600_000
     return out
+
+
+def _ny_offset_one(t: int) -> int:
+    """La diferencia de un solo instante; igual a ny_offset_ms."""
+    y = _year_of(t)
+    a, b = dst_bounds_ms(y)
+    return -4 * 3_600_000 if a <= t < b else -5 * 3_600_000
+
+
+@functools.lru_cache(maxsize=4096)
+def _year_of_day(day_n: int) -> int:
+    return datetime.fromtimestamp(day_n * 86_400, tz=timezone.utc).year
+
+
+def _year_of(t: int) -> int:
+    return _year_of_day(t // DAY_MS)
 
 
 # ---------- red ----------
@@ -201,7 +222,8 @@ async def _get(base: str, path: str, params: dict) -> dict:
             await asyncio.sleep(1.5 * (attempt + 1))
             continue
         if r.status_code == 200:
-            return r.json()
+            # una página de trades pesa megas: leerla en un hilo aparte, para no frenar los pedidos de la página (01/12)
+            return await asyncio.to_thread(r.json) if len(r.content) > 200_000 else r.json()
         if r.status_code == 429 or r.status_code >= 500:
             last = f"Alpaca respondio {r.status_code}"
             try:

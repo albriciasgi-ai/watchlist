@@ -226,6 +226,9 @@ app.include_router(stock_sim.make_router(STOCK_SIM, journal_measures.trade_measu
 # del servidor de cripto, y las reglas en vivo (Impulso y FVG nuevo; B1 usa el OI, que las acciones no tienen). Nunca
 # envian nada. Solo las acciones que rule_tester reconoce como acciones (las que tienen velas en App 1) van a las reglas:
 # sin ellas tomaria la comision de Bybit
+_STORE_INFO = {}      # lo último de store_info del estado de la suite, con su hora
+
+
 async def _stock_closed(symbol: str, interval: str, days: int) -> list:
     rows = await STOCK_CANDLES.candles(symbol, interval, days)
     return [r for r in rows if not r.get("in_progress")]
@@ -724,11 +727,16 @@ async def ticker(symbol: str):
 @app.get("/api/suite/status")
 async def suite_status():
     def store_info():
+        # recorrer las carpetas del almacén pesa; cambia una vez por minuto: se guarda 2 minutos (01/12)
+        hit = _STORE_INFO.get("v")
+        if hit and time.monotonic() - hit[0] < 120:
+            return hit[1]
         out = {}
         for sym in ("BTCUSDT", "ETHUSDT"):
             cov = footprint_store.coverage(sym)
             live_days = sorted(p.stem.rsplit("_", 1)[1] for p in (footprint_store.LIVE_DIR / sym).glob("*/*.npz"))
             out[sym] = {"official_last": cov.get("last"), "live_days": live_days[-5:]}
+        _STORE_INFO["v"] = (time.monotonic(), out)
         return out
 
     async def local_tape():
