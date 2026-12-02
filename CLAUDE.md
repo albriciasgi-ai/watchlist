@@ -55,6 +55,29 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 1 Diciembre 2026: Guía de Perfil y Liquidaciones Rehecha, con Esquemas Paso a Paso
+
+**Pedido:** rehacer también la guía de perfil y liquidaciones, «con dibujos claros explicativos y fáciles de entender».
+
+**Cambios:** ninguno en el código de las apps.
+1. **`1.Altagracia_Crypto_Backtester/Backtester/GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf`** (22 páginas), reemplaza la del
+   25/11, con las reglas del motor 11:
+   - las piezas: el perfil de la sesión anterior y las zonas de liquidaciones, cada una con su dibujo, y la sesión en el
+     probador;
+   - qué cambió en cada elemento con tu revisión y lo que decidiste el 29/11;
+   - una ficha por elemento (regreso al valor, fallo y aceptación fuera del valor, extremo del valor, barrido de la zona
+     y barrido de un swing), como la de Williams y SMC: en una frase, un esquema con marcas numeradas, en el probador,
+     de fábrica, lo decidido, lo medido (con el control del perfil desplazado o de los barridos sin liquidaciones) y 3
+     casos reales de la galería 5.
+2. **El generador:** el mismo de la guía de Williams y SMC (`guia5.py`, `contenido5.py`; `corridas5.py` para lo medido).
+
+**IMPORTANTE:**
+- **La galería 5 tiene casos nuevos sin tu marca:** cada caso dice si es tuyo (Sí), si viene de uno tuyo o si es nuevo.
+- **Lo medido es de la galería** (BTC 15m, fase 1): ninguna regla se distingue del azar con margen.
+- **Sin commit.**
+
+---
+
 ### App 1 - 1 Diciembre 2026: Guía de Williams y SMC Rehecha, con Esquemas Paso a Paso
 
 **Pedido:** rehacer la guía de Williams y SMC con las reglas de hoy, «con imágenes para cada caso para que sea muy
