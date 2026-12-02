@@ -348,7 +348,7 @@ Nada se probó contra el bot real ni contra Bybit.
 
 - A la derecha, como en App 1, con pestañas Trading y Posición. Envía al bot real por `/api/bot/trade`.
 - Toma la caja TP/SL del gráfico tocada más recientemente (creada o movida, como App 9). Sin caja: lado, SL % y TP % (obligatorios) y SL/TP rápido.
-- Tamaño por monto fijo o por riesgo (`orderPlan.js` de App 1), redondeado al paso de la moneda en el bot y con su mínimo. Muestra lo que pierde y gana, sin comisiones.
+- Tamaño por monto fijo o por riesgo (`orderPlan.js` de App 1), redondeado al paso de la moneda en el bot y con su mínimo. Desde el 02/12 (decisión del usuario), el riesgo cuenta las comisiones: la de entrada (0.02 % en una Limit, 0.055 % a mercado) y la de salida en el stop, y lo que pierde y gana también.
 - Tipo automático: a 0.1% o menos del precio Market; más lejos Limit si el precio debe volver. Si pediría una orden stop no se envía: el bot no las tiene.
 - Se bloquea, con el motivo, sin bot, sin credenciales, en pausa, con la moneda sin configurar en el bot, con SL o TP del lado equivocado o con una Limit que cruza el precio.
 - Confirmación con moneda, lado, tipo, cantidad, stop, objetivo, pérdida/ganancia y lo elegido para el análisis (numerado); "Cuenta REAL" en rojo si el bot está en LIVE. El resultado dice si quedó sin stop o es desconocido, para no reintentar.

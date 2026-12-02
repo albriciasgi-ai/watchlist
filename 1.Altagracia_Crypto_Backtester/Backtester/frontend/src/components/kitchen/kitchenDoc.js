@@ -2,7 +2,7 @@
 // frase que la resume, las versiones guardadas, las velas que se mandan al motor y lo que se pinta en el gráfico.
 // Lógica pura: se prueba con node tests/kitchen.test.mjs. El cálculo de lo que se cumple está en backend/kitchen.py.
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
-import { orderQuantity } from '../backtesting/orderPlan.js';
+import { FEE_TAKER, orderQuantity } from '../backtesting/orderPlan.js';
 import { pageSource, STATE, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
 
 export const MAX_STEPS = 4;
@@ -13,8 +13,10 @@ export const ZONE_NEAR = { default: 0.5, min: 0.1, max: 3 };   // «Cerca de la 
 export const ZONE_OUT = { bars: 5, min: 1, max: 50 };
 export const ZONE_OUT_DIRS = ['any', 'up', 'down', 'favor', 'contra'];
 export const VIEW_BARS = 1000;                 // Lo recorrido: las velas en que se pinta y se cuenta
-// Velas anteriores que calientan los indicadores: como el probador (35 días o 300 velas), con tope en los marcos finos
-export const LEAD_BARS = { '1m': 8000, '5m': 8000, '15m': 3360, '1h': 840, '4h': 300 };
+// Velas anteriores que calientan los indicadores: como el probador (35 días o 300 velas). En 1m y 5m, 31 días (02/12,
+// decidido por el usuario): «volumen alto para su hora» compara con la misma hora de los 30 días anteriores, y el tope
+// de 8,000 velas dejaba 5.5 días en 1m y 27.8 en 5m
+export const LEAD_BARS = { '1m': 44640, '5m': 8928, '15m': 3360, '1h': 840, '4h': 300 };
 export const TF_MINUTES = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240 };
 export const SIDE_NAMES = { short: 'Solo cortos', long: 'Solo largos', both: 'Largos y cortos' };
 // La salida (paso 1.3): de dónde sale el stop de una señal, el objetivo en R y el tamaño de la orden
@@ -489,7 +491,7 @@ export function exitText(doc) {
  * El stop pedido en la zona o en la vela vuelve al de ATR si no hay zona o si queda del lado equivocado de la entrada,
  * y nunca queda a menos de MIN_STOP_ATR de ella. `from` dice de dónde salió y `note`, por qué cambió.
  */
-export function signalPlan(exitRaw, { signal, candle, entry }) {
+export function signalPlan(exitRaw, { signal, candle, entry, fee = FEE_TAKER }) {
   const exit = normalizeExit(exitRaw);
   const dir = signal?.side > 0 ? 1 : -1;
   const atr = Number(signal?.atr);
@@ -530,7 +532,8 @@ export function signalPlan(exitRaw, { signal, candle, entry }) {
   const risk = Math.abs(entry - stop);
   const target = entry + dir * exit.rr * risk;
   if (!(target > 0)) return { ok: false, why: 'El objetivo queda por debajo de cero: baja el objetivo en R.' };
-  const quantity = orderQuantity({ mode: exit.sizeMode, amount: exit.amount, entry, stopLoss: stop });
+  // Con las comisiones de entrada y de salida en el stop (02/12): la cuenta de signal_plan(..., fee=) del motor
+  const quantity = orderQuantity({ mode: exit.sizeMode, amount: exit.amount, entry, stopLoss: stop, entryFee: fee, exitFee: fee });
   if (!(quantity > 0)) return { ok: false, why: 'El tamaño no da una cantidad válida.' };
   return { ok: true, side: dir > 0 ? 'long' : 'short', entry, stop, target, risk, riskAtr: risk / atr, rr: exit.rr, quantity, from, note };
 }

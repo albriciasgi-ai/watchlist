@@ -51,7 +51,7 @@ import { ruleTesterUrl } from './ruleTester.js';
 import { fetchBlindStart, rangesInUse, recordCancel, recordClose, recordFill, recordImage, recordOrder, registryChartView } from './observer.js';
 import { blindAnchor, blindScale, isBlind, maskDate, priceText, pricesHidden, scaleFromCandles, setBlindAnchor, setBlindScale } from './blindClock.js';
 import { CaptureHold, exitCaptureTime, exitCapturesDue, missingOrderBoxes, orderBoxes, tradeBoundaries } from './tradeJournal.js';
-import { autoOrderType, boxesFollowOrders, latestFreeBox, orderQuantity } from './orderPlan.js';
+import { autoOrderType, boxesFollowOrders, entryFeeFor, latestFreeBox, orderQuantity } from './orderPlan.js';
 import { installCoach } from './coachState.js';
 import { drawingsForOrder } from './tradeContext.js';
 import { restoreLevels, takeLevels } from '../indicators/analysisLevels.js';
@@ -1704,7 +1704,7 @@ const BacktestingApp = () => {
     // Como el panel en «Automática»: junto al precio entra a mercado; si la caja se movió lejos, espera su precio
     const type = autoOrderType(plan.entry, price, plan.side);
     const fill = type === 'market' ? price : plan.entry;
-    const quantity = orderQuantity({ mode: plan.sizeMode, amount: plan.amount, entry: fill, stopLoss: plan.stop });
+    const quantity = orderQuantity({ mode: plan.sizeMode, amount: plan.amount, entry: fill, stopLoss: plan.stop, entryFee: entryFeeFor(type) });
     if (!(quantity > 0)) return { ok: false, why: 'El tamaño no da una cantidad válida.' };
     const order = manager.createOrder({
       type, side: plan.side, quantity, entryPrice: fill, currentTime: now, currentPrice: price,

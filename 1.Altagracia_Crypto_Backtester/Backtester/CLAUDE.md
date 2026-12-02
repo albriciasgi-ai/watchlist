@@ -1409,6 +1409,21 @@ Pedido del usuario: 50 estrategias de la cocina, de a 4 armadas a la vez en la r
 
 **Visto en pantalla** el 02/12 (copia aislada, T03 y T04 armadas en automático, BTC 4h del 01/01 al 06/02/2026): la barra con «Manual», T04 y T03; T03 con Profit Factor 2.84 (95.89 ÷ 33.77) y «Ratio» 1.70x; «9 (1 sin abrir)» en «Comparar»; cantidades como 0.00566492.
 
+### Lo decidido tras las 50 estrategias (02/12)
+
+El usuario respondió lo que las pruebas dejaron para decidir (`docs/PRUEBAS_COCINA.md`, al final).
+
+- **Zonas por moneda y marco** (`kitchen.py`: `Facts._history`, `_history_zones`, `HISTORY_*`): los soportes y resistencias, los FVG y los order blocks salen de la historia de la moneda (`rule_tester.candle_bars`, el caché de App 1; `HISTORY_SOURCE` en las pruebas).
+  - Un tramo de `HISTORY_SPAN` (24,000) velas que termina en el bloque de `HISTORY_BLOCK` (4,000) donde cae la última vela del pedido (o empieza antes, si el pedido empieza antes). Es un `Facts` con `is_history`, guardado en `_history` (hasta `HISTORY_KEEP`, 6), con los ajustes del pedido (`session`) al armar cada tipo.
+  - Sus zonas se llevan al pedido por posición: las nacidas después de la última vela no están, las que nacen antes empiezan en la primera, y los bordes que cambian vela a vela (y el `edge` de un nivel) se recortan.
+  - Sin futuro: armadas con velas de más y recortadas son las mismas (las zonas no miran a la derecha).
+  - Se arman con las velas del pedido, como antes, si la historia no llega a la última vela o sus velas no son las mismas (horas y precios), y en la fase entera del backtesting global (`full`), que ya las tiene todas. Las de liquidaciones no cambian.
+  - Pruebas: `test_las_zonas_salen_de_la_historia_y_no_dependen_de_cuantas_velas_trae_el_pedido`, `test_sin_historia_que_cubra_el_pedido_o_con_otras_velas_se_arman_con_las_del_pedido` y `test_los_pedidos_cuya_ultima_vela_cae_en_el_mismo_bloque_comparten_el_tramo`.
+  - Medido con las velas reales (BTC 4h, 1h y 15m; ETH 1h): leer el archivo de un marco, unos 5 s la primera vez; las zonas del tramo, de 0.5 a 1.2 s; los pedidos siguientes, 0.01 a 0.03 s. T17 (BTC 4h) da 67 señales con 300 o 2,000 velas hacia atrás, y T14 en ETH (1h), 131 con 840 o 3,000.
+- **Comisiones en el tamaño por riesgo** (`orderPlan.js`: `FEE_MAKER`, `FEE_TAKER`, `entryFeeFor`): `orderQuantity` divide lo arriesgado por la distancia al stop más la comisión de entrada (maker en una limit, taker en las demás) y la de salida en el stop (taker). `orderPreview` cuenta las dos en lo que pierde y gana. Lo usan el panel de trading (`TradingControls`), la orden de una señal (`kitchenOrder`), `signalPlan` (y `signal_plan` del motor, con `fee`), el R de `tradeR` y el panel de trading de la suite.
+- **31 días en 1m:** `LEAD_BARS['1m']` = 44,640 y `MAX_BARS` del motor, 48,000.
+- **El Swing más lento:** ya era así; no cambió.
+
 ### En el backtesting global (etapa 1, 29/11)
 
 Pedido del usuario (29/11): armar las estrategias del backtesting global con la cocina y no con el formulario de la regla. El concepto, aprobado en general, pone la cocina en las dos ventanas: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Esta es su etapa 1. Dos decisiones del usuario: el CVD y el OI acumulado sin ventana, en todos (abajo), y una versión guardada sin ajustes se prueba con los del gráfico, en una versión nueva.

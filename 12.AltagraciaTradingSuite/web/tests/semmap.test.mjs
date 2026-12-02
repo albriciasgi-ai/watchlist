@@ -300,7 +300,7 @@ test('«Si se da»: la orden que saldría con una señal ahora, con la cuenta de
   const plan = signalPlan(exit, input);
   assert.equal(plan.ok, true);
   assert.equal(plan.stop, 91330);                                                            // El borde de arriba de la zona + 0.1 ATR
-  assert.equal(planText(plan, exit, 'BTCUSDT'), 'corto en ≈ 91,000.0 · stop 91,330.0 (tras la zona) · objetivo 90,340.0 (2 R) · 0.0303 BTC con 10 USDT de riesgo');
+  assert.equal(planText(plan, exit, 'BTCUSDT'), 'corto en ≈ 91,000.0 · stop 91,330.0 (tras la zona) · objetivo 90,340.0 (2 R) · 0.0232 BTC con 10 USDT de riesgo');
   // Con el stop en el swing anterior: el máximo en un corto
   const swing = signalPlan({ ...exit, stop: 'swing' }, input);
   assert.equal(swing.stop, 92030);

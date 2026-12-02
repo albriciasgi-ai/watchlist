@@ -1,7 +1,7 @@
 // Tamaño y tipo de orden, y cajas TP/SL. Uso: node tests/orders.test.mjs
 import assert from 'node:assert/strict';
 import {
-  AUTO_ENTRY_DISTANCE, autoOrderType, boxesFollowOrders, latestFreeBox, orderEntry, orderPreview, orderQuantity, priceAtPercent
+  AUTO_ENTRY_DISTANCE, FEE_MAKER, FEE_TAKER, autoOrderType, boxesFollowOrders, entryFeeFor, latestFreeBox, orderEntry, orderPreview, orderQuantity, priceAtPercent
 } from '../src/components/backtesting/orderPlan.js';
 import TPSLBox, { DEFAULT_REWARD_RATIO, boxPriceDigits, defaultBoxSize } from '../src/components/drawing/shapes/TPSLBox.js';
 
@@ -44,21 +44,35 @@ test('cantidad: monto fijo compra ese monto', () => {
   close(orderQuantity({ mode: 'fixed', amount: 100, entry: 50000, stopLoss: 49000 }), 0.002);
 });
 
-test('cantidad: por riesgo, llegar al stop pierde justo ese capital', () => {
+test('cantidad: por riesgo, llegar al stop pierde justo ese capital, con las comisiones (02/12)', () => {
   const quantity = orderQuantity({ mode: 'risk', amount: 10, entry: 50000, stopLoss: 49750 });
-  close(quantity, 0.04);
-  close(quantity * (50000 - 49750), 10);
+  // Taker de entrada y de salida en el stop: 250 de precio más 27.5 y 27.36 de comisión por moneda
+  close(quantity * (50000 - 49750) + quantity * 50000 * FEE_TAKER + quantity * 49750 * FEE_TAKER, 10);
+  // Una limit paga maker al entrar
+  const limit = orderQuantity({ mode: 'risk', amount: 10, entry: 50000, stopLoss: 49750, entryFee: entryFeeFor('limit') });
+  close(limit * (250 + 50000 * FEE_MAKER + 49750 * FEE_TAKER), 10);
+  // Sin comisiones, la cuenta de antes
+  close(orderQuantity({ mode: 'risk', amount: 10, entry: 50000, stopLoss: 49750, entryFee: 0, exitFee: 0 }), 0.04);
 });
 
 test('cantidad: por riesgo vale igual para un short', () => {
-  close(orderQuantity({ mode: 'risk', amount: 10, entry: 50000, stopLoss: 50250 }), 0.04);
+  close(orderQuantity({ mode: 'risk', amount: 10, entry: 50000, stopLoss: 50250, entryFee: 0, exitFee: 0 }), 0.04);
+  const quantity = orderQuantity({ mode: 'risk', amount: 10, entry: 50000, stopLoss: 50250 });
+  close(quantity * (250 + 50000 * FEE_TAKER + 50250 * FEE_TAKER), 10);
 });
 
-test('cantidad: como en App 8, riesgo entre el porcentaje del stop', () => {
+test('cantidad: como en App 8, riesgo entre el porcentaje del stop (sin comisiones)', () => {
   const entry = 66439.2;
   const stopLoss = entry * 0.995;
   const investment = 10 / 0.005;
-  close(orderQuantity({ mode: 'risk', amount: 10, entry, stopLoss }), investment / entry);
+  close(orderQuantity({ mode: 'risk', amount: 10, entry, stopLoss, entryFee: 0, exitFee: 0 }), investment / entry);
+});
+
+test('resumen con comisiones: la pérdida en el stop es lo arriesgado', () => {
+  const quantity = orderQuantity({ mode: 'risk', amount: 10, entry: 50000, stopLoss: 49750 });
+  const preview = orderPreview({ quantity, entry: 50000, stopLoss: 49750, takeProfit: 50500, entryFee: FEE_TAKER, exitFee: FEE_TAKER });
+  close(preview.loss, 10);
+  close(preview.profit, quantity * (500 - 50000 * FEE_TAKER - 50500 * FEE_TAKER));
 });
 
 test('cantidad: por riesgo sin stop no hay orden', () => {

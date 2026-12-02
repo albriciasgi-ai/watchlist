@@ -2,6 +2,10 @@
 
 // Más lejos que esto del precio actual, la orden espera su precio
 export const AUTO_ENTRY_DISTANCE = 0.001;
+// Comisiones de Bybit por lado, las de OrderManager: maker para una limit que espera, taker para lo demás (y la salida)
+export const FEE_MAKER = 0.0002;
+export const FEE_TAKER = 0.00055;
+export const entryFeeFor = (type) => (String(type || '').toLowerCase() === 'limit' ? FEE_MAKER : FEE_TAKER);
 
 /** Precio a un porcentaje de la entrada, a favor para el objetivo y en contra para el stop */
 export function priceAtPercent(entry, side, percent, inFavor) {
@@ -30,18 +34,23 @@ export function autoOrderType(entry, currentPrice, side) {
   return pullback ? 'limit' : 'stop';
 }
 
-/** Cantidad en monedas. Por riesgo, llegar al stop cuesta el capital arriesgado */
-export function orderQuantity({ mode, amount, entry, stopLoss }) {
+/**
+ * Cantidad en monedas. Por riesgo, llegar al stop cuesta el capital arriesgado, con la comisión de entrada y la de
+ * salida en el stop (02/12, decidido por el usuario tras las pruebas de la cocina: con stops cortos, una pérdida en el
+ * stop costaba hasta 2.6 veces lo arriesgado). Lo mismo que el ticket de la semiautomática de la suite
+ */
+export function orderQuantity({ mode, amount, entry, stopLoss, entryFee = FEE_TAKER, exitFee = FEE_TAKER }) {
   if (!(amount > 0) || !(entry > 0)) return 0;
   if (mode !== 'risk') return amount / entry;
   const distance = stopLoss ? Math.abs(entry - stopLoss) : 0;
-  return distance > 0 ? amount / distance : 0;
+  return distance > 0 ? amount / (distance + entry * entryFee + stopLoss * exitFee) : 0;
 }
 
 /** Lo que se ve antes de enviar la orden */
-export function orderPreview({ quantity, entry, stopLoss, takeProfit }) {
-  const loss = stopLoss ? Math.abs(entry - stopLoss) * quantity : null;
-  const profit = takeProfit ? Math.abs(takeProfit - entry) * quantity : null;
+export function orderPreview({ quantity, entry, stopLoss, takeProfit, entryFee = 0, exitFee = 0 }) {
+  // Con las comisiones que se pasen (02/12): lo que de verdad se pierde en el stop o se gana en el objetivo
+  const loss = stopLoss ? (Math.abs(entry - stopLoss) + entry * entryFee + stopLoss * exitFee) * quantity : null;
+  const profit = takeProfit ? (Math.abs(takeProfit - entry) - entry * entryFee - takeProfit * exitFee) * quantity : null;
   return { investment: quantity * entry, loss, profit, ratio: loss > 0 && profit !== null ? profit / loss : null };
 }
 

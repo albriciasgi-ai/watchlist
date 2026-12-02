@@ -55,6 +55,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: Lo Decidido tras las 50 Estrategias de la Cocina
+
+**Pedido:** las respuestas del usuario a lo que las pruebas dejaron para decidir: «1. guardar las zonas por moneda y marco 2. que todas incluyan las comisiones 3. que sean 30 4. que sea más lenta, sólo para esas que tienen el swing 5. No se qué decidir, qué sugieres?».
+
+**Cambios:**
+1. **Zonas por moneda y marco** (`kitchen.py`): los soportes y resistencias, los FVG y los order blocks salen de la historia de la moneda (las velas del caché de App 1), por tramos fijos que comparten los pedidos. Ya no dependen de cuántas velas trae el pedido. Sin historia que llegue a la última vela (la suite en vivo), como antes.
+2. **Comisiones en el tamaño por riesgo** (`orderPlan.js`): la de entrada (0.02 % en una limit, 0.055 % en las demás) y la de salida en el stop. En el panel de trading de App 1 y de la suite, la orden de una señal, las estrategias armadas, el backtesting global y el R de «Comparar». Lo que se ve («pierde», «gana») también.
+3. **31 días en 1m:** la cocina calienta con 44,640 velas.
+4. **El Swing:** ya detenía el reloj solo en las estrategias que lo leen; no cambió.
+5. **Pruebas:** `test_kitchen.py` suma 3 y cambia una (74), `orders.test.mjs` y `kitchen.test.mjs`, al día.
+
+**IMPORTANTE:**
+- Basta reiniciar el backend de App 1 (se recarga solo) y recargar su página; la suite se reinicia sola al abrirla.
+- **Medido con las velas reales:** T17 (BTC 4h) da 67 señales con 300 o 2,000 velas hacia atrás, y T14 en ETH, 131 con 840 o 3,000. El primer pedido de cada marco lee el archivo de velas (unos 5 s).
+- **Cambia el tamaño de las órdenes** por riesgo: un poco menor, porque el riesgo incluye las comisiones.
+- **Sin ver en pantalla:** compila y las pruebas pasan.
+- **El punto 5,** la semiautomática con largo y corto en la misma vela, espera la respuesta del usuario.
+
+**Ver:** `docs/PRUEBAS_COCINA.md`, "Lo decidido tras las 50 (02/12)", y `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "Lo decidido tras las 50 estrategias (02/12)"
+
+---
+
 ### Altagracia Trading Suite - 2 Diciembre 2026: El Riesgo del Ticket de la Semiautomática Incluye las Comisiones
 
 **Pedido:** las primeras órdenes de la semiautomática (cuenta Demo, BTC 5m) salieron bien, pero los dos stops costaron 13.16 y 14.97 USDT con 10 de riesgo en el ticket: la cuenta era solo de precio. El usuario pidió incluir las comisiones.

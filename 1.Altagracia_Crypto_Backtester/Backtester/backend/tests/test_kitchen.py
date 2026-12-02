@@ -1333,13 +1333,14 @@ def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
                  "rr": rnd.choice([0.1, 2, 3.5, 60]), "sizeMode": rnd.choice(["risk", "fixed"]), "amount": rnd.choice([0, 10, 250.5])}
         if rnd.random() < 0.7:
             exit_["maxAtr"] = rnd.choice([0, 1, 2.5, 5, 80])
-        cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone, "swing": swing}, "candle": candle, "entry": entry})
+        cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone, "swing": swing}, "candle": candle, "entry": entry,
+                      "fee": rnd.choice([0.0, 0.00055])})
     run = subprocess.run(["node", str(HERE / "kitchen_plan.mjs")], input=json.dumps(cases), capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert run.returncode == 0, run.stderr[-600:]
     page = json.loads(run.stdout)
     kinds = set()
     for case, want in zip(cases, page):
-        got = kitchen.signal_plan(case["exit"], case["signal"], case["candle"], case["entry"])
+        got = kitchen.signal_plan(case["exit"], case["signal"], case["candle"], case["entry"], fee=case["fee"])
         assert got["ok"] == want["ok"], (case, got, want)
         if not got["ok"]:
             continue
@@ -1565,3 +1566,63 @@ def test_el_estado_dice_cuantos_bloques_de_un_paso_estan_juntos():
         assert (now["need"], now["of"], now["win"]) == (3, 3, 15)
         assert now["have"] == int(step["count"][i]) and 0 <= now["have"] <= 3
         assert now["done"] == bool(step["done"][i]) and (not now["done"] or now["have"] >= 3)
+
+
+# ==================== Zonas guardadas por moneda y marco (02/12) ====================
+
+def _with_history(monkeypatch, hist, symbol="HIST"):
+    monkeypatch.setattr(kitchen, "HISTORY_SOURCE", lambda s, tf: hist if s == symbol else [])
+    kitchen._history.clear()
+
+
+def _layers():
+    return [zone_doc({"uid": "z", "type": "kind", "kind": kind, "dir": way}, rel=rel)
+            for kind in ("sr", "fvg", "ob") for way in ("favor", "contra") for rel in ("near", "in")]
+
+
+def test_las_zonas_salen_de_la_historia_y_no_dependen_de_cuantas_velas_trae_el_pedido(monkeypatch):
+    """Con la historia de la moneda, un pedido de 700 velas y otro de 1,700 que terminan en la misma vela ven las mismas
+    zonas en sus velas comunes, y son las de armarlas con toda la historia hasta esa vela: nada de después."""
+    hist = walk(6000, seed=11)
+    _with_history(monkeypatch, hist)
+    end = 4300
+    short = kitchen.Facts("HIST", 60, hist[end - 700:end])
+    long = kitchen.Facts("HIST", 60, hist[end - 1700:end])
+    ref = kitchen.Facts("REF", 60, hist[:end])          # Toda la historia hasta la última vela del pedido, sin la de después
+    plain = kitchen.Facts("REF", 60, hist[end - 700:end])
+    for kind in ("sr", "fvg", "ob"):
+        assert short._history() is not None
+        a = {(z["kind"], z["way"], z["a"] + end - 700, z["lo0"]) for z in short.zones(kind) if z["a"] > 0}
+        b = {(z["kind"], z["way"], z["a"] + end - 1700, z["lo0"]) for z in long.zones(kind) if z["a"] + end - 1700 > end - 700}
+        c = {(z["kind"], z["way"], z["a"], z["lo0"]) for z in ref.zones(kind) if z["a"] > end - 700}
+        assert len(c) > 5 and a == b == c, f"{kind}: las zonas cambian con el largo del pedido o miran a la derecha"
+    old = lambda f: sum(1 for k in ("sr", "fvg", "ob") for z in f.zones(k) if z["a"] == 0)
+    assert old(short) > old(plain), "Con la historia, el pedido corto tiene que conocer zonas nacidas antes de sus velas"
+    for zone in _layers():
+        for side in (1, -1):
+            x, y = short.zone_layer(zone, side), long.zone_layer(zone, side)
+            for field in ("touch", "arrive", "reject"):
+                assert np.array_equal(x[field][300:], y[field][1300:]), f"{zone['picks']}: {field} cambia con el largo del pedido"
+
+
+def test_sin_historia_que_cubra_el_pedido_o_con_otras_velas_se_arman_con_las_del_pedido(monkeypatch):
+    hist = walk(3000, seed=12)
+    _with_history(monkeypatch, hist[:2500])        # La historia no llega a la última vela (la suite en vivo)
+    window = hist[2000:2800]
+    late = kitchen.Facts("HIST", 60, window)
+    plain = kitchen.Facts("REF", 60, window)
+    assert late._history() is None
+    for kind in ("sr", "fvg", "ob"):
+        assert [(z["a"], z["b"], z["lo0"]) for z in late.zones(kind)] == [(z["a"], z["b"], z["lo0"]) for z in plain.zones(kind)]
+    other = [dict(b, c=b["c"] * 1.001) for b in hist]
+    _with_history(monkeypatch, other)              # Las mismas horas con otros precios: no son las mismas velas
+    assert kitchen.Facts("HIST", 60, window)._history() is None
+
+
+def test_los_pedidos_cuya_ultima_vela_cae_en_el_mismo_bloque_comparten_el_tramo(monkeypatch):
+    hist = walk(9000, seed=13)
+    _with_history(monkeypatch, hist)
+    a = kitchen.Facts("HIST", 60, hist[3000:4100])._history()[0]
+    b = kitchen.Facts("HIST", 60, hist[3500:4900])._history()[0]
+    c = kitchen.Facts("HIST", 60, hist[7000:8100])._history()[0]
+    assert a is b and a is not c and len(kitchen._history) == 2

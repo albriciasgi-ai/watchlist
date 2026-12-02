@@ -38,7 +38,7 @@ import smc
 import vpa
 import williams
 
-MAX_BARS = 12000      # Velas por pedido: las que se pintan y las anteriores, que calientan los indicadores
+MAX_BARS = 48000      # Velas por pedido: las que se pintan y las anteriores, que calientan (en 1m, 31 días: 44,640; 02/12)
 MAX_VIEW = 3000       # Velas en que se pinta y se cuenta ("lo recorrido")
 MAX_STEPS = 4
 MAX_BLOCKS = 8        # Por capa o por paso
@@ -238,6 +238,21 @@ _facts = OrderedDict()
 _books = OrderedDict()
 _liq = OrderedDict()
 _stores = {}
+_history = OrderedDict()   # Zonas armadas con la historia de la moneda: (moneda, marco, tramo) -> Facts de ese tramo
+
+# Zonas guardadas por moneda y marco (02/12, decisión del usuario tras las pruebas a fondo): un soporte, una resistencia,
+# un FVG o un order block viejos dependían de cuántas velas traía el pedido (en T17, 4h, y T14 en ETH, la cocina veía
+# zonas que el motor con más historia no, o al revés). Ahora salen de la historia de la moneda (las velas del caché de
+# App 1, rule_tester.candle_bars), armadas por tramos fijos: el mismo para todos los pedidos cuya última vela cae en él.
+# Las zonas no miran a la derecha (cuentan desde la vela que las da a conocer y terminan en la que las rompe): armadas
+# con velas de más y recortadas a las del pedido son las mismas que las de esas velas con toda su historia. Si la
+# historia no llega a la última vela del pedido (la suite en vivo) o sus velas no son las mismas, se arman con las del
+# pedido, como antes.
+HISTORY_KINDS = ("sr", "fvg", "ob")
+HISTORY_BLOCK = 4000      # La última vela del tramo: el fin del bloque de HISTORY_BLOCK velas en que cae la del pedido
+HISTORY_SPAN = 24000      # Velas del tramo (desde un inicio también en bloques), o más si el pedido empieza antes
+HISTORY_KEEP = 6
+HISTORY_SOURCE = rt.candle_bars   # Las pruebas lo cambian
 
 
 # ==================== El documento de la estrategia ====================
@@ -661,6 +676,7 @@ class Facts:
     def __init__(self, symbol, tf, bars, full=False):
         self.symbol, self.tf, self.bars = symbol, int(tf), bars
         self.full = bool(full)
+        self.is_history = False                # Un tramo de la historia de la moneda (_history): arma sus propias zonas
         self.flow_source = None
         self.flow_extra = {}
         self.tf_ms = self.tf * 60000
@@ -1119,13 +1135,82 @@ class Facts:
         return sorted(self._liq_zones(max(0, i - LIQ_BARS + 1), i), key=lambda z: (z["a"], z["lo0"]))
 
     def zones(self, kind):
-        """Las zonas de un tipo en estas velas. Cada tipo se arma una vez."""
+        """Las zonas de un tipo en estas velas. Cada tipo se arma una vez. Soportes, resistencias, FVG y order blocks
+        salen de la historia de la moneda, si la hay (_history_zones)."""
         kind_key = kind
         kind = (kind, self.session["stamp"])
         if kind not in self._zones:
-            make = {"sr": self._sr_zones, "fvg": self._fvg_zones, "ob": self._ob_zones, "liq": self._liq_zones}[kind_key]
-            self._zones[kind] = sorted(make(), key=lambda z: (z["a"], z["lo0"]))
+            found = self._history_zones(kind_key) if kind_key in HISTORY_KINDS and not self.full and not self.is_history else None
+            if found is None:
+                make = {"sr": self._sr_zones, "fvg": self._fvg_zones, "ob": self._ob_zones, "liq": self._liq_zones}[kind_key]
+                found = make()
+            self._zones[kind] = sorted(found, key=lambda z: (z["a"], z["lo0"]))
         return self._zones[kind]
+
+    def _history(self):
+        """El tramo de la historia de la moneda que cubre estas velas (un Facts con full=False), o None si la historia
+        no llega a la última o sus velas no son las mismas. Se arma una vez por tramo, y lo comparten los pedidos."""
+        if getattr(self, "_hist", 0) != 0:
+            return self._hist
+        self._hist = None
+        try:
+            hist = HISTORY_SOURCE(self.symbol, self.tf) or []
+        except Exception:
+            hist = []
+        if len(hist) < 2 or not self.n:
+            return None
+        times = np.fromiter((b["t"] for b in hist), dtype=np.int64, count=len(hist))
+        first, last = self.bars[0]["t"], self.bars[-1]["t"]
+        i0 = int(np.searchsorted(times, first))
+        i1 = int(np.searchsorted(times, last))
+        if i1 >= len(hist) or times[i1] != last or i0 >= len(hist) or times[i0] != first or i1 - i0 + 1 != self.n:
+            return None
+        # Las mismas velas: horas, y precios con un margen por el redondeo
+        own = np.array([[b["t"], b["o"], b["h"], b["l"], b["c"]] for b in self.bars], dtype=float)
+        theirs = np.array([[b["t"], b["o"], b["h"], b["l"], b["c"]] for b in hist[i0:i1 + 1]], dtype=float)
+        if not np.allclose(own, theirs, rtol=1e-9, atol=0):
+            return None
+        end = min(len(hist), (i1 // HISTORY_BLOCK + 1) * HISTORY_BLOCK)
+        start = max(0, end - HISTORY_SPAN)
+        if start > i0:
+            start = max(0, i0 // HISTORY_BLOCK * HISTORY_BLOCK)
+        key = (self.symbol, self.tf, start, end, int(times[end - 1]))
+        with _lock:
+            found = _history.get(key)
+            if found is not None:
+                _history.move_to_end(key)
+        if found is None:
+            rows = [dict(b, delta=float(b.get("delta") or 0.0)) for b in hist[start:end]]
+            found = Facts(self.symbol, self.tf, rows)
+            found.is_history = True
+            with _lock:
+                _history[key] = found
+                while len(_history) > HISTORY_KEEP:
+                    _history.popitem(last=False)
+        self._hist = (found, i0 - start)
+        return self._hist
+
+    def _history_zones(self, kind):
+        """Las zonas de un tipo armadas en el tramo de la historia y llevadas a estas velas: las que nacen después de la
+        última no están, las que terminan antes de la primera tampoco, y los bordes que cambian vela a vela se recortan."""
+        got = self._history()
+        if got is None:
+            return None
+        hist, off = got
+        with hist.lock:
+            hist.session = self.session
+            zones = hist.zones(kind)
+        out = []
+        for z in zones:
+            a, b = z["a"] - off, z["b"] - off
+            if a > self.n - 1 or b < 0:
+                continue
+            a2, b2 = max(a, 0), min(b, self.n - 1)
+            cut = lambda value: value if np.isscalar(value) else value[a2 - a:b2 - a + 1]
+            lo, hi = cut(z["lo"]), cut(z["hi"])
+            edge = z.get("edge")
+            out.append(self._zone(z["kind"], z["way"], a2, b2, lo, hi, None if edge is None else cut(edge)))
+        return out
 
     def _fixed_zone(self, pick):
         """«Solo esta zona»: una franja fija que cuenta desde la primera vela que abre en `from` o después. Termina como

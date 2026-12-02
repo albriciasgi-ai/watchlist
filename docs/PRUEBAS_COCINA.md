@@ -367,3 +367,18 @@ En cada tanda, lo que vio cada estrategia se comparó señal por señal con un s
 5. **La semiautomática de la suite atiende largo y corto de la misma vela por separado** (tanda 4); la cocina ahora no abre ninguno.
 
 **Las estrategias** están en tu registro de App 1 como «T01 …» a «T50 …», para abrirlas y simularlas.
+
+## Lo decidido tras las 50 (02/12)
+
+El usuario respondió los cinco puntos «para decidir»:
+
+1. **«Guardar las zonas por moneda y marco».** Hecho. Los soportes y resistencias, los FVG y los order blocks salen de la historia de la moneda (las velas del caché de App 1), armados por tramos fijos de 24,000 velas que terminan en bloques de 4,000. Todos los pedidos cuya última vela cae en el mismo bloque usan el mismo tramo, y lo recortan a sus velas.
+   - **Sin futuro:** una zona cuenta desde que se conoce y termina en la vela que la rompe, así que armada con velas de más y recortada es la misma. La prueba compara un pedido de 700 velas, uno de 1,700 y la historia entera hasta la última vela: las tres dan las mismas zonas.
+   - **Con los datos reales** (velas del caché de la copia aislada): T17 da 67 señales con 300 o con 2,000 velas de 4h hacia atrás, y T14 en ETH, 131 con 840 o con 3,000. Antes cambiaban con eso (59 contra 65, y 124 contra 130).
+   - **Si la historia no llega a la última vela del pedido, o sus velas no son las mismas,** se arman con las velas del pedido, como antes. Es el caso de la suite en vivo. Las zonas de liquidaciones ya cubrían todo lo recorrido (tanda 3).
+   - **Costo:** el primer pedido de cada marco lee el archivo de velas (unos 5 s); armar las zonas del tramo, de 0.5 a 1.2 s; los siguientes pedidos, 0.01 a 0.03 s.
+2. **«Que todas incluyan las comisiones».** Hecho. El tamaño por riesgo cuenta la comisión de entrada (0.02 % maker en una limit, 0.055 % taker en las demás) y la de salida en el stop (taker). Así lo hacen el panel de trading de App 1 y de la suite, la orden de una señal de la cocina, las estrategias armadas, el backtesting global y el R de «Comparar». Lo que se ve («pierde», «gana») también las incluye.
+3. **«Que sean 30».** Hecho. En 1m la cocina calienta con 44,640 velas (31 días) y el motor acepta 48,000 por pedido. En los demás marcos, lo mismo de antes.
+4. **«Que sea más lenta, solo para esas que tienen el swing».** Ya era así: solo las estrategias que leen una marca del gráfico detienen el reloj en cada vela.
+5. **La semiautomática con largo y corto en la misma vela:** el usuario pidió una sugerencia (más abajo, en el chat).
+

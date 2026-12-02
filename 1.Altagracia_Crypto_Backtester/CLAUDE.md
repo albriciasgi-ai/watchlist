@@ -6,6 +6,10 @@ Sistema profesional de backtesting para criptomonedas con análisis avanzado de 
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Diciembre 2026: Lo Decidido tras las 50 Estrategias de la Cocina
+
+Tras las pruebas a fondo, el usuario decidió: las zonas (soportes y resistencias, FVG y order blocks) salen de la historia de la moneda y no de cuántas velas trae el pedido; el tamaño por riesgo cuenta las comisiones de entrada y de salida en todas partes; y la cocina calienta 31 días en 1m. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Lo decidido tras las 50 estrategias (02/12)".
+
 ### Diciembre 2026: Pruebas a Fondo de la Cocina (tanda 1) y sus Arreglos
 
 Cuatro estrategias armadas a la vez en la reproducción, contra la referencia del motor (`docs/PRUEBAS_COCINA.md`). Corrigió: la orden automática de una señal entra a mercado con el precio de la hora del reloj; el Profit Factor de Métricas y del dashboard es la ganancia total entre la pérdida total; «sin abrir» de «Comparar» suma las señales tarde; la barra de cuentas no muestra una estrategia sin armar; la cantidad sale con 6 cifras. Tras la tanda 2, el stop en el swing o en la zona tiene un tope de 5 ATR (pedido del usuario). Tras la tanda 3: una señal vista tarde entra al precio del reloj, las zonas de liquidaciones cubren todo lo recorrido y el reloj espera la primera respuesta de cada estrategia armada. Tras la tanda 4: largo y corto en la misma vela no abren ninguno (como el global), y una armada que lee el gráfico avisa si falta su indicador y vuelve a pedir al encenderlo. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Pruebas a fondo: lo que corrigió la tanda 1 (02/12)".

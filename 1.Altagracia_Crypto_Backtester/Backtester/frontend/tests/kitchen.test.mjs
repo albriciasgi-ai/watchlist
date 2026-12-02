@@ -566,7 +566,7 @@ test('la orden de una señal: stop en ATR, detrás de la vela o en el borde leja
   // En ATR, desde la entrada: 1.5 ATR arriba en un corto, y el objetivo a 2R abajo
   const plain = signalPlan(blankExit(), { signal: short, candle, entry: 100 });
   assert.deepEqual([plain.ok, plain.side, plain.stop, plain.target, plain.from], [true, 'short', 103, 94, 'atr']);
-  assert.equal(plain.quantity, 10 / 3);            // Por riesgo: llegar al stop cuesta 10 USDT
+  assert.equal(plain.quantity, 10 / (3 + 100 * 0.00055 + 103 * 0.00055));   // Por riesgo: llegar al stop cuesta 10 USDT, con las comisiones
   assert.equal(plain.riskAtr, 1.5);
   // Detrás de la vela de la señal, con 0.1 ATR de aire: sobre el máximo en un corto, bajo el mínimo en un largo
   const behind = signalPlan({ ...blankExit(), stop: 'candle' }, { signal: short, candle, entry: 100 });
