@@ -94,6 +94,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
    - largo y corto en la misma vela no abren ninguno, como el backtesting global (H19): la cocina abría el largo y no anotaba el corto;
    - una estrategia armada que lee una serie del gráfico con su indicador apagado lo avisa bajo lo armado;
    - al encender o apagar un indicador, las armadas que leen series del gráfico vuelven a pedir: antes seguían sin la serie hasta agotar lo adelantado.
+10. **Tandas 5 a 7 (T17 a T28):** «Solo avisa», monto fijo, el contexto en la señal, order flow en 5m y las series del gráfico, todas iguales al motor. Corregido: una estrategia que no se adelanta (marcas del Swing) veía su señal una vela tarde, y la reproducción retenida se veía en pausa pero seguía sola. Para decidir: las zonas viejas que conoce la cocina dependen de cuántas velas lleva el pedido, y con stops cortos el tamaño por riesgo no cuenta las comisiones (en 5m, una pérdida es de 2.4R).
 6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
 
 **IMPORTANTE:**

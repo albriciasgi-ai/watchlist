@@ -1725,7 +1725,7 @@ const BacktestingApp = () => {
   // cierre (`stopAt`), la cocina la atiende y, si no toca quedar en pausa, sigue
   const [kitchenStop, setKitchenStop] = useState(null);
   latestRef.current.kitchenStopHit = (time) => {
-    setIsPlaying(false);
+    setIsPlaying(false);   // Si queda retenido esperando a un corredor, kitchenPlay lo muestra otra vez reproduciendo
     handleTimeUpdate(time);   // La pantalla queda en la hora exacta del cierre
     setKitchenStop({ time, nonce: Date.now() });
     // Sin la pestaña Cocina abierta nadie más decide: sigue antes de abrir las órdenes (la imagen de apertura detiene y
@@ -1754,7 +1754,9 @@ const BacktestingApp = () => {
   // Seguir la reproducción, salvo que un corredor todavía no tenga lo calculado para la vela de ahora: entonces espera
   latestRef.current.kitchenPlay = () => {
     const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
-    if ([...runnersRef.current.values()].some(runner => runner.waiting(now))) { kitchenHoldRef.current = true; return; }
+    // Retenido, se ve reproduciendo (02/12, tanda 7): así «Pausa» lo detiene de verdad. Antes se veía en pausa y, al llegar
+    // lo calculado, la reproducción seguía sola
+    if ([...runnersRef.current.values()].some(runner => runner.waiting(now))) { kitchenHoldRef.current = true; setIsPlaying(true); return; }
     kitchenHoldRef.current = false;
     latestRef.current.handlePlay?.();
   };
@@ -1928,7 +1930,7 @@ const BacktestingApp = () => {
   useEffect(() => {
     if (!runnersRef.current.size) return;
     runnersRef.current.forEach(runner => runner.update({
-      now: timeControllerRef.current?.currentTime ?? currentTime, playing: isPlaying, speed: playbackSpeed, price: currentPrice
+      now: timeControllerRef.current?.currentTime ?? currentTime, playing: isPlaying && !kitchenHoldRef.current, speed: playbackSpeed, price: currentPrice
     }));
     latestRef.current.applyStop?.();
     // Retenido por un corredor que esperaba lo calculado: si ya lo tienen todos, sigue

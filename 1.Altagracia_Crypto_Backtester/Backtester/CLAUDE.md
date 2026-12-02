@@ -1401,6 +1401,10 @@ Pedido del usuario: 50 estrategias de la cocina, de a 4 armadas a la vez en la r
   - **Al cambiar los indicadores** (`indicatorsKey` en `BacktestingApp`), las armadas con series del gráfico (`runner.keys`) llaman a `invalidate()`, que ahora también deja reintentar a una armada (`retryLack`) hasta que llega la serie, con el tope de `LACK_TRIES`.
   - Pruebas: `runner.test.mjs` suma 1 (14) y `kitchen.test.mjs` cambia la de dos señales en una vela.
   - **Visto en pantalla** (BTC 1h, 01/01 al 01/03, el VWAP encendido el 06/01 con la reproducción andando): T13 y T14 exactas (7 y 108), T15 con sus 9 velas de largo y corto anotadas, T16 con exactamente las 73 señales desde que se encendió el VWAP, y el aviso con el VWAP apagado.
+- **Tras la tanda 7 (T25 a T28, 15m, series del gráfico):**
+  - `nextStop`: si lo calculado no llega a la vela en curso (`result.endTime < last + tfMs`, una estrategia que lee marcas no se adelanta), el reloj se detiene en su cierre y `waiting` lo retiene hasta la respuesta. Antes pasaba de largo y la señal se veía una vela tarde (T27: 11 órdenes tarde).
+  - `kitchenPlay`, retenido, pone `isPlaying` en verdadero: se ve reproduciendo y «Pausa» (`handlePause`, que suelta `kitchenHoldRef`) lo detiene. Los corredores reciben `playing` falso mientras esperan, para no espaciar sus pedidos.
+  - Prueba: `runner.test.mjs`, la parada sin adelanto.
 - Pruebas: `blind.test.mjs` suma un caso y `journalExcel.test.mjs` de la suite sigue en 12. Tanda 2 en `docs/PRUEBAS_COCINA.md`.
 
 **Visto en pantalla** el 02/12 (copia aislada, T03 y T04 armadas en automático, BTC 4h del 01/01 al 06/02/2026): la barra con «Manual», T04 y T03; T03 con Profit Factor 2.84 (95.89 ÷ 33.77) y «Ratio» 1.70x; «9 (1 sin abrir)» en «Comparar»; cantidades como 0.00566492.

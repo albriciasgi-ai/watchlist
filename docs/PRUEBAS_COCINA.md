@@ -182,3 +182,28 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 ### Hallado
 
 1. **Para decidir: con stops cortos, el tamaño por riesgo no cuenta las comisiones.** En 5 minutos el stop de 1 ATR queda a 0.1 % del precio. Arriesgar 10 USDT da una posición de unos 10,400 USDT, y la comisión taker de entrada y salida (0.055 % por lado) suma unos 11 USDT. Así un trade perdedor de T21 pierde 23.62 en promedio (2.4R) y uno ganador gana 6.22 de los 15 de su objetivo. El 02/12 la suite ya cambió esto en el ticket de la semiautomática, a pedido tuyo (`signal_plan(..., fee=)`); la cocina, la simulación manual y el backtesting global siguen sin contarlas, a propósito. Lo mismo se vio en la tanda 2 (punto 3) y en «Comparar» (una pérdida en el stop mínimo da −1.6 R).
+
+## Tanda 7: 15 minutos, series que calcula el gráfico
+
+| | Estrategia | Serie del gráfico | Gatillo | Salida |
+|---|---|---|---|---|
+| T25 | Interés abierto | histograma (muy grande, 3 veces lo típico) y flow (gira) | uno de los dos → en la misma vela o hasta 4 después, volumen alto | stop 1.5 ATR, 2R |
+| T26 | CVD | contexto: el CVD sobre cero | impulso de 2 ATR | stop detrás de la vela, 2R |
+| T27 | Swing | la marca del Swing Detector | la marca → cruce de la EMA 20 (hasta 6 velas) | stop en el swing, 2R |
+| T28 | Bandas del VWAP | cruza la banda superior 1 o rebota en la inferior 1 | cualquiera, en 2 velas | stop detrás de la vela, 2R |
+
+**Referencia (01 al 21/02/2026):** se calcula en la página (`getKitchenSeries` y un solo pedido), al final de la reproducción. Antes, el Swing solo conoce sus marcas hasta la hora simulada: calculada al comienzo daba 1 señal.
+
+**Reproducción, las cuatro armadas a la vez** (la segunda corrida; el CVD, el VWAP y el Swing se encendieron el 01/02 a las 19:15 UTC, con las cuatro ya armadas): T25, T26 y T27 dieron exactamente las del motor (275, 42 y 108), y T28 446 menos las 5 velas con largo y corto a la vez. Todas las órdenes a mercado, ninguna tarde.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T25 | 71 + 1 abierta | 31 % | −145.67 | 275 (203 con la posición ocupada) |
+| T26 | 33 | 42 % | +32.48 | 42 desde las 19:15 (9 ocupada) |
+| T27 | 27 + 1 abierta | 30 % | −56.19 | 108 (80 ocupada) |
+| T28 | 128 | 31 % | −437.23 | 441 velas (309 ocupada, 5 con largo y corto) |
+
+### Hallado y corregido
+
+1. **Una estrategia que no se adelanta veía sus señales una vela tarde.** Una que lee marcas del gráfico (el Swing) se calcula vela por vela. Cuando lo calculado llegaba justo a la última vela cerrada, el reloj no paraba en el cierre de la vela en curso: pasaba de largo y la señal se veía después. En la primera corrida, T27 tuvo 11 órdenes tarde y 3 señales perdidas. Ahora, si lo calculado no llega a la vela en curso, el reloj se detiene en su cierre y espera la respuesta (`nextStop`). Con eso T27 no tuvo ninguna tarde. Es más lento: con una estrategia así armada, la reproducción para en cada vela.
+2. **Retenida esperando un cálculo, la reproducción se veía en pausa pero seguía sola.** Mientras el reloj esperaba a una estrategia, la pantalla mostraba «Reproducir». Al llegar la respuesta seguía sola, y no había un «Pausa» que lo evitara. Ahora, retenida, se ve reproduciendo: «Pausa» la detiene y no sigue sola (probado cuatro veces con T27). Mientras espera, los pedidos no se espacian como al reproducir.

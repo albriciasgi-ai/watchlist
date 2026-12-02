@@ -109,6 +109,9 @@ test('sin lo calculado para la vela de ahora, el reloj se retiene en el cierre d
   await settle();
   assert.equal(r.waiting(closeOf(1300)), false);
   assert.equal(r.nextStop(closeOf(1300)), closeOf(1305), 'con ella, el de su próxima señal');
+  // Lo calculado sin adelanto (marcas del gráfico): se detiene en el cierre de la vela en curso, para pedirla
+  r.result = { ...r.result, endTime: candles[1300].timestamp };
+  assert.equal(r.nextStop(closeOf(1300)), closeOf(1301));
   const failing = new KitchenRunner({ id: 'k_b', name: 'B', version: 1, doc: blankDoc(), tf: '15m', mode: 'auto', from: candles[1300].timestamp },
     { symbol: 'BTCUSDT', candles: () => candles, page: () => null, evaluate: async () => { throw new Error('caído'); }, busy: () => false, order: () => ({ ok: true }) });
   failing.update({ now: closeOf(1300), price: 100 });

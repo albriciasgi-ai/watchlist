@@ -123,6 +123,9 @@ export class KitchenRunner {
     const last = this.lastTime(now);
     if (last !== null && this.waiting(now)) return last + 2 * this.tfMs;
     if (last === null || !this.result || this.result.pending || this.result.symbol !== this.deps.symbol) return null;
+    // Lo calculado no llega a la vela en curso (02/12, tanda 7: una estrategia que lee marcas del gráfico no se adelanta):
+    // el reloj se detiene en su cierre, para pedirla antes de seguir. Si no, pasaba de largo y la señal se veía tarde
+    if (this.result.endTime < last + this.tfMs) return last + 2 * this.tfMs;
     return nextSignalClose(this.result, last, this.tfMs);
   }
 
