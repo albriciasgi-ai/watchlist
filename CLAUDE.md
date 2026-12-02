@@ -55,6 +55,24 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 2 Diciembre 2026: las Acciones ya no Ocupan el Servidor
+
+**Pedido:** con el arreglo del VWAP en su suite, el usuario la abrió para medirla: de 0.93 a 0.54 núcleos. Lo que quedaba era casi todo de las acciones, en el hilo que atiende la página. Pidió corregirlo («Sí, corrígelo»).
+
+**Cambios:**
+1. **El horario de Nueva York** se calcula una vez por año y por día (`alpaca_data.ny_offset_ms`, `stocks.et_to_utc_ms`, `stock_feed.utc_day`). Armar un año de velas de 1 hora de una acción: de 10.3 s a 0.4 s, igual al bit.
+2. **Fuera del hilo de la página:** armar las velas de acciones, leer las páginas grandes de Alpaca y pasar sus trades a columnas.
+3. **El estado del almacén** se guarda 2 minutos.
+4. **Pruebas:** `stocks_checks.py` suma 4 (89). Pasan las de acciones, la central, la cocina, las reglas y `run_checks.py` (55).
+
+**IMPORTANTE:**
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla.
+- **Sin medir en su suite:** las cifras son de una medición aparte; con la suite abierta, `/api/suite/cpu` lo dice.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Servidor más liviano (01/12)", "Las acciones (02/12)"
+
+---
+
 ### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: la Suite ya no Tarda al Cambiar de Pestaña
 
 **Pedido:** cada vez que el usuario elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión. Medido con su suite: no era la red ni el bot. El servidor de la suite usaba 0.93 núcleos sin parar, sobre todo en el VWAP, y cada pedido esperaba turno. Después pidió corregirlo («Sí, corrígelo»).

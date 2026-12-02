@@ -68,8 +68,8 @@ async def fetch_day_cols(symbol: str, day: str, method: str) -> tuple:
     async for rows in _pages(f"/v2/stocks/{symbol}/trades", params, "trades"):
         calls += 1
         if rows:
-            parts.append(trade_arrays(rows))
-    tr = sort_by_time(concat(parts, ("t", "p", "s", "f", "x")))
+            parts.append(await asyncio.to_thread(trade_arrays, rows))
+    tr = await asyncio.to_thread(lambda: sort_by_time(concat(parts, ("t", "p", "s", "f", "x"))))
     tr = {"t": tr["t"].astype(np.int64), "p": tr["p"].astype(np.float64), "s": tr["s"].astype(np.float64),
           "f": tr["f"].astype(np.uint16), "x": tr["x"].astype(np.uint8)}
     n = len(tr["t"])
@@ -91,7 +91,7 @@ async def fetch_day_cols(symbol: str, day: str, method: str) -> tuple:
             calls += 1
             if not rows:
                 continue
-            q = sort_by_time(quote_arrays(rows))
+            q = await asyncio.to_thread(lambda: sort_by_time(quote_arrays(rows)))
             # los trades hasta el último quote de esta página ya tienen su NBBO anterior aquí o antes
             upto = int(np.searchsorted(tr["t"], q["t"][-1], side="right"))
             if upto > done:
