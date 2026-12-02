@@ -726,6 +726,7 @@ OrderFlowElementsIndicator.js: franjas, celdas, contornos, glifos, EMA 14 y la t
 - **Orientación:** índice 0 = extremo donde empieza la vela (mínimo en verde, máximo en roja). A = agresor a favor del color, P = lado contrario. Un doji no marca nada
 - **Umbrales relativos:** por día, con las velas de los 30 días anteriores, para que cada elemento marque cerca de `target` de las velas (5% por defecto). Nunca usan el día en curso. Con menos de 100 velas de historia responde `warming` y solo da los elementos literales
 - **Sin futuro:** solo velas cerradas antes de `known_until`. La VA abandonada lleva `known` = cierre de la vela siguiente, y el Exhaustion Print (motor 9, en un swing), cierre de la segunda siguiente; si esas velas caen en el día siguiente al pedido y ya cerraron, `detect` lo carga. Un día completo queda en caché (`MAX_CACHED_DAYS`): la primera consulta tarda ~1 s en 15m y las siguientes ~0.3 s
+- **Umbrales guardados entre pedidos (02/12):** los de cada día (`_thresholds`, con las velas de sus 30 días anteriores) se guardan en `_thr_cache` (hasta 3,000) con la moneda, el marco, `live`, la parte de las velas, la de las celdas y una huella de esa ventana (cuántas velas, su volumen, su delta, la primera y la última, y si su primer día es el primero cargado). Si un día en vivo cambia, la huella cambia y se calculan otra vez. Era el 81 % de un pedido: el del gráfico de la suite (BTC 5m) bajó de 1.4 a 0.24 s, igual al bit en 6 casos reales y en `test_los_umbrales_de_cada_dia_se_guardan_entre_pedidos_sin_cambiar_lo_que_dan`
 - Cada evento: `code`, `dir`, `t` (vela), `t0` (primera vela de un contorno), `known`, `lo`, `hi`, `value`, `thr`. Además `bars` trae delta, volumen, Δ/Vol y delta acumulado del día UTC
 
 | Código | Elemento | Forma | Regla |
@@ -2821,7 +2822,7 @@ Pedido del usuario: probar reglas en acciones, con más historia, y cruzar merca
 - **Velas con su hora** (`_stock_bars`): las de 1h y 4h empiezan a las 09:30 de Nueva York (la última de 1h dura 30 minutos y la segunda de 4h, 2.5 horas) y el día a la medianoche de Nueva York. Se leen tal como vienen; llevarlas a la hora en punto, como se hace con las monedas, adelantaría lo que se sabe de cada vela.
 - **Noches y fines de semana:** en acciones un salto de hasta 5 días no es un hueco de datos (`STOCK_GAP_MS`, por `ctx["gap"]`). El trade sigue abierto, y una apertura más allá del stop sale en la apertura.
 - **Costos:** 0.02% por lado (`STOCK_FEE`), sin comisión, solo el spread. No cuenta el costo de pedir prestadas acciones para el corto.
-- **Elementos:** solo los de velas, menos el barrido de liquidaciones (`codes_for`). El CVD se estima con cada vela; los filtros de OI y de funding no pasan, porque las acciones no tienen esos datos. `has_store` es falso para las acciones aunque exista su almacén de trades de Alpaca, que es del gráfico de la otra sesión.
+- **Elementos:** solo los de velas, menos el barrido de liquidaciones (`codes_for`). El CVD se estima con cada vela; los filtros de OI y de funding no pasan, porque las acciones no tienen esos datos. `has_store` es falso para las acciones aunque exista su almacén de trades de Alpaca (desde el 02/12, una regla con order flow lo usa: ver abajo).
 - **Fases** con los mismos cortes: la fase 1 va de 2016 a 2023.
 - **Gráfico de la ventana:** las monedas nuevas y las acciones piden sus velas a `/api/tester/chart-candles/{símbolo}`, que las lee del disco. Antes, una moneda nueva abierta en el gráfico se pedía a `/api/backtesting/bulk-data`, que la bajaba de Bybit y la guardaba en `backtesting_cache`: esa carpeta está en git y decide cuáles son las monedas de siempre. Las monedas nuevas tienen 1H y 4H; las acciones, 15M, 1H y 4H.
 - **Medido:** el Impulso (≥ 2 ATR en 3 velas, stop 1.5 ATR, 3R) en las 99 acciones, fase 1 en 4h: 12,102 trades y +0.004 R por trade, contra −0.027 del azar (ventaja +0.03 ±0.03), positivo en 50 de 99. La regla más constante de cripto no muestra ventaja en acciones. Las 99 corren en 79 s.
@@ -2830,6 +2831,20 @@ Pedido del usuario: probar reglas en acciones, con más historia, y cruzar merca
   - En las 99 acciones, fase 1 en 4h, la Ruptura de caja con EMA 200 y CVD, solo cortos y solo fuera del rango mayor medido en 1D: 115 trades, 26.1% y −0.06 R, contra −0.19 del azar (ventaja +0.13, de −0.21 a +0.47) y +0.01 sobre el tramo. El filtro de 1D casi nunca deja pasar la ruptura de una caja de 4 horas: en las monedas, fase 1, esa variante dio 48 trades.
   - Sin el régimen: 1,724 trades y −0.18 R, +0.09 sobre el azar (de +0.00 a +0.17) y −0.14 bajo el tramo (de −0.23 a −0.06).
 - Pruebas: `tests/test_stocks.py` (6).
+- **El order flow de las acciones (02/12/2026, `docs/PLAN_ACCIONES_SUITE.md`, fase 6):** una regla con Elementos OF, o una
+  estrategia de la cocina con bloques de order flow, en una acción con su almacén de Alpaca (`OrderFlowData/alpaca/store`,
+  al menos `MIN_STORE_DAYS` días: `stock_store`) corre sobre ese almacén y no sobre sus velas (`stock_flow(símbolo,
+  regla)`; `_on_candles`, `phases` y `_span_path` reciben la regla).
+  - Sus fases salen de los días del almacén (`fs.coverage`), con los mismos cortes. Un hueco de meses entre tramos es un
+    hueco de los datos (`STOCK_GAP_MS`). Las velas son las del almacén: la sesión regular, con el delta real.
+  - Una regla de solo velas en la misma acción sigue con las velas desde 2016. `codes_for` suma los Elementos OF en una
+    acción con almacén (no en 1D), y la ventana lo explica (`stockStore` en la información del probador).
+  - El usuario eligió AAPL, NVDA y GOOGL con los días completos de 2023 a 2025, que se bajan desde la suite (Activos ›
+    Acciones); las demás, a pedido.
+  - La búsqueda genética, el barrido y la frecuencia siguen sobre velas en las acciones.
+  - Probado con el almacén real de AAPL (768 velas de 15m del 20/10 al 01/12/2026, 30 elementos distintos y 2 trades del
+    Stacked Imbalance), no en pantalla. Prueba: `tests/test_stock_flow.py` (4). `test_gaussian_channel.py` y
+    `test_response_volume.py` reemplazan `phases` con la firma nueva.
 
 ### Multitud, OI sostenido y constancia por trimestre (20/11)
 

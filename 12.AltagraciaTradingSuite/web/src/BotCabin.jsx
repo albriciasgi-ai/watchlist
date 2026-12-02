@@ -9,6 +9,7 @@ import { linesFor, roundForBot, runPositionAction, tickFor } from './botBook.js'
 import { refreshPulse, usePoll, usePulse } from './botPulse.js';
 import { askPause } from './SuiteShell.jsx';
 import { ActivityList } from './BotActivity.jsx';
+import AlpacaCabin from './AlpacaCabin.jsx';
 import {
   activityFeed, dailyRisk, levelPreview, originsSummary, pendingView, positionView, sortPositions, tradeOf
 } from './botCabin.js';
@@ -321,6 +322,8 @@ export default function BotCabin({ active = true, onOpenChart, onGoConfig }) {
               ))}
             </div>
           )}
+          {/* Las acciones de la cuenta de Alpaca del bot (02/12/2026): solo si el bot tiene una activa */}
+          <AlpacaCabin active={active} now={now} />
         </section>
 
         <section className="ux-card ux-section ux-activity" aria-label="Actividad">

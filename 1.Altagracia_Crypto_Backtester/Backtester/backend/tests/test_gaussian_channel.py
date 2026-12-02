@@ -125,6 +125,6 @@ def test_en_1_dia_corre_sobre_velas_y_el_canal_arranca_con_las_anteriores_a_la_f
     # Sin arranque la fase pierde sus primeras 288 velas
     assert min(t["signal"] for t in cold) >= bars[cut + 288]["t"] and min(t["signal"] for t in warm) < bars[cut + 288]["t"]
     # En 1 día solo valen los elementos de velas
-    monkeypatch.setattr(rt, "phases", lambda s: [{**PHASE, "start": 0, "end": 900 * day, "available": True}])
+    monkeypatch.setattr(rt, "phases", lambda s, rule=None: [{**PHASE, "start": 0, "end": 900 * day, "available": True}])
     answer = rt.start("X", {**raw, "recipe": {"slots": [{"codes": ["VA"]}]}}, 1)
     assert answer["success"] is False and "1 día" in answer["message"]

@@ -243,8 +243,12 @@ def make_router(bot, journal_store=None) -> APIRouter:
         return account_id
 
     @r.get("/accounts")
-    async def accounts():
-        return await bot("GET", "/api/accounts")
+    async def accounts(broker: str = "bybit"):
+        # De fábrica las de Bybit, como siempre; ?broker=alpaca da las de Alpaca (02/12/2026)
+        which = (broker or "bybit").strip().lower()
+        if which not in ("bybit", "alpaca", "all"):
+            raise HTTPException(status_code=400, detail="broker debe ser bybit, alpaca o all")
+        return await bot("GET", "/api/accounts" + ("" if which == "bybit" else f"?broker={which}"))
 
     @r.get("/accounts/{account_id}/summary")
     async def account_summary(account_id: str):
@@ -258,10 +262,67 @@ def make_router(bot, journal_store=None) -> APIRouter:
             raise HTTPException(status_code=400, detail="nombre de 1 a 40 caracteres")
         if not isinstance(key, str) or not isinstance(secret, str) or not key.strip() or not secret.strip():
             raise HTTPException(status_code=400, detail="faltan api_key y api_secret")
+        broker = str(b.get("broker") or "bybit").strip().lower()
+        if broker == "alpaca":
+            # Una cuenta de Alpaca (02/12/2026): su modo, paper o live. Una live se activa solo con live_allowed
+            mode = str(b.get("mode") or "").strip().lower()
+            if mode not in ("paper", "live"):
+                raise HTTPException(status_code=400, detail="una cuenta de Alpaca necesita su modo: paper o live")
+            return await bot("POST", "/api/accounts", json={"name": name.strip(), "api_key": key.strip(), "api_secret": secret.strip(),
+                                                           "demo": mode == "paper", "broker": "alpaca", "mode": mode})
+        if broker != "bybit":
+            raise HTTPException(status_code=400, detail="broker debe ser bybit o alpaca")
         if not isinstance(b.get("demo"), bool):
             raise HTTPException(status_code=400, detail="demo debe ser true o false")
         return await bot("POST", "/api/accounts", json={"name": name.strip(), "api_key": key.strip(),
                                                        "api_secret": secret.strip(), "demo": b["demo"]})
+
+    @r.post("/accounts/alpaca-from-suite")
+    async def add_alpaca_from_suite(request: Request):
+        """La cuenta paper de Alpaca con las claves de datos de la suite (config/suite.json), sin escribirlas otra vez
+        (02/12/2026). Las claves van del servidor al bot: la página nunca las ve. Siempre paper: son las de la cuenta solo
+        paper del usuario, y una cuenta live se agrega con sus propias claves."""
+        b = await _body(request, "CAMBIAR_CLAVES")
+        name = b.get("name") or "Alpaca paper"
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 40:
+            raise HTTPException(status_code=400, detail="nombre de 1 a 40 caracteres")
+        import alpaca_data
+        key, secret = alpaca_data._keys()
+        if not key or not secret:
+            raise HTTPException(status_code=400, detail="la suite no tiene claves de Alpaca en config/suite.json")
+        return await bot("POST", "/api/accounts", json={"name": name.strip(), "api_key": key, "api_secret": secret,
+                                                       "demo": True, "broker": "alpaca", "mode": "paper"})
+
+    # ---------- acciones con Alpaca: ajustes del bot y apagar Alpaca (02/12/2026) ----------
+    STOCK_SETTINGS = {"default_risk_amount", "max_spread_r", "max_spread_pct", "max_drift_r", "max_signal_age_s",
+                      "max_quote_age_s", "max_auto_orders_per_day", "max_order_value", "eod_minutes", "live_allowed",
+                      "allowed_origins"}
+
+    @r.get("/stocks/settings")
+    async def stocks_settings():
+        return await bot("GET", "/api/stocks/settings")
+
+    @r.get("/stocks/status")
+    async def stocks_status():
+        return await bot("GET", "/api/stocks/status")
+
+    @r.post("/stocks/settings")
+    async def stocks_settings_update(request: Request):
+        """Los ajustes de las acciones del bot (frenos, riesgo de fábrica, orígenes y live_allowed). Encender live_allowed
+        (una cuenta Live de Alpaca, dinero real) pide además "live": "PERMITIR_LIVE"."""
+        b = await _body(request, "CAMBIAR_CONFIG")
+        changes = {k: v for k, v in b.items() if k not in ("confirm", "live")}
+        unknown = sorted(set(changes) - STOCK_SETTINGS)
+        if unknown or not changes:
+            raise HTTPException(status_code=400, detail=f"ajustes desconocidos: {', '.join(unknown)}" if unknown else "nada que cambiar")
+        if changes.get("live_allowed") is True and b.get("live") != "PERMITIR_LIVE":
+            raise HTTPException(status_code=400, detail='permitir una cuenta Live pide "live": "PERMITIR_LIVE"')
+        return await bot("POST", "/api/stocks/settings", json={**changes, "confirm": "CAMBIAR_CONFIG"})
+
+    @r.post("/stocks/account/deactivate")
+    async def stocks_account_deactivate(request: Request):
+        await _body(request, "CAMBIAR_CUENTA")
+        return await bot("POST", "/api/stocks/account/deactivate", json={"confirm": "CAMBIAR_CUENTA"})
 
     @r.post("/accounts/{account_id}/activate")
     async def activate_account(account_id: str, request: Request):

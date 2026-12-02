@@ -7,6 +7,9 @@
 #   GET  /api/stocks/history            los trabajos del repaso nocturno y de la historia
 #   POST /api/stocks/history            {"days": N}: baja la historia del núcleo (los últimos N días de bolsa)
 #   POST /api/stocks/history/stop       cancela la historia pendiente (el repaso nocturno sigue)
+#   POST /api/stocks/history/range      {"symbols", "from", "to", "confirm": "BAJAR_HISTORIA"}: un periodo largo de unas
+#                                       acciones, con Lee-Ready, para el order flow del probador de App 1 (02/12)
+#   POST /api/stocks/history/range/stop {"symbol"}: lo que falta de ese periodo (de una acción o de todas)
 #   POST /api/stocks/history/velas      {"enabled": bool}: el día oficial de las demás, cada noche
 #   GET  /api/stocks/bars/{ACC}?day=    las velas de 1 minuto del día en curso de una acción
 #   GET  /api/stocks/clock              el reloj en diferido (17.5 minutos atrás), la hora de Nueva York y el mercado
@@ -16,6 +19,8 @@
 #   GET  /api/stocks/map?extra=         el mapa de la Watchlist: precio al reloj, cambio, hueco y línea de la sesión (y, con
 #                                       extra, las acciones del scanner que no están en el registro, fase 4)
 # Nunca muestran las claves de Alpaca ni envían nada al bot.
+from datetime import date
+
 from fastapi import APIRouter, HTTPException, Request
 
 import alpaca_data as ad
@@ -139,6 +144,39 @@ def make_router(registry, calendar, feed, history, stock_candles=None, scanner=N
             raise HTTPException(400, "days va de 1 a 120")
         added = history.enqueue_history(days)
         return {"success": True, "added": added, **history.status()}
+
+    @router.post("/api/stocks/history/range")
+    async def stocks_history_range(request: Request):
+        """El periodo largo de unas acciones, para el order flow del probador de App 1 (02/12): {"symbols": [...],
+        "from": "2023-01-01", "to": "2025-12-31", "confirm": "BAJAR_HISTORIA"}."""
+        body = await request.json()
+        if not isinstance(body, dict) or body.get("confirm") != "BAJAR_HISTORIA":
+            raise HTTPException(400, "falta la confirmación BAJAR_HISTORIA")
+        syms = body.get("symbols")
+        if not isinstance(syms, list) or not 1 <= len(syms) <= 10:
+            raise HTTPException(400, "symbols: de 1 a 10 acciones")
+        known = set(registry.all())
+        syms = [str(x or "").strip().upper() for x in syms]
+        bad = [x for x in syms if x not in known]
+        if bad:
+            raise HTTPException(400, f"no están en el registro de acciones: {', '.join(bad)}")
+        try:
+            start = date.fromisoformat(str(body.get("from")))
+            end = date.fromisoformat(str(body.get("to")))
+        except Exception:
+            raise HTTPException(400, "from y to van como AAAA-MM-DD")
+        if start < date(2016, 1, 1) or end < start or (end - start).days > 6 * 366:
+            raise HTTPException(400, "el periodo va desde 2016 y a lo sumo 6 años")
+        await calendar.extend(start.isoformat(), end.isoformat())
+        added = history.enqueue_range(list(dict.fromkeys(syms)), start.isoformat(), end.isoformat())
+        return {"success": True, "added": added, "calendar": calendar.covers(start.isoformat(), end.isoformat()),
+                **history.status()}
+
+    @router.post("/api/stocks/history/range/stop")
+    async def stocks_history_range_stop(request: Request):
+        body = await request.json()
+        sym = str((body or {}).get("symbol") or "").strip().upper() or None
+        return {"success": True, "cancelled": history.stop_range(sym), **history.status()}
 
     @router.post("/api/stocks/history/stop")
     async def stocks_history_stop():

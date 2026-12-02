@@ -27,9 +27,14 @@ const PERIOD_KEY = `suite_journal_period_${TAB}`;
 // La fuente (01/12/2026, fase 3 de las acciones): los trades del bot en Bybit, o el entrenamiento de acciones (las órdenes
 // simuladas en diferido, server/stock_sim.py). Las mismas pestañas; el entrenamiento no tiene la regla del laboratorio
 // (usa el interés abierto) ni el informe de ganadoras de Bybit
-const SOURCES = [['bot', 'Bybit'], ['sim', 'Entrenamiento (acciones)']];
+// Desde el 02/12 también los trades de acciones del bot con Alpaca (su journal aparte), con la decisión del panel
+const SOURCES = [['bot', 'Bybit'], ['alpaca', 'Alpaca (acciones)'], ['sim', 'Entrenamiento (acciones)']];
+const SOURCE_URL = { bot: (d) => `/api/bot/journal?days=${d}`, alpaca: (d) => `/api/stocks/exec/journal?days=${d}`,
+  sim: (d) => `/api/stocks/sim/journal?days=${d}` };
+const sourceOf = (id) => (String(id || '').startsWith('sim-') ? 'sim' : String(id || '').startsWith('alpaca:') ? 'alpaca' : 'bot');
 const SOURCE_KEY = `suite_journal_source_${TAB}`;
-const SIM_READING = { available: false, reason: 'la regla del laboratorio usa el interés abierto de cripto: no aplica al entrenamiento de acciones.' };
+const SIM_READING = { available: false, reason: 'la regla del laboratorio usa el interés abierto de cripto: no aplica a las acciones.' };
+const ALPACA_MEASURES = { available: false, error: 'las 58 medidas al decidir se calculan con las velas de cripto: en acciones están en el entrenamiento.' };
 const load = (key, list, fallback) => {
   try {
     const saved = localStorage.getItem(key);
@@ -50,9 +55,9 @@ const save = (key, value) => {
 export default function JournalView({ active = true, onShowTrade, focus = null, onFocusDone = null, onNavigate, onOpenTheme }) {
   const [tab, setTab] = useState(() => (focus ? 'trades' : load(TAB_KEY, TABS, 'resumen')));
   const [periodId, setPeriodId] = useState(() => (focus ? periodFor(focus.trade) : load(PERIOD_KEY, PERIODS, 'm0')));
-  const [source, setSource] = useState(() => (focus ? (String(focus.trade?.trade_id || '').startsWith('sim-') ? 'sim' : 'bot')
-    : load(SOURCE_KEY, SOURCES, 'bot')));
+  const [source, setSource] = useState(() => (focus ? sourceOf(focus.trade?.trade_id) : load(SOURCE_KEY, SOURCES, 'bot')));
   const sim = source === 'sim';
+  const alpaca = source === 'alpaca';
   const sourceRef = useRef(source);
   sourceRef.current = source;
   const [filters, setFilters] = useState({ symbol: '', origin: '', account: '' });
@@ -84,16 +89,16 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const period = useMemo(() => periodRange(periodId, now), [periodId, now]);
   const read = useCallback(async () => {
     try {
-      const asked = sim ? 'sim' : 'bot';
-      const d = await getJson(sim ? `/api/stocks/sim/journal?days=${period.days}` : `/api/bot/journal?days=${period.days}`);
+      const asked = source;
+      const d = await getJson(SOURCE_URL[source](period.days));
       if (sourceRef.current !== asked) return;   // la respuesta de la otra fuente, pedida antes del cambio
       setData(d);
       setError(null);
     } catch (e) {
-      if (sourceRef.current !== (sim ? 'sim' : 'bot')) return;
+      if (sourceRef.current !== source) return;
       setError(/not found/i.test(e.message) ? 'El bot que está corriendo es de antes del journal: reinícialo (puerto 5000).' : `No se pudo leer el journal: ${e.message}`);
     }
-  }, [period.days, sim]);
+  }, [period.days, source]);
   useEffect(() => {
     if (!active) return undefined;
     read();
@@ -104,12 +109,13 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   useEffect(() => {
     if (!active) return undefined;
     if (sim) return subscribeSim(() => setLive(simLiveMap()));
+    if (alpaca) return undefined;            // las de Alpaca: su P&L abierto está en el panel de acciones
     return subscribeBook((book) => {
       const map = {};
       for (const p of book.positions || []) map[`${p.symbol}:${p.side}`] = p;
       setLive(map);
     });
-  }, [active, sim]);
+  }, [active, sim, alpaca]);
   const chooseSource = (id) => {
     setSource(id);
     save(SOURCE_KEY, id);
@@ -132,6 +138,10 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   useEffect(() => {
     if (!selectedId || requested.current.has(selectedId)) return;
     requested.current.add(selectedId);
+    if (selectedId.startsWith('alpaca:')) {
+      setMeasures(m => ({ ...m, [selectedId]: ALPACA_MEASURES }));
+      return;
+    }
     if (!catalog) getJson('/api/journal/catalog').then(d => setCatalog(d.measures || [])).catch(() => setCatalog([]));
     getJson(selectedId.startsWith('sim-') ? `/api/stocks/sim/measures/${encodeURIComponent(selectedId)}`
       : `/api/journal/measures/${encodeURIComponent(selectedId)}`)
@@ -142,7 +152,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const selectedStatus = all.find(t => t.trade_id === selectedId)?.status;
   useEffect(() => {
     if (!selectedId || selectedStatus !== 'closed') return;
-    if (selectedId.startsWith('sim-')) {
+    if (selectedId.startsWith('sim-') || selectedId.startsWith('alpaca:')) {
       if (!readings[selectedId]) setReadings(r => ({ ...r, [selectedId]: SIM_READING }));
       return;
     }
@@ -160,8 +170,9 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const sync = async () => {
     setBusy(true);
     try {
-      const r = await postJson('/api/bot/journal/sync', {});
-      notify({ tone: 'ok', title: r.added ? `${r.added} cierre(s) nuevo(s) de Bybit.` : 'Sin cierres nuevos en Bybit.' });
+      const r = await postJson(alpaca ? '/api/stocks/exec/journal/sync' : '/api/bot/journal/sync', {});
+      const where = alpaca ? 'Alpaca' : 'Bybit';
+      notify({ tone: 'ok', title: r.added ? `${r.added} ejecución(es) nueva(s) de ${where}.` : `Sin novedades en ${where}.` });
       setSyncedAt(Date.now());
       await read();
     } catch (e) {
@@ -229,7 +240,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const aside = (
     <span className="ux-row ux-gap-6">
       <select className="ux-input ux-select-sm ux-strong" value={source} onChange={(e) => chooseSource(e.target.value)} aria-label="Fuente"
-        title="Bybit: los trades del bot. Entrenamiento: las órdenes simuladas de acciones en diferido, sin dinero">
+        title="Bybit: los trades del bot. Alpaca: los trades de acciones del bot en su cuenta de Alpaca. Entrenamiento: las órdenes simuladas de acciones en diferido, sin dinero">
         {SOURCES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
       </select>
       <select className="ux-input ux-select-sm ux-strong" value={periodId} onChange={(e) => choosePeriod(e.target.value)} aria-label="Periodo">
@@ -239,15 +250,15 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
       {select('symbol', 'Moneda', choices.symbols, 'Moneda: todas')}
       {select('origin', 'Origen', choices.origins, 'Origen: todos')}
       {!sim && <span className="ux-sep ux-sep-sm" />}
-      {!sim && <button type="button" className="ux-btn ux-btn-sm ux-btn-ghost" disabled={busy} onClick={sync} title="Pedir ya a Bybit los cierres de los últimos 7 días (el bot los pide cada minuto)">
-        <IconRefresh size={12} />{syncedAt ? `Cierres de Bybit: ${timeAgo(syncedAt, now)}` : 'Pedir cierres a Bybit'}
+      {!sim && <button type="button" className="ux-btn ux-btn-sm ux-btn-ghost" disabled={busy} onClick={sync} title={alpaca ? 'Pedir ya a Alpaca las ejecuciones de la cuenta' : 'Pedir ya a Bybit los cierres de los últimos 7 días (el bot los pide cada minuto)'}>
+        <IconRefresh size={12} />{syncedAt ? `${alpaca ? 'Alpaca' : 'Cierres de Bybit'}: ${timeAgo(syncedAt, now)}` : alpaca ? 'Pedir ejecuciones a Alpaca' : 'Pedir cierres a Bybit'}
       </button>}
     </span>
   );
 
   const body = () => {
     if (error && !data) return <div className="ux-scroll"><EmptyState icon={IconWarn} title="El journal no responde" text={error} action={{ label: 'Intentar otra vez', onClick: read }} /></div>;
-    if (!data) return <div className="ux-scroll"><div className="ux-muted">{sim ? 'Leyendo el journal de entrenamiento…' : 'Leyendo el journal del bot…'}</div></div>;
+    if (!data) return <div className="ux-scroll"><div className="ux-muted">{sim ? 'Leyendo el journal de entrenamiento…' : alpaca ? 'Leyendo el journal de acciones del bot…' : 'Leyendo el journal del bot…'}</div></div>;
     if (tab === 'trades') {
       return (
         <JournalTrades trades={inList} live={live} now={now} selectedId={selectedId} onSelect={(id) => { focusScroll.current = false; setSelectedId(id); }}
@@ -259,10 +270,11 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     if (tab === 'informes') {
       return (
         <div className="ux-scroll ux-col ux-gap-12">
-          {sim ? (
+          {sim || alpaca ? (
             <section className="ux-card ux-section">
               <span className="ux-small ux-muted">
-                Entrenamiento de acciones: las medidas al decidir de cada trade están en su ficha (Trades › Medidas). El informe de
+                {alpaca ? 'Acciones con Alpaca: la decisión de cada trade (imagen, lo elegido y la nota) está en su ficha.'
+                  : 'Entrenamiento de acciones: las medidas al decidir de cada trade están en su ficha (Trades › Medidas).'} El informe de
                 ganadoras contra perdedoras y la regla del laboratorio son de los trades del bot en Bybit.
               </span>
             </section>
@@ -293,7 +305,8 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   return (
     <SuiteShell module="journal" active={active} onNavigate={onNavigate} onOpenTheme={onOpenTheme} tabs={TABS} tab={tab} onTab={chooseTab} aside={aside}
       info={error && data ? <span className="ux-down">{error}</span>
-        : sim ? <span className="ux-muted">Entrenamiento: órdenes simuladas de acciones en diferido, con los trades reales que siguieron · sin dinero</span> : null}>
+        : sim ? <span className="ux-muted">Entrenamiento: órdenes simuladas de acciones en diferido, con los trades reales que siguieron · sin dinero</span>
+        : alpaca ? <span className="ux-muted">Acciones del bot en su cuenta de Alpaca ({data?.account?.mode === 'live' ? 'LIVE, dinero real' : 'paper'}) · neto de las tasas de las ventas</span> : null}>
       {body()}
     </SuiteShell>
   );

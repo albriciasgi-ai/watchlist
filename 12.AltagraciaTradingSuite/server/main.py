@@ -35,6 +35,7 @@ from fastapi.responses import JSONResponse, Response
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from settings import CONFIG, SUITE_DIR  # noqa: E402
+import settings  # noqa: E402
 
 # Lectores de App 1: la pieza compartida. Sus carpetas salen de la configuracion de la suite
 DATA = Path(CONFIG["orderflow_data"])
@@ -84,6 +85,7 @@ import stock_candles  # noqa: E402  las velas de las acciones en diferido (17.5 
 import stock_detect  # noqa: E402  el Swing y los sabios de Williams y SMC en las acciones, en diferido (fase 6)
 import stock_stream  # noqa: E402  listo para el vivo: el grabador por WebSocket (fase 7), apagado de fabrica
 import stock_exec  # noqa: E402  el ejecutor de las ordenes de acciones: el simulador o el bot con Alpaca
+import stock_assets  # noqa: E402  las acciones en el módulo «Activos» (02/12)
 import mobile_devices  # noqa: E402  celulares emparejados y pedidos firmados
 import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos push
 import mobile_gate  # noqa: E402  puerta movil: otro puerto, apagada de fabrica
@@ -216,6 +218,9 @@ STOCK_SCANNER = stock_scanner.StockScanner(Path(CONFIG["data_dir"]) / "stocks", 
 app.include_router(stock_scanner.make_router(STOCK_SCANNER))
 app.include_router(stock_routes.make_router(STOCK_REGISTRY, STOCK_CALENDAR, STOCK_FEED, STOCK_HISTORY, STOCK_CANDLES,
                                             scanner=STOCK_SCANNER))
+# Las acciones en el módulo «Activos» (02/12/2026): su grupo, sus días de historia y lo que ocupan
+STOCK_ASSETS = stock_assets.StockAssets(STOCK_REGISTRY, STOCK_HISTORY, DATA / "alpaca")
+app.include_router(stock_assets.make_router(STOCK_ASSETS))
 # El simulador de órdenes de acciones y su journal de entrenamiento (fase 3): llena con los trades reales que siguen
 STOCK_SIM = stock_sim.StockSim(Path(CONFIG["data_dir"]) / "stocks", STOCK_FEED.paths, STOCK_REGISTRY, STOCK_CALENDAR,
                                STOCK_CANDLES, STOCK_FRONTIER, extra=lambda: STOCK_SCANNER.universe["stocks"].keys())
@@ -619,11 +624,61 @@ async def _last_price(symbol: str) -> float:
 # "stocks_executor": "bot" y los datos en vivo. El panel, el grafico y la semiautomatica le hablan a el
 _STOCKS_EXECUTOR = str(CONFIG.get("stocks_executor") or "").strip().lower() or "simulador"
 STOCK_EXEC = stock_exec.Executor(
-    STOCK_SIM, stock_exec.BotStockExec(lambda *a, **kw: _bot(*a, **kw), STOCK_SIM) if _STOCKS_EXECUTOR == "bot" else None,
+    STOCK_SIM, stock_exec.BotStockExec(lambda *a, **kw: _bot(*a, **kw), STOCK_SIM, journal=JOURNAL) if _STOCKS_EXECUTOR == "bot" else None,
     _STOCKS_EXECUTOR, live=STOCK_STREAM is not None)
 if STOCK_EXEC.note:
     print(f"[SUITE] acciones: {STOCK_EXEC.note}")
-app.include_router(stock_exec.make_router(STOCK_EXEC))
+app.include_router(stock_exec.make_router(STOCK_EXEC, bot=lambda *a, **kw: _bot(*a, **kw), journal=JOURNAL))
+
+
+@app.get("/api/stocks/exec/config")
+async def stocks_exec_config():
+    """Lo que dice config/suite.json del vivo y del ejecutor de las acciones, y lo que corre ahora (02/12/2026). Lo
+    guardado vale al reiniciar la suite; `env` dice si una variable SUITE_* lo tapa."""
+    saved = {}
+    try:
+        saved = json.loads(settings.config_path().read_text(encoding="utf-8")) if settings.config_path().exists() else {}
+    except Exception:
+        saved = {}
+    return {"success": True,
+            "saved": {"live": str(saved.get("stocks_live") or ""), "executor": str(saved.get("stocks_executor") or "") or "simulador"},
+            "running": {"live": _STOCKS_LIVE if STOCK_STREAM is not None else "", "executor": STOCK_EXEC.kind,
+                        "note": STOCK_EXEC.note},
+            "env": {k: os.environ.get(k) for k in ("SUITE_STOCKS_LIVE", "SUITE_STOCKS_EXECUTOR") if os.environ.get(k) is not None},
+            "alpaca_keys": alpaca_data.configured()}
+
+
+@app.post("/api/stocks/exec/config")
+async def stocks_exec_config_save(request: Request):
+    """Guarda en config/suite.json el vivo de las acciones ("", "iex" o "sip") y el ejecutor ("simulador" o "bot"), con
+    la palabra CAMBIAR_CONFIG. Vale al reiniciar la suite. El ejecutor «bot» manda órdenes a la cuenta de Alpaca activa
+    del bot (paper o live): pide además "orders": "ENVIAR_ORDEN_REAL"."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="cuerpo JSON invalido")
+    if not isinstance(body, dict) or body.get("confirm") != "CAMBIAR_CONFIG":
+        raise HTTPException(status_code=400, detail='se necesita "confirm": "CAMBIAR_CONFIG"')
+    changes = {}
+    if "live" in body:
+        live = str(body.get("live") or "").strip().lower()
+        if live not in ("", "iex", "sip"):
+            raise HTTPException(status_code=400, detail='live va vacío (apagado), "iex" o "sip"')
+        changes["stocks_live"] = live
+    if "executor" in body:
+        ex = str(body.get("executor") or "").strip().lower()
+        if ex not in ("simulador", "bot"):
+            raise HTTPException(status_code=400, detail='executor va "simulador" o "bot"')
+        if ex == "bot" and body.get("orders") != "ENVIAR_ORDEN_REAL":
+            raise HTTPException(status_code=400, detail='el ejecutor «bot» manda órdenes a Alpaca: pide "orders": "ENVIAR_ORDEN_REAL"')
+        changes["stocks_executor"] = "" if ex == "simulador" else "bot"
+    if not changes:
+        raise HTTPException(status_code=400, detail="nada que cambiar")
+    try:
+        await run_in_threadpool(settings.save_keys, changes)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"no se pudo escribir config/suite.json: {e}")
+    return {"success": True, "restart": True, **(await stocks_exec_config())}
 AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price,
                                 sim=STOCK_EXEC)   # las senales de una accion van a su ejecutor (fase 5: el simulador)
 app.include_router(kitchen_auto.make_router(AUTO))

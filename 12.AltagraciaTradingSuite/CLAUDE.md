@@ -109,14 +109,15 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── stock_scanner.py   El scanner de acciones en diferido (fase 4): el universo líquido, minuto a minuto hasta el reloj, y sus listas
 │   ├── stock_detect.py    El Swing y los sabios y SMC en las acciones, en diferido (fase 6): las reglas de cripto con las velas numeradas seguidas
 │   ├── stock_stream.py    Listo para el vivo (fase 7): el grabador por WebSocket de Alpaca, con la curación al momento; apagado de fábrica
-│   ├── stock_exec.py      El ejecutor de las órdenes de acciones (01/12): el simulador de fábrica, o el bot con Alpaca (fase 8) con los datos en vivo
+│   ├── stock_exec.py      El ejecutor de las órdenes de acciones (01/12): el simulador de fábrica, o el bot con Alpaca (fase 8) con los datos en vivo; desde el 02/12 también la decisión de Alpaca, su journal y la cuenta de Alpaca en la Cabina
+│   ├── stock_assets.py    Las acciones en el módulo «Activos» (02/12): grupo, días de historia (también por fase del probador), lo que ocupan y pasar al núcleo
 │   ├── stock_history_run.py   Baja la historia del núcleo (días oficiales con Lee-Ready) sin levantar la suite; sigue donde iba si se corta
 │   ├── mobile_devices.py  Celulares emparejados y pedidos firmados (ver "Puerta móvil")
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
 │   ├── cpu_sampler.py     En qué gasta el servidor su tiempo (01/12), solo cuando se pide (/api/suite/cpu)
-│   └── tests/             alpaca_checks.py (57), stocks_checks.py (89), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (18), run_checks.py (55), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (19), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
+│   └── tests/             alpaca_checks.py (57), stocks_checks.py (89), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (53), run_checks.py (55), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (19), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -156,7 +157,10 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── WatchSide.jsx  El panel lateral de la Watchlist (29/11): la moneda elegida, Mercado, Scanner y Detectores
         ├── ScannerPanel.jsx   El scanner en el panel de la Watchlist (rehecho el 29/11): estado, listas con su porqué, detalle de cada moneda y ajustes
         ├── LiquidityMapView.jsx   La pestaña "Mapa": el mapa de liquidez del libro grabado, en un gráfico aparte
-        ├── CoinsView.jsx  El módulo "Monedas" (23/11): qué se guarda de cada moneda, su almacén y las descargas
+        ├── CoinsView.jsx  El módulo "Monedas" (23/11), «Activos» desde el 02/12: Cripto (qué se guarda de cada moneda, su almacén y las descargas) o Acciones
+        ├── StockAssets.jsx    Activos › Acciones (02/12): el registro de acciones, su historia y pasar al núcleo
+        ├── AlpacaCabin.jsx    Las acciones de la cuenta de Alpaca del bot en la Cabina (02/12)
+        ├── AlpacaConfig.jsx   Bot › Configuración › Acciones (Alpaca) (02/12): la cuenta, los datos en vivo, el ejecutor y los ajustes
         ├── coinsView.js   Los textos del módulo "Monedas" (sin React, para probarlo con node)
         ├── FollowView.jsx El módulo "Seguimiento" (24/11): los hallazgos del scanner, su detalle con sus 48 h y el informe
         ├── followView.js  Los textos y las cuentas del gráfico del módulo "Seguimiento" (sin React, para probarlo con node)
@@ -277,6 +281,10 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 - **Pruebas:** `stocks_checks.py` suma 4 (89): el horario de a uno igual que de a muchos junto a cada cambio de 2016 a 2030, la hora de NY a UTC guardada en cada día y el día UTC en sus bordes.
 - **Medido en su suite (02/12, tras unirlo):** sin picos, 0.28 núcleos (antes 0.54); las acciones ya no aparecen.
 - **La bajada del libro de la nube** (`book_cloud.py`, cada 10 minutos) releía y descomprimía cada minuto de los 7 días de libro de cada moneda solo para saber su cobertura: 63 s por vuelta, casi la mitad del servidor mientras duraba. Ahora `book_store.minute_cov` guarda lo leído de cada archivo y solo lee los bloques nuevos (los archivos solo crecen al final; si uno se reemplaza o se acorta, se lee entero). Con los archivos reales de la semana: 2.1 s la primera vez y 5 ms las siguientes. `book_cloud_checks.py` suma 3 (19). La copia del collector (`5.Order_flow/cloud_collector/book_store.py`) queda igual; la nube no usa esta función y no hace falta desplegarla.
+
+**Medido en su suite después (02/12, 09:05, 11 minutos tras el reinicio):** lo de las acciones ya no aparece; el proceso siguió en 0.9 núcleos y el hilo principal ocupado bajó de cerca del 45 % al 37 %, casi todo leyendo la red (descargas tras el reinicio). Lo que más pesaba eran los Elementos OF de BTC 5m que piden los gráficos (pedidos de 11 a 35 s en el registro), en un hilo aparte.
+
+**Los Elementos OF (02/12).** El usuario pidió revisarlo («Sí, revísalo»). Cada pedido recalculaba los umbrales de cada día con sus 30 días anteriores (`of_elements._thresholds`, el 81 % del pedido). Ahora se guardan entre pedidos con una huella de esas velas (App 1, `of_elements._thr_cache`): el pedido del gráfico (BTC 5m) baja de 1.4 a 0.24 s en un proceso aparte, igual al bit en 6 casos reales. Ver `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "ELEMENTOS DE ORDER FLOW", "Umbrales guardados entre pedidos (02/12)". Sin medir en su suite.
 
 ## Gráfico en vivo
 
@@ -2395,3 +2403,117 @@ frenada. Las imágenes de apertura y cierre del gráfico y el P&L del Journal de
 - **Sin probar con el bot real ni con Alpaca paper:** pedir órdenes en tu cuenta paper es algo que se pregunta antes.
 - **Falta:** la decisión (imagen y lo elegido) de una orden de Alpaca en un journal, y la Cabina del Bot con las
   posiciones de Alpaca.
+
+## Activos, la decisión de Alpaca en el Journal y Alpaca en la Cabina (02/12)
+
+**Pedido:** lo que quedaba del plan de acciones que no espera al plan de pago: «Monedas» pasa a «Activos», la decisión de
+una orden de Alpaca en un journal y las posiciones de Alpaca en la Cabina. Además, la historia de 60 días del núcleo.
+
+- **Activos** (el módulo «Monedas», con su mismo `modulo=monedas`): arriba, «Cripto» (lo de siempre) o «Acciones»
+  (`StockAssets.jsx`, guardado por pestaña en `suite_activos_<n>`). Por acción del registro:
+  - grupo (núcleo con order flow completo, o solo velas) y cómo se sabe el lado del agresor (Lee-Ready con el NBBO, o la
+    regla del tick);
+  - días oficiales (con su cinta entre paréntesis), desde y hasta, días en curso grabados, velas de App 1, lo que ocupa
+    (oficial, en curso y velas) y lo que espera en la cola de la historia;
+  - «Al núcleo…» y «Sacar del núcleo…», con confirmación y la palabra `CAMBIAR_NUCLEO`: cambia lo que baja el minuto a
+    minuto. El núcleo no queda vacío;
+  - «Bajar 30 días…», «Bajar 60 días…» y «Detener» de la historia del núcleo (las rutas de siempre).
+  - Servidor: `stock_assets.py`, `GET /api/stocks/assets` (mide el disco, se guarda 60 s) y `POST /api/stocks/assets/{ACC}`.
+- **La decisión de una orden de Alpaca:** con el ejecutor «bot», `BotStockExec.place` guarda la decisión del panel
+  (imagen, lo elegido, la orden y la nota) en el journal de la suite (`journal_store`, como la de Bybit) con el número de
+  la orden de Alpaca, y `merge` la une al trade que esa orden abrió (`open_order_id` del journal de Alpaca del bot). Si
+  falla, la orden ya quedó y solo se pierde la decisión. La semiautomática no lleva decisión.
+- **Journal › fuente «Alpaca (acciones)»:** `GET /api/stocks/exec/journal?days=` (el journal de Alpaca del bot, con la
+  decisión unida) y `POST /api/stocks/exec/journal/sync`. Se ve aunque el ejecutor sea el simulador. Las notas van al bot
+  (su ruta ya acepta los trades `alpaca:`). Sin las 58 medidas (son de las velas de cripto), sin la regla del laboratorio
+  y sin P&L abierto en la lista (está en la Cabina).
+- **La Cabina** (`AlpacaCabin.jsx`, bajo «Posiciones y órdenes»): si el bot tiene una cuenta de Alpaca activa, sus
+  posiciones (entrada, ahora, SL, TP y P&L) y sus entradas pendientes, con «Mover SL», «TP», «Cerrar…» y «Cancelar…»
+  (confirmación propia con la cuenta, paper o LIVE, y las palabras de siempre). `GET /api/stocks/exec/alpaca` y
+  `POST /api/stocks/exec/alpaca/{id}/{acción}`, también con el simulador de ejecutor: lo que haya en la cuenta se ve y
+  se maneja igual. El stop no se quita.
+- **La historia de 60 días** se pidió a la suite del usuario el 02/12: 600 días nuevos del núcleo, unas 17 horas.
+- **Pruebas:** `stock_exec_checks.py` suma 13 (31): la decisión guardada y unida, el journal y la Cabina con el simulador
+  de ejecutor, cerrar con su palabra, y Activos (días, MB, cola, pasar al núcleo con su palabra). Pasan `run_checks.py`
+  (49), `bot_checks.py` (66), `journal_checks.py` (89), `coins_checks.py` (94), `kitchen_auto_checks.py` (48),
+  `stocks_checks.py` (85) y las de la página, y la página se arma.
+- **Visto en una copia aislada** (servidor 13400, página 13401, bot falso en 13499): Activos › Acciones con KO pasada al
+  núcleo y devuelta; la Cabina con una posición de AAPL y una Limit de NVDA, y «Cerrar…» que llegó al bot falso una vez
+  con `CERRAR_POSICION`; el Journal con la fuente Alpaca. A 800×600 en Nítido.
+- **Sin ver:** una decisión unida en pantalla (solo con las pruebas), Electron, los estilos oscuros, y nada contra el bot
+  real ni Alpaca paper.
+- **El order flow de las acciones en el probador de App 1:** hecho después, el mismo día (sección siguiente).
+
+## El periodo largo para el probador, y practicar en vivo con Alpaca paper (02/12)
+
+**Pedido del usuario:** «para el probador podríamos manejar inicialmente sólo 3 acciones, pueden ser Apple, nvidia y
+google. Bajaríamos de ellas los días completos desde 2023-25. De las otras las dejamos como están [...] Que tengamos la
+opción de escoger otras acciones», y «haz lo que falta para que podamos pasar a hacer trades simulados pero en vivo, para
+poder empezar a practicar en demo».
+
+### El periodo largo
+
+- **Cola** (`stock_history.enqueue_range`, `kind: "rango"`): los días de bolsa de un periodo de unas acciones, siempre con
+  Lee-Ready (también una acción fuera del núcleo: es lo que usa el núcleo en vivo). Van del más nuevo al más viejo, después
+  del repaso nocturno y de la historia reciente (`_next_job` toma el día más nuevo). Los días que ya están no se repiten.
+  `stop_range(acción)` y `range_status()`. La cola guarda hasta 30,000 trabajos en espera (antes 5,000).
+- **Calendario de años viejos** (`MarketCalendar.extend`): el de siempre cubre 400 días; el periodo pide a Alpaca el de
+  sus fechas y lo guarda aparte (`data/stocks/calendar_extra.json`), así un feriado no gasta pedidos y los cierres a las
+  13:00 quedan bien. El de siempre no lo pisa. Sin red, esos días quedan como días hábiles.
+- **Rutas:** `POST /api/stocks/history/range` (`symbols` del registro, hasta 10; `from` y `to` desde 2016 y a lo sumo 6
+  años; palabra `BAJAR_HISTORIA`) y `POST /api/stocks/history/range/stop` (`symbol` o todas). `/api/stocks/history` trae
+  `range` por acción.
+- **Activos › Acciones:** la sección «Historia para el probador de App 1» con las fechas (2023-01-01 a 2025-12-31 de
+  fábrica), «Bajar AAPL, NVDA y GOOGL…», «Detener el periodo», y «Periodo…» o «Detener periodo…» en cada fila. La columna
+  «Probador (fases 1 · 2 · 3)» dice los días de su almacén en cada fase (cortes 2024-01-01 y 2025-07-01). La confirmación
+  dice cuántos días, lo que ocuparían (con lo que ocupan sus días bajados) y unas 30 por hora.
+- **Medido** (los días de octubre y noviembre de 2026 en la suite del usuario): un día ocupa 3.9 MB en AAPL, 15.2 en NVDA y
+  4.6 en GOOGL (el texto de antes, «50 a 150 MB», era una estimación equivocada). Con 3 trabajadores, un día de estas
+  acciones tarda unos 500 s y 266 pedidos: los ~2,250 días de 2023 a 2025 son unas 18 GB y unas 75 horas con la suite
+  abierta (2023 tenía menos trades: algo menos).
+- **En el probador de App 1:** ver `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, «Acciones en el probador», «El
+  order flow de las acciones (02/12)».
+
+### Practicar en vivo con Alpaca paper
+
+Lo que faltaba de programar para el «paso a real», con lo de la fase 8 del bot ya en main:
+
+- **Bot › Configuración › Acciones (Alpaca)** (`AlpacaConfig.jsx`), en tres pasos con su LISTO o FALTA:
+  1. **la cuenta de Alpaca del bot:** las de Alpaca con su modo (PAPER o LIVE), patrimonio, poder de compra y posiciones;
+     «Agregar la paper con las claves de la suite…» (las de datos de `config/suite.json`, del servidor al bot: la página
+     no las ve), agregar otra con sus claves y su modo, «Usar esta…» y «Apagar Alpaca…»;
+  2. **los datos de las acciones** (`stocks_live`): apagado (diferido 17.5 minutos), IEX (en vivo y gratis, un solo
+     exchange) o SIP (plan de pago). Dice cuál corre y cuál vale al reiniciar;
+  3. **el ejecutor** (`stocks_executor`): el simulador o el bot con Alpaca.
+
+  Abajo, los ajustes de las acciones del bot (riesgo de fábrica, órdenes automáticas por día, valor máximo, minutos antes
+  del cierre, spread y cuánto se aleja el precio), los orígenes automáticos de acciones (CENTRAL y los demás, bloqueados
+  de fábrica) y «Cuentas LIVE» (`live_allowed`).
+- **Servidor:**
+  - `bot_routes`: `GET /api/bot/accounts?broker=alpaca|all`; `POST /api/bot/accounts` acepta `broker: "alpaca"` y
+    `mode`; `POST /api/bot/accounts/alpaca-from-suite`; `GET/POST /api/bot/stocks/settings` (solo los ajustes conocidos;
+    encender `live_allowed` pide además `"live": "PERMITIR_LIVE"`); `GET /api/bot/stocks/status` y
+    `POST /api/bot/stocks/account/deactivate` (`CAMBIAR_CUENTA`).
+  - `main.py`: `GET /api/stocks/exec/config` (lo guardado, lo que corre y si una variable `SUITE_*` lo tapa) y
+    `POST /api/stocks/exec/config` (`live` y `executor`, con `CAMBIAR_CONFIG`; el ejecutor «bot» pide además
+    `"orders": "ENVIAR_ORDEN_REAL"`). `settings.save_keys` cambia solo esas claves de `config/suite.json`, con temporal y
+    reemplazo. **Vale al reiniciar la suite:** el grabador y el ejecutor arrancan con ella.
+- **Con IEX:** el precio va en vivo, pero el volumen, los footprints y el order flow del día salen de un solo exchange (del
+  2 al 4 % del volumen) hasta que el repaso de la noche baja el día completo del SIP: el minuto a minuto diferido no
+  vuelve a escribir los minutos que ya grabó el vivo. Para practicar entradas y salidas sirve; para leer order flow, no.
+- **Para practicar** (lo que hace el usuario): reiniciar el bot (el que corría el 02/12 era de antes de la fase 8, sin
+  las rutas de acciones); en la suite, agregar la paper con las claves de la suite y activarla, elegir IEX y el ejecutor
+  «bot», y reiniciar la suite. El panel de acciones manda entonces las órdenes a Alpaca paper, la Cabina muestra la
+  cuenta y el Journal la fuente Alpaca. La semiautomática de los Semáforos manda al bot solo si además se permite CENTRAL.
+- **Pruebas:** `stock_exec_checks.py` suma 22 (53): el calendario viejo (el feriado, guardado, sin pisarlo), la cola del
+  periodo (días, Lee-Ready, sin repetir, orden, detener y guardado), sus rutas, las cuentas de Alpaca, la paper con las
+  claves de la suite (sin que la respuesta las traiga), `PERMITIR_LIVE`, los orígenes, apagar Alpaca, y el vivo y el
+  ejecutor guardados en un `suite.json` de prueba sin tocar sus otras claves. Pasan `stocks_checks.py` (85),
+  `run_checks.py` (49), `bot_checks.py` (66), `coins_checks.py` (94), `kitchen_auto_checks.py` (48),
+  `central_stock_checks.py` (22), `stock_sim_checks.py` (48) y las de la página, y la página se arma.
+- **Visto en una copia aislada** (servidor 13400 con una copia de `suite.json`, página 13401, bot falso en 13499, a
+  1366×768): la paper agregada con las claves de la suite y activada, IEX y el ejecutor «bot» guardados; al reiniciar la
+  copia, los dos «CORRIENDO» con el WebSocket de IEX conectado (con la bolsa abierta, solo lectura) y los tres pasos en
+  LISTO; CENTRAL permitido en el bot falso; Activos con la sección del periodo y la columna de las fases.
+- **Sin ver:** una orden real a Alpaca paper (pide el visto bueno del usuario), el bot real con esta sección, el periodo
+  bajando de verdad, Electron y los estilos oscuros.

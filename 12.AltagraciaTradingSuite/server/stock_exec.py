@@ -15,9 +15,11 @@
 #   GET  /api/stocks/exec/state          el estado (con "executor", y la cuenta de Alpaca si es el bot)
 #   POST /api/stocks/exec/order          una orden (la forma del simulador)
 #   POST /api/stocks/exec/{id}/{accion}  cancel, close o move {field, price}
+#   GET  /api/stocks/exec/journal?days=  los trades de acciones del bot (su journal de Alpaca), con su decisión
 #
-# Con el bot, la decisión (imagen y lo elegido) no va a ningún journal todavía: el journal de acciones del bot
-# (alpaca_trades.jsonl) es aparte del de entrenamiento.
+# La decisión de una orden al bot (02/12/2026: la imagen, lo elegido, la orden y la nota «Por qué entro») se guarda en el
+# journal de la suite (journal_store, como la de Bybit) con el número de la orden de Alpaca, y se une al trade que esa
+# orden abrió (open_order_id del journal de Alpaca del bot). El journal de entrenamiento sigue aparte.
 import re
 import time
 from typing import Optional
@@ -46,9 +48,10 @@ class BotStockExec:
 
     kind = "bot"
 
-    def __init__(self, bot, sim, now=None):
+    def __init__(self, bot, sim, now=None, journal=None):
         self._bot = bot                    # async (método, ruta, **kw) -> JSON del bot, o HTTPException
         self._sim = sim                    # el simulador: para el precio al reloj y el registro de acciones
+        self._journal = journal            # journal_store: la decisión de cada orden (puede faltar)
         self._now = now or (lambda: int(time.time() * 1000))
         self._cache = None
         self.last_error = None
@@ -102,11 +105,30 @@ class BotStockExec:
         self._cache = None
         status = r.get("status")
         oid = r.get("order_id") or ""
+        self._save_decision(body, symbol, side, kind, qty, payload, oid)
         return {"id": f"{'ord' if status == 'pending' else 'pos'}:{symbol}:{oid or side}", "symbol": symbol,
                 "side": body.get("side"), "type": body.get("type"), "qty": int(r.get("quantity") or qty),
                 "entry_req": payload.get("limit_price"), "stop": stop, "target": target, "status": "pending" if status == "pending" else "open",
                 "origin": payload.get("origin") or "MANUAL", "pattern": body.get("pattern"), "eod": eod, "placed_at": self._now(),
                 "bot_status": status, "order_id": oid, "executor": "bot"}
+
+    def _save_decision(self, body, symbol, side, kind, qty, payload, oid):
+        """La decisión del panel (imagen, lo elegido, nota) en el journal de la suite, con la orden de Alpaca. No frena la
+        orden: si algo falla, la orden ya quedó y solo se pierde su decisión."""
+        decision = body.get("decision")
+        if self._journal is None or not isinstance(decision, dict):
+            return
+        try:
+            self._journal.add_context({
+                "kind": "decision", "symbol": symbol, "side": side, "at": self._now(),
+                "image": decision.get("image"), "frame": decision.get("frame"), "note": decision.get("note"),
+                "levels": decision.get("levels"),
+                "order": {"type": kind, "qty": qty, "entry": payload.get("limit_price") or payload.get("current_price"),
+                          "stop": payload["stop_loss"], "target": payload["take_profit"]},
+                **({"order_id": oid, "outcome": "placed"} if oid else {"outcome": "unknown"}),
+            })
+        except (ValueError, OSError) as e:
+            self.last_error = f"la orden quedó, pero su decisión no se guardó: {e}"[:300]
 
     # --- el estado, con la forma del simulador ---
     async def state(self, symbol: Optional[str] = None) -> dict:
@@ -217,8 +239,60 @@ class Executor:
         return await self.sim.last_price(symbol)
 
 
-def make_router(ex: Executor) -> APIRouter:
+def make_router(ex: Executor, bot=None, journal=None) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/api/stocks/exec/journal")
+    async def exec_journal(days: int = 30, symbol: Optional[str] = None):
+        """Los trades de acciones del bot (journal de Alpaca), con la decisión de cada uno. Aunque el ejecutor sea el
+        simulador: lo que haya hecho la cuenta de Alpaca se ve igual."""
+        if bot is None:
+            raise HTTPException(503, "sin el bot")
+        params = {"days": max(1, min(int(days), 3650))}
+        if symbol:
+            if not SYMBOL_RE.match(symbol.upper()):
+                raise HTTPException(400, "símbolo no válido")
+            params["symbol"] = symbol.upper()
+        data = await bot("GET", "/api/stocks/journal/trades", params=params)
+        if journal is not None and isinstance(data, dict):
+            journal.merge(data.get("trades") or [])
+        return data
+
+    # La cuenta de Alpaca del bot en la Cabina (02/12/2026): sus posiciones y entradas pendientes, aunque el ejecutor de
+    # la suite sea el simulador (lo que haya en la cuenta se ve y se cierra igual). Las mismas acciones del ejecutor «bot»
+    viewer = ex.bot or (BotStockExec(bot, ex.sim) if bot is not None else None)
+
+    @router.get("/api/stocks/exec/alpaca")
+    async def exec_alpaca():
+        if viewer is None:
+            raise HTTPException(503, "sin el bot")
+        return {"success": True, **(await viewer.state()), "suite_executor": ex.kind}
+
+    @router.post("/api/stocks/exec/alpaca/{order_id}/{action}")
+    async def exec_alpaca_action(order_id: str, action: str, request: Request):
+        if viewer is None:
+            raise HTTPException(503, "sin el bot")
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        if action not in ("cancel", "close", "move"):
+            raise HTTPException(404, "acción desconocida")
+        try:
+            o = await viewer.act(order_id, action, body.get("field"), body.get("price"))
+        except SimError as e:
+            raise HTTPException(400, str(e))
+        except KeyError:
+            raise HTTPException(404, "orden no encontrada")
+        return {"success": True, "order": o}
+
+    @router.post("/api/stocks/exec/journal/sync")
+    async def exec_journal_sync():
+        """Pedir ya a Alpaca las ejecuciones de la cuenta (el bot las pide solo)."""
+        if bot is None:
+            raise HTTPException(503, "sin el bot")
+        return await bot("POST", "/api/stocks/journal/sync")
 
     @router.get("/api/stocks/exec/state")
     async def exec_state(symbol: Optional[str] = None):

@@ -16,6 +16,7 @@ import asyncio
 import logging
 import os
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -139,8 +140,10 @@ class StockHistory:
                 j["state"] = "pending"           # quedó a mitad al cerrar la suite
 
     def _save(self):
-        keep = [j for j in self.jobs if j.get("state") != "done"][-5000:]
+        # Hasta 30,000 en espera: el periodo largo del probador (02/12) son unos 750 días por acción
+        keep = [j for j in self.jobs if j.get("state") not in ("done", "cancelled")][-30000:]
         done = [j for j in self.jobs if j.get("state") == "done"][-500:]
+        keep += [j for j in self.jobs if j.get("state") == "cancelled"][-500:]
         self.jobs = done + keep
         _write_json(self._path(), {"jobs": self.jobs, "velas_nightly": self.velas_nightly, "saved": self._now()})
 
@@ -211,6 +214,51 @@ class StockHistory:
                 n += 1
         self._save()
         return n
+
+    def enqueue_range(self, symbols, start: str, end: str) -> int:
+        """Los días de bolsa de start a end de esas acciones (02/12/2026, para el order flow del probador de App 1: el
+        usuario eligió AAPL, NVDA y GOOGL, de 2023 a 2025). Siempre con Lee-Ready, también una acción fuera del núcleo:
+        es lo que usa el núcleo en vivo. Los días que ya están no se repiten; van del más nuevo al más viejo, después
+        del repaso nocturno y de la historia más reciente."""
+        today = utc_day(self._now())
+        end = min(end, today)
+        added = 0
+        d = date.fromisoformat(end)
+        first = date.fromisoformat(start)
+        while d >= first:
+            day = d.isoformat()
+            if self.calendar.day(day) is not None and self._ready(day):
+                for sym in symbols:
+                    if not (self._known(sym, day) or self.has_official(sym, day)):
+                        self.jobs.append({"symbol": sym, "day": day, "method": "lee_ready", "kind": "rango",
+                                          "state": "pending", "added": self._now()})
+                        added += 1
+            d -= timedelta(days=1)
+        self._save()
+        if self._wake:
+            self._wake.set()
+        return added
+
+    def stop_range(self, symbol=None) -> int:
+        n = 0
+        for j in self.jobs:
+            if j.get("kind") == "rango" and j.get("state") == "pending" and (symbol is None or j["symbol"] == symbol):
+                j["state"] = "cancelled"
+                n += 1
+        self._save()
+        return n
+
+    def range_status(self) -> dict:
+        """Por acción, los días del periodo largo en cola, bajando, hechos y con error."""
+        out = {}
+        for j in self.jobs:
+            if j.get("kind") != "rango":
+                continue
+            row = out.setdefault(j["symbol"], {"pending": 0, "running": 0, "done": 0, "error": 0, "cancelled": 0})
+            st = j.get("state") or "pending"
+            if st in row:
+                row[st] += 1
+        return out
 
     def set_velas_nightly(self, value: bool):
         self.velas_nightly = bool(value)
@@ -322,4 +370,5 @@ class StockHistory:
                 "recent": [{k: j.get(k) for k in ("symbol", "day", "kind", "trades", "calls", "seconds", "state")}
                            for j in sorted((j for j in self.jobs if j.get("state") == "done"),
                                            key=lambda j: j.get("done") or 0)[-8:]],
-                "errors": self.errors[-5:], "calls_last_min": _recent_calls(), "cap": HISTORY_CAP}
+                "errors": self.errors[-5:], "calls_last_min": _recent_calls(), "cap": HISTORY_CAP,
+                "range": self.range_status()}

@@ -62,4 +62,26 @@ def load() -> dict:
     return cfg
 
 
+def config_path() -> Path:
+    return Path(os.environ.get("SUITE_CONFIG", SUITE_DIR / "config" / "suite.json"))
+
+
+def save_keys(changes: dict) -> dict:
+    """Cambia unas claves de config/suite.json sin tocar las demás (02/12/2026: el vivo y el ejecutor de las acciones,
+    desde la página). Con temporal y reemplazo; un archivo ilegible no se pisa. Vale al reiniciar la suite: lo que ya
+    arrancó (el grabador, el ejecutor) no cambia en caliente. Devuelve el archivo como quedó, sin las claves de Alpaca."""
+    path = config_path()
+    data = {}
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))   # ilegible: el error sube y no se escribe nada
+        if not isinstance(data, dict):
+            raise ValueError("config/suite.json no es un objeto")
+    data.update(changes)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+    return {k: v for k, v in data.items() if "key" not in k.lower() and "secret" not in k.lower()}
+
+
 CONFIG = load()
