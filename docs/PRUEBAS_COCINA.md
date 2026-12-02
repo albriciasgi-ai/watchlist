@@ -313,3 +313,57 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 **De la referencia, no de la app:** T45 vio una señal más que la referencia (06/10 02:20). «Volumen alto para su hora» compara con la misma hora de los 30 días anteriores, y en 5m la referencia de 8,000 velas no llega a 30 días; con 9,000, da esa señal. El corredor manda más velas.
 
 **Para tener en cuenta:** en 1 minuto, el calentamiento de la cocina se corta en 8,000 velas (unos 5.5 días), así que «volumen alto para su hora» no tiene sus 30 días. No se probó en 1m.
+
+## Tanda 13: ETH, 1 hora, julio y agosto de 2026; otra moneda
+
+| | Estrategia | Lo que prueba |
+|---|---|---|
+| T49 | Completa: EMA 200 y CVD a favor; cerca de un FVG o un order block; toca o rechaza → al menos 2 de volumen alto, envolvente y ruptura con volumen → cruce de la EMA 20 | dos bloques de contexto, dos tipos de zona, tres pasos con modos distintos, stop en el swing con tope de 4 ATR y monto fijo de 300 USDT |
+| T50 | Solo largos: EMA ordenadas; sale de un soporte a favor con impulso o ruptura de caja | — |
+| T03 | La de la tanda 1 (B1, 4h), armada en ETH | una estrategia guardada en BTC, usada en otra moneda |
+| T14 | La de la tanda 4 (order flow cerca de un order block, 1h), en ETH | lo mismo, con el almacén de trades de ETH |
+
+**Referencia (desde las 05:00 UTC del 01/07):** T49 3 señales, T50 2, T03 8 y T14 130.
+
+**Reproducción, las cuatro armadas a la vez en ETH:** T49, T50 y T03 dieron exactamente las del motor; la orden de T49 fue de 300 USDT. A T14 le faltaron 6 cortos del 19 al 21/08 (124 de 130): la referencia los da con 3,000 velas de historia y no con 1,700, como el corredor. Un order block bajista de hace más de 70 días seguía vigente (el punto 1 de la tanda 5). Todas las órdenes, a mercado y ninguna tarde.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T49 | 1 | 0 % | −12.15 | 3 (2 con la posición ocupada) |
+| T50 | 2 | 0 % | −21.25 | 2 |
+| T03 (ETH) | 7 | 43 % | +14.70 | 8 (1) |
+| T14 (ETH) | 24 + 1 abierta | 38 % | +10.81 | 124 (99) |
+
+Las velas de ETH de la copia aislada se copiaron de la caché de App 1 (solo leyéndola): bajarlas de Bybit tardaba cerca de una hora.
+
+## Resumen de las 50
+
+**Lo que se probó:** 50 estrategias (T01 a T50) en 13 tandas, armadas de a 4 en la simulación manual de App 1, en 5m, 15m, 1h y 4h, en BTC y en ETH, de 2025-11 a 2026-10:
+- **Capas:** contexto (también mirado en la señal), zonas de los cuatro tipos y relaciones «cerca», «toca» y «sale de», y de 1 a 4 pasos con «todos», «al menos N», «cualquiera», «después», «a la vez» y «en cualquier orden».
+- **Elementos:** casi todos los del catálogo: patrones, cajas, impulso, FVG, Williams, SMC, VPA, Volumen de Respuesta, canal gaussiano, los 30 Elementos OF, delta, CVD, la tabla de la vela y las series del gráfico (VWAP y sus bandas, interés abierto, CVD, Swing).
+- **Salidas:** los cuatro stops (con y sin tope), objetivo de 1R a 4R, por riesgo y por monto fijo, y «Automática» y «Solo avisa».
+
+En cada tanda, lo que vio cada estrategia se comparó señal por señal con un solo pedido al motor sobre todo el periodo.
+
+**Resultado:** con los arreglos, las 50 vieron las señales del motor. Las únicas diferencias que quedan vienen de cuánta historia lleva el pedido: las zonas muy viejas (punto 1 de abajo).
+
+**Corregido en las pruebas** (en main):
+1. La orden automática de una señal entraba limit o stop con el precio viejo de la pantalla; ahora entra a mercado con el de la hora del reloj (tanda 1).
+2. El «Profit Factor» de Métricas y del dashboard era la razón de promedios; ahora es la ganancia total entre la pérdida total (tanda 1).
+3. «Comparar», la barra de cuentas y la cantidad del Historial (tanda 1).
+4. Tope en ATR del stop en el swing o en la zona, 5 de fábrica (tanda 2, decidido por ti).
+5. Una señal vista tarde quedaba como una limit lejos del precio y la cuenta ocupada (tanda 3).
+6. Las zonas de liquidaciones solo existían en las últimas 1,300 velas del pedido (tanda 3).
+7. El reloj espera a que cada estrategia armada tenga lo calculado para la vela de ahora; antes su primera señal se veía tarde o se perdía (tanda 3), y una que no se adelanta veía cada señal una vela tarde (tanda 7).
+8. Largo y corto en la misma vela no abren ninguno, como en el backtesting global (tanda 4).
+9. Una estrategia que lee el gráfico avisa si su indicador está apagado y vuelve a pedir al encenderlo (tanda 4).
+10. Retenida esperando un cálculo, la reproducción se veía en pausa pero seguía sola; ahora se ve reproduciendo y «Pausa» la detiene (tanda 7).
+
+**Para decidir:**
+1. **Las zonas viejas dependen de cuánta historia lleva el pedido.** La cocina conoce las zonas nacidas en las velas que recibe. Un FVG o un order block de hace meses que sigue vigente cuenta o no según dónde empieza el pedido. Pasó en la tanda 5 (T17, 6 señales de más) y en la 13 (T14 en ETH, 6 de menos). El backtesting global, que arma la fase entera, sí los conoce todos. Una salida: una memoria de zonas por moneda y marco que no dependa del pedido.
+2. **El tamaño por riesgo no cuenta las comisiones.** Con stops cortos (5m, o detrás de la vela) una pérdida es de 2 a 2.6R y una ganancia de 2R queda en 0.6 a 1.1R (tanda 6). La semiautomática de la suite ya las cuenta desde el 02/12; la cocina, la simulación manual y el backtesting global no.
+3. **En 1 minuto, el calentamiento de la cocina se corta en 8,000 velas (5.5 días)**, y «volumen alto para su hora» pide 30 días (tanda 12). No se probó en 1m.
+4. **Una estrategia que lee marcas del gráfico (el Swing) detiene la reproducción en cada vela**, para no ver tarde sus señales (tanda 7). Es correcto, pero a 50000x esas estrategias van unas 5 veces más lento.
+5. **La semiautomática de la suite atiende largo y corto de la misma vela por separado** (tanda 4); la cocina ahora no abre ninguno.
+
+**Las estrategias** están en tu registro de App 1 como «T01 …» a «T50 …», para abrirlas y simularlas.

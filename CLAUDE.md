@@ -75,7 +75,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
-### App 1 - 2 Diciembre 2026: Pruebas a Fondo de la Cocina, Tanda 1, y lo que Corrigió
+### App 1 - 2 Diciembre 2026: Pruebas a Fondo de la Cocina, las 50 Estrategias y lo que Corrigieron
 
 **Pedido:** «crea 50 estrategias diferentes para utilizar los diferentes elementos de la cocina [...] y corre la reproducción», de a 4, armadas a la vez, empezando por las que dieron buenos resultados en el backtesting global; dejarlas en el registro de App 1 para abrirlas y simularlas él. Tras la tanda 1: «sí, arregla todos y une a main para seguir con la siguiente tanda».
 
@@ -95,6 +95,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
    - una estrategia armada que lee una serie del gráfico con su indicador apagado lo avisa bajo lo armado;
    - al encender o apagar un indicador, las armadas que leen series del gráfico vuelven a pedir: antes seguían sin la serie hasta agotar lo adelantado.
 10. **Tandas 5 a 7 (T17 a T28):** «Solo avisa», monto fijo, el contexto en la señal, order flow en 5m y las series del gráfico, todas iguales al motor. Corregido: una estrategia que no se adelanta (marcas del Swing) veía su señal una vela tarde, y la reproducción retenida se veía en pausa pero seguía sola. Para decidir: las zonas viejas que conoce la cocina dependen de cuántas velas lleva el pedido, y con stops cortos el tamaño por riesgo no cuenta las comisiones (en 5m, una pérdida es de 2.4R).
+11. **Tandas 8 a 13 (T29 a T50):** 1h, 4h, 15m y 5m en otros periodos de 2026, y la tanda 13 en ETH (con dos de BTC armadas allí). Todas iguales al motor, sin arreglos nuevos. El resumen de las 50, con lo corregido y lo que queda para decidir, está al final de `docs/PRUEBAS_COCINA.md`.
 6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
 
 **IMPORTANTE:**
