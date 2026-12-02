@@ -55,6 +55,32 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 1 Diciembre 2026: Guía de Williams y SMC Rehecha, con Esquemas Paso a Paso
+
+**Pedido:** rehacer la guía de Williams y SMC con las reglas de hoy, «con imágenes para cada caso para que sea muy
+intuitivo y fácil de entender», en PDF.
+
+**Cambios:** ninguno en el código de las apps.
+1. **`1.Altagracia_Crypto_Backtester/Backtester/GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`** (36 páginas), reemplaza la del 25/11:
+   - las piezas (Alligator, fractal y AO, estructura SMC), la cadena de los tres sabios, los filtros y cómo cambió cada
+     elemento con tus revisiones (motores 10 a 14);
+   - una ficha por elemento: la barra divergente, el AO tres barras, la ruptura de fractal, el sabio breakout y su
+     opción de los labios, la ruptura de estructura, el order block y su opción de la mitad, el breaker y el barrido de
+     iguales;
+   - en cada ficha, el elemento en una frase, un **esquema dibujado** con marcas numeradas que se explican una por una,
+     cómo se opera en el probador, sus valores de fábrica, lo que decidiste en cada revisión, lo medido y 2 o 3 casos
+     reales de la galería 3, todos marcados Sí.
+2. **El generador:** `OrderFlowData/research/guias_elementos/2026-12-01/` (`guia.py`, `esquemas.py`, `contenido.py`;
+   `corridas.py` lee lo medido de la copia aislada).
+
+**IMPORTANTE:**
+- **Lo medido es de la galería:** BTC 4h, fase 1, a mercado, stop de 1.5 ATR y 3R, de 14 a 44 trades. Ninguna regla se
+  distingue del azar con margen; la guía lo dice.
+- **Los esquemas son dibujos** para entender la regla, no datos reales; los casos reales van debajo.
+- **Sin commit.**
+
+---
+
 ### App 1 + Altagracia Trading Suite - 1 Diciembre 2026: Motor 15, el Barrido Real de 4 Celdas
 
 **Pedido:** el usuario revisó por tercera vez la galería 4 (order flow), con el motor 9: Sí 116, No 3 y No sé 1 de 120.
