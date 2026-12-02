@@ -77,9 +77,15 @@ export const scaleOf = (palette) => [...palette.neg].reverse().map(s => s.bg).co
 
 /**
  * Cuántas columnas y de qué tamaño, para que entren n cuadros en width × height. Busca el tamaño más parecido a una
- * tarjeta (ancho ≈ 1.45 × alto) sin bajar de un mínimo; si no caben, el mapa se desplaza.
+ * tarjeta (ancho ≈ 1.45 × alto) sin bajar de un mínimo; si no caben, el mapa se desplaza. Con maxW y maxH (los
+ * Semáforos, 01/12), ningún cuadro pasa de ese tamaño: con pocos cuadros no llenan el mapa.
  */
-export function tileLayout(n, width, height, { gap = 6, minW = 112, minH = 84, aspect = 1.45, maxCols = 10 } = {}) {
+export function tileLayout(n, width, height, { gap = 6, minW = 112, minH = 84, aspect = 1.45, maxCols = 10, maxW = Infinity, maxH = Infinity } = {}) {
+  const out = fitTiles(n, width, height, { gap, minW, minH, aspect, maxCols });
+  return { ...out, tileW: Math.min(out.tileW, Math.max(minW, maxW)), tileH: Math.min(out.tileH, Math.max(minH, maxH)) };
+}
+
+function fitTiles(n, width, height, { gap, minW, minH, aspect, maxCols }) {
   if (!(n > 0) || !(width > 0) || !(height > 0)) return { cols: 1, rows: 0, tileW: 0, tileH: 0, scroll: false };
   let best = null;
   for (let cols = 1; cols <= maxCols; cols += 1) {

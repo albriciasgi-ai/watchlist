@@ -1219,6 +1219,7 @@ Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTR
 - **Motor** (`kitchen.py`), sin cambiar lo que da `evaluate`:
   - `status(symbol, tf, rows, doc, page, settings, back)`: por lado, `side_now()` en la última vela cerrada, y las señales de las últimas `back` velas con su ATR, su vela y su zona;
   - (29/11, para los Semáforos de la suite) `status` trae también la vela de ahora (`high`, `low`) y el swing anterior (`swing`, el mismo de `Facts.swing_before`), y `side_now` da en la zona los precios de la más cercana (`lo`, `hi`, la misma de `distAtr`): con ellos la suite dibuja la franja de la zona y dice «Si se da». No cambia lo que se evalúa (`test_el_estado_dice_los_precios_de_la_zona_mas_cercana` y `test_el_estado_trae_la_vela_de_ahora_y_el_swing_anterior`);
+  - (01/12, para la tira de los Semáforos de la suite) `status(..., trail=N)`: cada lado trae además `trail`, sus últimas N velas (hasta `TRAIL_MAX`, 120) con lo que daba `side_now` al cierre de cada una (`side_trail`). Por capa, una cadena con un carácter por vela: `ctx`, `zone` (un dígito hexadecimal: 1 se cumple, 2 la toca, 4 cerca y 8 salió de ella) con `dist` en ATR, por paso `live` y `have` (con `need` y `of`), `sig` y `near`; `t` es la hora de la primera, y `times` la de cada una solo si falta alguna. Sin `trail` la respuesta es la de siempre, y no cambia lo que se evalúa (`test_la_tira_de_cada_vela_es_lo_que_el_estado_decia_en_ella` la compara con pedir el estado en cada vela, y `test_la_tira_dice_la_zona_y_la_hora_de_cada_vela_si_falta_alguna`);
   - `side_now(facts, doc, s, i)`: `context` (`ok`, `bars`: velas seguidas en que se cumple), `zone` (`ok`, `touch`, `near`, `distAtr`), `steps` (por paso: `done`, `reachedAgo`, `live` y `left`, las velas que le quedan de plazo), `stepsLive`, `armed`, `near`, `signal` y `rank` (señal, pasos vigentes y escenario armado: para ordenar por etapas);
   - `unavailable`: los bloques que no cuentan, con su motivo: `page` (lo calcula el gráfico y no vino en el pedido; `page_has`) o el estado del order flow. Un bloque así no se cumple;
   - `LIVE`: con él, `FlowBook._detect` pide `of_elements.detect(..., live=True)`. Solo lo enciende la suite;
@@ -1487,7 +1488,7 @@ MiniChart (getTradeBands)   filas bajo las velas, señales, líneas, zonas y la 
 
 ```bash
 cd backend
-.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 65 desde el 28/11
+.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 69 desde el 01/12
 .venv\Scripts\python.exe -m pytest tests/test_kitchen_tester.py   # 18: la cocina en el backtesting global (29/11)
 cd ../frontend
 node tests/kitchen.test.mjs                                  # 46 desde el 29/11

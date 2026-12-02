@@ -7,7 +7,9 @@
 #   GET  /api/central/armed    lo armado
 #   POST /api/central/arm      {"strategy", "v", "tf", "symbols": [...] | "all"}: arma una version exacta
 #   POST /api/central/disarm   {"id"} o {"all": true}
-#   GET  /api/central/state    como va ahora cada estrategia, moneda y lado (los semaforos), lo mas avanzado primero
+#   GET  /api/central/state    como va ahora cada estrategia, moneda y lado (los semaforos), lo mas avanzado primero;
+#                              desde el 01/12 cada fila trae `trail`, sus ultimas TRAIL velas capa por capa
+#   GET  /api/central/candles/{symbol}?tf=&n=   las ultimas velas cerradas que guarda el vigilante (el detalle)
 #   GET  /api/central/log      senales anotadas, las mas nuevas primero (?symbol=, ?limit=, ?day=AAAA-MM-DD)
 #   y las rutas de la cocina, para la pestana de la suite: /api/kitchen/strategies (kitchen_store de App 1),
 #   /api/kitchen/catalog y /api/kitchen/evaluate/{symbol}
@@ -56,6 +58,8 @@ FLOW_WAIT_MS = 170_000     # cuanto se espera al almacen en vivo antes de evalua
 REFRESH_MS = 6 * 3_600_000 # cada cuanto se piden las velas completas otra vez
 RECENT = 200
 BACK = 12                  # velas hacia atras en que se buscan senales al evaluar (una pausa corta se recupera)
+TRAIL = 60                 # velas de la tira de cada cuadro de los Semaforos (01/12): cada capa, vela a vela (kitchen.side_trail)
+CANDLES_MAX = 300          # velas que puede pedir el detalle de los Semaforos
 LATE_BARS = 1              # una senal anotada mas de tantas velas tarde lleva `late`
 GAP_BARS = 60              # velas recientes en que se mira si falta alguna
 MAX_PARALLEL = 3
@@ -393,7 +397,7 @@ class KitchenWatch:
                 page, page_errors = await self._page.build(symbol, TFS[tf][1], rows, wanted, entry.get("page"), entry.get("swing"))
             out = await run_in_threadpool(kitchen.status, symbol, TFS[tf][1],
                                           [[r["timestamp"], r["open"], r["high"], r["low"], r["close"], r["volume"]] for r in rows],
-                                          version["doc"], page, entry.get("settings") or None, BACK)
+                                          version["doc"], page, entry.get("settings") or None, BACK, trail=TRAIL)
             if not out.get("success"):
                 raise RuntimeError(out.get("message") or "el motor no pudo evaluar")
             if out["pending"] and now - closed < FLOW_WAIT_MS:
@@ -603,6 +607,24 @@ def make_router(watch: KitchenWatch) -> APIRouter:
     @router.get("/api/central/state")
     async def central_state():
         return {"success": True, "rows": watch.state(), "status": watch.brief(), "now": watch._now()}
+
+    @router.get("/api/central/candles/{symbol}")
+    async def central_candles(symbol: str, tf: str = "15m", n: int = 40):
+        """Las ultimas `n` velas cerradas de una moneda y marco, [hora, apertura, maximo, minimo, cierre]: el detalle de
+        los Semaforos (01/12). Salen de las que ya guarda el vigilante, sin pedirle nada a Bybit; solo si no las tiene
+        (una moneda y un marco que no vigila) las pide una vez, y desde ahi quedan con las demas."""
+        if not SYMBOL_RE.match(symbol) or tf not in TFS:
+            raise HTTPException(400, "moneda o marco invalidos")
+        n = max(5, min(int(n), CANDLES_MAX))
+        kept = watch._candles.get((symbol, tf))
+        rows = kept["rows"] if kept else None
+        if not rows:
+            try:
+                rows = await watch._rows(symbol, tf, TFS[tf][1] * 60_000, watch._now())
+            except Exception as e:
+                raise HTTPException(503, f"Bybit no dio las velas: {type(e).__name__}"[:200])
+        return {"success": True, "symbol": symbol, "tf": tf,
+                "candles": [[r["timestamp"], r["open"], r["high"], r["low"], r["close"]] for r in rows[-n:]]}
 
     @router.get("/api/central/log")
     async def central_log(symbol: str = None, limit: int = 200, day: str = None):

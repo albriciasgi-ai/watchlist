@@ -1458,6 +1458,53 @@ def test_el_estado_trae_la_vela_de_ahora_y_el_swing_anterior():
     assert out["swing"][0] == 95.0 and out["swing"][1] == 104.0
 
 
+def test_la_tira_de_cada_vela_es_lo_que_el_estado_decia_en_ella():
+    """La tira de los Semáforos de la suite (01/12): cada columna es lo que el estado decía al cierre de esa vela, con las
+    velas de ese momento, y la última es la de ahora. Sin pedirla, el estado queda como antes."""
+    bars = walk(700, seed=11)
+    plain = kitchen.status("TEST", 60, rows(bars), live_doc())
+    assert all("trail" not in side for side in plain["sides"])
+    out = kitchen.status("TEST", 60, rows(bars), live_doc(), trail=40)
+    assert out["signals"] == plain["signals"]
+    assert [{k: v for k, v in side.items() if k != "trail"} for side in out["sides"]] == plain["sides"]
+    then = {end: {side["side"]: side for side in kitchen.status("TEST", 60, rows(bars[:end]), live_doc())["sides"]} for end in range(661, 701)}
+    seen = set()
+    for side in out["sides"]:
+        tr = side["trail"]
+        assert tr["n"] == 40 and tr["t"] == bars[660]["t"] and "times" not in tr and tr["zone"] is None and tr["dist"] is None
+        assert [step["need"] for step in tr["steps"]] == [1, 1] and len(tr["ctx"]) == len(tr["sig"]) == len(tr["near"]) == 40
+        for k, end in enumerate(range(661, 701)):
+            past = then[end][side["side"]]
+            assert tr["ctx"][k] == ("1" if past["context"]["ok"] else "0")
+            assert tr["sig"][k] == ("1" if past["signal"] else "0") and tr["near"][k] == ("1" if past["near"] else "0")
+            for step, was in zip(tr["steps"], past["steps"]):
+                assert step["live"][k] == ("1" if was["live"] else "0") and step["have"][k] == str(min(9, was["have"]))
+            seen.add((tr["ctx"][k], tr["steps"][0]["live"][k]))
+    assert {ctx for ctx, _ in seen} == {"0", "1"} and "1" in {live for _, live in seen}   # Pasó por capas encendidas y apagadas
+    assert kitchen.status("TEST", 60, rows(bars), live_doc(), trail=999)["sides"][0]["trail"]["n"] == kitchen.TRAIL_MAX
+
+
+def test_la_tira_dice_la_zona_y_la_hora_de_cada_vela_si_falta_alguna():
+    """En la tira, la zona va como un dígito hexadecimal (1 se cumple, 2 la toca, 4 cerca, 8 salió) con su distancia en
+    ATR; sin contexto, su fila no va. Si entre las velas de la tira falta alguna, trae la hora de cada una."""
+    bars = flat(80)
+    bars[75].update(h=101.2)                          # La vela 75 toca la zona
+    near = kitchen.clean_pick({"uid": "a", "type": "one", "kind": "draw", "lo": 101.0, "hi": 101.5, "from": 0, "way": 0})
+    doc = {"side": "long", "zone": {"picks": [near], "rel": "in"},
+           "gat": [{"blocks": [{"uid": "g", "id": "pausa", "p": {"n": 2, "atr": 50}}]}]}
+    tr = kitchen.status("TEST", 60, rows(bars), doc, trail=10)["sides"][0]["trail"]
+    assert tr["ctx"] is None and len(tr["zone"]) == len(tr["dist"]) == 10 and "times" not in tr
+    for k, end in enumerate(range(71, 81)):
+        past = kitchen.status("TEST", 60, rows(bars[:end]), doc)["sides"][0]["zone"]
+        flags = int(tr["zone"][k], 16)
+        assert (bool(flags & 1), bool(flags & 2), bool(flags & 4), bool(flags & 8)) == (past["ok"], past["touch"], past["near"], past["left"])
+        assert tr["dist"][k] == (None if past["distAtr"] is None else round(past["distAtr"], 1))
+    assert int(tr["zone"][75 - 70], 16) & 2 and tr["dist"][75 - 70] == 0
+    gap = rows(bars[:75] + bars[76:])                  # Falta la vela 75
+    tr = kitchen.status("TEST", 60, gap, doc, trail=10)["sides"][0]["trail"]
+    assert tr["times"] == [b["t"] for b in (bars[:75] + bars[76:])[-10:]]
+
+
 def test_salir_de_una_zona_que_termina_al_salir_tambien_cuenta():
     """Un soporte fijo termina con el cierre que lo rompe: esa vela es justo la que sale de la zona hacia abajo, y cuenta,
     con las del plazo que siguen."""

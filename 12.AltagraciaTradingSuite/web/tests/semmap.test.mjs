@@ -1,13 +1,14 @@
-// Las cuentas del mapa de los Semáforos (src/semMap.js): los colores del semáforo (verde, amarillo y blanco) con el
+// Las cuentas del mapa de los Semáforos (src/semMap.js): los colores del semáforo (verde, fucsia y blanco) con el
 // estilo elegido y un texto que se lee, el estado de cada estrategia (con la señal reciente), los cuadros por moneda o
-// por estrategia, sus textos, la línea de 24 h con la zona y «Si se da».
+// por estrategia, sus textos, la tira de cada cuadro (01/12: sus últimas velas capa por capa, en lugar de la línea de
+// 24 h de la moneda), el gráfico del detalle con su zona y «Si se da», y el tamaño máximo de los cuadros.
 // Uso: node tests/semmap.test.mjs
 import assert from 'node:assert/strict';
 import {
-  RECENT_BARS, SEM_LEGEND, SEM_LIGHT, planInput, planText, quantityText, recentSignal, semCloses, semCounts, semCurve, semHint, semLabel,
-  semMarks, semPalette, semScale, semStage, semTiles, semVars, signalMark, ticketAllows, zonePct,
+  RECENT_BARS, SEM_GREEN, SEM_LEGEND, SEM_LIGHT, SEM_MIDDLE, candleTip, detailChart, planInput, planText, quantityText, recentSignal, semCloses, semCounts, semHint,
+  semLabel, semMarks, semPalette, semScale, semStage, semTiles, semTrail, semVars, ticketAllows, trailCols, trailTip,
 } from '../src/semMap.js';
-import { contrast } from '../src/watchMap.js';
+import { contrast, tileLayout } from '../src/watchMap.js';
 import { signalPlan } from '../../../1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/kitchen/kitchenDoc.js';
 
 const tests = [];
@@ -31,28 +32,35 @@ const row = (more = {}) => ({
 const touching = { has: true, ok: true, touch: true, near: true, distAtr: 0, lo: 90950, hi: 91050 };
 const sig = (more = {}) => ({ arm: 'a-v1-15m', symbol: 'BTCUSDT', side: 1, t: LAST - M15, known_at: LAST, close: 90800, actions: [], ...more });
 
-test('cuatro amarillos, tres verdes y el blanco del fondo, cada uno más fuerte que el anterior', () => {
+test('cuatro fucsias, tres verdes y el blanco del fondo, cada uno más fuerte que el anterior', () => {
   for (const theme of [NITIDO, OSCURO, MUHAMMAD]) {
     const p = semPalette(theme);
-    assert.equal(p.yellows.length, 4);
+    assert.equal(p.middles.length, 4);
     assert.equal(p.greens.length, 3);
     assert.equal(p.stages.far.bg, theme.card);
     assert.equal(p.stages.wait.bg, theme.card);
     const away = (bg) => contrast(bg, theme.card);
-    for (let i = 1; i < 4; i += 1) assert.ok(away(p.yellows[i].bg) > away(p.yellows[i - 1].bg), `${theme.dark} amarillo ${i}`);
+    for (let i = 1; i < 4; i += 1) assert.ok(away(p.middles[i].bg) > away(p.middles[i - 1].bg), `${theme.dark} fucsia ${i}`);
     for (let i = 1; i < 3; i += 1) assert.ok(away(p.greens[i].bg) > away(p.greens[i - 1].bg), `${theme.dark} verde ${i}`);
     assert.equal(p.stages.signal.bg, p.greens[2].bg);
     assert.equal(p.stages.near.bg, p.greens[1].bg);
     assert.equal(p.stages.fired.bg, p.greens[0].bg);
-    assert.equal(p.stages.trigger.bg, p.yellows[3].bg);
-    assert.equal(p.stages.context.bg, p.yellows[0].bg);
+    assert.equal(p.stages.trigger.bg, p.middles[3].bg);
+    assert.equal(p.stages.context.bg, p.middles[0].bg);
   }
 });
 
-test('el amarillo es el de un semáforo, sacado del estilo', () => {
-  assert.equal(semPalette(NITIDO).yellow, '#FBBD04');
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(semPalette(OSCURO).yellow.slice(i, i + 2), 16));
-  assert.ok(r > 200 && g > 160 && b < 40, `${r} ${g} ${b}`);
+test('el verde semáforo y el fucsia que eligió el usuario: los mismos en todos los estilos, mezclados con su fondo', () => {
+  for (const theme of [NITIDO, OSCURO, MUHAMMAD]) {
+    const p = semPalette(theme);
+    assert.equal(p.green, SEM_GREEN);
+    assert.equal(p.middle, SEM_MIDDLE);
+  }
+  // Con el papel marfil de Muhammad (el estilo del usuario), los colores del tema 2 del mock del 01/12
+  const m = semPalette(MUHAMMAD).stages;
+  assert.deepEqual(['fired', 'near', 'signal'].map(s => m[s].bg), ['#B1DCB9', '#79C68C', '#1B8037']);
+  assert.deepEqual(['context', 'close', 'zone', 'trigger'].map(s => m[s].bg), ['#F6DDE7', '#F1C1DB', '#EC9FCC', '#E574B9']);
+  assert.equal(m.signal.fg, '#FFFFFF');
 });
 
 test('el texto de cada estado se lee sobre su color (contraste de 4.5 o más)', () => {
@@ -88,7 +96,7 @@ test('la señal reciente: la más nueva de esa estrategia, moneda y lado en sus 
   assert.equal(recentSignal(row({ t: undefined }), [sig()], NOW).ago, 1);
 });
 
-test('el estado en el semáforo: verde, amarillo o blanco', () => {
+test('el estado en el semáforo: verde, fucsia o blanco', () => {
   const light = (r, signals = []) => {
     const stage = semStage(r, recentSignal(r, signals));
     return `${stage}:${SEM_LIGHT[stage][0]}`;
@@ -96,10 +104,10 @@ test('el estado en el semáforo: verde, amarillo o blanco', () => {
   assert.equal(light(row({ signal: true })), 'signal:green');
   assert.equal(light(row({ context: { has: true, ok: false } }), [sig()]), 'fired:green');   // Dio señal hace 1 vela: sigue en verde
   assert.equal(light(row({ near: true, stepsLive: 1 })), 'near:green');
-  assert.equal(light(row({ stepsLive: 1 })), 'trigger:yellow');
-  assert.equal(light(row({ zone: touching })), 'zone:yellow');
-  assert.equal(light(row({ zone: { has: true, ok: false, near: true, distAtr: 0.4 } })), 'close:yellow');
-  assert.equal(light(row()), 'context:yellow');
+  assert.equal(light(row({ stepsLive: 1 })), 'trigger:middle');
+  assert.equal(light(row({ zone: touching })), 'zone:middle');
+  assert.equal(light(row({ zone: { has: true, ok: false, near: true, distAtr: 0.4 } })), 'close:middle');
+  assert.equal(light(row()), 'context:middle');
   assert.equal(light(row({ context: { has: true, ok: false } })), 'far:white');
   assert.equal(light(row({ unavailable: [{ why: 'page' }] })), 'nodata:white');
   assert.equal(light(row({ unavailable: [{ why: 'loading' }] })), 'loading:white');
@@ -127,7 +135,7 @@ test('un cuadro por moneda: su estrategia más lista, las demás como «+N», y 
   assert.equal(btc.best.row.side, -1);
   assert.equal(btc.more, 1);                                                                 // Barrido también está armada en BTC
   assert.equal(btc.items.length, 3);
-  assert.deepEqual(semCounts(tiles), { green: 1, yellow: 3, white: 1 });
+  assert.deepEqual(semCounts(tiles), { green: 1, middle: 3, white: 1 });
   // Uno por estrategia: BTC sale dos veces
   const each = semTiles(rows, [], { by: 'estrategia', now: NOW });
   assert.equal(each.filter(t => t.symbol === 'BTCUSDT').length, 2);
@@ -181,41 +189,106 @@ test('los próximos cierres con cuántas estrategias y monedas se miran en cada 
   assert.equal(closes[0].inMin, 9);                                                          // 23:15 UTC
 });
 
-// La línea de 24 h de una moneda, como la da /api/watch/map: cerrada cada 30 min desde t0, y el precio de ahora
-const T0 = LAST + M15 - 86400000;
-const coin = (closes, price, more = {}) => ({ open24: 90000, closes, price, t0: T0, step_ms: 2 * M15, ...more });
-
-test('la línea con la zona: como franja si cabe, o una flecha con su distancia', () => {
-  const c = coin([90500, 91200, 90800, 91000], 91000);
-  assert.deepEqual(zonePct(row(), c).lo.toFixed(3), '0.222');
-  const inside = semCurve(c, row(), 160, 40);
-  assert.ok(inside.band && inside.band.h >= 1.5, JSON.stringify(inside.band));
-  assert.equal(inside.edge, null);
-  assert.ok(inside.band.y > inside.lastY);                                                  // La zona queda debajo del precio
-  // Una zona 10 % arriba no se dibuja: aplastaría la línea. Queda la flecha con su distancia
-  const far = semCurve(c, row({ zone: { has: true, ok: false, distAtr: 30, lo: 100100, hi: 100300 } }), 160, 40);
-  assert.equal(far.band, null);
-  assert.equal(far.edge.up, true);
-  assert.ok(Math.abs(far.edge.pct - 10) < 0.01, far.edge.pct);
-  // Sin zona, solo la línea
-  assert.equal(semCurve(c, row({ zone: { has: false } }), 160, 40).band, null);
-  assert.equal(semCurve(null, row(), 160, 40), null);
+// La tira de una fila, como la da /api/central/state desde el 01/12 (kitchen.side_trail): 6 velas de 15m hasta LAST.
+// Contexto desde la 2; la zona lejos, cerca (sin cumplirse: la pide tocada) y tocada al final; el paso 1 a medias en la 2 y
+// cumplido desde la 3; el 2 se espera desde ahí
+const trailed = (more = {}) => row({
+  context: { has: true, ok: true, bars: 4 }, zone: { has: true, ok: true, touch: true, near: true, distAtr: 0, lo: 90950, hi: 91050, rel: 'in' },
+  stepsLive: 1, steps: [{ live: true, left: 3, have: 2, need: 2 }, { live: false, left: null, have: 0, need: 1 }],
+  trail: {
+    t: LAST - 5 * M15, n: 6, ctx: '001111', zone: '000477', dist: [3.1, 2.4, 1.2, 0.4, 0, 0],
+    steps: [{ need: 2, of: 2, live: '000111', have: '001222' }, { need: 1, of: 1, live: '000000', have: '000000' }],
+    sig: '000000', near: '000011',
+  },
+  ...more,
 });
 
-test('la marca de la señal en la línea: en la vela que la dio', () => {
-  const c = coin(Array.from({ length: 48 }, () => 90500), 91000);
-  const item = { row: row({ signal: true, close: 91000 }), stage: 'signal', recent: null };
-  const mark = signalMark(item);
-  assert.equal(mark.at, LAST + M15);
-  const curve = semCurve(c, item.row, 160, 40, mark);
-  assert.ok(curve.mark && curve.mark.up);
-  assert.ok(Math.abs(curve.mark.x - 156) < 3.2, curve.mark.x);                                 // Al final de la línea
-  // La reciente: en la vela de la señal anotada
-  const fired = { row: row(), stage: 'fired', recent: { signal: sig({ t: LAST - 2 * M15, known_at: LAST - M15, close: 90800 }), ago: 2 } };
-  assert.equal(signalMark(fired).at, LAST - M15);
-  // A punto otra vez: la marca de su señal reciente sigue en la línea
-  assert.equal(signalMark({ ...fired, stage: 'near' }).at, LAST - M15);
-  assert.equal(signalMark({ row: row(), stage: 'far', recent: null }), null);
+test('la tira: una fila por capa con las mismas luces, vela a vela, y la última es la de ahora', () => {
+  const tr = semTrail(trailed(), 30);
+  assert.equal(tr.n, 6);
+  assert.deepEqual(tr.rows.map(r => r.label), ['C', 'Z', '1', '2']);
+  assert.deepEqual(tr.rows.map(r => r.cells.join('')), ['002222', '000122', '001222', '000111']);
+  assert.deepEqual(tr.times, [0, 1, 2, 3, 4, 5].map(k => LAST - (5 - k) * M15));
+  // La última columna dice lo mismo que las luces de ahora
+  const now = Object.fromEntries(semMarks(trailed()).map(m => [m.label, m.state]));
+  assert.deepEqual(tr.rows.map(r => ({ 2: 'on', 1: 'near', 0: 'off' })[r.cells[5]]), ['C', 'Z', '1', '2'].map(l => now[l]));
+  assert.deepEqual(tr.near, [false, false, false, false, true, true]);
+});
+
+test('la tira cabe en su cuadro: las últimas velas, y la hora de cada una si falta alguna', () => {
+  const last3 = semTrail(trailed(), 3);
+  assert.equal(last3.n, 3);
+  assert.deepEqual(last3.rows[0].cells, [2, 2, 2]);
+  assert.equal(last3.times[2], LAST);
+  const times = [0, 1, 2, 4, 5, 6].map(k => LAST - (6 - k) * M15);                    // Falta una vela entre medio
+  assert.deepEqual(semTrail(trailed({ trail: { ...trailed().trail, times } }), 30).times, times);
+  assert.equal(trailCols(272), 32);
+  assert.equal(trailCols(60), 12);                                                    // Nunca menos de 12
+  assert.equal(trailCols(2000), 60);                                                  // Ni más de 60
+  assert.equal(semTrail(row(), 30), null);                                            // Sin tira (un servidor de antes)
+  assert.equal(semTrail(trailed({ ready: false }), 30), null);
+});
+
+test('la tira sin contexto ni zona solo trae los pasos, y la señal con su lado', () => {
+  const tr = semTrail(trailed({ side: -1, trail: { ...trailed().trail, ctx: null, zone: null, dist: null, sig: '000100' } }), 30);
+  assert.deepEqual(tr.rows.map(r => r.label), ['1', '2']);
+  assert.deepEqual(tr.signals, [0, 0, 0, -1, 0, 0]);
+});
+
+test('al pasar el mouse por la tira: la hora y cada capa en palabras', () => {
+  const tr = semTrail(trailed(), 30);
+  const lines = trailTip(tr.snaps[3], tr.times[3]);
+  assert.match(lines[0], /^Vela de las /);
+  assert.equal(lines[1], 'C · Contexto: se cumple');
+  assert.equal(lines[2], 'Z · Zona: cerca · a 0.4 ATR');
+  assert.equal(lines[3], '1 · Paso 1 de 2: cumplido');
+  assert.equal(lines[4], '2 · Paso 2 de 2: se espera');
+  assert.equal(lines.length, 5);
+  assert.match(trailTip(tr.snaps[2], tr.times[2])[3], /1 de 2 bloques juntos/);           // Un paso a medias dice cuánto lleva
+  assert.deepEqual(trailTip(null), []);
+  // Una zona fija de otra moneda queda a millones de ATR: como en las luces, «a más de 99 ATR»
+  const far = trailTip({ ...tr.snaps[0], zone: { ...tr.snaps[0].zone, distAtr: 626294732.4 } }, tr.times[0]);
+  assert.equal(far[2], 'Z · Zona: lejos · a más de 99 ATR');
+});
+
+// Las velas del detalle, como las da /api/central/candles: [hora, apertura, máximo, mínimo, cierre], las 6 de la tira
+const candles = [90700, 90760, 90820, 90900, 90960, 91000].map((c, k) => [LAST - (5 - k) * M15, c - 40, c + 50, c - 70, c]);
+
+test('el detalle: las velas de su marco, la franja de su zona, sus señales y las líneas de «Si se da»', () => {
+  const order = { ok: true, side: 'long', entry: 91000, stop: 90700, target: 91600 };
+  const sigRow = trailed({ trail: { ...trailed().trail, sig: '000100' } });
+  const chart = detailChart(candles, sigRow, order, 326, 132);
+  assert.equal(chart.bars.length, 6);
+  assert.ok(chart.bars.every(b => b.yHigh <= b.top && b.top <= b.bottom && b.bottom <= b.yLow));
+  assert.ok(chart.bars[5].x + chart.bars[5].w <= chart.plotW);                          // Las velas no se meten en la columna de la orden
+  assert.ok(chart.zone && chart.zone.top < chart.zone.bottom);                          // La zona queda cerca: va como franja
+  assert.deepEqual(chart.lines.map(l => l.kind), ['stop', 'entry', 'target']);
+  assert.ok(chart.lines[2].y < chart.lines[1].y && chart.lines[1].y < chart.lines[0].y); // El objetivo arriba de la entrada, el stop abajo
+  assert.equal(chart.marks.length, 1);                                                  // La señal de la tira, en su vela
+  assert.equal(chart.marks[0].x, chart.bars[3].cx);
+  // Una zona muy lejos no aplasta las velas: queda como «fuera de la vista»
+  const far = detailChart(candles, trailed({ zone: { has: true, lo: 99000, hi: 99200 } }), null, 326, 132);
+  assert.equal(far.zone, null);
+  assert.equal(far.zoneEdge, 'up');
+  assert.deepEqual(far.lines, []);
+  assert.equal(detailChart([], trailed(), null, 326, 132), null);
+});
+
+test('al pasar el mouse por una vela del detalle: su hora, su cierre y cada capa', () => {
+  const chart = detailChart(candles, trailed(), null, 326, 132);
+  const tip = candleTip(chart, 4);
+  assert.match(tip[0], /^Vela de las .* · cierre 90,960/);
+  assert.equal(tip[1], 'C · Contexto: se cumple');
+  assert.deepEqual(candleTip(chart, 99), []);
+});
+
+test('los cuadros de los Semáforos tienen un tamaño máximo: con pocos, no llenan el mapa', () => {
+  const two = tileLayout(2, 1000, 600, { minW: 170, minH: 132, aspect: 1.6, maxW: 330, maxH: 200 });
+  assert.ok(two.tileW <= 330 && two.tileH <= 200, JSON.stringify(two));
+  const plain = tileLayout(2, 1000, 600, { minW: 170, minH: 132, aspect: 1.6 });
+  assert.ok(plain.tileW > 330);                                                         // Sin máximo, crecen como antes
+  const many = tileLayout(30, 1000, 600, { minW: 170, minH: 132, aspect: 1.6, maxW: 330, maxH: 200 });
+  assert.ok(many.tileW >= 170 && many.tileH >= 132);
 });
 
 test('«Si se da»: la orden que saldría con una señal ahora, con la cuenta de la cocina', () => {
