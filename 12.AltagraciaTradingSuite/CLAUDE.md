@@ -42,6 +42,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 - **Acciones de EE. UU., fase 6 (01/12):** el Swing, los sabios y SMC y las reglas en vivo (Impulso y FVG nuevo) en las acciones del núcleo, en diferido, en la pestaña «Detectores» del panel de acciones de la Watchlist. Ver "Acciones en diferido: los detectores (01/12, fase 6)".
 - **Acciones de EE. UU., fase 7 (01/12):** listo para el vivo, en datos: el grabador por WebSocket de Alpaca, el reloj sin atraso y la curación al momento, apagados de fábrica (`stocks_live`). Ver "Acciones: listo para el vivo, los datos (01/12, fase 7)".
 - **La cocina en el backtesting global de App 1 (29/11):** `kitchen_page.py` y `swing_rules.py` pasan al backend de App 1; cada versión de una estrategia lleva sus ajustes y armarla los usa; el CVD y el OI acumulado van sin ventana, y `SIGNAL_GAP` del motor pasa a 0. Ver "Central de estrategias en vivo", "Las series del gráfico, en el servidor".
+- **La tira de los Semáforos (01/12):** cada cuadro del mapa lleva la tira de su estrategia (sus últimas velas en su marco, capa por capa) en lugar de la línea de 24 h de la moneda; el detalle trae las velas de su marco con su zona y «Si se da», y el semáforo pasa a verde y fucsia. Ver "La tira de los Semáforos y el fucsia (01/12)".
 - **Falta:**
   - la app Android (fases 2 a 4 de "Puerta móvil");
   - las alertas del Swing quedan para la central de alertas de confluencia;
@@ -112,7 +113,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (57), stocks_checks.py (85), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (19), stock_detect_checks.py (20), stock_stream_checks.py (16), run_checks.py (49), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
+│   └── tests/             alpaca_checks.py (57), stocks_checks.py (85), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), run_checks.py (49), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -158,8 +159,8 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── followView.js  Los textos y las cuentas del gráfico del módulo "Seguimiento" (sin React, para probarlo con node)
         ├── KitchenLive.jsx    La pestaña «Cocina» de App 1 en vivo, con armar y desarmar (28/11)
         ├── CentralView.jsx    El módulo «Semáforos» (rehecho el 29/11): Tablero en vivo (Mapa o Lista por etapa) y Señales
-        ├── SemMap.jsx     El mapa de los Semáforos (29/11): los cuadros en verde, amarillo y blanco, y el detalle del elegido
-        ├── semMap.js      Sus cuentas: el semáforo con los colores del estilo, estados, cuadros, la línea con la zona y «Si se da» (sin React)
+        ├── SemMap.jsx     El mapa de los Semáforos (29/11): los cuadros en verde, fucsia y blanco con la tira de cada estrategia (01/12), y el detalle del elegido con sus velas
+        ├── semMap.js      Sus cuentas: el semáforo (verde y fucsia, mezclados con el estilo), estados, cuadros, la tira, el gráfico del detalle y «Si se da» (sin React)
         ├── CentralStrategies.jsx  Semáforos › Estrategias: las guardadas como tarjetas y el panel para armar, cambiar lo armado o desarmar
         ├── CentralParts.jsx   Las luces, la celda del mapa, el menú de una fila, el cajón y el formulario del ticket
         ├── centralBoard.js    Las cuentas del tablero (etapas, mapa, grupos, señales de hoy, próximos cierres), sin React
@@ -171,7 +172,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── uxDialogs.jsx  Confirmaciones propias (antes → después, la cuenta, lo que va a pasar) y avisos abajo a la derecha
         ├── uxParts.jsx    Pastillas, estado vacío, pestañas, mini-gráficas y cifras
         └── uxIcons.jsx    Íconos de línea
-    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11), central.test.mjs (14), ux.test.mjs (10), botcabin.test.mjs (9), journalview.test.mjs (7), centralboard.test.mjs (13), watchmap.test.mjs (14), semmap.test.mjs (15), stockstream.test.mjs (7) y stockclock.test.mjs (4), con node
+    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11), central.test.mjs (14), ux.test.mjs (10), botcabin.test.mjs (9), journalview.test.mjs (7), centralboard.test.mjs (13), watchmap.test.mjs (14), semmap.test.mjs (20), stockstream.test.mjs (7) y stockclock.test.mjs (4), con node
 ```
 
 ## Puertos
@@ -1511,7 +1512,8 @@ Con la forma de `wise_smc_watch.py`. Solo registra.
 |---|---|
 | `GET /api/central/status` | Si vigila, lo armado, la última vuelta, las señales de hoy y la carpeta de las estrategias. `sends: false` |
 | `GET /api/central/armed`, `POST /api/central/arm`, `POST /api/central/disarm` | Lo armado; armar `{strategy, v, tf, symbols}`; desarmar `{id}` o `{all: true}` |
-| `GET /api/central/state` | Los semáforos: una fila por estrategia, moneda y lado, lo más avanzado primero |
+| `GET /api/central/state` | Los semáforos: una fila por estrategia, moneda y lado, lo más avanzado primero. Desde el 01/12 cada fila trae `trail`, sus últimas 60 velas capa por capa (ver "La tira de los Semáforos y el fucsia (01/12)") |
+| `GET /api/central/candles/{symbol}?tf&n` | Las últimas `n` velas cerradas (5 a 300) de una moneda y marco, las que ya guarda el vigilante; solo si no las tiene las pide una vez a Bybit (01/12, el detalle de los Semáforos) |
 | `GET /api/central/log?symbol&limit&day` | Las señales, las más nuevas primero, cada una con sus `actions` |
 | `GET /api/kitchen/strategies` y demás | Las rutas de `kitchen_store` de App 1 |
 | `GET /api/kitchen/catalog`, `POST /api/kitchen/evaluate/{symbol}` | El motor, para la pestaña «Cocina» |
@@ -1598,7 +1600,7 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 
 ### Pruebas y lo visto
 
-- `server/tests/kitchen_checks.py` (45): armar; vela a vela anota las señales que el motor da de una sola vez; cada señal una vez; nada anterior a armar; el reinicio; la pausa corta; Bybit sin la vela; `"all"` y la moneda que llega; lo de la página y el order flow; quien escucha; el archivo dañado; el candado y las rutas.
+- `server/tests/kitchen_checks.py` (45; 54 desde el 01/12, con la tira y la ruta de las velas): armar; vela a vela anota las señales que el motor da de una sola vez; cada señal una vez; nada anterior a armar; el reinicio; la pausa corta; Bybit sin la vela; `"all"` y la moneda que llega; lo de la página y el order flow; quien escucha; el archivo dañado; el candado y las rutas.
 - `server/tests/kitchen_auto_checks.py` (46), contra un bot falso: de fábrica apagado, la orden con su stop y su objetivo, cada freno, lo que contesta el bot, de punta a punta con el vigilante (nunca dos veces la misma señal, el tope del día), el ticket que no vence y las rutas.
 - `web/tests/central.test.mjs` (9; 14 al 29/11).
 - **Visto en pantalla** el 28/11, en una copia aislada (servidor 13400, página 13401, carpetas temporales, sin grabar ni bot), con velas reales de Bybit, a 1366×768:
@@ -1673,6 +1675,8 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 
 ### Fase 2: los Semáforos
 
+> Desde el 01/12 cada cuadro lleva la tira de su estrategia en lugar de la línea de 24 h de la moneda, el detalle trae las velas de su marco, y el amarillo pasó a fucsia, con el «verde semáforo»: ver "La tira de los Semáforos y el fucsia (01/12)". Lo de abajo es como se construyó el 29/11.
+
 - **Vista «Mapa»** del Tablero en vivo, de fábrica (`CentralView.jsx`); «Lista por etapa» es la de antes. Se elige junto a las pestañas y se recuerda por pestaña (`suite_central_view_<n>`).
 - **Un cuadro por moneda** (con su estrategia más lista y «+N» si hay otras armadas ahí) o **uno por estrategia y moneda** (`suite_central_by_<n>`). Lo más listo primero; con el mismo estado, más pasos cumplidos, la zona más cerca y lo que cierra antes (`semTiles` de `semMap.js`).
 - **El color, como un semáforo** (`semPalette`, variables `--sem-*` de `uxTheme.js`):
@@ -1721,6 +1725,37 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - el mapa: ETH (de la suite) y FIGHT (del scanner) pidieron la misma pestaña 2 con su moneda en 15m, y quedaron en el panel; abierta con esa dirección, la pestaña se llamó «Pestaña 2 · Watchlist», con ETH en el gráfico y su papel anotado.
 - **Hallado al probar y corregido:** la lista de ventanas quedó con el nombre viejo y la pestaña «Actividad» salía en blanco.
 - **Sin ver en pantalla:** Electron (las ventanas de las pestañas 2 a 5; el panel de pruebas no abre ventanas: se comprobó la dirección pedida y la pestaña abierta con ella) y el bot real.
+
+## La tira de los Semáforos y el fucsia (01/12)
+
+**Pedido del usuario:** en el mapa de los Semáforos, cada estrategia traía «una imagen genérica de un gráfico de precio que parece no tener relación con la moneda analizada. No deja hacerle click encima ni nada, cambiémosla por algo que sea más útil». Era la línea de 24 h de la moneda: la misma en todas sus estrategias, sin relación con su marco, y sin responder al mouse. Se le propuso la tira de cada estrategia y, en el detalle, las velas de su marco; pidió un mock (https://claude.ai/artifact/FZboGAfWL8xuNMYwaPQngb) y dijo «el resto está bien construirlo como propones». De los colores pidió amarillos más claros, después más contraste, después «me gustan los verdes del verde semáforo. Puedes mezclarlo con otros colores, no sólo amarillo? como rosado, fucsia y otros», y entre dos temas eligió el fucsia.
+
+- **La tira de cada cuadro** (`Trail` de `SemMap.jsx`; `semTrail`, `trailCols` y `trailTip` de `semMap.js`):
+  - las últimas velas de la estrategia en su marco, tantas como caben (una cada 8 px, de 12 a 60), con una fila por capa: C el contexto, Z la zona y 1, 2… los pasos del gatillo;
+  - cada celda llena si se cumple, clara a medias (cerca de la zona, un paso con parte de sus bloques o el que se espera) y casi vacía si no. Arriba, ▲ o ▼ donde dio señal; la vela de ahora va enmarcada a la derecha, y abajo dice «N velas de 15m · ahora ↑»;
+  - se pinta con la regla de las luces (`semaphoreCells` de `central.js`): la última columna es lo que dicen las luces de ahora;
+  - va en el color del texto del cuadro, así se lee sobre el verde, el fucsia y el blanco;
+  - al pasar el mouse marca la columna y un globo dice la hora de esa vela y cada capa en palabras («Z · Zona: cerca · a 0.4 ATR»);
+  - reemplaza la línea de 24 h (`useCoinLines` se quitó): los Semáforos ya no piden `/api/watch/map` ni, para las acciones, `/api/stocks/map`.
+- **Las acciones** (las de la fase 5, que llegaron a main el mismo 01/12 con el PR #99, antes de este cambio): su tira y las velas de su detalle son las de su reloj en diferido. `check_stock` pide la tira como el de una moneda, y `/api/central/candles` da las de `_stocks["rows"]`, las mismas que evalúa el vigilante, sin pedirle nada a Bybit. Las noches y los fines de semana no son velas: cada columna de la tira lleva su hora (`times`). El detalle conserva «acción · diferido» y «cierra en» con el reloj de las acciones.
+- **El detalle del elegido** (`DetailChart` de `SemMap.jsx`; `detailChart` y `candleTip` de `semMap.js`):
+  - las 40 últimas velas de su marco con la franja de su zona más cercana, o «▲ su zona, fuera de la vista» si queda lejos (no aplasta las velas), sus señales de la tira y, a la derecha, las líneas de «Si se da» con sus precios: stop, entrada y objetivo, las que caben;
+  - al pasar el mouse, la hora, el cierre y lo que decía cada capa en esa vela. Un clic abre su gráfico, como «Ver su gráfico ↗»;
+  - pide las velas al elegir el cuadro y otra vez en cada vela que cierra. `planFor` de `CentralView.jsx` da ahora `{ text, order }`: el texto de «Si se da» y los precios de `signalPlan` para las líneas.
+- **Tamaño máximo de los cuadros:** 330 × 200 px (`tileLayout` de `watchMap.js` acepta `maxW` y `maxH`; la Watchlist no los pasa). Con pocas estrategias no llenan el mapa.
+- **El servidor:**
+  - cada fila de `/api/central/state` trae `trail`: sus últimas 60 velas (`TRAIL` de `kitchen_watch.py`), con lo que daba el estado al cierre de cada una (`kitchen.status(..., trail=)` y `side_trail` de App 1; el motor deja hasta 120). Por capa, una cadena con un carácter por vela: `ctx`, `zone` (un dígito hexadecimal: 1 se cumple, 2 la toca, 4 cerca y 8 salió de ella) con `dist` en ATR, por paso `live` y `have` (con `need` y `of`), `sig` y `near`; `t` es la hora de la primera, y `times` la de cada una solo si falta alguna. No cambia lo que se evalúa;
+  - `GET /api/central/candles/{symbol}?tf&n` (nueva): las últimas `n` velas cerradas (5 a 300), de las que ya guarda el vigilante; solo si no las tiene (una moneda y un marco que no vigila) las pide una vez a Bybit.
+- **Los colores** (`semPalette` de `semMap.js`, variables `--sem-*`):
+  - el «verde semáforo» (`#22A447`) para lo que está listo (señal, a punto y señal reciente) y el fucsia (`#D9309A`) para lo que va a medio camino (con su contexto, cerca, en la zona y gatillo), en lugar del verde de subida del estilo y el amarillo;
+  - los mismos en todos los estilos, mezclados con el fondo de las tarjetas: cuatro fucsias de claro a fuerte y tres verdes, el de la señal el más fuerte, cada uno con su texto de contraste 4.5 o más. Con Muhammad: contexto `#F6DDE7`, cerca `#F1C1DB`, en la zona `#EC9FCC`, gatillo `#E574B9`, señal reciente `#B1DCB9`, a punto `#79C68C` y señal `#1B8037`, con texto blanco;
+  - «Lista por etapa» los toma en su mapa de proximidad y en sus grupos. «En amarillo» pasa a «En fucsia» (en el código, el grupo `middle`). Las luces de cada capa de sus filas siguen con los colores de la cocina.
+- **Pruebas:** `kitchen_checks.py` suma 9 (54): la tira de cada fila, su última columna igual al estado de ahora, sus señales iguales a las anotadas y la ruta de las velas (sin pedir a Bybit si ya las tiene, una sola vez si no, y sus 400). `test_kitchen.py` de App 1 suma 2 (69): la tira igual a pedir el estado en cada vela, y la zona y las horas con una vela que falta. `semmap.test.mjs` pasa de 15 a 20. `central_stock_checks.py` suma 3 (22): la tira y las velas del detalle de una acción, con su reloj y sin pedir a Bybit, y una acción fuera del registro. Pasan las 18 de la página y `test_kitchen_tester.py` (18), y la página se arma.
+- **Visto en pantalla** en una copia aislada (servidor 13400 con datos temporales y la central encendida, página 13401, bot falso en 5400, velas reales de Bybit), a 1366×768, con dos estrategias de la carpeta armadas: «Prueba Shorts» en las 20 monedas en 1m y «prueba 2_bajista» en BTC, ETH y SOL en 15m.
+  - **Muhammad:** los cuadros con su tira (C, Z y 1), «con su contexto» en fucsia claro y la leyenda; el globo de la tira; el detalle con 40 velas de 1m, las líneas de «Si se da» y «su zona, fuera de la vista»; el globo de una vela del detalle; «Uno por estrategia y moneda», con la franja de la zona en el detalle de una de 15m; y «Lista por etapa» con los colores nuevos.
+  - **Oscuro:** los cuadros en fucsia oscuro con su tira y el detalle.
+- **Hallado al probar y corregido:** el globo de la tira daba distancias de cientos de millones de ATR (una zona fija de otra moneda): ahora dice «más de 99 ATR», como las luces.
+- **Sin ver en pantalla:** los cuadros en verde con datos reales (las estrategias de la copia solo daban «quieta» y «con su contexto»: el verde, en las pruebas y en el mock), una acción en el mapa (su tira y sus velas, solo con las pruebas: llegaron a main el mismo día, después de verlo), el clic del detalle abriendo su gráfico, Nítido y Personalizado, Electron, y nada contra el bot real ni Bybit.
 
 ## Escritorio (Electron)
 
@@ -1786,7 +1821,7 @@ C:\Python314\python.exe -B tests\watch_map_checks.py
 
 `swing_checks.py` necesita node: corre el indicador Swing de App 1 para compararlo con el servidor.
 
-Los cálculos del dashboard del journal: `cd web` y `node tests/journalStats.test.mjs` (9). Su Excel: `node tests/journalExcel.test.mjs` (12), que arma el libro con exceljs, lo escribe y lo vuelve a leer. Lo elegido en la imagen de apertura: `node tests/openDecision.test.mjs` (5). Las cuentas del ladder: `node tests/ladder.test.mjs` (12) y `node tests/ladderplan.test.mjs` (5). Las líneas de la cinta: `node tests/tapelines.test.mjs` (6). La pestaña de las monedas del scanner: `node tests/tabchoice.test.mjs` (6). Los textos del módulo "Monedas": `node tests/coins.test.mjs` (9). Los del módulo "Seguimiento" y las cuentas de su gráfico: `node tests/follow.test.mjs` (11). La central: `node tests/central.test.mjs` (14). Lo del Bot, el Journal y los Semáforos rediseñados (29/11): `node tests/ux.test.mjs` (10), `node tests/botcabin.test.mjs` (9), `node tests/journalview.test.mjs` (7) y `node tests/centralboard.test.mjs` (13). Los mapas de la Watchlist y de los Semáforos (29/11): `node tests/watchmap.test.mjs` (13) y `node tests/semmap.test.mjs` (15).
+Los cálculos del dashboard del journal: `cd web` y `node tests/journalStats.test.mjs` (9). Su Excel: `node tests/journalExcel.test.mjs` (12), que arma el libro con exceljs, lo escribe y lo vuelve a leer. Lo elegido en la imagen de apertura: `node tests/openDecision.test.mjs` (5). Las cuentas del ladder: `node tests/ladder.test.mjs` (12) y `node tests/ladderplan.test.mjs` (5). Las líneas de la cinta: `node tests/tapelines.test.mjs` (6). La pestaña de las monedas del scanner: `node tests/tabchoice.test.mjs` (6). Los textos del módulo "Monedas": `node tests/coins.test.mjs` (9). Los del módulo "Seguimiento" y las cuentas de su gráfico: `node tests/follow.test.mjs` (11). La central: `node tests/central.test.mjs` (14). Lo del Bot, el Journal y los Semáforos rediseñados (29/11): `node tests/ux.test.mjs` (10), `node tests/botcabin.test.mjs` (9), `node tests/journalview.test.mjs` (7) y `node tests/centralboard.test.mjs` (13). Los mapas de la Watchlist y de los Semáforos (29/11): `node tests/watchmap.test.mjs` (13) y `node tests/semmap.test.mjs` (20 desde el 01/12, con la tira, el detalle y los colores).
 
 `journal_checks.py` pone `SUITE_ORDERFLOW_DATA` en una carpeta temporal y reemplaza el pedido de OI a Bybit por uno falso: la lectura de la regla y las medidas nunca leen el almacén real ni salen a la red.
 
@@ -2151,7 +2186,8 @@ reloj, más los del simulador (la bolsa abierta y una orden o posición por acci
 **La página:**
 - **Gráfico de una acción:** las pestañas «Panel de trading» (el simulado) y «Cocina» (la misma de cripto, con las velas
   en diferido). Al armar, «solo <ACC> · diferido».
-- **Semáforos:** las acciones en el mapa con su línea de la sesión (`/api/stocks/map`), «acción · diferido» en el
+- **Semáforos:** las acciones en el mapa con su línea de la sesión (`/api/stocks/map`; desde el mismo 01/12, con la tira
+  de su estrategia en lugar de la línea: ver "La tira de los Semáforos y el fucsia (01/12)"), «acción · diferido» en el
   detalle, «cierra en N min» con el reloj de las acciones, y «Si se da» en acciones enteras y USD, «(simulada)».
 
 **IMPORTANTE:**

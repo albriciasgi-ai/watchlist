@@ -3,7 +3,8 @@
 #   - vela a vela con el reloj en diferido, las mismas señales que el motor de App 1 da de una sola vez, sin futuro; una
 #     noche no es un hueco; la hora de cada señal es la del mercado y su demora se mide contra ese reloj; lo anterior a
 #     armar no cuenta;
-#   - el estado dice que es una acción y la ruta da su reloj;
+#   - el estado dice que es una acción y la ruta da su reloj; la tira de los Semáforos y las velas de su detalle (01/12)
+#     son las de ese reloj, con la hora de cada vela;
 #   - la semiautomática manda la señal de una acción al simulador (nunca al bot): a mercado, en acciones enteras, con su
 #     stop, su objetivo y el origen CENTRAL; lo que el simulador rechaza queda como «solo aviso»;
 #   - lo que calcula el gráfico: la VWAP de la sesión regular y el interés abierto como «no aplica»;
@@ -125,6 +126,23 @@ app.include_router(kw.make_router(watch))
 c = TestClient(app)
 check("la ruta del estado da el reloj de las acciones", c.get("/api/central/state").json()["stock_clock"] == CLOCK[0])
 check("el registro de una acción se lee por su símbolo", c.get("/api/central/log?symbol=AAPL").status_code == 200)
+
+# la tira y las velas del detalle de los Semáforos (01/12): las de su reloj en diferido, con las noches de por medio
+closed = [b for b in BARS if b["timestamp"] + M15 <= CLOCK[0]]
+trail = (rows_state[0].get("trail") or {}) if rows_state else {}
+check("la tira de una acción: sus últimas velas, cada una con su hora (las noches no son velas)",
+      trail.get("n") == kw.TRAIL and trail.get("times") == [b["timestamp"] for b in closed[-kw.TRAIL:]]
+      and len(trail.get("sig") or "") == kw.TRAIL, {k: trail.get(k) for k in ("n", "t")})
+
+
+async def no_bybit(*a, **k_):
+    raise AssertionError("las velas de una acción no se piden a Bybit")
+watch._fetch_full = watch._fetch_recent = no_bybit
+got_candles = c.get("/api/central/candles/AAPL?tf=15m&n=40").json()
+check("las velas del detalle de una acción: las de su reloj en diferido, sin pedir a Bybit",
+      got_candles.get("market") == "stocks" and [x[0] for x in got_candles["candles"]] == [b["timestamp"] for b in closed[-40:]]
+      and got_candles["candles"][-1][4] == closed[-1]["close"], {k: got_candles.get(k) for k in ("success", "market")})
+check("una acción que no está en el registro no tiene velas", c.get("/api/central/candles/ZZZZ?tf=15m").status_code == 400)
 
 
 # la semiautomática: al simulador, nunca al bot

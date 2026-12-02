@@ -2,9 +2,10 @@
  * Semáforos (28/11/2026; rediseñado el 29/11, fase 4 del pedido del usuario: «rudimentarios y poco intuitivos»).
  * Tres pestañas:
  *  - Tablero en vivo: el vigilante, las señales de hoy, lo que está cerca y la semiautomática, y dos vistas:
- *    · Mapa (29/11, de fábrica): un cuadro por moneda (o por estrategia y moneda) en verde, amarillo o blanco según
- *      qué tan lista está para dar señal, con su línea de 24 h y la franja de su zona, y al lado el detalle del
- *      elegido con cada capa, «Si se da», su ticket y sus acciones (SemMap.jsx, semMap.js);
+ *    · Mapa (29/11, de fábrica): un cuadro por moneda (o por estrategia y moneda) en verde, fucsia o blanco según
+ *      qué tan lista está para dar señal, con la tira de su estrategia (desde el 01/12; antes, la línea de 24 h de la
+ *      moneda), y al lado el detalle del elegido con las velas de su marco, cada capa, «Si se da», su ticket y sus
+ *      acciones (SemMap.jsx, semMap.js);
  *    · Lista por etapa: el mapa de proximidad (cada estrategia armada en cada moneda, con su etapa más avanzada), la
  *      lista por etapa con una luz por capa y nombre, las señales de hoy con lo que se hizo y los próximos cierres;
  *  - Estrategias: las guardadas como tarjetas, con armar, cambiar lo armado y desarmar (CentralStrategies.jsx);
@@ -15,7 +16,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeExit, signalPlan } from '@app1/components/kitchen/kitchenDoc.js';
 import SuiteShell from './SuiteShell.jsx';
-import SemMap, { SemDetail, useCoinLines } from './SemMap.jsx';
+import SemMap, { SemDetail } from './SemMap.jsx';
 import CentralStrategies from './CentralStrategies.jsx';
 import {
   CONFIRM, Light, RowMenu, STAGE_LEGEND, SideWord, SignalCard, StageCell, Steps, TicketDrawer, Triangle, saveTicket, confirmTicket
@@ -36,8 +37,8 @@ import { EmptyState, Pill } from './uxParts.jsx';
 const TABS = [['tablero', 'Tablero en vivo'], ['estrategias', 'Estrategias'], ['senales', 'Señales']];
 const TAB_KEY = `suite_central_tab_${TAB}`;
 const FILTER_KEY = `suite_central_filters_${TAB}`;
-// Las dos vistas del tablero (29/11): el mapa en verde, amarillo y blanco (de fábrica) y la lista por etapa
-const VIEWS = [['mapa', 'Mapa', 'Un cuadro por moneda, en verde, amarillo o blanco según qué tan lista está para dar señal'],
+// Las dos vistas del tablero (29/11): el mapa en verde, fucsia y blanco (de fábrica) y la lista por etapa
+const VIEWS = [['mapa', 'Mapa', 'Un cuadro por moneda, en verde, fucsia o blanco según qué tan lista está para dar señal'],
   ['lista', 'Lista por etapa', 'El mapa de proximidad y las estrategias por etapa, con una luz por capa']];
 const VIEW_KEY = `suite_central_view_${TAB}`;
 const BY_KEY = `suite_central_by_${TAB}`;
@@ -110,7 +111,7 @@ function BoardRow({ row, ticket, onView, onChart, onTicket, onTicketOn, onTicket
 }
 
 function Board({ loaded, rows, visible, status, round, log, auto, armed, settings, filters, now, onView, onChart, ticketActions, onAuto, onAutoOff, onMaxPerDay, onSeeSignals, onGoStrategies,
-  view, coins, by, onBy, selected, onSelect, planFor, mapSignals, stockLag = 0 }) {
+  view, by, onBy, selected, onSelect, planFor, mapSignals, stockLag = 0 }) {
   const [waitingChoice, setWaitingOpen] = useState(null);
   // El mapa (29/11): los cuadros de lo que se ve, y el elegido (de fábrica el más listo; «none»: el usuario lo quitó)
   const tiles = useMemo(() => (view === 'mapa' ? semTiles(visible, mapSignals, { by, now }) : []), [view, visible, mapSignals, by, now]);
@@ -200,14 +201,14 @@ function Board({ loaded, rows, visible, status, round, log, auto, armed, setting
       ) : view === 'mapa' ? (
         <div className="ux-board-main">
           <div className="ux-board-left">
-            <SemMap tiles={tiles} coins={coins} counts={tileCounts} closes={mapCloses} by={by} onBy={onBy} selected={pickKey}
+            <SemMap tiles={tiles} counts={tileCounts} closes={mapCloses} by={by} onBy={onBy} selected={pickKey}
               onSelect={onSelect} onOpen={(item) => ticketActions(item.row).onView()}
               empty={<div className="wl2-empty"><EmptyState compact icon={IconLights} title="Nada con estos filtros"
                 text={filters.near ? 'Nada está cerca de su zona ahora. Quita «Solo lo cercano» para ver todo.' : 'Cambia el marco o la moneda, arriba.'} /></div>} />
           </div>
           <aside className="ux-board-side" aria-label="La estrategia elegida y las señales de hoy">
             {pickItem && (
-              <SemDetail key={pickItem.key} tile={pickTile} item={pickItem} coin={coins[pickItem.row.symbol] || null}
+              <SemDetail key={pickItem.key} tile={pickTile} item={pickItem}
                 ticket={ticketOf(auto?.tickets, pickItem.row.arm, pickItem.row.symbol)} autoOn={!!cfg?.enabled} plan={planFor(pickItem.row)}
                 closeIn={(pickItem.row.market === 'stocks'
                   // Una acción (fase 5): con su reloj en diferido; sus velas de 1 h van desde las 09:30 (en la media hora)
@@ -458,8 +459,6 @@ export default function CentralView({ active = true, onOpenChart, onNavigate, on
   const visible = useMemo(() => filterRows(rows, shown), [rows, shown.tf, shown.symbol, shown.near]);
   const cards = useMemo(() => strategyCards(savedWithArmed(strategies || [], armed), armed, auto?.tickets, allSignals, now), [strategies, armed, auto, allSignals, now]);
   const autoOn = !!auto?.config?.enabled;
-  // Las líneas de 24 h de las monedas armadas, solo mientras se ve el mapa
-  const coins = useCoinLines(active && tab === 'tablero' && boardView === 'mapa', symbolsArmed);
   // Las señales del mapa: una señal sigue en verde 10 velas (40 horas en 4h), más atrás de lo que trae el registro de
   // cada 5 s (las 150 más nuevas de todas las estrategias). Mientras se ve el mapa, las 1,000 más nuevas cada 30 s, y
   // encima las de cada 5 s, que traen lo último al momento
@@ -525,15 +524,19 @@ export default function CentralView({ active = true, onOpenChart, onNavigate, on
     if (text !== null) act(() => postJson('/api/central/auto/config', { max_per_day: Number(text) }), `Tope: ${Number(text)} órdenes por día.`);
   };
   const docOfRow = (row) => (strategies || []).find(s => s.id === row.strategy)?.versions?.find(v => v.v === row.v)?.doc || null;
-  /** «Si se da»: la orden que saldría con una señal en la vela de ahora, con su ticket o con la salida de la estrategia */
+  /**
+   * «Si se da»: la orden que saldría con una señal en la vela de ahora, con su ticket o con la salida de la estrategia:
+   * { text, order } (order: lo que da signalPlan, con sus precios para las líneas del detalle), o null
+   */
   const planFor = (row) => {
     const input = planInput(row);
-    if (!input) return '';
+    if (!input) return null;
     const ticket = ticketOf(auto?.tickets, row.arm, row.symbol);
     const own = !!ticket && ticketAllows(ticket, row.side);
     const exit = normalizeExit(own ? ticket : docOfRow(row)?.exit);
-    const text = planText(signalPlan(exit, input), exit, row.symbol);
-    return text ? `${text} · ${own ? 'con su ticket' : 'con la salida de la estrategia'}` : '';
+    const order = signalPlan(exit, input);
+    const text = planText(order, exit, row.symbol);
+    return { text: text ? `${text} · ${own ? 'con su ticket' : 'con la salida de la estrategia'}` : '', order: order?.ok ? order : null };
   };
   const ticketActions = (row) => {
     const ticket = ticketOf(auto?.tickets, row.arm, row.symbol);
@@ -584,7 +587,7 @@ export default function CentralView({ active = true, onOpenChart, onNavigate, on
           stockLag={state?.stock_clock && state?.now ? state.now - state.stock_clock : 0}
           filters={shown} now={now} onView={view} onChart={(symbol, tf) => onOpenChart?.(symbol, tf)} ticketActions={ticketActions}
           onAuto={toggleAuto} onAutoOff={autoOff} onMaxPerDay={maxPerDay} onSeeSignals={() => chooseTab('senales')} onGoStrategies={() => chooseTab('estrategias')}
-          view={boardView} coins={coins} by={by} onBy={chooseBy} selected={semSelected} onSelect={setSemSelected} planFor={planFor} mapSignals={mapSignals} />
+          view={boardView} by={by} onBy={chooseBy} selected={semSelected} onSelect={setSemSelected} planFor={planFor} mapSignals={mapSignals} />
       )}
       {tab === 'estrategias' && (
         <CentralStrategies loaded={strategies !== null} cards={cards} tickets={auto?.tickets || []} suiteSymbols={suiteSymbols} autoOn={autoOn} onChanged={read} onView={view}

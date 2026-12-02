@@ -1,107 +1,107 @@
 // El mapa de los Semáforos (29/11/2026, pedido del usuario: el mapa de calor de la Watchlist, pero con qué tan lista
 // está cada estrategia para dar señal). Un cuadro por moneda (o por estrategia y moneda), «como un semáforo real donde
-// el rojo lo reemplaza el blanco»: verde con señal, a punto o con una señal en sus últimas 10 velas; amarillo a medio
-// camino; blanco quieta. Dentro, la línea de 24 h de la moneda con la franja de la zona de su estrategia y una luz por capa. Al lado,
-// el detalle del cuadro elegido: cada capa, lo que saldría si diera señal ya («Si se da»), su ticket y sus acciones.
-// Los colores son variables --sem-* (uxTheme.js, del estilo elegido); las cuentas, de semMap.js; las líneas, de
-// /api/watch/map (server/watch_map.py), cada 20 s mientras se ve.
-import React, { useEffect, useRef, useState } from 'react';
+// el rojo lo reemplaza el blanco»: verde con señal, a punto o con una señal en sus últimas 10 velas; fucsia (hasta el
+// 01/12, amarillo) a medio camino; blanco quieta. Al lado, el detalle del cuadro elegido: cada capa, lo que saldría si diera señal ya («Si se
+// da»), su ticket y sus acciones.
+// Desde el 01/12 (pedido del usuario: la línea de 24 h de la moneda se veía igual en todas sus estrategias y no se
+// podía usar), cada cuadro lleva la tira de SU estrategia: sus últimas velas en su marco, una fila por capa, con la vela
+// de ahora enmarcada y lo que decía cada capa al pasar el mouse. El detalle trae las velas de su marco con la franja de
+// su zona, sus señales y las líneas de «Si se da»; un clic en ellas abre su gráfico. Los cuadros tienen un tamaño
+// máximo: con pocas estrategias no llenan el mapa.
+// Los colores son variables --sem-* (uxTheme.js, del estilo elegido); las cuentas, de semMap.js; la tira, del estado
+// del servidor (`trail`), y las velas del detalle, de /api/central/candles (las que ya guarda el vigilante).
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getJson } from './api.js';
 import { RowMenu, Triangle } from './CentralParts.jsx';
 import { sideText, ticketText } from './central.js';
 import { howText, signalAction } from './centralBoard.js';
 import {
-  SEM_LEGEND, pctShort, semCurve, semHint, semLabel, semMarks, sideArrow, signalMark, ticketAllows, tileTitle,
+  SEM_LEGEND, candleTip, detailChart, semHint, semLabel, semMarks, semTrail, sideArrow, ticketAllows, tileTitle, trailCols, trailTip,
 } from './semMap.js';
 import { clockText } from './ux.js';
-import { stockCoin, tileLayout } from './watchMap.js';
+import { priceShort, tileLayout } from './watchMap.js';
 
-const REFRESH_MS = 20000;
-const PENDING_MS = 4000;
 const GAP = 6;
 const TILE_PAD_X = 8;
-const TILE_CHROME = 12 + 17 + 14 + 14 + 8;   // relleno, cabecera, nombre, pie y separaciones: lo que queda es la línea
+const TILE_CHROME = 12 + 17 + 14 + 14 + 8;   // relleno, cabecera, nombre, pie y separaciones: lo que queda es la tira
 const GRID_PAD = 4;                           // el relleno de la cuadrícula (para que el borde del elegido se vea entero)
+const TILE_MAX_W = 330;                       // el tamaño máximo de un cuadro (01/12)
+const TILE_MAX_H = 200;
+const LABEL_W = 13;                           // la columna de las letras de la tira (C, Z, 1, 2…)
+const MARK_H = 10;                            // la fila de las señales, arriba de la tira
+const FOOT_H = 13;                            // «30 velas de 5m · ahora ↑»
+const OPACITY = [0.1, 0.36, 0.84];            // celda vacía, a medias y llena, sobre el color del texto del cuadro
+const CHART_W = 326;
+const CHART_H = 132;
+const CANDLES = 40;
+const PLAN_NAMES = { stop: 'stop', entry: 'entrada', target: 'objetivo' };
 const short = (symbol) => String(symbol || '').replace(/USDT$/, '');
+const signalTri = (cx, side) => (side > 0 ? `${cx - 3.5},9 ${cx + 3.5},9 ${cx},2.5` : `${cx - 3.5},1.5 ${cx + 3.5},1.5 ${cx},8`);
 
-/** Las líneas de 24 h de las monedas (precio, apertura y cierres cada 30 min), mientras se ve el mapa */
-export function useCoinLines(active, symbols) {
-  const [coins, setCoins] = useState({});
-  const key = [...new Set(symbols || [])].sort().join(',');
-  useEffect(() => {
-    if (!active || !key) return undefined;
-    let alive = true;
-    let timer = null;
-    // Las acciones (fase 5, 01/12/2026): de /api/stocks/map, en diferido; su línea es la de la sesión
-    const all = key.split(',');
-    const crypto = all.filter(s => /USDT$/.test(s));
-    const stocks = all.filter(s => !/USDT$/.test(s));
-    const read = async () => {
-      try {
-        const d = crypto.length ? await getJson(`/api/watch/map?symbols=${encodeURIComponent(crypto.join(','))}`) : { coins: {} };
-        let more = {};
-        if (stocks.length) {
-          const r = await getJson(`/api/stocks/map?extra=${encodeURIComponent(stocks.join(','))}`).catch(() => ({ rows: [] }));
-          more = Object.fromEntries((r.rows || []).filter(row => stocks.includes(row.symbol)).map(row => [row.symbol, stockCoin(row)]));
-        }
-        if (!alive) return;
-        setCoins(prev => ({ ...prev, ...(d.coins || {}), ...more }));
-        timer = setTimeout(read, Object.values(d.coins || {}).some(c => c.pending) ? PENDING_MS : REFRESH_MS);
-      } catch {
-        if (alive) timer = setTimeout(read, REFRESH_MS);
-      }
-    };
-    const start = setTimeout(read, 120);
-    return () => { alive = false; clearTimeout(start); clearTimeout(timer); };
-  }, [active, key]);
-  return coins;
-}
-
-/** Una luz por capa: la letra y su círculo, lleno si se cumple, a medias o vacío. Van en el color del texto del cuadro */
-function Lights({ marks }) {
-  if (!marks.length) return null;
+/**
+ * La tira de un cuadro: sus últimas velas, una fila por capa (C, Z y 1, 2…), en el color del texto del cuadro: llena si
+ * se cumple, clara a medias y casi vacía si no. Arriba, ▲ o ▼ donde dio señal; la vela de ahora va enmarcada. Al pasar el
+ * mouse se marca la columna y onTip recibe lo que decía cada capa en esa vela (null al salir).
+ */
+function Trail({ row, w, h, onTip }) {
+  const [hover, setHover] = useState(null);
+  const trail = useMemo(() => semTrail(row, trailCols(w, LABEL_W)), [row, w]);
+  if (!trail) {
+    return <span className="sem-tile-wait" style={{ height: h }}>{row?.ready ? 'su tira llega con la próxima vuelta' : 'esperando la primera revisión'}</span>;
+  }
+  const n = trail.n;
+  const rows = Math.max(1, trail.rows.length);
+  const pitch = Math.max(4, Math.floor((w - LABEL_W) / n));
+  const cw = pitch - 1;
+  const ch = Math.max(4, Math.min(11, Math.floor((h - MARK_H - FOOT_H) / rows) - 2));
+  const gridH = rows * (ch + 2);
+  const width = LABEL_W + n * pitch;
+  const height = MARK_H + gridH;
+  const move = (event) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const i = Math.floor((event.clientX - box.left - LABEL_W) / pitch);
+    if (i < 0 || i >= n) {
+      setHover(null);
+      onTip?.(null);
+      return;
+    }
+    setHover(i);
+    onTip?.({ x: event.clientX, y: event.clientY, lines: trailTip(trail.snaps[i], trail.times[i]) });
+  };
+  const leave = () => {
+    setHover(null);
+    onTip?.(null);
+  };
   return (
-    <span className="sem-lights">
-      {marks.map(m => <span key={m.key} className={`sem-light ${m.state}`} title={`${m.name}: ${m.text}`}>{m.label}<i /></span>)}
+    <span className="sem-trail" style={{ height: h }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} onMouseMove={move} onMouseLeave={leave} role="img"
+        aria-label={`Sus últimas ${n} velas de ${row.tf}, capa por capa`}>
+        {hover !== null && <rect x={LABEL_W + hover * pitch - 1} y={0} width={cw + 2} height={height} rx="1.5" fill="currentColor" fillOpacity="0.14" />}
+        {trail.signals.map((side, i) => (side ? <polygon key={`s${i}`} fill="currentColor" points={signalTri(LABEL_W + i * pitch + cw / 2, side)} /> : null))}
+        {trail.rows.map((layer, r) => {
+          const y = MARK_H + r * (ch + 2);
+          return (
+            <g key={layer.key}>
+              <text x={0} y={y + ch - 1} fontSize={Math.min(10, ch + 1)} fontWeight="700" fill="currentColor">{layer.label}</text>
+              {layer.cells.map((v, i) => (
+                <rect key={i} x={LABEL_W + i * pitch} y={y} width={cw} height={ch} rx="1.2" fill="currentColor" fillOpacity={OPACITY[v] ?? OPACITY[0]} />
+              ))}
+            </g>
+          );
+        })}
+        <rect x={LABEL_W + (n - 1) * pitch - 1} y={MARK_H - 1} width={cw + 2} height={gridH} rx="1.5" fill="none" stroke="currentColor" strokeOpacity="0.62" />
+      </svg>
+      <span className="sem-trail-foot" style={{ width }}><span>{n} velas de {row.tf}</span><span>ahora ↑</span></span>
     </span>
   );
 }
 
-/** La línea de 24 h con la franja de la zona, la marca de la señal y, si la zona queda lejos, hacia dónde está */
-function Curve({ curve, w, h }) {
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
-      {curve.band && (
-        <>
-          <rect x="0" y={curve.band.y} width={w} height={curve.band.h} fill="currentColor" fillOpacity="0.14" />
-          <path d={`M0 ${curve.band.y}H${w}M0 ${curve.band.y + curve.band.h}H${w}`} stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" strokeDasharray="3 2" fill="none" />
-        </>
-      )}
-      <polyline points={curve.line} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={curve.lastX} cy={curve.lastY} r="2.2" fill="currentColor" />
-      {curve.mark && (
-        <polygon fill="currentColor" stroke="none"
-          points={curve.mark.up
-            ? `${curve.mark.x - 4},${curve.mark.y + 9} ${curve.mark.x + 4},${curve.mark.y + 9} ${curve.mark.x},${curve.mark.y + 3}`
-            : `${curve.mark.x - 4},${curve.mark.y - 9} ${curve.mark.x + 4},${curve.mark.y - 9} ${curve.mark.x},${curve.mark.y - 3}`} />
-      )}
-      {curve.edge && (
-        <text x={w - 2} y={curve.edge.up ? 9 : h - 2} textAnchor="end" fontSize="9.5" fill="currentColor" fillOpacity="0.85">
-          {curve.edge.up ? '▲' : '▼'} zona a {pctShort(curve.edge.pct)}
-        </text>
-      )}
-    </svg>
-  );
-}
-
-function Tile({ tile, coin, w, h, selected, onSelect, onOpen }) {
+const Tile = React.memo(function Tile({ tile, w, h, selected, onSelect, onOpen, onTip }) {
   const item = tile.best;
   const r = item.row;
-  const curve = coin && w > 8 && h > 8 ? semCurve(coin, r, w, h, signalMark(item)) : null;
   return (
-    <button type="button" className={`sem-tile ${item.stage} ${selected ? 'on' : ''}`} onClick={() => onSelect(item.key)} onDoubleClick={() => onOpen(item)}
-      title={tileTitle(item, howText(r))}>
-      <span className="sem-tile-head">
+    <button type="button" className={`sem-tile ${item.stage} ${selected ? 'on' : ''}`} onClick={() => onSelect(item.key)} onDoubleClick={() => onOpen(item)}>
+      <span className="sem-tile-head" title={tileTitle(item, howText(r))}>
         <b className="ux-ellipsis">{short(r.symbol)}</b>
         {tile.more > 0 && <span className="sem-more" title={tile.more === 1 ? 'Otra estrategia armada en esta moneda' : `${tile.more} estrategias más armadas en esta moneda`}>+{tile.more}</span>}
         <span className="ux-grow" />
@@ -112,23 +112,21 @@ function Tile({ tile, coin, w, h, selected, onSelect, onOpen }) {
         <span className="ux-grow" />
         <span className="sem-tf">{r.tf}</span>
       </span>
-      {curve ? <Curve curve={curve} w={w} h={h} /> : (
-        <span className="sem-tile-wait" style={{ height: h }}>{coin?.error ? 'sin sus velas' : 'leyendo su línea…'}</span>
-      )}
+      <Trail row={r} w={w} h={h} onTip={onTip} />
       <span className="sem-tile-foot">
-        <Lights marks={semMarks(r)} />
         <span className="ux-ellipsis sem-hint">{semHint(item)}</span>
       </span>
     </button>
   );
-}
+});
 
 /**
  * El mapa: los cuadros de lo armado, lo más listo primero, con los próximos cierres arriba y la leyenda abajo.
- * tiles: de semTiles; coins: las líneas de 24 h; by: 'moneda' | 'estrategia'
+ * tiles: de semTiles; by: 'moneda' | 'estrategia'
  */
-export default function SemMap({ tiles, coins, counts, closes, by, onBy, selected, onSelect, onOpen, empty = null }) {
+export default function SemMap({ tiles, counts, closes, by, onBy, selected, onSelect, onOpen, empty = null }) {
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [tip, setTip] = useState(null);
   const gridRef = useRef(null);
   useEffect(() => {
     const el = gridRef.current;
@@ -140,7 +138,8 @@ export default function SemMap({ tiles, coins, counts, closes, by, onBy, selecte
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const layout = tileLayout(tiles.length, size.w - GRID_PAD, size.h - GRID_PAD, { gap: GAP, minW: 150, minH: 100, aspect: 1.6 });
+  const onTip = useCallback((next) => setTip(next), []);
+  const layout = tileLayout(tiles.length, size.w - GRID_PAD, size.h - GRID_PAD, { gap: GAP, minW: 170, minH: 132, aspect: 1.6, maxW: TILE_MAX_W, maxH: TILE_MAX_H });
   const lineW = Math.max(0, layout.tileW - 2 * TILE_PAD_X);
   const lineH = Math.max(0, layout.tileH - TILE_CHROME);
   const selectedTile = selected ? tiles.find(t => t.items.some(i => i.key === selected))?.key : null;
@@ -153,7 +152,7 @@ export default function SemMap({ tiles, coins, counts, closes, by, onBy, selecte
         <span className="ux-grow" />
         <span className="sem-counts" aria-label="Cuántos cuadros de cada color">
           <span title="Con señal, a punto o con una señal en sus últimas 10 velas"><i className="sem-swatch signal" />{counts.green} en verde</span>
-          <span title="A medio camino: con su contexto, cerca de su zona, en ella o con pasos del gatillo"><i className="sem-swatch zone" />{counts.yellow} en amarillo</span>
+          <span title="A medio camino: con su contexto, cerca de su zona, en ella o con pasos del gatillo"><i className="sem-swatch zone" />{counts.middle} en fucsia</span>
           <span title="Quietas: lejos de su zona, sin su contexto o sin datos"><i className="sem-swatch far" />{counts.white} en blanco</span>
         </span>
         <select className="ux-input ux-select-sm" value={by} onChange={e => onBy(e.target.value)} aria-label="Un cuadro por">
@@ -174,8 +173,7 @@ export default function SemMap({ tiles, coins, counts, closes, by, onBy, selecte
         {!tiles.length ? empty : layout.tileW > 0 && (
           <div className="sem-tiles" style={{ gridTemplateColumns: `repeat(${layout.cols}, ${layout.tileW}px)`, gridAutoRows: `${layout.tileH}px`, gap: GAP }}>
             {tiles.map(tile => (
-              <Tile key={tile.key} tile={tile} coin={coins[tile.symbol] || null} w={lineW} h={lineH} selected={selectedTile === tile.key}
-                onSelect={onSelect} onOpen={onOpen} />
+              <Tile key={tile.key} tile={tile} w={lineW} h={lineH} selected={selectedTile === tile.key} onSelect={onSelect} onOpen={onOpen} onTip={onTip} />
             ))}
           </div>
         )}
@@ -184,13 +182,18 @@ export default function SemMap({ tiles, coins, counts, closes, by, onBy, selecte
         <span className="sem-scale" aria-label="Los colores, de quieta a señal">
           {SEM_LEGEND.map(([stage, text]) => <span key={stage} className={`sem-chip ${stage}`}>{text}</span>)}
         </span>
-        <span className="ux-small ux-muted sem-legend-lights" title="Cada capa de la estrategia: C el contexto, Z la zona y 1, 2… los pasos del gatillo. La franja de la línea es su zona">
-          C contexto · Z zona · 1, 2 pasos: <span className="sem-light on"><i /></span>sí <span className="sem-light near"><i /></span>a medias
-          <span className="sem-light off"><i /></span>no
+        <span className="ux-small ux-muted sem-legend-lights"
+          title="La tira de cada cuadro: sus últimas velas en su marco, una fila por capa de la estrategia (C el contexto, Z la zona y 1, 2… los pasos del gatillo). La vela de ahora va enmarcada a la derecha; al pasar el mouse dice cada capa en esa vela">
+          La tira: C contexto · Z zona · 1, 2 pasos: <i className="sem-cell on" />sí <i className="sem-cell near" />a medias <i className="sem-cell off" />no · ▲▼ señal
         </span>
         <span className="ux-grow" />
         <span className="ux-small ux-muted">Clic: al lado · doble clic: su gráfico</span>
       </div>
+      {tip && (
+        <div className="sem-tip" role="tooltip" style={{ left: Math.max(4, Math.min(tip.x + 14, window.innerWidth - 268)), top: Math.min(tip.y + 18, window.innerHeight - 140) }}>
+          {tip.lines.map((line, i) => <span key={i} className={i ? '' : 'sem-tip-head'}>{line}</span>)}
+        </div>
+      )}
     </section>
   );
 }
@@ -204,14 +207,86 @@ function SignalDone({ recent }) {
   );
 }
 
+/** Las velas de su marco para el detalle: las pide al elegir el cuadro y otra vez en cada vela que cierra (`t`) */
+function useCandles(symbol, tf, t) {
+  const key = `${symbol}|${tf}`;
+  const [state, setState] = useState({ key: null, candles: null, error: null });
+  useEffect(() => {
+    if (!symbol || !tf) return undefined;
+    let alive = true;
+    getJson(`/api/central/candles/${encodeURIComponent(symbol)}?tf=${encodeURIComponent(tf)}&n=${CANDLES}`)
+      .then(d => { if (alive) setState({ key, candles: d.candles || [], error: null }); })
+      .catch(problem => { if (alive) setState(s => ({ key, candles: s.key === key ? s.candles : null, error: problem.message || 'sin velas' })); });
+    return () => { alive = false; };
+  }, [key, symbol, tf, t]);
+  return state.key === key ? state : { key, candles: null, error: null };
+}
+
 /**
- * El detalle del cuadro elegido: la estrategia, cada capa con su luz, la línea grande con la zona, «Si se da» (o lo que
- * se hizo con su señal), el ticket y las acciones, y las demás estrategias de esa moneda.
+ * Las velas de su marco en el detalle: la franja de su zona más cercana, sus señales de la tira y las líneas de «Si se
+ * da» con sus precios. Al pasar el mouse, la hora, el cierre y lo que decía cada capa en esa vela; un clic abre su gráfico.
  */
-export function SemDetail({ tile, item, coin, ticket, autoOn, plan, closeIn, onSelect, onClose, actions }) {
+function DetailChart({ row, order, onOpen }) {
+  const { candles, error } = useCandles(row.symbol, row.tf, row.t);
+  const [hover, setHover] = useState(null);
+  const chart = useMemo(() => detailChart(candles, row, order, CHART_W, CHART_H), [candles, row, order]);
+  if (!chart) {
+    return <div className="sem-detail-curve wait ux-small ux-muted">{error ? 'Bybit no dio sus velas' : `leyendo sus velas de ${row.tf}…`}</div>;
+  }
+  const move = (event) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const i = Math.floor((event.clientX - box.left) / chart.step);
+    setHover(i >= 0 && i < chart.bars.length ? i : null);
+  };
+  const bar = hover !== null ? chart.bars[hover] : null;
+  const tip = bar ? candleTip(chart, hover) : null;
+  return (
+    <button type="button" className="sem-chart" onClick={onOpen} onMouseMove={move} onMouseLeave={() => setHover(null)}
+      aria-label={`Ver su gráfico: ${row.symbol} en ${row.tf}, con la cocina en esta estrategia`}>
+      <svg width={CHART_W} height={CHART_H} viewBox={`0 0 ${CHART_W} ${CHART_H}`} aria-hidden="true">
+        {chart.zone && (
+          <>
+            <rect className="sem-chart-zone" x="0" y={chart.zone.top} width={chart.plotW} height={Math.max(1.5, chart.zone.bottom - chart.zone.top)} />
+            <text className="sem-chart-label" x="4" y={chart.zone.top + 10}>su zona</text>
+          </>
+        )}
+        {chart.zoneEdge && (
+          <text className="sem-chart-label" x="4" y={chart.zoneEdge === 'up' ? 11 : CHART_H - 4}>{chart.zoneEdge === 'up' ? '▲' : '▼'} su zona, fuera de la vista</text>
+        )}
+        {chart.bars.map(b => (
+          <g key={b.t} className={b.up ? 'sem-up' : 'sem-down'}>
+            <line x1={b.cx} x2={b.cx} y1={b.yHigh} y2={b.yLow} />
+            <rect x={b.x} y={b.top} width={b.w} height={Math.max(1, b.bottom - b.top)} />
+          </g>
+        ))}
+        {chart.marks.map((m, i) => (
+          <polygon key={i} className={m.up ? 'sem-up' : 'sem-down'}
+            points={m.up ? `${m.x - 4},${m.y + 6} ${m.x + 4},${m.y + 6} ${m.x},${m.y}` : `${m.x - 4},${m.y - 6} ${m.x + 4},${m.y - 6} ${m.x},${m.y}`} />
+        ))}
+        {chart.lines.map(line => (
+          <g key={line.kind} className={`sem-plan-line ${line.kind}`}>
+            <line x1={chart.plotW + 2} x2={CHART_W} y1={line.y} y2={line.y} />
+            <text x={CHART_W - 3} y={line.y - 3} textAnchor="end">{PLAN_NAMES[line.kind]} {priceShort(line.price)}</text>
+          </g>
+        ))}
+        {bar && <line className="sem-cross" x1={bar.cx} x2={bar.cx} y1="0" y2={CHART_H} />}
+      </svg>
+      {tip && (
+        <span className="sem-chart-tip" style={bar.cx > chart.plotW / 2 ? { right: CHART_W - bar.cx + 8 } : { left: bar.cx + 8 }}>
+          {tip.map((line, i) => <span key={i} className={i ? '' : 'sem-tip-head'}>{line}</span>)}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * El detalle del cuadro elegido: la estrategia, sus velas con la zona y «Si se da», cada capa con su luz, el ticket y las
+ * acciones, y las demás estrategias de esa moneda. plan: { text, order } de «Si se da» (order: lo que da signalPlan)
+ */
+export function SemDetail({ tile, item, ticket, autoOn, plan, closeIn, onSelect, onClose, actions }) {
   const r = item.row;
   const marks = semMarks(r);
-  const curve = coin ? semCurve(coin, r, 326, 74, signalMark(item), 5) : null;
   const others = tile.items.filter(i => i.key !== item.key);
   const sideOk = ticketAllows(ticket, r.side);
   const ticketLine = !ticket ? 'Sin ticket: si llega la señal, solo avisa.'
@@ -235,11 +310,9 @@ export function SemDetail({ tile, item, coin, ticket, autoOn, plan, closeIn, onS
           <span className="ux-small ux-muted">versión {r.v} · {r.tf}{r.side ? ` · ${sideText(r.side)}` : ''}</span>
         </div>
         <span className="ux-small">{howText(r)}</span>
-        {curve ? (
-          <div className={`sem-detail-curve ${item.stage}`}>
-            <Curve curve={curve} w={326} h={74} />
-          </div>
-        ) : <div className="sem-detail-curve wait ux-small ux-muted">{coin?.error ? 'Bybit no dio sus velas' : 'leyendo su línea de 24 h…'}</div>}
+        {r.ready ? <DetailChart row={r} order={plan?.order || null} onOpen={actions.onView} />
+          : <div className="sem-detail-curve wait ux-small ux-muted">sus velas llegan con la primera revisión</div>}
+        {r.ready && <span className="ux-small ux-muted">{CANDLES} velas de {r.tf} · la franja es su zona · clic: su gráfico ↗</span>}
         <div className="sem-layers">
           {marks.map(m => (
             <div key={m.key} className="sem-layer">
@@ -255,7 +328,7 @@ export function SemDetail({ tile, item, coin, ticket, autoOn, plan, closeIn, onS
           </div>
         </div>
         {item.recent && <SignalDone recent={item.recent} />}
-        {item.stage !== 'signal' && plan && <div className="sem-plan"><b>Si se da:</b> {plan}</div>}
+        {item.stage !== 'signal' && plan?.text && <div className="sem-plan"><b>Si se da:</b> {plan.text}</div>}
         <div className="sem-ticket">
           <span className={`ux-dot ${ticket?.on && sideOk ? 'ux-dot-ok' : ''}`} />
           <span className="ux-small ux-grow">{ticketLine}</span>
@@ -289,4 +362,3 @@ export function SemDetail({ tile, item, coin, ticket, autoOn, plan, closeIn, onS
     </section>
   );
 }
-

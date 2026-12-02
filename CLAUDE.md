@@ -55,6 +55,49 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: Los Semáforos con la Tira de Cada Estrategia, en Verde y Fucsia
+
+**Pedido:** en el mapa de los Semáforos, cada estrategia traía una línea de precio que el usuario vio «genérica», sin
+relación con la moneda analizada y sin poder hacerle clic: pidió algo más útil. Aceptó la propuesta, la vio en un mock
+(https://claude.ai/artifact/FZboGAfWL8xuNMYwaPQngb) y pidió construirla. De los colores: «me gustan los verdes del verde
+semáforo. Puedes mezclarlo con otros colores, no sólo amarillo? como rosado, fucsia y otros»; entre dos temas eligió el
+fucsia.
+
+**Cambios:**
+1. **La tira de cada cuadro,** en lugar de la línea de 24 h de la moneda (que era la misma en todas sus estrategias):
+   - las últimas velas de la estrategia en su marco, una fila por capa (C contexto, Z zona y 1, 2… los pasos), cada
+     celda llena, a medias o vacía;
+   - ▲ o ▼ donde dio señal y la vela de ahora enmarcada; la última columna es lo que dicen las luces de ahora;
+   - al pasar el mouse, la hora de esa vela y cada capa en palabras.
+2. **El detalle del elegido:**
+   - las velas de su marco con la franja de su zona, sus señales y las líneas de «Si se da»;
+   - al pasar el mouse dice cada capa, y un clic abre su gráfico;
+   - los cuadros tienen un tamaño máximo (330 × 200 px): con pocas estrategias no llenan el mapa.
+3. **Los colores:** el «verde semáforo» para lo que está listo y el fucsia a medio camino, en todos los estilos,
+   mezclados con el fondo de las tarjetas, y también en «Lista por etapa».
+4. **Servidor:**
+   - cada fila de `/api/central/state` trae `trail`, sus últimas 60 velas capa por capa (`kitchen.status(trail=)` y
+     `side_trail` de App 1, sin cambiar lo que se evalúa);
+   - la ruta nueva `/api/central/candles/{symbol}` da las velas que ya guarda el vigilante.
+5. **Las acciones** (fase 5, en main desde el mismo día con el PR #99): su tira y las velas de su detalle son las de su
+   reloj en diferido, con la hora de cada vela (las noches no son velas). Ya no piden su línea de la sesión.
+6. **Pruebas:** `kitchen_checks.py` (54), `central_stock_checks.py` (22), `test_kitchen.py` de App 1 (69) y
+   `semmap.test.mjs` (20). Pasan las 18 de la página y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla con la carpeta principal al día, y arma la página nueva. App 1 no cambia a la
+  vista.
+- **Visto en pantalla** en una copia aislada (bot falso, velas reales de Bybit), a 1366×768, en Muhammad y Oscuro: la
+  tira y su globo, el detalle con sus velas, «Si se da» y la zona fuera de la vista, «Uno por estrategia y moneda» y
+  «Lista por etapa». Las estrategias de la copia solo daban «quieta» y «con su contexto».
+- **Sin ver en pantalla:** los cuadros en verde con datos reales (solo en las pruebas y en el mock), una acción en el
+  mapa (su tira y sus velas, solo con las pruebas), el clic del detalle abriendo su gráfico, Nítido, Personalizado,
+  Electron, y nada contra el bot real ni Bybit.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "La tira de los Semáforos y el fucsia (01/12)"
+
+---
+
 ### Altagracia Trading Suite - 1 Diciembre 2026: Acciones, Listo para el Vivo en Datos (Fase 7)
 
 **Pedido:** «Sí, sigue»: la fase 7 del plan de acciones.
