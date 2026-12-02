@@ -163,10 +163,10 @@ def store(tmp_path_factory):
         price = _write_day(root, DAY0 + dt.timedelta(days=k), rng, price)
     old = fs.STORE_DIR
     fs.STORE_DIR = root
-    fs._days.clear(); oe._cache.clear()
+    fs._days.clear(); oe._cache.clear(); oe._thr_cache.clear()
     yield root
     fs.STORE_DIR = old
-    fs._days.clear(); oe._cache.clear()
+    fs._days.clear(); oe._cache.clear(); oe._thr_cache.clear()
 
 
 def _ms(day, hour=0):
@@ -325,3 +325,33 @@ def test_sin_historia_avisa_y_no_marca_relativos(store):
     r = oe.detect(SYMBOL, 15, _ms(DAY0 + dt.timedelta(days=1)), _ms(DAY0 + dt.timedelta(days=2)), _ms(DAY0 + dt.timedelta(days=2)), band_days=0)
     assert r["warming"]
     assert not any(oe.CATALOG[e["code"]][2] for e in r["events"])
+
+
+def test_los_umbrales_de_cada_dia_se_guardan_entre_pedidos_sin_cambiar_lo_que_dan(store, monkeypatch):
+    """02/12: los umbrales de un día salen de sus 30 días anteriores; se guardan entre pedidos con una huella de esas
+    velas. Un pedido repetido no los calcula otra vez y da lo mismo; si cambian las velas de la ventana, sí."""
+    day = DAY0 + dt.timedelta(days=32)
+    start, end = _ms(day), _ms(day + dt.timedelta(days=1))
+    oe._thr_cache.clear()
+    calls = []
+    real = oe._thresholds
+    monkeypatch.setattr(oe, "_thresholds", lambda *a, **k: calls.append(1) or real(*a, **k))
+    first = oe.detect(SYMBOL, 15, start, end, end, band_days=1)
+    n = len(calls)
+    assert n > 0 and oe._thr_cache
+    again = oe.detect(SYMBOL, 15, start, end, end, band_days=1)
+    assert len(calls) == n and again == first
+    oe._thr_cache.clear()
+    assert oe.detect(SYMBOL, 15, start, end, end, band_days=1) == first
+    # Otro tramo que toca los mismos días: con lo guardado da lo mismo que calculando todo de nuevo
+    wide = oe.detect(SYMBOL, 15, start - 86_400_000, end, end, band_days=1)
+    oe._thr_cache.clear()
+    assert oe.detect(SYMBOL, 15, start - 86_400_000, end, end, band_days=1) == wide
+    assert oe.detect(SYMBOL, 15, start, end, end, band_days=1) == first
+    # Una huella distinta (otras velas en la ventana) no usa lo guardado
+    before = len(calls)
+    keys = list(oe._thr_cache)
+    for k in keys:
+        oe._thr_cache[k[:4] + (k[4][:1] + (k[4][1] + 1,) + k[4][2:],)] = oe._thr_cache.pop(k)
+    oe.detect(SYMBOL, 15, start, end, end, band_days=1)
+    assert len(calls) > before
