@@ -158,3 +158,27 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
    - **Frente al backtesting global:** el global arma la fase entera y conoce todas las zonas, así que una estrategia con zonas puede dar más señales allí que en la simulación.
 
    Una salida sería una memoria de zonas por moneda y marco que no dependa de dónde empieza el pedido. No se cambió.
+
+## Tanda 6: 5 minutos, order flow fino
+
+| | Estrategia | Contexto y zona | Gatillo | Salida |
+|---|---|---|---|---|
+| T21 | Delta extremo | CVD de 20 velas a favor | delta extremo o mínimo/máximo delta chico (cualquiera, en 2 velas) | stop 1 ATR, 1.5R |
+| T22 | Órdenes reales | cerca de un FVG (0.5 ATR) | barrido real u orden grande | stop en la zona, 2R |
+| T23 | Absorción | cerca de una zona de liquidaciones | absorción o Exhaustion Print (en 3 velas) | stop en el swing, tope de 3 ATR, 2R |
+| T24 | Divergencias y la tabla de la vela | — | divergencia de delta o de precio → en la misma vela o hasta 3 después, máximo delta de la vela de 2 veces lo típico | stop detrás de la vela, 2R |
+
+**Referencia (10 al 20/01/2026, desde las 05:00 UTC, el comienzo de la simulación):** T21 235 señales, T22 36, T23 17 y T24 119.
+
+**Reproducción, las cuatro armadas a la vez:** las cuatro dieron exactamente las señales del motor, con los Elementos OF de 5 minutos leídos del almacén en segundo plano. Las 300 órdenes entraron a mercado, ninguna tarde.
+
+| | Trades | Acierto | P&L | Pérdida media | Ganancia media | Stop medio |
+|---|---|---|---|---|---|---|
+| T21 | 179 | 22 % | −3,064.08 | −23.62 | +6.22 | 0.096 % |
+| T22 | 15 + 1 abierta | 27 % | −98.07 | −14.83 | +16.25 | 0.344 % |
+| T23 | 14 | 36 % | −61.17 | −15.81 | +16.23 | 0.306 % |
+| T24 | 91 | 20 % | −1,711.69 | −26.28 | +11.47 | 0.128 % |
+
+### Hallado
+
+1. **Para decidir: con stops cortos, el tamaño por riesgo no cuenta las comisiones.** En 5 minutos el stop de 1 ATR queda a 0.1 % del precio. Arriesgar 10 USDT da una posición de unos 10,400 USDT, y la comisión taker de entrada y salida (0.055 % por lado) suma unos 11 USDT. Así un trade perdedor de T21 pierde 23.62 en promedio (2.4R) y uno ganador gana 6.22 de los 15 de su objetivo. El 02/12 la suite ya cambió esto en el ticket de la semiautomática, a pedido tuyo (`signal_plan(..., fee=)`); la cocina, la simulación manual y el backtesting global siguen sin contarlas, a propósito. Lo mismo se vio en la tanda 2 (punto 3) y en «Comparar» (una pérdida en el stop mínimo da −1.6 R).
