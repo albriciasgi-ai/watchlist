@@ -187,6 +187,8 @@ class IndicatorManager {
     if (swingDetector && vwapIndicator) {
       swingDetector.setVWAPIndicator(vwapIndicator);
     }
+    // Si el gráfico ya avisó si está a la vista (01/12/2026), los indicadores recién armados lo saben
+    if (this.liveActive !== undefined) this.setLiveActive(this.liveActive);
     if (swingDetector) {
       // Los rectángulos del gráfico marcan dónde actúa su filtro VWAP. Los que definen un VP Fixed no cuentan
       swingDetector.setDrawingManager(() => this.getDrawingManager?.());
@@ -943,6 +945,19 @@ class IndicatorManager {
   }
 
   // ✅ NUEVO: Método para verificar gaps y refrescar si es necesario
+  // En vivo (01/12/2026): si el gráfico está a la vista. Los indicadores que se repiten solos (el VWAP) no piden nada
+  // mientras está oculto, y al volver a verse se ponen al día
+  setLiveActive(active) {
+    this.liveActive = !!active;
+    (this.indicators || []).forEach(indicator => {
+      try {
+        indicator.setLiveActive?.(this.liveActive);
+      } catch {
+        // sigue con los demás
+      }
+    });
+  }
+
   checkAndRefreshIfNeeded(candles) {
     // Este método ya no es necesario porque los indicadores calculan en tiempo real
     // Se mantiene por compatibilidad pero no hace nada

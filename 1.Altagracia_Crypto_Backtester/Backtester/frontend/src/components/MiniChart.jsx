@@ -313,6 +313,10 @@ const MiniChart = forwardRef(({
   // isActive en un ref: los manejadores de la ventana lo leen sin volver a registrarse
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
+  // En vivo (01/12/2026): el VWAP de un gráfico oculto no repide cada 30 s, y al volver a verse se pone al día
+  useEffect(() => {
+    indicatorManagerRef.current?.setLiveActive?.(isActive);
+  }, [isActive]);
 
   // 🎯 NUEVO: Sincronizar herramienta de dibujo
   useEffect(() => {
@@ -3814,6 +3818,8 @@ const MiniChart = forwardRef(({
       indicatorManagerRef.current = new IndicatorManager(symbol, interval, parseInt(days));
       // El Swing toma de aquí los rectángulos del gráfico para su filtro VWAP
       indicatorManagerRef.current.getDrawingManager = () => drawingManagerRef.current;
+      // En vivo, oculto no repide el VWAP cada 30 s (01/12/2026)
+      indicatorManagerRef.current.setLiveActive?.(isActiveRef.current);
       applyIndicatorOverrides(indicatorManagerRef.current, overridesRef.current); // Los de la regla del trade elegido, si vienen
 
       // 🎯 NUEVO: En modo backtesting, PRE-cargar Open Interest ANTES de initialize()

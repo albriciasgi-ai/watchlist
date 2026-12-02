@@ -55,6 +55,27 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: la Suite ya no Tarda al Cambiar de Pestaña
+
+**Pedido:** cada vez que el usuario elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión. Medido con su suite: no era la red ni el bot. El servidor de la suite usaba 0.93 núcleos sin parar, sobre todo en el VWAP, y cada pedido esperaba turno. Después pidió corregirlo («Sí, corrígelo»).
+
+**Cambios:**
+1. **El cálculo del VWAP** (`vwap_calculator.py` de App 1): sin buscar la sesión desde la primera vela en cada punto. Las bandas dan igual al bit. Los 5 marcos de una moneda: de 2.4 s a 0.7 s.
+2. **El servidor de la suite guarda el VWAP de cada sesión** y calcula solo lo que cambió (`market_routes._session_vwap`). Cada 30 s: 65 ms para los 5 marcos, contra unos 2,400.
+3. **Solo el gráfico a la vista repide el VWAP** (App 1: `setLiveActive` del VWAP y del `IndicatorManager`, con el `isActive` de `MiniChart`). Antes eran los 5 marcos de cada moneda, también con otro módulo a la vista.
+4. **El Bot, el Journal y los Semáforos quedan armados** al salir de ellos, sin pedir nada mientras no se ven. Antes se armaban de cero en cada visita.
+5. **`/api/suite/cpu?seconds=N`:** en qué gasta el servidor su tiempo, sin instalar nada (`cpu_sampler.py`).
+6. **Pruebas:** `test_vwap_fast.py` (5) de App 1, contra el cálculo de antes; `run_checks.py` de la suite suma 6 (55); `leaks.test.mjs` suma 2 (45).
+
+**IMPORTANTE:**
+- Llega a la suite del usuario al unir esta rama a main y poner al día su carpeta. La suite se reinicia sola al abrirla y arma la página nueva. En App 1, reiniciar su backend (9000) o esperar a que se recargue solo; su reproducción no cambia.
+- **Probado en una copia aislada** con BTC 15m: mirando el gráfico, un solo pedido del VWAP cada 30 s (el de 15m); en el Bot, ninguno; al volver, al instante. El Bot, la Watchlist y los Semáforos, bien al ir y volver.
+- **Sin medir:** lo demás que hace el servidor en segundo plano en la suite del usuario (se cerró en plena medición). Con este código, `/api/suite/cpu` lo dice. No se probó en Electron.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Servidor más liviano (01/12)"
+
+---
+
 ### Altagracia Trading Suite - 1 Diciembre 2026: Acciones, el Ejecutor de las Órdenes (el Simulador o el Bot con Alpaca)
 
 **Pedido:** unir a main la fase 8 (el bot con Alpaca, hecho por otra sesión el 30/11) y construir el cambio de ejecutor.

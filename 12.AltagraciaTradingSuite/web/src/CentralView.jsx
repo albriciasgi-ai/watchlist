@@ -580,7 +580,7 @@ export default function CentralView({ active = true, onOpenChart, onNavigate, on
   ) : null;
 
   return (
-    <SuiteShell module="central" onNavigate={onNavigate} onOpenTheme={onOpenTheme} tabs={TABS} tab={tab} onTab={chooseTab} info={info} aside={aside} tools={tools}>
+    <SuiteShell module="central" active={active} onNavigate={onNavigate} onOpenTheme={onOpenTheme} tabs={TABS} tab={tab} onTab={chooseTab} info={info} aside={aside} tools={tools}>
       {error && <div className="ux-banner ux-banner-warn" role="alert" style={{ position: 'absolute', top: 0, left: 16, right: 16, zIndex: 2 }}>{error}</div>}
       {tab === 'tablero' && (
         <Board loaded={state !== null} rows={rows} visible={visible} status={state?.status} round={full?.round} log={log} auto={auto} armed={armed} settings={settings}
