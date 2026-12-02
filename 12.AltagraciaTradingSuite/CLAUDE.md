@@ -34,7 +34,16 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 - **Central de estrategias en vivo (28/11):** las estrategias de la cocina de App 1, armadas aquí, se evalúan en el servidor al cierre de cada vela. Pestaña «Cocina» en el gráfico, módulo «Semáforos» y semiautomática con ticket, apagada de fábrica. Ver "Central de estrategias en vivo".
 - **Bot, Journal y Semáforos rediseñados (29/11):** una barra común con la cuenta, el P&L y la salud; el Bot en Cabina, Actividad y Configuración; el Journal como módulo propio (Resumen, Trades, Días e Informes), y los Semáforos con un tablero en vivo, las estrategias como tarjetas y las señales. Ver "Bot, Journal y Semáforos (29/11)".
 - **Watchlist y Semáforos como mapa (29/11):** la Watchlist con la barra común, un mapa de calor con la línea de 24 h de cada moneda y un panel con Mercado, Scanner y Detectores; los Semáforos con un mapa en verde, amarillo y blanco de qué tan lista está cada estrategia, con el detalle de la elegida y «Si se da». Ver "Watchlist y Semáforos como mapa (29/11)".
+- **Acciones de EE. UU., fase 1 (30/11):** el SIP de Alpaca minuto a minuto, 16 minutos tarde (plan gratis), con Lee-Ready en el núcleo; el día en curso que leen los footprints y los Elementos OF, y cada día cerrado oficial. Ver "Acciones en diferido: los datos (30/11)" y `docs/PLAN_ACCIONES_SUITE.md`.
+- **Acciones de EE. UU., fase 2 (30/11):** el gráfico en diferido, 17.5 minutos atrás: «Cripto · Acciones» por pestaña, velas, footprints, Elementos OF, VWAP de la sesión y la cinta del núcleo; la Watchlist y su mapa con el cambio contra el cierre anterior. Ver "Acciones en diferido: el gráfico (30/11)".
+- **Acciones de EE. UU., fase 3 (01/12):** el simulador de órdenes (las llena con los trades reales que siguen al reloj) y el journal de entrenamiento: el panel de trading de acciones, las posiciones en el gráfico, las imágenes y las medidas. Ver "Acciones en diferido: el simulador y el journal de entrenamiento (01/12)".
+- **Acciones de EE. UU., fase 4 (01/12):** el scanner de acciones en diferido: el universo líquido de cada sesión, minuto a minuto hasta el reloj, y las listas En juego, Hueco de apertura, Tendencia con fuerza y Mis acciones, en el panel y en el mapa de la Watchlist. Ver "Acciones en diferido: el scanner (01/12, fase 4)".
+- **Acciones de EE. UU., fase 5 (01/12):** la cocina, la central y los semáforos con acciones, en diferido: una estrategia se arma en una acción del registro, el servidor la evalúa con su reloj y sus velas, y la semiautomática manda sus señales al simulador. Ver "Acciones en diferido: la cocina, la central y los semáforos (01/12, fase 5)".
+- **Acciones de EE. UU., fase 6 (01/12):** el Swing, los sabios y SMC y las reglas en vivo (Impulso y FVG nuevo) en las acciones del núcleo, en diferido, en la pestaña «Detectores» del panel de acciones de la Watchlist. Ver "Acciones en diferido: los detectores (01/12, fase 6)".
+- **Acciones de EE. UU., fase 7 (01/12):** listo para el vivo, en datos: el grabador por WebSocket de Alpaca, el reloj sin atraso y la curación al momento, apagados de fábrica (`stocks_live`). Ver "Acciones: listo para el vivo, los datos (01/12, fase 7)".
 - **La cocina en el backtesting global de App 1 (29/11):** `kitchen_page.py` y `swing_rules.py` pasan al backend de App 1; cada versión de una estrategia lleva sus ajustes y armarla los usa; el CVD y el OI acumulado van sin ventana, y `SIGNAL_GAP` del motor pasa a 0. Ver "Central de estrategias en vivo", "Las series del gráfico, en el servidor".
+- **La tira de los Semáforos (01/12):** cada cuadro del mapa lleva la tira de su estrategia (sus últimas velas en su marco, capa por capa) en lugar de la línea de 24 h de la moneda; el detalle trae las velas de su marco con su zona y «Si se da», y el semáforo pasa a verde y fucsia. Ver "La tira de los Semáforos y el fucsia (01/12)".
+- **La suite lenta al cambiar de pestaña (01/12):** el servidor usaba casi un núcleo entero sin parar, sobre todo en el VWAP. El VWAP se calcula sin repetir trabajo y el servidor guarda lo de cada sesión; los gráficos ocultos no lo piden; el Bot, el Journal y los Semáforos quedan armados; y `/api/suite/cpu` mide en qué gasta el servidor. Ver "Servidor más liviano (01/12)".
 - **Falta:**
   - la app Android (fases 2 a 4 de "Puerta móvil");
   - las alertas del Swing quedan para la central de alertas de confluencia;
@@ -91,11 +100,23 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── coin_history.py    La historia del almacén de cada moneda: ingest.py y build_store.py del panel, una descarga a la vez
 │   ├── settings.py        Fábrica < config/suite.json < variables SUITE_*
 │   ├── alpaca_data.py     Acciones de EE. UU. desde Alpaca: trades con lado del agresor, footprints, velas y OI de opciones (ver "Alpaca")
+│   ├── stocks.py          Acciones (30/11): el registro (núcleo y demás), el calendario de la bolsa de Nueva York y sus carpetas
+│   ├── stock_feed.py      El SIP minuto a minuto, 16 minutos tarde: el día en curso de las acciones (ver "Acciones en diferido")
+│   ├── stock_history.py   Los días cerrados de las acciones: repaso nocturno e historia, con Lee-Ready en el núcleo
+│   ├── stock_routes.py    Rutas /api/stocks (también el reloj, el vivo, la cinta y el mapa de la fase 2)
+│   ├── stock_candles.py   Las velas de las acciones en diferido (17.5 minutos atrás): marcos, vivo, cinta y mapa (fase 2)
+│   ├── stock_sim.py       El simulador de órdenes de acciones y su journal de entrenamiento (fase 3): llena con la cinta o las velas de 1 minuto
+│   ├── stock_scanner.py   El scanner de acciones en diferido (fase 4): el universo líquido, minuto a minuto hasta el reloj, y sus listas
+│   ├── stock_detect.py    El Swing y los sabios y SMC en las acciones, en diferido (fase 6): las reglas de cripto con las velas numeradas seguidas
+│   ├── stock_stream.py    Listo para el vivo (fase 7): el grabador por WebSocket de Alpaca, con la curación al momento; apagado de fábrica
+│   ├── stock_exec.py      El ejecutor de las órdenes de acciones (01/12): el simulador de fábrica, o el bot con Alpaca (fase 8) con los datos en vivo
+│   ├── stock_history_run.py   Baja la historia del núcleo (días oficiales con Lee-Ready) sin levantar la suite; sigue donde iba si se corta
 │   ├── mobile_devices.py  Celulares emparejados y pedidos firmados (ver "Puerta móvil")
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (54), run_checks.py (49), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (45), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
+│   ├── cpu_sampler.py     En qué gasta el servidor su tiempo (01/12), solo cuando se pide (/api/suite/cpu)
+│   └── tests/             alpaca_checks.py (57), stocks_checks.py (85), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (18), run_checks.py (55), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -127,6 +148,11 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── WatchlistView.jsx  La Watchlist (rehecha el 29/11): la barra común, el mapa o la cuadrícula de gráficos, y el panel lateral
         ├── WatchMap.jsx   El mapa de la Watchlist (29/11): un cuadro por moneda con el color del cambio de 24 h y su línea
         ├── watchMap.js    Sus cuentas: colores del estilo con texto que se lee, escalones, tamaño de los cuadros y la línea (sin React)
+        ├── stockStream.js El vivo de las acciones (30/11): la fuente del WebSocketManager de App 1 que pide /api/stocks/stream (sin React)
+        ├── stockClock.js  El reloj de las acciones en palabras: «Diferido 17.5 min · 10:42 NY · abierta · cierra en …» (sin React)
+        ├── StockTradingPanel.jsx  El panel de trading de acciones (01/12, fase 3): órdenes SIMULADAS; pestañas Trading, Posición y Cinta
+        ├── simBook.js     Las órdenes simuladas para el gráfico, el panel y el Journal (cada 2 s), y sus acciones con confirmación
+        ├── StockScannerPanel.jsx  El scanner de acciones en el panel de la Watchlist (01/12, fase 4): listas, detalle, entradas y ajustes
         ├── WatchSide.jsx  El panel lateral de la Watchlist (29/11): la moneda elegida, Mercado, Scanner y Detectores
         ├── ScannerPanel.jsx   El scanner en el panel de la Watchlist (rehecho el 29/11): estado, listas con su porqué, detalle de cada moneda y ajustes
         ├── LiquidityMapView.jsx   La pestaña "Mapa": el mapa de liquidez del libro grabado, en un gráfico aparte
@@ -136,8 +162,8 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── followView.js  Los textos y las cuentas del gráfico del módulo "Seguimiento" (sin React, para probarlo con node)
         ├── KitchenLive.jsx    La pestaña «Cocina» de App 1 en vivo, con armar y desarmar (28/11)
         ├── CentralView.jsx    El módulo «Semáforos» (rehecho el 29/11): Tablero en vivo (Mapa o Lista por etapa) y Señales
-        ├── SemMap.jsx     El mapa de los Semáforos (29/11): los cuadros en verde, amarillo y blanco, y el detalle del elegido
-        ├── semMap.js      Sus cuentas: el semáforo con los colores del estilo, estados, cuadros, la línea con la zona y «Si se da» (sin React)
+        ├── SemMap.jsx     El mapa de los Semáforos (29/11): los cuadros en verde, fucsia y blanco con la tira de cada estrategia (01/12), y el detalle del elegido con sus velas
+        ├── semMap.js      Sus cuentas: el semáforo (verde y fucsia, mezclados con el estilo), estados, cuadros, la tira, el gráfico del detalle y «Si se da» (sin React)
         ├── CentralStrategies.jsx  Semáforos › Estrategias: las guardadas como tarjetas y el panel para armar, cambiar lo armado o desarmar
         ├── CentralParts.jsx   Las luces, la celda del mapa, el menú de una fila, el cajón y el formulario del ticket
         ├── centralBoard.js    Las cuentas del tablero (etapas, mapa, grupos, señales de hoy, próximos cierres), sin React
@@ -149,7 +175,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── uxDialogs.jsx  Confirmaciones propias (antes → después, la cuenta, lo que va a pasar) y avisos abajo a la derecha
         ├── uxParts.jsx    Pastillas, estado vacío, pestañas, mini-gráficas y cifras
         └── uxIcons.jsx    Íconos de línea
-    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11), central.test.mjs (14), ux.test.mjs (10), botcabin.test.mjs (9), journalview.test.mjs (7), centralboard.test.mjs (13), watchmap.test.mjs (13) y semmap.test.mjs (15), con node
+    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11), central.test.mjs (14), ux.test.mjs (10), botcabin.test.mjs (9), journalview.test.mjs (7), centralboard.test.mjs (13), watchmap.test.mjs (14), semmap.test.mjs (20), stockstream.test.mjs (7) y stockclock.test.mjs (4), con node
 ```
 
 ## Puertos
@@ -193,6 +219,7 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 | `POST /api/bot/pause` | Pausa o reanuda todo el trading. Exige `{"paused": bool, "confirm": "CAMBIAR_PAUSA"}` |
 | `GET /api/watch/map?symbols=` | El mapa de la Watchlist y de los Semáforos (29/11): de cada moneda (hasta 80), precio, cambio, volumen, funding e interés abierto del ticker, y su línea de 24 h (un cierre cada 30 min) con su máximo y su mínimo. Lo que todavía no llegó va como `pending` |
 | `GET /api/suite/status` | Último día oficial, días en vivo, grabación (de la suite o del 11000), días oficiales, estado del bot y del Swing del servidor |
+| `GET /api/suite/cpu?seconds=20` | En qué gasta el servidor su tiempo (01/12): mira sus hilos cada 10 ms durante 1 a 60 s y cuenta (`cpu_sampler.py`). Solo cuando se pide. Ver "Servidor más liviano (01/12)" |
 | `GET /api/swing/status`, `/config`, `/signals/{symbol}`, `/log`; `POST /api/swing/config`, `/profile-rects/{symbol}` | Swing del servidor: ver "Swing del servidor" |
 | `GET /api/wsmc/status`, `/config`, `/log`; `POST /api/wsmc/config` | Sabios de Williams y estructura SMC del servidor: ver "Sabios de Williams y estructura SMC" |
 | `GET/POST /api/suite/symbols`, `DELETE /api/suite/symbols/{symbol}` | Monedas de la suite. Una nueva se comprueba en Bybit (perpetuo USDT que cotiza) y empieza a grabarse |
@@ -207,7 +234,7 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 | `POST /api/bot/accounts/{id}/rename` | Renombrar. Exige `"confirm": "CAMBIAR_CONFIG"` |
 | `POST /api/bot/trade` | Orden del panel a `/api/trade/manual`. Exige `"confirm": "ENVIAR_ORDEN_REAL"`, Market o Limit (el bot no tiene stop), cantidad, stop y objetivo a cada lado de la entrada, y una Limit que no cruce el precio |
 | `GET /api/open-interest/{symbol}` | Serie local de 5 min (`oi_store`, `OrderFlowData/oi`) y, desde su final hasta ahora, Bybit REST `/v5/market/open-interest`. Con rango (`start_timestamp_ms`, `end_timestamp_ms`) o con `interval&days`. Lo de Bybit queda en memoria y su último tramo se repide pasados 60 s |
-| `GET /api/vwap/{symbol}` | `vwap_calculator` de App 1 sobre las velas de Bybit, incluida la vela en curso (el indicador lo repide cada 30 s) |
+| `GET /api/vwap/{symbol}` | `vwap_calculator` de App 1 sobre las velas de Bybit, incluida la vela en curso (el indicador lo repide cada 30 s, solo el gráfico a la vista desde el 01/12). El de sesión guarda lo de cada sesión y calcula solo lo que cambió |
 | `GET /api/support-resistance/{symbol}` | Regla de App 1 (`sr_levels.py`), solo velas cerradas. El indicador además recalcula en la página |
 | `POST /api/rejection-patterns/detect` | `RejectionDetector` de App 1 con las velas cerradas de Bybit (o las enviadas). Nunca envía alertas |
 | `POST /api/double-topbottom/detect` y `/chunk` | `DoubleTopBottomDetector` de App 1 con velas cerradas. Devuelve `patterns` además de los tramos: es lo que lee el indicador en vivo |
@@ -221,6 +248,26 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 - **Bot sin respuesta (12/11):** 503 si no hubo conexión (el bot no recibió nada) y 504 si se envió y no llegó respuesta (una orden pudo salir). Antes los dos daban 503.
 - **No existen** las rutas de alertas de App 1 (`/api/pattern-alert`, `/api/proximity-alerts/batch`): el gráfico nunca envía nada al bot desde aquí.
 - Si existe `web/dist`, el servidor sirve la página en `/`: una sola dirección.
+
+## Servidor más liviano (01/12)
+
+**Pedido del usuario:** cada vez que elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión.
+
+**Lo medido, con su suite abierta:**
+- el servidor usaba 0.93 núcleos sin parar y 1.3 GB. Python corre su código de a un hilo por vez: cada pedido de la página esperaba turno;
+- un pedido de 0.5 KB que pasa por la suite hacia el bot tardaba de 0.1 a 23 s, y el bot, preguntado directo, de 3 a 50 ms. No era la red ni el bot;
+- en el registro del servidor, 1,549 pedidos lentos del VWAP de BTC. Cada gráfico lo repedía cada 30 s en sus 5 marcos, también oculto, y cada vez se calculaba entero: unos 2.4 s de CPU por moneda.
+
+**Cambios:**
+1. **El cálculo del VWAP** (`vwap_calculator.py` de App 1): el comienzo de cada sesión se busca con una búsqueda binaria, y el precio típico se calcula una vez. Antes cada punto buscaba su sesión desde la primera vela (4h de 365 días: 2.4 millones de pasos). Mismas sumas en el mismo orden: las bandas dan igual al bit (`tests/test_vwap_fast.py`). Los 5 marcos de una moneda: de 2.4 s a 0.7 s.
+2. **La memoria del VWAP de sesión** (`market_routes._session_vwap`): las bandas de cada punto dependen solo de las velas de su sesión hasta él. Se guardan por sesión (`_VWAP_SESSIONS`, hasta 600) y se calcula solo desde la primera vela que cambió. Igual al bit que calcularlo todo (`run_checks.py`, con la vela en curso que cambia, una vela nueva y la ventana que se corre). Con la memoria, cada 30 s: 65 ms para los 5 marcos, contra unos 2,400 antes. El anclado y el móvil siguen como antes.
+3. **Los gráficos ocultos no lo piden** (`VWAPIndicator.setLiveActive`, `IndicatorManager.setLiveActive` y el `isActive` de `MiniChart`, en App 1): solo el marco a la vista, y solo con el gráfico a la vista. Al volver a verse, si lo último tiene 30 s o más, pide en el acto.
+4. **El Bot, el Journal y los Semáforos quedan armados** (`SuiteApp.jsx`), como el gráfico y la Watchlist. Ocultos no piden nada (`active`, también en la barra común: `SuiteShell` lo pasa al pulso). Al volver se ven al instante con lo que tenían y se ponen al día.
+5. **`/api/suite/cpu?seconds=N`** (`cpu_sampler.py`): mira cada 10 ms dónde está cada hilo y cuenta. Da los núcleos que usó el proceso, los hilos ocupados, las líneas donde estaban (`self`), las funciones de su camino (`total`) y los caminos más comunes. Lo que espera (colas, sleep, select) va aparte. Una medición a la vez.
+
+**Probado** el 01/12 en una copia aislada (servidor 13400 y página 13401, datos temporales, sin grabar, sin bot ni nada de fondo), con BTC 15m y el VWAP encendido: en 40 s mirando el gráfico, un solo pedido del VWAP, el de 15m (antes, los 5 marcos cada 30 s); en 40 s en el Bot, ninguno; al volver al gráfico, el de 15m en el acto; el Bot, la Watchlist y los Semáforos se ven bien al ir y volver; el medidor, en la copia: 0.03 núcleos.
+
+**Sin medir:** el resto de lo que hace el servidor en segundo plano en la suite del usuario (la central, el scanner, el libro, las reglas en vivo, las acciones). Se cerró la suite en plena medición; con este código, `/api/suite/cpu` lo dice. No se probó en Electron.
 
 ## Gráfico en vivo
 
@@ -1489,7 +1536,8 @@ Con la forma de `wise_smc_watch.py`. Solo registra.
 |---|---|
 | `GET /api/central/status` | Si vigila, lo armado, la última vuelta, las señales de hoy y la carpeta de las estrategias. `sends: false` |
 | `GET /api/central/armed`, `POST /api/central/arm`, `POST /api/central/disarm` | Lo armado; armar `{strategy, v, tf, symbols}`; desarmar `{id}` o `{all: true}` |
-| `GET /api/central/state` | Los semáforos: una fila por estrategia, moneda y lado, lo más avanzado primero |
+| `GET /api/central/state` | Los semáforos: una fila por estrategia, moneda y lado, lo más avanzado primero. Desde el 01/12 cada fila trae `trail`, sus últimas 60 velas capa por capa (ver "La tira de los Semáforos y el fucsia (01/12)") |
+| `GET /api/central/candles/{symbol}?tf&n` | Las últimas `n` velas cerradas (5 a 300) de una moneda y marco, las que ya guarda el vigilante; solo si no las tiene las pide una vez a Bybit (01/12, el detalle de los Semáforos) |
 | `GET /api/central/log?symbol&limit&day` | Las señales, las más nuevas primero, cada una con sus `actions` |
 | `GET /api/kitchen/strategies` y demás | Las rutas de `kitchen_store` de App 1 |
 | `GET /api/kitchen/catalog`, `POST /api/kitchen/evaluate/{symbol}` | El motor, para la pestaña «Cocina» |
@@ -1576,7 +1624,7 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 
 ### Pruebas y lo visto
 
-- `server/tests/kitchen_checks.py` (45): armar; vela a vela anota las señales que el motor da de una sola vez; cada señal una vez; nada anterior a armar; el reinicio; la pausa corta; Bybit sin la vela; `"all"` y la moneda que llega; lo de la página y el order flow; quien escucha; el archivo dañado; el candado y las rutas.
+- `server/tests/kitchen_checks.py` (45; 54 desde el 01/12, con la tira y la ruta de las velas): armar; vela a vela anota las señales que el motor da de una sola vez; cada señal una vez; nada anterior a armar; el reinicio; la pausa corta; Bybit sin la vela; `"all"` y la moneda que llega; lo de la página y el order flow; quien escucha; el archivo dañado; el candado y las rutas.
 - `server/tests/kitchen_auto_checks.py` (46), contra un bot falso: de fábrica apagado, la orden con su stop y su objetivo, cada freno, lo que contesta el bot, de punta a punta con el vigilante (nunca dos veces la misma señal, el tope del día), el ticket que no vence y las rutas.
 - `web/tests/central.test.mjs` (9; 14 al 29/11).
 - **Visto en pantalla** el 28/11, en una copia aislada (servidor 13400, página 13401, carpetas temporales, sin grabar ni bot), con velas reales de Bybit, a 1366×768:
@@ -1651,6 +1699,8 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 
 ### Fase 2: los Semáforos
 
+> Desde el 01/12 cada cuadro lleva la tira de su estrategia en lugar de la línea de 24 h de la moneda, el detalle trae las velas de su marco, y el amarillo pasó a fucsia, con el «verde semáforo»: ver "La tira de los Semáforos y el fucsia (01/12)". Lo de abajo es como se construyó el 29/11.
+
 - **Vista «Mapa»** del Tablero en vivo, de fábrica (`CentralView.jsx`); «Lista por etapa» es la de antes. Se elige junto a las pestañas y se recuerda por pestaña (`suite_central_view_<n>`).
 - **Un cuadro por moneda** (con su estrategia más lista y «+N» si hay otras armadas ahí) o **uno por estrategia y moneda** (`suite_central_by_<n>`). Lo más listo primero; con el mismo estado, más pasos cumplidos, la zona más cerca y lo que cierra antes (`semTiles` de `semMap.js`).
 - **El color, como un semáforo** (`semPalette`, variables `--sem-*` de `uxTheme.js`):
@@ -1699,6 +1749,37 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
   - el mapa: ETH (de la suite) y FIGHT (del scanner) pidieron la misma pestaña 2 con su moneda en 15m, y quedaron en el panel; abierta con esa dirección, la pestaña se llamó «Pestaña 2 · Watchlist», con ETH en el gráfico y su papel anotado.
 - **Hallado al probar y corregido:** la lista de ventanas quedó con el nombre viejo y la pestaña «Actividad» salía en blanco.
 - **Sin ver en pantalla:** Electron (las ventanas de las pestañas 2 a 5; el panel de pruebas no abre ventanas: se comprobó la dirección pedida y la pestaña abierta con ella) y el bot real.
+
+## La tira de los Semáforos y el fucsia (01/12)
+
+**Pedido del usuario:** en el mapa de los Semáforos, cada estrategia traía «una imagen genérica de un gráfico de precio que parece no tener relación con la moneda analizada. No deja hacerle click encima ni nada, cambiémosla por algo que sea más útil». Era la línea de 24 h de la moneda: la misma en todas sus estrategias, sin relación con su marco, y sin responder al mouse. Se le propuso la tira de cada estrategia y, en el detalle, las velas de su marco; pidió un mock (https://claude.ai/artifact/FZboGAfWL8xuNMYwaPQngb) y dijo «el resto está bien construirlo como propones». De los colores pidió amarillos más claros, después más contraste, después «me gustan los verdes del verde semáforo. Puedes mezclarlo con otros colores, no sólo amarillo? como rosado, fucsia y otros», y entre dos temas eligió el fucsia.
+
+- **La tira de cada cuadro** (`Trail` de `SemMap.jsx`; `semTrail`, `trailCols` y `trailTip` de `semMap.js`):
+  - las últimas velas de la estrategia en su marco, tantas como caben (una cada 8 px, de 12 a 60), con una fila por capa: C el contexto, Z la zona y 1, 2… los pasos del gatillo;
+  - cada celda llena si se cumple, clara a medias (cerca de la zona, un paso con parte de sus bloques o el que se espera) y casi vacía si no. Arriba, ▲ o ▼ donde dio señal; la vela de ahora va enmarcada a la derecha, y abajo dice «N velas de 15m · ahora ↑»;
+  - se pinta con la regla de las luces (`semaphoreCells` de `central.js`): la última columna es lo que dicen las luces de ahora;
+  - va en el color del texto del cuadro, así se lee sobre el verde, el fucsia y el blanco;
+  - al pasar el mouse marca la columna y un globo dice la hora de esa vela y cada capa en palabras («Z · Zona: cerca · a 0.4 ATR»);
+  - reemplaza la línea de 24 h (`useCoinLines` se quitó): los Semáforos ya no piden `/api/watch/map` ni, para las acciones, `/api/stocks/map`.
+- **Las acciones** (las de la fase 5, que llegaron a main el mismo 01/12 con el PR #99, antes de este cambio): su tira y las velas de su detalle son las de su reloj en diferido. `check_stock` pide la tira como el de una moneda, y `/api/central/candles` da las de `_stocks["rows"]`, las mismas que evalúa el vigilante, sin pedirle nada a Bybit. Las noches y los fines de semana no son velas: cada columna de la tira lleva su hora (`times`). El detalle conserva «acción · diferido» y «cierra en» con el reloj de las acciones.
+- **El detalle del elegido** (`DetailChart` de `SemMap.jsx`; `detailChart` y `candleTip` de `semMap.js`):
+  - las 40 últimas velas de su marco con la franja de su zona más cercana, o «▲ su zona, fuera de la vista» si queda lejos (no aplasta las velas), sus señales de la tira y, a la derecha, las líneas de «Si se da» con sus precios: stop, entrada y objetivo, las que caben;
+  - al pasar el mouse, la hora, el cierre y lo que decía cada capa en esa vela. Un clic abre su gráfico, como «Ver su gráfico ↗»;
+  - pide las velas al elegir el cuadro y otra vez en cada vela que cierra. `planFor` de `CentralView.jsx` da ahora `{ text, order }`: el texto de «Si se da» y los precios de `signalPlan` para las líneas.
+- **Tamaño máximo de los cuadros:** 330 × 200 px (`tileLayout` de `watchMap.js` acepta `maxW` y `maxH`; la Watchlist no los pasa). Con pocas estrategias no llenan el mapa.
+- **El servidor:**
+  - cada fila de `/api/central/state` trae `trail`: sus últimas 60 velas (`TRAIL` de `kitchen_watch.py`), con lo que daba el estado al cierre de cada una (`kitchen.status(..., trail=)` y `side_trail` de App 1; el motor deja hasta 120). Por capa, una cadena con un carácter por vela: `ctx`, `zone` (un dígito hexadecimal: 1 se cumple, 2 la toca, 4 cerca y 8 salió de ella) con `dist` en ATR, por paso `live` y `have` (con `need` y `of`), `sig` y `near`; `t` es la hora de la primera, y `times` la de cada una solo si falta alguna. No cambia lo que se evalúa;
+  - `GET /api/central/candles/{symbol}?tf&n` (nueva): las últimas `n` velas cerradas (5 a 300), de las que ya guarda el vigilante; solo si no las tiene (una moneda y un marco que no vigila) las pide una vez a Bybit.
+- **Los colores** (`semPalette` de `semMap.js`, variables `--sem-*`):
+  - el «verde semáforo» (`#22A447`) para lo que está listo (señal, a punto y señal reciente) y el fucsia (`#D9309A`) para lo que va a medio camino (con su contexto, cerca, en la zona y gatillo), en lugar del verde de subida del estilo y el amarillo;
+  - los mismos en todos los estilos, mezclados con el fondo de las tarjetas: cuatro fucsias de claro a fuerte y tres verdes, el de la señal el más fuerte, cada uno con su texto de contraste 4.5 o más. Con Muhammad: contexto `#F6DDE7`, cerca `#F1C1DB`, en la zona `#EC9FCC`, gatillo `#E574B9`, señal reciente `#B1DCB9`, a punto `#79C68C` y señal `#1B8037`, con texto blanco;
+  - «Lista por etapa» los toma en su mapa de proximidad y en sus grupos. «En amarillo» pasa a «En fucsia» (en el código, el grupo `middle`). Las luces de cada capa de sus filas siguen con los colores de la cocina.
+- **Pruebas:** `kitchen_checks.py` suma 9 (54): la tira de cada fila, su última columna igual al estado de ahora, sus señales iguales a las anotadas y la ruta de las velas (sin pedir a Bybit si ya las tiene, una sola vez si no, y sus 400). `test_kitchen.py` de App 1 suma 2 (69): la tira igual a pedir el estado en cada vela, y la zona y las horas con una vela que falta. `semmap.test.mjs` pasa de 15 a 20. `central_stock_checks.py` suma 3 (22): la tira y las velas del detalle de una acción, con su reloj y sin pedir a Bybit, y una acción fuera del registro. Pasan las 18 de la página y `test_kitchen_tester.py` (18), y la página se arma.
+- **Visto en pantalla** en una copia aislada (servidor 13400 con datos temporales y la central encendida, página 13401, bot falso en 5400, velas reales de Bybit), a 1366×768, con dos estrategias de la carpeta armadas: «Prueba Shorts» en las 20 monedas en 1m y «prueba 2_bajista» en BTC, ETH y SOL en 15m.
+  - **Muhammad:** los cuadros con su tira (C, Z y 1), «con su contexto» en fucsia claro y la leyenda; el globo de la tira; el detalle con 40 velas de 1m, las líneas de «Si se da» y «su zona, fuera de la vista»; el globo de una vela del detalle; «Uno por estrategia y moneda», con la franja de la zona en el detalle de una de 15m; y «Lista por etapa» con los colores nuevos.
+  - **Oscuro:** los cuadros en fucsia oscuro con su tira y el detalle.
+- **Hallado al probar y corregido:** el globo de la tira daba distancias de cientos de millones de ATR (una zona fija de otra moneda): ahora dice «más de 99 ATR», como las luces.
+- **Sin ver en pantalla:** los cuadros en verde con datos reales (las estrategias de la copia solo daban «quieta» y «con su contexto»: el verde, en las pruebas y en el mock), una acción en el mapa (su tira y sus velas, solo con las pruebas: llegaron a main el mismo día, después de verlo), el clic del detalle abriendo su gráfico, Nítido y Personalizado, Electron, y nada contra el bot real ni Bybit.
 
 ## Escritorio (Electron)
 
@@ -1764,7 +1845,7 @@ C:\Python314\python.exe -B tests\watch_map_checks.py
 
 `swing_checks.py` necesita node: corre el indicador Swing de App 1 para compararlo con el servidor.
 
-Los cálculos del dashboard del journal: `cd web` y `node tests/journalStats.test.mjs` (9). Su Excel: `node tests/journalExcel.test.mjs` (12), que arma el libro con exceljs, lo escribe y lo vuelve a leer. Lo elegido en la imagen de apertura: `node tests/openDecision.test.mjs` (5). Las cuentas del ladder: `node tests/ladder.test.mjs` (12) y `node tests/ladderplan.test.mjs` (5). Las líneas de la cinta: `node tests/tapelines.test.mjs` (6). La pestaña de las monedas del scanner: `node tests/tabchoice.test.mjs` (6). Los textos del módulo "Monedas": `node tests/coins.test.mjs` (9). Los del módulo "Seguimiento" y las cuentas de su gráfico: `node tests/follow.test.mjs` (11). La central: `node tests/central.test.mjs` (14). Lo del Bot, el Journal y los Semáforos rediseñados (29/11): `node tests/ux.test.mjs` (10), `node tests/botcabin.test.mjs` (9), `node tests/journalview.test.mjs` (7) y `node tests/centralboard.test.mjs` (13). Los mapas de la Watchlist y de los Semáforos (29/11): `node tests/watchmap.test.mjs` (13) y `node tests/semmap.test.mjs` (15).
+Los cálculos del dashboard del journal: `cd web` y `node tests/journalStats.test.mjs` (9). Su Excel: `node tests/journalExcel.test.mjs` (12), que arma el libro con exceljs, lo escribe y lo vuelve a leer. Lo elegido en la imagen de apertura: `node tests/openDecision.test.mjs` (5). Las cuentas del ladder: `node tests/ladder.test.mjs` (12) y `node tests/ladderplan.test.mjs` (5). Las líneas de la cinta: `node tests/tapelines.test.mjs` (6). La pestaña de las monedas del scanner: `node tests/tabchoice.test.mjs` (6). Los textos del módulo "Monedas": `node tests/coins.test.mjs` (9). Los del módulo "Seguimiento" y las cuentas de su gráfico: `node tests/follow.test.mjs` (11). La central: `node tests/central.test.mjs` (14). Lo del Bot, el Journal y los Semáforos rediseñados (29/11): `node tests/ux.test.mjs` (10), `node tests/botcabin.test.mjs` (9), `node tests/journalview.test.mjs` (7) y `node tests/centralboard.test.mjs` (13). Los mapas de la Watchlist y de los Semáforos (29/11): `node tests/watchmap.test.mjs` (13) y `node tests/semmap.test.mjs` (20 desde el 01/12, con la tira, el detalle y los colores).
 
 `journal_checks.py` pone `SUITE_ORDERFLOW_DATA` en una carpeta temporal y reemplaza el pedido de OI a Bybit por uno falso: la lectura de la regla y las medidas nunca leen el almacén real ni salen a la red.
 
@@ -1802,3 +1883,506 @@ No se probó contra el bot real, con claves reales ni con el 11000 grabando a la
   - `POST /api/alpaca/download?symbol&start=AAAA-MM-DD&end=AAAA-MM-DD&method`: baja hasta 31 días en segundo plano; `GET /api/alpaca/download` muestra cómo va.
   - `GET /api/alpaca/options/oi/{SIM}?expiration_from&expiration_to&days`: OI de calls y puts, put/call, por strike y vencimiento, max pain y cambio contra la foto anterior. Sin `expiration_to` pide los vencimientos de los próximos `days` días (60 de fábrica, hasta 800): Alpaca solo da, si no, los que vencen antes del próximo fin de semana (194 contratos de AAPL contra 1,596 a 60 días y 2,652 a 400, el 20/11/2026). Esa ventana corre con los días: su foto se guarda como `<días>d` y se compara con la de la misma ventana del día anterior.
 - **Límites del plan gratuito:** 200 pedidos por minuto (el conector usa 190, con reintento ante 429) y el SIP sin los últimos 15 minutos (el conector corta 16).
+
+## Acciones en diferido: los datos (30/11, fase 1)
+
+**Pedido:** el seguimiento y el trading de las acciones de Alpaca en la suite. Lo decidido el 30/11 está en
+`docs/PLAN_ACCIONES_SUITE.md`: plan gratis y todo simulado, en diferido, con el SIP completo unos 17 minutos atrás, y todo
+listo para los trades reales. Esta es la fase 1, los datos; nada se ve todavía en la página (fase 2).
+
+**Cómo llegan los datos:**
+- `stock_feed.py`, en la franja de 04:00 a 20:00 de Nueva York de cada día de bolsa. Cada minuto que el plan gratis deja
+  pedir (16 minutos atrás) se pide al histórico, de todas las acciones en un solo pedido (`/v2/stocks/trades`, `/quotes`
+  y `/bars` con `symbols=`):
+  - núcleo: trades y quotes. Cada trade lleva su lado de Lee-Ready (`alpaca_tape.py` de App 1), su bolsa, sus banderas
+    y el NBBO, y se suma a la cinta del día en curso (`live/tape/<ACC>/<año>/<ACC>_<día>.rec`). De la sesión regular se
+    arman el almacén y el flujo del día en curso (`live/store`, `live/flow`), que leen footprint_store y of_elements
+    con live;
+  - todas las del registro: las velas de 1 minuto (`live/bars/<año>/<día>.jsonl`);
+  - el último quote y el último precio siguen de una tanda a la siguiente (`data/stocks/feed.json`); una sesión nueva
+    empieza sin ellos;
+  - tandas de hasta 5 minutos en la sesión regular y de 30 fuera. Si la suite estuvo cerrada, se pone al día desde donde
+    quedó o desde las 04:00.
+- `stock_history.py`: cada día UTC cerrado se baja entero y queda oficial (`tape/` en formato OFS1, `store/` y `flow/`),
+  y lo del día en curso se borra.
+  - El núcleo va con Lee-Ready (los quotes página a página).
+  - Las demás van con la regla del tick, solo si se enciende «velas» (decisión 7 del plan; apagado de fábrica).
+  - El repaso nocturno mira los últimos 3 días de bolsa; la historia se pide con `POST /api/stocks/history`.
+- `stocks.py`:
+  - el registro (`data/stocks/registry.json`); de fábrica, el núcleo de 20 y las demás de las velas de App 1;
+  - el calendario: `/v2/calendar` de Alpaca, cada 12 horas, con los feriados y los medios días.
+
+**Las condiciones** siguen la tabla del Market Data FAQ de Alpaca, así el almacén da la vela oficial:
+- M, Q y 9 y los anulados o incorrectos (campo `u`) no entran;
+- las que no son agresión y las subastas suman volumen sin lado;
+- el lote impar y las demás que la vela de 1 minuto no usa para el precio suman volumen sin mover el precio de la vela.
+
+**Rutas:**
+- `GET /api/stocks/status`;
+- `GET` y `POST /api/stocks/registry`;
+- `POST /api/stocks/feed`;
+- `GET` y `POST /api/stocks/history`, `POST /api/stocks/history/stop` y `POST /api/stocks/history/velas`;
+- `GET /api/stocks/bars/{ACC}?day=`.
+
+**IMPORTANTE:**
+- **Arranque:** solo si las claves de Alpaca están en `config/suite.json`. `SUITE_STOCKS=0` lo apaga, y un solo proceso
+  pide por carpeta (`feed.lock`).
+- **Al primer arranque**, el repaso nocturno arma los últimos 3 días de bolsa del núcleo: unos 3,900 pedidos por día con
+  los quotes, cerca de 1.5 horas de descarga en segundo plano. La historia de 30 días (unas 10 horas) espera a que se
+  pida.
+- **Pedidos:** los días cerrados usan a lo sumo 130 por minuto; el minuto a minuto, unos 10 a 25. El conector reparte
+  los 190.
+- **Disco:** la cinta del día en curso ocupa 32 bytes por trade sin comprimir (unos 0.4 GB por día para el núcleo) hasta
+  el repaso nocturno, que la deja en unos 4 bytes por trade.
+- **Probado con datos reales** (30/11, en una carpeta temporal): 20 minutos de la apertura de AAPL, NVDA y SPY, armados
+  como lo hace la suite, contra las velas de 1 minuto de Alpaca:
+  - AAPL y SPY, los 20 minutos idénticos en volumen, trades, apertura, máximo, mínimo y cierre;
+  - NVDA, 19 de 20: el minuto de las 09:30 tiene 19 trades menos (el 0.02 % del volumen), los anulados que la vela de
+    Alpaca cuenta;
+  - cinco minutos de la apertura de las tres fueron 253 mil trades y 250 mil quotes, en 52 pedidos y 21 s.
+- **Pruebas:** `tests/stocks_checks.py` (85), sin conexión, con un Alpaca falso: el día armado tanda a tanda es igual al
+  de una vez, Lee-Ready página a página es igual al de una vez, no se repiten minutos tras un corte, y el día oficial se
+  arma bien. Pasan `alpaca_checks.py` (57), `run_checks.py` (48), `coins_checks.py` (94), `kitchen_checks.py` (45) y
+  `kitchen_page_checks.py` (33), y las de App 1 que tocan los lectores (160).
+- **Sin probar:** nada se ve todavía (fase 2). No se probó dentro de la suite corriendo, ni el repaso nocturno contra
+  Alpaca real.
+
+## Acciones en diferido: el gráfico (30/11, fase 2)
+
+**Pedido:** «Sí, sigue»: la fase 2 de `docs/PLAN_ACCIONES_SUITE.md`, el reloj de acciones y el gráfico en diferido (velas,
+footprints, Elementos OF, cinta, Watchlist y su mapa, selector Cripto · Acciones).
+
+**El reloj:** 17.5 minutos atrás (`stock_candles.STOCK_LAG_MS`: los 16 del plan gratis y 90 s más, así el minuto del reloj
+ya está completo y el minuto a minuto tuvo tiempo de pedirlo). Nada de lo que se entrega pasa de ahí: velas, footprints,
+Elementos OF (`market_routes._live_cut` con `STOCK_CLOCK`), cinta, precio y mapa.
+
+**Las velas** (`stock_candles.py`; `candles.klines` delega en ella con una acción, así `/api/historical` y los indicadores
+del servidor sirven igual):
+- días anteriores: el histórico de Alpaca (1 minuto para 1m y 5m, 15 minutos hasta 4h, la vela diaria para día, semana y
+  mes), solo la sesión regular y ajustado por splits, en memoria;
+- hoy: las de 1 minuto del minuto a minuto y, en el núcleo, el minuto en curso con los trades de su cinta hasta el reloj.
+  Si el minuto a minuto no llegó (no corre o se está poniendo al día), el histórico de hoy, sin ajuste;
+- marcos: 1, 5 y 15 minutos en UTC (las 09:30 caen en su borde); 1 y 4 horas desde la apertura de cada sesión, la
+  última hasta el cierre (media hora en 1h, dos horas y media en 4h); el día a la medianoche de Nueva York; la semana
+  desde el lunes y el mes desde el día 1.
+
+**Footprints y Elementos OF:** van en las mismas velas: `footprint_store` y `of_elements` de App 1 alinean las de una
+acción de 1 hora al día (`session_aligned`; ver su `CLAUDE.md`, "El gráfico de acciones en la suite"). Solo el núcleo
+tiene order flow.
+
+**VWAP:** la de la sesión regular. `vwap_calculator` de App 1 se reiniciaba a la hora 0 UTC, que las velas de una acción
+nunca tocan; ahora la suite le da el día UTC (`session_of`). Sin el +15 % de las bandas, que es por la volatilidad de
+cripto.
+
+**Rutas nuevas** (`stock_routes.py`):
+- `GET /api/stocks/clock`: el reloj, el atraso, la diferencia de Nueva York con UTC y el mercado a esa hora (abierta y
+  cuándo cierra, antes de abrir, o cerrada y cuándo abre; `market_state`);
+- `GET /api/stocks/stream?symbols=&interval=`: de cada acción (hasta 120), la vela anterior y la en curso con la forma de
+  las velas del WebSocket de Bybit, el precio y su cambio contra el cierre anterior;
+- `GET /api/stocks/tape/{ACC}?min_usd=&limit=`: la cinta del núcleo con la forma de `/api/book/tape`. Una orden son los
+  trades del mismo lado a 1 ms o menos (un barrido ISO toca varias bolsas a la vez); el mínimo automático, el percentil 99
+  de 30 minutos; lo comprado y vendido en 30 s. Cada orden con sus bolsas, ISO, subasta, lote impar y sin delta. Se arma
+  de a poco: en cada pedido solo los trades nuevos (en la apertura, NVDA pasa de 300 mil trades en 30 minutos);
+- `GET /api/stocks/map`: el mapa de la Watchlist: precio, cierre anterior (un pedido para todas), cambio, hueco de la
+  apertura, volumen, rango y la línea de la sesión (un cierre cada 5 minutos). Con la bolsa cerrada, la última sesión;
+- además: `/api/ticker/{ACC}` da el precio al reloj (`delayed`); `/api/open-interest/{ACC}` responde sin datos sin ir a
+  Bybit; `/api/bot/*` rechaza las acciones (nunca van al bot de Bybit).
+
+**La página:**
+- **El gráfico** (`ChartView.jsx`): «Cripto · Acciones» antes de la moneda, por pestaña; cada mercado recuerda la última
+  (`cryptoSymbol` y `stockSymbol` en `suite_chart_<n>`). Con una acción:
+  - la lista: «Núcleo (con order flow)» y «Solo velas», del registro del servidor;
+  - en el lugar de los puntos de estado (grabación de cripto y bot), el reloj: «Diferido 17.5 min · 11:02 NY · abierta ·
+    cierra en 4 h 58 min» (`StockClockLabel`, `stockClock.js`), que avanza solo entre lecturas;
+  - no se ofrecen ni se encienden el interés abierto, la confluencia OI, las liquidaciones, Hyperliquid ni el Swing (el
+    Swing del servidor no vigila acciones); lo elegido para cripto queda igual;
+  - sin «Mapa» (no hay libro). El panel derecho es la cinta: el panel de trading de acciones (simulado) llega con la
+    fase 3 y la cocina con la 5.
+- **El vivo** (`stockStream.js`): se registra en el WebSocketManager de App 1 (`setSource`). Las acciones no van a Bybit:
+  la fuente pide `/api/stocks/stream` cada 3 s (15 s con la página oculta), por marco y de a 60 acciones, y entrega
+  mensajes con la forma de los de Bybit (una vela que no cambió no se repite). El gráfico y la cuadrícula no cambian.
+- **La Watchlist:** «Cripto · Acciones»; con acciones, «Núcleo» o «Todas».
+  - El mapa: el color dice el cambio contra el cierre anterior y la línea, la sesión desde ese cierre (se ve el hueco de
+    la apertura; `stockCoin` en `watchMap.js`). Núcleo en azul, solo velas en verde azulado.
+  - La cuadrícula: sus gráficos, sin el Swing.
+  - El panel: la elegida (`PinnedStock`) con su cierre anterior, el hueco de apertura, el volumen y el rango de la
+    sesión, y lo que todavía no tienen las acciones (`StockSide`).
+  - Una acción se abre en el gráfico principal. Sin scanner ni detectores (fases 4 y 6).
+- **La cinta** (`TapePanel.jsx` con `source="stocks"`): junto al precio, las bolsas (D: fuera de bolsa), ISO, subasta e
+  impar; las órdenes sin lado, en gris (`sideMark` de `tapeLines.js`). De paso, la cinta de cripto y la de acciones se
+  pedían dos veces por vuelta cuando el efecto se rearmaba (en desarrollo, siempre): ahora cada vuelta tiene su marca.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva. El minuto a minuto arranca si están las claves de Alpaca.
+- **Al primer arranque con la bolsa abierta,** el minuto a minuto se pone al día desde las 04:00 de Nueva York. En la
+  copia aislada, con un núcleo de 3 acciones, 7 horas en unos 9 minutos; la tanda de la apertura (5 minutos) tardó 70 s.
+  Mientras tanto las velas de hoy salen del histórico y los footprints y la cinta llegan hasta donde va.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, datos en una carpeta temporal, sin bot,
+  núcleo AAPL, NVDA y SPY y cinco de solo velas), con datos reales de Alpaca el 30/11 entre las 10:56 y las 11:10 de Nueva
+  York (en diferido), a 1366×768, en Nítido y Oscuro:
+  - el mapa de las 8 acciones y la elegida; la cuadrícula del núcleo;
+  - AAPL en 1m, 5m, 15m y 1h: velas, footprints con sus celdas y su delta, Elementos OF, la tabla de la vela, la VWAP de
+    la sesión (la del servidor igual a la calculada con las velas) y la cinta con sus bolsas e ISO;
+  - la vela en curso de AAPL y NVDA hasta el segundo del reloj; KO (solo velas) minuto a minuto; la cinta, hasta el reloj;
+  - los footprints de 1h y 4h desde las 14:30 UTC y el día a las 05:00 UTC; el día, la semana y el mes;
+  - el encabezado de acciones cabe a 1366 px (antes de quitar los puntos de estado se desbordaba 112 px); cripto
+    (BTCUSDT) como antes, con su panel de trading, su cocina y el botón «Mapa».
+- **Pruebas:** `tests/stock_chart_checks.py` (58, sin conexión), `web/tests/stockstream.test.mjs` (7),
+  `stockclock.test.mjs` (4) y una más en `watchmap.test.mjs` (14); en App 1, `test_alpaca_store.py` (11). Pasan
+  `stocks_checks.py` (85), `alpaca_checks.py` (57), `run_checks.py` (48), las 18 de la página y 181 de App 1.
+- **Leído en el código, sin medir:** las velas de la sesión regular van de 09:30 a 16:00, así que el cruce de cierre
+  (16:00:00 y algo) queda fuera, como en el almacén (`rth_mask`) y en las velas de acciones de App 1. La vela diaria de los
+  días pasados es la de Alpaca, con el volumen de todo el día.
+- **Sin ver en pantalla:** Electron, los estilos Personalizado y Muhammad, el mercado cerrado (sus textos, con las
+  pruebas), el cierre de una sesión en vivo y un medio día en vivo.
+
+## Acciones en diferido: el simulador y el journal de entrenamiento (01/12, fase 3)
+
+**Pedido:** «Sí, sigue con la 3»: el simulador de órdenes y el journal de entrenamiento de `docs/PLAN_ACCIONES_SUITE.md`
+(el panel de trading, la caja TP/SL, las imágenes y las medidas). Decidido por el usuario el 30/11: todo simulado.
+
+**El simulador** (`server/stock_sim.py`): una orden se decide al reloj en diferido y se llena con los trades que de
+verdad pasaron después de ponerla, sin proyecciones:
+- a mercado, con el siguiente trade; limit (entrada u objetivo), solo cuando un trade pasa más allá de su precio, a su
+  precio (tocarlo no basta, como en App 1); stop (entrada o salida), con el primer trade que lo toca o lo pasa, al precio
+  de ese trade (en un salto, peor). El stop y el objetivo en el mismo minuto: el que pasó primero por su hora;
+- solo los trades que mueven el precio de la vela y de la sesión regular (sin `NOPRICE` ni `EXT` de `alpaca_tape`);
+- **de dónde:** el núcleo, de su cinta (el `.rec` del día o el `.tape` oficial), hasta donde llegó el minuto a minuto y
+  nunca más allá del reloj; las «solo velas», y el núcleo sin cinta de ese día, con las velas de 1 minuto recorridas como
+  el probador de App 1 (apertura, el extremo más cercano, el otro, cierre). Con velas solo se avanza hasta el último
+  minuto cerrado. Cada trade dice de dónde (`fill_source`: cinta o velas);
+- **costo:** 0.02 % por lado (`STOCK_FEE` del probador de App 1); P&L neto y R contra el stop inicial; sin el préstamo de
+  un corto;
+- **órdenes del día:** la entrada que no se llena vence al cierre, o a las 15:55 de Nueva York con «cerrar antes del
+  cierre» (de fábrica), que además cierra la posición con el primer trade desde esa hora. Sin él, la posición pasa la
+  noche y sigue en la sesión siguiente;
+- **cambios:** mover el SL o el TP, quitar el TP, cerrar y cancelar valen desde la hora del reloj en que se pidieron
+  (`actions`): si los datos van atrás, los trades anteriores todavía cuentan con lo de antes. El stop nunca se quita;
+- una sola orden o posición por acción; acciones enteras; a mercado solo con la bolsa abierta al reloj; una limit que
+  cruza el precio o un stop de entrada del lado del precio se rechazan;
+- en `data/stocks/sim/orders.json` (temporal y reemplazo; uno dañado no se pisa). Avanza cada 2 s con órdenes activas y
+  en cada lectura del estado. Nunca envía nada a Alpaca ni al bot de Bybit.
+
+**Rutas** (`stock_sim.make_router`): `GET /api/stocks/sim/state?symbol=` (las activas y las de las últimas 24 h),
+`POST /api/stocks/sim/order`, `POST /api/stocks/sim/{id}/cancel|close|move|image|unimage|note`,
+`GET /api/stocks/sim/journal?days=` (con la forma de los trades del journal del bot: origen ENTRENAMIENTO, cuenta
+«Entrenamiento», modo `sim`) y `GET /api/stocks/sim/measures/{id}` (las de `journal_measures`; se guardan cuando ya
+cerraron al reloj las velas de 5 minutos del recorrido). `journal_reading.oi_series` no pide interés abierto de una
+acción.
+
+**La página:**
+- **Panel de trading de acciones** (`StockTradingPanel.jsx`, en lugar de la cinta sola de la fase 2): «Panel de Trading ·
+  SIMULADO», con Trading (caja TP/SL del gráfico, monto fijo o por riesgo, tipo automático, Market, Limit o Stop, SL/TP
+  en %, «cerrar antes del cierre», lo elegido para el análisis y la confirmación con la nota «Por qué entro»), Posición
+  (mover el SL y el TP, quitar el TP, cerrar, cancelar y las últimas de 24 h) y Cinta. Lo elegido pasa a la orden al
+  ponerla (como en App 1) y sigue en la lista si se rechaza.
+- **En el gráfico** (`simBook.js`): las órdenes y posiciones simuladas con las líneas de `positionLines.js` de App 1;
+  la ×, y arrastrar el SL o el TP van al simulador con su confirmación. `getPositionLines` y `handlePositionAction` de
+  `ChartView` eligen el bot o el simulador según la moneda.
+- **Imágenes** (solo la pestaña 1): la de la decisión al poner la orden; la de apertura al llenarse y la de cierre con su
+  caja, fuera de la pantalla si la acción no está a la vista. El análisis post-trade de un trade de entrenamiento guarda su
+  imagen en la orden simulada.
+- **Journal:** selector de fuente «Bybit · Entrenamiento (acciones)». Con el entrenamiento: Resumen, Trades (con la
+  línea de tiempo, las imágenes, las notas y las medidas), Días y el dashboard de App 1; sin «Pedir cierres a Bybit», la
+  regla del laboratorio (usa el interés abierto) ni el informe de ganadoras de Bybit.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva. El simulador arranca con las claves de Alpaca.
+- **Visto en pantalla** en una copia aislada (servidor 13400, página 13401, datos temporales, sin bot, núcleo AAPL, NVDA y
+  SPY), a 1366×768, en Nítido y Oscuro, con el reloj de esa copia corrido hacia atrás para repetir sesiones a velocidad
+  real (la bolsa ya había cerrado):
+  - el 01/12 a las 10:30 de Nueva York, con velas (el minuto a minuto de la copia iba atrás): una compra de AAPL desde el
+    panel con su confirmación y su nota, las líneas en el gráfico, el SL movido (aplicado al cerrar su minuto), el cierre
+    a mano y el trade en el Journal con su línea de tiempo, sus tres imágenes y 64 de sus 79 medidas (las del interés
+    abierto y el libro no aplican);
+  - el 30/11 a las 11:05, con la cinta real: una compra y una venta a mercado, una limit de compra, un stop de entrada y
+    una limit de venta, y dos cancelaciones (una con la × del gráfico). Las cinco órdenes coinciden trade a trade con un
+    cálculo aparte sobre la misma cinta (precio y milisegundo del llenado y de la salida, y P&L), y las canceladas no se
+    llenaron con los trades posteriores. Las imágenes de NVDA salieron fuera de la pantalla.
+- **Hallado al probar y corregido:** con velas de 1 minuto el cursor avanzaba hasta el segundo del reloj y saltaba para
+  siempre el minuto sin cerrar; lo máximo a favor y en contra de un trade corto se guardaba vacío antes de cerrar su vela
+  de 5 minutos; el Journal mostraba un error del bot después de cambiar a la fuente del entrenamiento.
+- **Pruebas:** `tests/stock_sim_checks.py` (47, sin conexión). Pasan `stock_chart_checks.py` (58), `stocks_checks.py`
+  (85), `journal_checks.py` (89), `run_checks.py` (48) y las 18 de la página, y la página se arma.
+- **Sin ver en pantalla:** Electron, los estilos Personalizado y Muhammad, el cierre antes del cierre y una entrada que
+  vence (con las pruebas), una posición que pasa la noche (con las pruebas), arrastrar el SL en el gráfico y las imágenes
+  «10 velas después» (el entrenamiento no las toma).
+- **Supuestos del simulador:** la orden no mueve el mercado ni hace cola; una limit en un hueco se llena a su precio, no
+  al del hueco. Lo que sigue según el plan es la fase 4: el scanner de acciones en diferido.
+
+## Acciones en diferido: el scanner (01/12, fase 4)
+
+**Pedido:** «Sí, sigue»: la fase 4 de `docs/PLAN_ACCIONES_SUITE.md`, el scanner de acciones en diferido.
+
+**El scanner** (`server/stock_scanner.py`), como el de cripto pero con el reloj de las acciones (17.5 minutos atrás) y
+solo con el histórico del SIP: nada de lo que mide pasa del reloj.
+- **El universo, una vez por sesión** (`build_universe`, guardado en `data/stocks/scanner/universe/<día>.json`, los
+  últimos 5): las acciones activas y negociables de NYSE, Nasdaq, ARCA, BATS y AMEX de Alpaca (el 01/12, 12,848), de
+  5 USD o más y con 20 M USD o más de volumen promedio de 20 sesiones, las más líquidas primero hasta 1,500; las del
+  registro de la suite, siempre. De cada una, con las velas diarias anteriores a la sesión: el cierre anterior, el ATR de
+  14, el máximo y el mínimo de 20 sesiones y el volumen en dólares. Con las velas de 15 minutos de las 10 sesiones
+  anteriores (solo las completas): el volumen acumulado típico a cada cuarto de hora y el ATR de 15 minutos.
+- **El día:** las velas de 1 minuto de todo el universo (250 acciones por pedido), solo minutos enteros hasta el reloj.
+  Al arrancar se pone al día de a una hora. Antes de abrir y con la bolsa cerrada, la última sesión completa.
+- **Medidas:** el cambio contra el cierre anterior, el hueco de la apertura y cuánto se cerró, el volumen relativo (el de
+  hoy contra el típico a esa hora, lineal entre cuartos de hora), el recorrido y el rango en ATR diario, el lado de la
+  VWAP de la sesión y si rompe las 20 sesiones.
+- **Costo en R:** el spread del último quote del NBBO antes del reloj (de las que están en una lista y las del registro,
+  hasta 40 cada 5 minutos del reloj) contra un stop de 1 ATR de 15 minutos. Sin quote, sin costo.
+- **Listas** (cada una con su regla a la vista; los valores, en sus ajustes):
+  - En juego: volumen relativo de 2 o más y 2 M USD negociados o más; ordena por el volumen relativo;
+  - Hueco de apertura: abrió a 2 % o más del cierre anterior; ordena por el hueco;
+  - Tendencia con fuerza: rompe el máximo o el mínimo de 20 sesiones, va 0.5 ATR diario o más desde la apertura en esa
+    dirección y del mismo lado de la VWAP; ordena por el recorrido;
+  - Mis acciones: las del registro.
+
+  Una que deja de cumplir sigue 30 minutos del reloj, marcada «sale».
+- **Registro:** cada entrada y salida en `data/stocks/scanner/events/<día>.jsonl` y, cada 15 minutos del reloj, la foto
+  de las listas con sus medidas en `log/<día>.jsonl.gz`, para juzgar el scanner después. Al ponerse al día solo queda la
+  foto del final.
+- **Solo mira:** no envía nada ni graba la cinta de estas acciones. «Agregar a la suite» la suma a las «solo velas» del
+  registro. `SUITE_STOCK_SCANNER=0` lo apaga; sin esa variable vale `SUITE_STOCKS`.
+
+**Rutas:** `GET /api/stocks/scanner/status`, `/list?lista=enjuego|hueco|tendencia|mias&limit=`, `/stock/{ACC}`,
+`/events?limit=` y `GET/POST /api/stocks/scanner/config` (cada campo se valida; cambiar el precio, el volumen promedio o
+el tope arma otra vez el universo). `/api/stocks/map?extra=` suma al mapa las del scanner que no están en el registro, de
+sus velas en memoria.
+
+**Lo que cambió para abrir una acción del scanner:** `stock_candles.today_minutes` toma el histórico si el minuto a
+minuto no tiene velas de esa acción (antes daba el día vacío); el gráfico la lista como «· del scanner», y el simulador
+de la fase 3 la acepta si está en el universo del scanner.
+
+**La página:**
+- **Watchlist con acciones:** «Qué acciones» suma «Scanner», con la lista (En juego, Hueco o Tendencia): el mapa y la
+  cuadrícula muestran sus primeras 20. El panel suma la pestaña «Scanner» (`StockScannerPanel.jsx`): estado, las cuatro
+  listas con su regla, el porqué y el costo de cada acción, su detalle (con «Abrir en el gráfico» y «Agregar a la suite»),
+  las entradas y salidas de la sesión y los ajustes. La elegida en el mapa dice si es «Del scanner (no está en la suite)».
+- Las clases son las del scanner de cripto: sin CSS nuevo.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva. El scanner arranca con las claves de Alpaca, 20 s después.
+- **Medido en la copia aislada** con datos reales (01/12, con la bolsa ya cerrada: la sesión completa): el universo en
+  unos 4 minutos (65 pedidos de velas diarias y 48 del perfil) y ponerse al día con los 390 minutos en unos 2 más; cada
+  vuelta en vivo, unos 10 s con los spreads. 1,500 acciones; en la sesión, 30 en juego, 207 con hueco y 71 en tendencia.
+  El universo del día ocupa 1 MB y las entradas, 60 KB.
+- **Comprobado contra Alpaca:** el volumen relativo de 0.5 a 0.7 de SPY y NVDA ese día es real (SPY negoció 35.5 M de
+  acciones en la sesión regular, contra 51 a 67 M las sesiones anteriores). Las velas de 15 minutos del perfil suman de
+  1 a 10 % más que las de 1 minuto: el volumen relativo queda un poco bajo.
+- **Visto en pantalla** a 1366×768, en Nítido y Oscuro: el panel, el mapa con «En juego», el detalle de PCVX (−23 %,
+  volumen ×14.9, 0.03 R), su gráfico abierto sin estar en la suite y «Agregar a la suite».
+- **Pruebas:** `tests/stock_scanner_checks.py` (39, con un Alpaca falso que comprueba que nunca se pide nada posterior
+  al reloj). Pasan `stock_sim_checks.py` (47), `stock_chart_checks.py` (58), `stocks_checks.py` (85),
+  `scanner_checks.py` (120), `run_checks.py` (48) y las 18 de la página, y la página se arma.
+- **Sin ver en pantalla:** una sesión en vivo con la bolsa abierta (el scanner minuto a minuto y una acción que entra y
+  sale de una lista mientras se mira; con las pruebas), Electron y los estilos Personalizado y Muhammad.
+- Lo que sigue según el plan es la fase 5: la cocina, la central y los semáforos en diferido.
+
+## Acciones en diferido: la cocina, la central y los semáforos (01/12, fase 5)
+
+**Pedido:** «Sí, sigue»: la fase 5 de `docs/PLAN_ACCIONES_SUITE.md`: la cocina, la central y los semáforos en diferido, con
+la semiautomática al simulador.
+
+**El vigilante** (`kitchen_watch.py`, `check_stock`): una estrategia se arma también en una acción del registro
+(`stocks` de `KitchenWatch`: si es del registro, el reloj, las velas y hasta dónde llegó el minuto a minuto).
+- Se evalúa con el reloj de las acciones (17.5 minutos atrás) y sus velas cerradas (`stock_candles`: 1h y 4h desde las
+  09:30). Con acciones armadas el vigilante mira cada minuto de ese reloj.
+- Una noche o un fin de semana no son un hueco (`gap` falso). Lo anterior a armar no cuenta (la hora de armar se pasa a
+  la del mercado).
+- Cada señal lleva `market: "stocks"`; su `known_at` es la hora del mercado y su demora se mide contra ese reloj, así la
+  semiautomática no la toma por tarde.
+- El estado de cada fila dice `market`, y `/api/central/state` trae `stock_clock`.
+- «Todas las de la suite» siguen siendo las monedas; una acción se arma sola, desde la pestaña Cocina de su gráfico.
+
+**Lo que calcula el gráfico** (`kitchen_page.py`): con una acción, la VWAP de la sesión regular (como el gráfico desde
+la fase 2) y sin el ajuste de cripto; el interés abierto, «no aplica» (sin pedirlo).
+
+**El order flow:** con la suite, una acción del núcleo cuenta con su almacén de Alpaca (`kitchen.stock_days`, días
+oficiales y del día en curso), calibrado con los días que tenga, como una moneda con solo días en vivo. En App 1 (sin
+`LIVE`) las acciones siguen sin almacén. Si el minuto a minuto va atrás, la señal lleva `flow_late`. Las «solo velas» no
+tienen order flow: sus bloques de order flow no cuentan y los semáforos lo dicen.
+
+**La semiautomática** (`kitchen_auto.py`, `_to_sim`): la señal de una acción va al simulador de la fase 3, nunca al bot ni a
+Alpaca: a mercado, en acciones enteras, con el stop y el objetivo de su ticket, «cerrar antes del cierre» y el origen
+`CENTRAL` (en el journal de entrenamiento: «Central · <estrategia>»). Los frenos son los de siempre, con el precio del
+reloj, más los del simulador (la bolsa abierta y una orden o posición por acción): lo que el simulador rechaza queda como
+«solo aviso» con su motivo.
+
+**La página:**
+- **Gráfico de una acción:** las pestañas «Panel de trading» (el simulado) y «Cocina» (la misma de cripto, con las velas
+  en diferido). Al armar, «solo <ACC> · diferido».
+- **Semáforos:** las acciones en el mapa con su línea de la sesión (`/api/stocks/map`; desde el mismo 01/12, con la tira
+  de su estrategia en lugar de la línea: ver "La tira de los Semáforos y el fucsia (01/12)"), «acción · diferido» en el
+  detalle, «cierra en N min» con el reloj de las acciones, y «Si se da» en acciones enteras y USD, «(simulada)».
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva.
+- **Pruebas:** `tests/central_stock_checks.py` (19): vela a vela con las noches de por medio, las mismas señales que el
+  motor de una sola vez; la hora y la demora; el simulador y no el bot; la VWAP y el OI; el almacén del núcleo. Pasan
+  `kitchen_checks.py` (45), `kitchen_auto_checks.py` (48), `kitchen_page_checks.py` (33), `stock_sim_checks.py` (48),
+  `stock_scanner_checks.py` (39), `stock_chart_checks.py` (58), `run_checks.py` (48), las 18 de la página y, en App 1,
+  `test_kitchen.py` y `test_kitchen_store.py` (73).
+- **Visto en una copia aislada** (servidor 13400, página 13401, datos temporales, sin bot), con el reloj de la copia corrido
+  a la mañana del 30/11 (la bolsa ya había cerrado) y datos reales de Alpaca, a 1366×768:
+- una estrategia de volumen alto armada en AAPL 1m desde la pestaña Cocina del gráfico, con su ticket y la
+    semiautomática encendida;
+  - los Semáforos con la acción en el mapa, su línea de la sesión, «acción · diferido», «cierra en» con el reloj de las
+    acciones y «Si se da» en acciones enteras;
+  - la semiautomática con la señal de largo de las 11:29 de Nueva York: al simulador, a mercado, 52 acciones con su stop y
+    su objetivo y el origen CENTRAL, llenada con la cinta a 353.99; la de corto de la misma vela quedó como «solo aviso»
+    (una orden por acción).
+- **Hallado al probarlo y corregido:** el simulador leía mal el día oficial (`.tape`) de una acción del núcleo, el que
+  arma el repaso nocturno; hasta entonces solo había leído la cinta del minuto a minuto. La semiautomática no conseguía el
+  precio y la señal quedaba como «solo aviso». Ahora `stock_sim._tape_cols` lo lee bien, con su prueba. También, la nota
+  de la decisión daba la hora de la vela en milisegundos: ahora en hora de Nueva York.
+- **Sin ver en pantalla:** una sesión en vivo con la bolsa abierta, Electron, los estilos Personalizado y Muhammad, una
+  estrategia con bloques de order flow en una acción y el aviso de Windows de una señal de acción.
+- Lo que sigue según el plan es la fase 6: Swing, sabios y reglas en vivo en acciones, y el almacén de acciones para el
+  probador de App 1.
+
+## Acciones en diferido: los detectores (01/12, fase 6)
+
+**Pedido:** «Sí, sigue»: la fase 6 de `docs/PLAN_ACCIONES_SUITE.md`, después de que el usuario decidió el núcleo, el lado
+del agresor y la historia (ver el plan, «Decisiones para el usuario»).
+
+**El núcleo (decidido el 01/12):** 20 acciones de mayor capitalización y mejor rendimiento de 3 años (NVDA, AVGO, MU, AMD,
+LLY, WMT, GOOGL, PLTR, AAPL, JPM, GE, META, ABBV, AMZN, JNJ, TSLA, PANW, MSFT, CSCO y COST). Es el núcleo de fábrica de
+`stocks.py`; SPY, QQQ y los demás ETF quedan entre «las demás», con velas. La historia de 30 días se baja aparte con
+`server/stock_history_run.py` (ver su encabezado), y después la de 60.
+
+**El Swing y los sabios y SMC** (`stock_detect.py`): las mismas reglas del servidor de cripto (`swing_rules.detect` y
+`wise_smc_watch.detect`, las de App 1) sobre las velas cerradas de las acciones del núcleo, al reloj de las acciones.
+- **Las velas no son seguidas** (una noche, un fin de semana, la última vela de 1 h y de 4 h de la sesión, que cierra a
+  las 16:00): para detectar se numeran seguidas y lo detectado vuelve a su hora real. Cada señal se conoce al cierre real
+  de la vela que la confirma, aunque sea en la sesión siguiente. La regla solo cuenta velas: no cambia.
+- De fábrica: el Swing en 15m y los sabios y SMC en 1h (en 4h hay dos velas por sesión). Se cambian desde su tarjeta.
+- Se miran cada 30 s y anotan solo lo que se supo desde que arrancó la suite, como en cripto. Un proceso por carpeta.
+- Rutas `/api/stocks/swing/*` y `/api/stocks/wsmc/*` (estado, configuración y registro), con la misma forma que las de
+  cripto. Datos en `data/stocks/swing` y `data/stocks/wsmc`.
+
+**Las reglas en vivo** (`rule_watch.RuleWatch` con `stocks=True`): Impulso y FVG nuevo en 4h; B1 no, porque usa el OI.
+- Las velas de 4 horas empiezan a las 09:30 de Nueva York, como las del probador; la fuente dice cuál sigue en curso, y no
+  se exige que sean seguidas: `rule_tester` ya trata una noche como en el probador.
+- Solo las acciones que `rule_tester` reconoce como acciones (las que tienen velas en App 1): sin ellas usaría la comisión
+  de Bybit. Por eso se bajó ABBV a App 1 (`alpaca_candles.py`), y **GE queda fuera**: App 1 la dejó sin velas a propósito
+  por sus spin-offs. 19 de las 20.
+- Se miran cada minuto del reloj de las acciones. Rutas `/api/stocks/rules/*` y datos en `data/stocks/rules`. Siguen a
+  `SUITE_STOCKS`, no a `SUITE_RULES`.
+
+**La página:** pestaña «Detectores» del panel de acciones de la Watchlist (`StockDetectorsTab` de `WatchSide.jsx`), con las
+tarjetas de cripto. En acciones dicen «acciones», los sabios no ofrecen 1D y las reglas no hablan de B1.
+
+**Lo que no se hizo de la fase 6: el order flow de las acciones en el probador de App 1.** El probador pide 60 días de
+almacén (`MIN_STORE_DAYS`) y sus fases terminan antes del almacén de acciones (la fase 3 empieza el 01/07/2025; el almacén
+nuevo tiene días desde noviembre de 2026), así que hoy no le daría nada. Además, el plan dice que lo toca otra sesión.
+Queda para cuando haya 60 días.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Nada se envía: anotan.
+- **Pruebas:** `tests/stock_detect_checks.py` (20): con noches de por medio, lo mismo que la regla con velas seguidas, en
+  su hora real y conocida al cierre real; vela a vela igual que de una sola vez; reiniciada a mitad de camino sin repetir;
+  las reglas, vela a vela iguales al probador desde since. Pasan `rule_checks.py` (53), `run_checks.py` (48),
+  `stocks_checks.py` (85), `central_stock_checks.py` (19), `stock_sim_checks.py` (48), `wise_smc_checks.py` (40),
+  `swing_checks.py` (102), las de la página, y en App 1 `test_alpaca_candles.py` y `test_stocks.py` (12).
+- **Visto en una copia aislada** (servidor 13400, página 13401, datos temporales, sin bot) con datos reales de Alpaca, el
+  reloj de la copia corrido al 30/11 (la bolsa ya había cerrado) y su núcleo de 3 (AAPL, NVDA y SPY), a 1366×768 en
+  Nítido y Oscuro:
+  - entre las 12:00 y las 12:30 de Nueva York no anotó nada, y un cálculo aparte con las velas de Alpaca tampoco da nada;
+  - el cálculo aparte prevé un swing alto de SPY conocido a las 12:45 y uno bajo de AAPL a las 13:00: con el reloj en las
+    12:40, la copia los anotó, a 11 y 17 s de saberse, y salieron en la pestaña «Detectores»;
+  - las reglas, «REGISTRANDO» las 3 acciones sin errores (la primera vuelta baja 400 días de velas: 59 s).
+- **Hallado al verlo y corregido:** las reglas de las acciones se apagaban con `SUITE_RULES` (el de cripto): ahora siguen
+  a `SUITE_STOCKS`.
+- **Sin ver:** una sesión en vivo con la bolsa abierta, Electron y los estilos Personalizado y Muhammad.
+- Lo que sigue según el plan es la fase 7: listo para el vivo, en datos (el grabador por WebSocket, el reloj sin atraso y la
+  curación al momento), apagado.
+
+## Acciones: listo para el vivo, los datos (01/12, fase 7)
+
+**Pedido:** «Sí, sigue»: la fase 7 de `docs/PLAN_ACCIONES_SUITE.md`, lo del vivo que se construye y se prueba ya, y queda
+apagado hasta pasar al plan de pago (ver el plan, «Listo para los trades reales»).
+
+**Cómo se enciende:** `"stocks_live": "sip"` en `config/suite.json` (o `SUITE_STOCKS_LIVE=sip`), con Algo Trader Plus.
+`"iex"` solo para probar: un exchange, cerca del 4 % del volumen, y escribiría ese volumen en el día en curso. De fábrica
+`""`: todo sigue como en las fases 1 a 6, en diferido. `GET /api/stocks/live` dice si está encendido y su estado.
+
+**El grabador** (`stock_stream.py`):
+- Una conexión al WebSocket de Alpaca (`wss://stream.data.alpaca.markets/v2/<feed>`): la clave, y la suscripción a los
+  trades y los quotes del núcleo, las velas de 1 minuto de todo el registro, y los estados (halts) y los LULD del núcleo.
+  Alpaca suma sola las correcciones y las anulaciones de trades. Si se corta, vuelve a conectar (1 a 30 s) y anota el corte.
+- **Las ráfagas se juntan por minuto** y cada minuto se escribe al terminar, con 2 s de gracia, en los mismos archivos y
+  con el mismo código del minuto a minuto (`classify` con Lee-Ready seguido y `LiveDays.add`): la cinta, el almacén y el
+  flujo del día en curso, y las velas de 1 minuto. Lo que ya lee el día en curso no cambia.
+- **La curación al momento:** un minuto sale del WebSocket solo si la conexión estuvo arriba todo el minuto; si no (al
+  arrancar, tras un corte), se pide al histórico del mismo feed, de a 5 minutos. Al arrancar se pone al día desde lo que
+  el día ya tenía, o desde el inicio de la sesión.
+- **Anulaciones y correcciones:** sacan o reemplazan el trade si su minuto todavía no se escribió; las de lo ya escrito
+  quedan contadas y las arregla el repaso nocturno.
+- **El minuto a minuto sigue de respaldo:** `LiveDays` no repite minutos (y ahora tiene un candado: lo escriben dos
+  hilos), así que lo que el grabador ya escribió no se suma dos veces, y si el grabador se cae él lo completa con su atraso.
+- Halts y LULD en `data/stocks/stream/halts.jsonl` y en el estado. Un solo proceso por carpeta (`stream.lock`).
+
+**El reloj sin atraso:** con el vivo encendido, `stock_candles.lag_ms` es 0, la etiqueta del encabezado dice «En vivo» y
+todo lo que lee `.cursor` del día en curso (velas, simulador, central y la ruta del reloj) lee `FrontierView`: lo más
+adelantado entre el minuto a minuto y el grabador. La vela en curso de un minuto aparece al terminar el minuto (hasta
+62 s).
+
+**IMPORTANTE:**
+- Apagado de fábrica: con `stocks_live` vacío nada de esto corre. La suite se reinicia sola al abrirla.
+- **Pruebas:** `tests/stock_stream_checks.py` (16): el protocolo con un WebSocket falso (clave, suscripción, corte y
+  reconexión); con minutos del WebSocket y del histórico mezclados (antes de suscribirse y un corte), la cinta queda
+  idéntica byte a byte a armarla de una vez, y el almacén y el flujo iguales; lo que llega dentro de la gracia, las
+  anulaciones y correcciones, el respaldo sin repetir, apagado de fábrica y, con `stocks_live`, el reloj sin atraso.
+  Pasan `stocks_checks.py` (85), `stock_chart_checks.py` (58), `stock_sim_checks.py` (48), `stock_scanner_checks.py` (39),
+  `central_stock_checks.py` (19), `stock_detect_checks.py` (20), `run_checks.py` (48) y `stockclock.test.mjs` (5).
+- **Con el WebSocket real de IEX de Alpaca** (tus claves, solo leyendo, con la bolsa cerrada): aceptó la clave y la
+  suscripción completa, también los estados y los LULD, y agregó por su cuenta las correcciones y las anulaciones.
+  Sin la bolsa abierta no hubo flujo que ver.
+- **Con un tramo real reproducido** (`replay_f7.py` del scratchpad de la sesión del 01/12): los 10 últimos minutos del
+  30/11 de NVDA, TSLA, AAPL, AMD y PLTR, con el cierre (476,546 trades, 428,440 quotes y 55 velas: unos 1,500 mensajes por
+  segundo), por un WebSocket falso con los mensajes reales y el grabador conectado:
+  - a velocidad real: 608 s para 600 s de datos, 5 % de un núcleo (con el servidor falso), la escritura de cada minuto en
+    0.48 s de mediana (1.2 s como mucho), el cursor nunca más de 63 s detrás;
+  - a 5 veces (unos 7,500 mensajes por segundo): 126 s para 120 s de datos, 14 % de un núcleo, la escritura en 0.50 s;
+  - en los dos, la cinta de las cinco idéntica byte a byte a armarla de una vez.
+  Con las 20 del núcleo serían unas 4 veces esos mensajes: la escritura de un minuto rondaría 2 s, dentro del minuto.
+- **Sin ver:** el flujo real con la bolsa abierta (IEX o SIP), el pre y el post en vivo, un halt real, una noche entera
+  con el grabador, Electron y la página con «En vivo».
+- Lo que sigue según el plan es la fase 8 (el bot con Alpaca), que otra sesión ya empezó el 30/11.
+
+## Acciones: el ejecutor de las órdenes, el simulador o el bot con Alpaca (01/12)
+
+**Pedido:** tras unir a main la fase 8 (el bot con Alpaca, PR #101), «Sí, empieza» con el cambio de ejecutor del plan:
+que las órdenes de acciones puedan ir al bot con Alpaca en vez del simulador, apagado de fábrica.
+
+**`stock_exec.py`:** una sola puerta para el panel de trading de acciones, las posiciones del gráfico y la semiautomática.
+- `"stocks_executor": ""` (de fábrica): el simulador, como en las fases 3 a 5.
+- `"stocks_executor": "bot"`: el bot con Alpaca, en su cuenta de Alpaca activa (paper o live). **Solo con los datos en
+  vivo** (`stocks_live`): con el reloj 17.5 minutos atrás la señal llegaría vieja y su precio no sería el del mercado (el
+  bot la frenaría igual). Sin el vivo sigue con el simulador, lo escribe al arrancar y la ruta lo dice en `note`.
+- **La misma orden:** el ejecutor «bot» traduce la de la suite a `/api/stocks/order` del bot con `ENVIAR_ORDEN_REAL`:
+  long/short a Buy/Sell, mercado o Limit con su precio, acciones enteras, stop, objetivo, «cerrar antes del cierre» con su
+  vigencia (day o gtc), el precio de la señal y, desde la semiautomática, CENTRAL, el patrón, la clave de la señal (sin
+  duplicar) y su hora. Sin entrada stop: el bracket de Alpaca no la tiene. Un rechazo del bot vuelve con su motivo.
+- **Su estado con la forma del simulador:** las posiciones (`pos:<acción>:<lado>`) y las entradas pendientes
+  (`ord:<acción>:<id>`), sin las patas; cerrar, cancelar y mover van a las rutas del bot con `CERRAR_POSICION`,
+  `CANCELAR_ORDEN` y `MOVER_STOP`. El stop no se quita.
+- Rutas `/api/stocks/exec/state`, `/order` y `/{id}/{acción}`. Las de `/api/stocks/sim/*` siguen (imágenes, notas,
+  journal y medidas del entrenamiento).
+
+**La página:** `simBook.js` lee `/api/stocks/exec/state`. Con el bot, el panel dice «Panel de Trading · ALPACA PAPER» (o
+LIVE), la confirmación «en ALPACA PAPER (papel)» o «(DINERO REAL)», el botón «Enviar al bot», y una entrada stop queda
+frenada. Las imágenes de apertura y cierre del gráfico y el P&L del Journal de entrenamiento no toman las de Alpaca.
+
+**IMPORTANTE:**
+- Apagado de fábrica. Para usarlo: el bot con su cuenta de Alpaca activa (paper), `"stocks_live": "sip"` (plan de pago)
+  y `"stocks_executor": "bot"`. Los orígenes automáticos de acciones vienen bloqueados en el bot: la semiautomática con
+  acciones necesita además CENTRAL permitido para Alpaca.
+- **Pruebas:** `tests/stock_exec_checks.py` (18), con un simulador y un bot falsos: de fábrica el simulador; el «bot» sin
+  el vivo; la traducción de cada orden y de cada acción; el estado; la semiautomática por el ejecutor. Pasan
+  `kitchen_auto_checks.py` (48), `central_stock_checks.py` (22), `stock_sim_checks.py` (48), `stock_stream_checks.py`
+  (16), `run_checks.py` (49), `bot_checks.py` (66) y las de la página, y la página se arma.
+- **Visto en una copia aislada** con el ejecutor de fábrica: el panel y la orden de AAPL en el gráfico por la ruta nueva,
+  como antes.
+- **Sin probar con el bot real ni con Alpaca paper:** pedir órdenes en tu cuenta paper es algo que se pregunta antes.
+- **Falta:** la decisión (imagen y lo elegido) de una orden de Alpaca en un journal, y la Cabina del Bot con las
+  posiciones de Alpaca.

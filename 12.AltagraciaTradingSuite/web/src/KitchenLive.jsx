@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import KitchenPanel from '@app1/components/kitchen/KitchenPanel.jsx';
 import { getJson, postJson } from './api.js';
 import CoinPicker from './CoinPicker.jsx';
+import { isStock } from './stockStream.js';
 import { LIVE_TFS, armedOf, armedText, closedCandles } from './central.js';
 
 const FOOT = 'En vivo: la cocina pinta dónde se cumple el borrador con las velas ya cerradas. La señal la da el servidor con la versión guardada que armes, al cierre de cada vela, y queda en «Semáforos». El VWAP, el interés abierto, el CVD, el delta y el Swing los calcula el servidor, con los ajustes que tenga el gráfico al armar. Ninguna estrategia ha pasado todavía las tres fases del backtesting global.';
@@ -45,8 +46,10 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
   };
   const setForm = (item, patch) => setForms(current => ({ ...current, [item.id]: { ...formOf(item), ...patch } }));
 
+  // Una acción (01/12/2026, fase 5): se arma en ella, en diferido; «todas» y la lista son las monedas de la suite
+  const stock = isStock(symbol);
   const arm = async (item) => {
-    const form = formOf(item);
+    const form = stock ? { ...formOf(item), scope: 'one' } : formOf(item);
     let symbols = [symbol];
     if (form.scope === 'all') symbols = 'all';
     if (form.scope === 'list') {
@@ -86,15 +89,17 @@ export default function KitchenLive({ symbol, timeframe, getChart, picked, onBan
           <select value={form.tf} onChange={e => setForm(item, { tf: e.target.value })} aria-label="Marco en que se vigila">
             {LIVE_TFS.map(tf => <option key={tf} value={tf}>{tf}</option>)}
           </select>
-          <select value={form.scope} onChange={e => setForm(item, { scope: e.target.value })} aria-label="Monedas en que se vigila">
-            <option value="one">solo {symbol}</option>
-            <option value="all">todas las de la suite</option>
-            <option value="list">elegir monedas…</option>
-          </select>
+          {stock ? <span className="kt-label" title="En diferido, 17.5 minutos atrás. Para otra acción, ármala desde su gráfico">solo {symbol} · diferido</span> : (
+            <select value={form.scope} onChange={e => setForm(item, { scope: e.target.value })} aria-label="Monedas en que se vigila">
+              <option value="one">solo {symbol}</option>
+              <option value="all">todas las de la suite</option>
+              <option value="list">elegir monedas…</option>
+            </select>
+          )}
           <button type="button" className="btn-quick kt-main" onClick={() => arm(item)}
             title="El servidor evalúa esa versión al cierre de cada vela y anota sus señales. No envía órdenes">Armar</button>
         </div>
-        {form.scope === 'list' && <CoinPicker value={form.coins} onChange={coins => setForm(item, { coins })} />}
+        {!stock && form.scope === 'list' && <CoinPicker value={form.coins} onChange={coins => setForm(item, { coins })} />}
         {mine.map(entry => (
           <div key={entry.id} className="kt-row small">
             <span className="kt-count">● Armada: {armedText(entry)}</span>

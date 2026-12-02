@@ -113,6 +113,10 @@ class VWAPIndicator extends IndicatorBase {
     // Auto-refresh timer para actualizar VWAP periódicamente
     this.refreshInterval = null;
     this.refreshIntervalMs = 30000; // 30 segundos
+    // En vivo (01/12/2026): un gráfico que no está a la vista no repide cada 30 s (setLiveActive). En la suite eran los
+    // cinco marcos de cada moneda, también con otro módulo a la vista, y el cálculo llenaba el servidor
+    this._liveActive = true;
+    this._lastFetchAt = 0;
   }
 
   async fetchData() {
@@ -160,6 +164,7 @@ class VWAPIndicator extends IndicatorBase {
         });
         this._calculationValid = true; // Validar después de cargar
         this.calculations += 1;
+        this._lastFetchAt = Date.now();
 
         console.log(`[${this.symbol}] ✅ VWAP loaded: ${this.vwapData.length} points`);
 
@@ -193,7 +198,7 @@ class VWAPIndicator extends IndicatorBase {
 
     // Iniciar nuevo timer
     this.refreshInterval = setInterval(() => {
-      if (this.enabled && !this.loading) {
+      if (this.enabled && !this.loading && this._liveActive) {
         console.log(`[${this.symbol}] 🔄 Auto-refreshing VWAP...`);
         this.fetchData();
       }
@@ -207,6 +212,17 @@ class VWAPIndicator extends IndicatorBase {
       clearInterval(this.refreshInterval);
       this.refreshInterval = null;
       console.log(`[${this.symbol}] ⏹️ VWAP auto-refresh stopped`);
+    }
+  }
+
+  // Si su gráfico está a la vista (01/12/2026). Oculto, la repetición cada 30 s no pide nada; al volver a verse, si lo
+  // último tiene 30 s o más, pide en el acto. En reproducción no hay repetición: no cambia nada
+  setLiveActive(active) {
+    const was = this._liveActive;
+    this._liveActive = !!active;
+    if (this._liveActive && !was && this.enabled && !this.backtestingMode && !this._disposed && !this.loading
+        && this._lastFetchAt && Date.now() - this._lastFetchAt >= this.refreshIntervalMs) {
+      this.fetchData();
     }
   }
 

@@ -486,6 +486,17 @@ def live_days(symbol):
         return 0
 
 
+def stock_days(symbol):
+    """Una acción del núcleo de la suite (01/12/2026, fase 5 de las acciones): los días de su almacén de Alpaca, los
+    oficiales y los del día en curso. 0 si no es una acción con almacén."""
+    try:
+        if not rt.fs.is_stock(symbol):
+            return 0
+        return sum(1 for root in (rt.fs.ALPACA_STORE_DIR, rt.fs.ALPACA_LIVE_DIR) for _ in (root / symbol).glob("*/*.npz"))
+    except OSError:
+        return 0
+
+
 def has_store(symbol):
     """Si la moneda tiene almacén de trades: la condición del probador (60 días oficiales) o, con LIVE (la suite), al
     menos LIVE_MIN_DAYS días grabados en vivo. Se mira a lo sumo cada STORE_CHECK_S."""
@@ -507,7 +518,9 @@ def store_info(symbol):
         official = False
     answer = (True, None) if official else (False, None)
     if not official and LIVE:
-        days = live_days(symbol)
+        # En la suite, una acción del núcleo cuenta con su almacén de Alpaca (oficial más el día en curso), calibrado con
+        # los días que tenga, como una moneda con solo días en vivo. En App 1 (sin LIVE) las acciones siguen sin almacén
+        days = stock_days(symbol) or live_days(symbol)
         answer = (days >= LIVE_MIN_DAYS, days)
     with _lock:
         _stores[symbol] = (now, answer)
@@ -1992,13 +2005,50 @@ def side_now(facts, doc, s, i):
             "rank": (1000 if signal else 0) + live * 10 + (1 if armed else 0)}
 
 
-def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=FLOW_WAIT):
+TRAIL_MAX = 120   # velas que puede pedir la tira de los Semáforos de la suite
+
+
+def side_trail(facts, doc, s, i, n, times, step_ms):
+    """Las últimas `n` velas hasta la i, cada una con lo que da `side_now` en ella: la tira de cada cuadro de los
+    Semáforos de la suite (01/12/2026). Como `side_now` solo mira hasta su vela, cada columna es lo que el estado decía
+    al cierre de esa vela. Por capa, una cadena con un carácter por vela, de la más vieja a la de ahora:
+      - `ctx`: 1 si se cumple el contexto (None sin contexto);
+      - `zone`: un dígito hexadecimal, 1 se cumple, 2 la toca, 4 cerca y 8 salió de ella (None sin zona), y `dist`, a
+        cuántos ATR quedaba la más cercana;
+      - por paso, `live` (cumplido y a tiempo) y `have` (cuántos de sus bloques estaban juntos, hasta 9), con su `need`;
+      - `sig`, la señal, y `near`, «a punto».
+    `t` es la hora de la primera vela, y `times` la de cada una, solo si entre ellas falta alguna. No cambia lo que se
+    evalúa: solo lo lee."""
+    first = max(0, i - max(1, int(n)) + 1)
+    snaps = [side_now(facts, doc, s, j) for j in range(first, i + 1)]
+    span = [int(t) for t in times[first:i + 1]]
+    bit = lambda flag: "1" if flag else "0"
+    out = {"t": span[0], "n": len(snaps),
+           "ctx": "".join(bit(x["context"]["ok"]) for x in snaps) if doc["ctx"] else None,
+           "zone": None, "dist": None,
+           "steps": [{"need": int(step["need"]), "of": int(step["blocks"]),
+                      "live": "".join(bit(x["steps"][k]["live"]) for x in snaps),
+                      "have": "".join(str(min(9, x["steps"][k]["have"])) for x in snaps)} for k, step in enumerate(s["steps"])],
+           "sig": "".join(bit(x["signal"]) for x in snaps),
+           "near": "".join(bit(x["near"]) for x in snaps)}
+    if s["zone"]["has"]:
+        zones = [x["zone"] for x in snaps]
+        out["zone"] = "".join("%x" % ((1 if z["ok"] else 0) | (2 if z["touch"] else 0) | (4 if z["near"] else 0) | (8 if z["left"] else 0))
+                              for z in zones)
+        out["dist"] = [None if z["distAtr"] is None else round(z["distAtr"], 1) for z in zones]
+    if any(b - a != step_ms for a, b in zip(span, span[1:])):
+        out["times"] = span
+    return out
+
+
+def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=FLOW_WAIT, trail=0):
     """Cómo va la estrategia en la última vela cerrada, por lado, y sus señales de las últimas `back` velas.
 
     Es lo que usa la central en vivo de la suite. No cambia lo que da `evaluate`: lee las mismas series de
     `Facts.side`. `unavailable`: los bloques que no cuentan, con su motivo: "page" (lo calcula el gráfico y no vino en
     el pedido) o el estado del order flow ("loading", "none", "error"). Un bloque así nunca se cumple, así que no da
-    señales falsas; puede hacer que la estrategia no dé ninguna."""
+    señales falsas; puede hacer que la estrategia no dé ninguna. Con `trail`, cada lado trae además `trail`: sus últimas
+    `trail` velas (hasta TRAIL_MAX), con `side_trail`. Sin él, la respuesta es la de siempre."""
     tf = int(tf)
     if tf not in (1, 5, 15, 30, 60, 240, 1440):
         return {"success": False, "message": "Marco no válido"}
@@ -2024,9 +2074,13 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
                 if state != "ready":
                     unavailable.append({"uid": block["uid"], "id": block["id"], "p": block["p"], "why": state})
         sides, signals = [], []
+        times = [b["t"] for b in bars] if trail and int(trail) > 0 else None
         for sd in SIDES[doc["side"]]:
             s = facts.side(doc, sd)
-            sides.append(side_now(facts, doc, s, i))
+            now = side_now(facts, doc, s, i)
+            if times is not None:
+                now["trail"] = side_trail(facts, doc, s, i, min(int(trail), TRAIL_MAX), times, tf * 60_000)
+            sides.append(now)
             signals += [{"t": bars[j]["t"], "side": sd, "atr": float(facts.atr[j]) if facts.atr[j] > 0 else None,
                          "close": float(facts.C[j]), "high": float(facts.H[j]), "low": float(facts.L[j]),
                          "zone": facts.zone_by(s["zone"], j) if s["zone"]["has"] else None, "swing": facts.swing_before(j)}

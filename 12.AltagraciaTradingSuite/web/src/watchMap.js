@@ -77,9 +77,15 @@ export const scaleOf = (palette) => [...palette.neg].reverse().map(s => s.bg).co
 
 /**
  * Cuántas columnas y de qué tamaño, para que entren n cuadros en width × height. Busca el tamaño más parecido a una
- * tarjeta (ancho ≈ 1.45 × alto) sin bajar de un mínimo; si no caben, el mapa se desplaza.
+ * tarjeta (ancho ≈ 1.45 × alto) sin bajar de un mínimo; si no caben, el mapa se desplaza. Con maxW y maxH (los
+ * Semáforos, 01/12), ningún cuadro pasa de ese tamaño: con pocos cuadros no llenan el mapa.
  */
-export function tileLayout(n, width, height, { gap = 6, minW = 112, minH = 84, aspect = 1.45, maxCols = 10 } = {}) {
+export function tileLayout(n, width, height, { gap = 6, minW = 112, minH = 84, aspect = 1.45, maxCols = 10, maxW = Infinity, maxH = Infinity } = {}) {
+  const out = fitTiles(n, width, height, { gap, minW, minH, aspect, maxCols });
+  return { ...out, tileW: Math.min(out.tileW, Math.max(minW, maxW)), tileH: Math.min(out.tileH, Math.max(minH, maxH)) };
+}
+
+function fitTiles(n, width, height, { gap, minW, minH, aspect, maxCols }) {
   if (!(n > 0) || !(width > 0) || !(height > 0)) return { cols: 1, rows: 0, tileW: 0, tileH: 0, scroll: false };
   let best = null;
   for (let cols = 1; cols <= maxCols; cols += 1) {
@@ -225,4 +231,26 @@ export function priceShort(p) {
   const a = Math.abs(p);
   const digits = a >= 1000 ? 1 : a >= 100 ? 2 : a >= 1 ? 3 : Math.min(8, Math.max(4, 3 - Math.floor(Math.log10(a || 1))));
   return p.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/**
+ * Una acción del mapa (/api/stocks/map, 30/11/2026, fase 2) con la forma de una moneda: el cambio es contra el cierre de
+ * la sesión anterior y la línea, la de la sesión, un cierre cada 5 minutos. La línea parte del cierre anterior (la raya),
+ * así se ve el hueco de la apertura. Sin funding ni interés abierto. Con el mercado cerrado, la última sesión.
+ */
+export function stockCoin(row) {
+  if (!row || row.error) return { error: row?.error || 'sin datos', stock: true };
+  const line = Array.isArray(row.line) ? row.line.filter(isNum) : [];
+  return {
+    stock: true, nucleo: !!row.nucleo, fromScanner: !!row.from_scanner, day: row.day || null, live: !!row.live,
+    price: isNum(row.price) ? row.price : null,
+    chg24: isNum(row.change_pct) ? row.change_pct / 100 : null,
+    turnover24h: isNum(row.volume) && isNum(row.price) ? row.volume * row.price : null,
+    volume: isNum(row.volume) ? row.volume : null,
+    open24: isNum(row.prev_close) ? row.prev_close : null,
+    closes: line.length ? line.slice(0, -1) : [],
+    open: isNum(row.open) ? row.open : null, gap: isNum(row.gap_pct) ? row.gap_pct : null,
+    high24: isNum(row.high) ? row.high : null, low24: isNum(row.low) ? row.low : null,
+    t0: row.t0 ?? null, last_t: row.last_t ?? null, step_ms: row.step_ms ?? null,
+  };
 }

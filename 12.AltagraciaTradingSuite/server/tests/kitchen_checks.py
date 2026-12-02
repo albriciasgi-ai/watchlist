@@ -182,6 +182,16 @@ try:
     check("el estado trae una fila por estrategia, moneda y lado", len(rows) == 4 and {r["side"] for r in rows} == {1, -1}
           and all(r["stepsTotal"] == 1 and r["t"] == START + 1119 * M15 for r in rows))
     check("lo mas avanzado va primero", [r["rank"] for r in rows] == sorted((r["rank"] for r in rows), reverse=True))
+    # La tira de los Semaforos (01/12): las ultimas TRAIL velas de cada fila, capa por capa, la ultima la de ahora
+    check("cada fila trae su tira de las ultimas velas", all(r.get("trail") and r["trail"]["n"] == kw.TRAIL and len(r["trail"]["sig"]) == kw.TRAIL
+                                                           and r["trail"]["t"] == START + (1120 - kw.TRAIL) * M15 for r in rows))
+    check("la ultima columna de la tira es el estado de ahora",
+          all(r["trail"]["sig"][-1] == ("1" if r["signal"] else "0") and r["trail"]["near"][-1] == ("1" if r["near"] else "0")
+              and all(s["live"][-1] == ("1" if now["live"] else "0") and s["have"][-1] == str(min(9, now["have"]))
+                      for s, now in zip(r["trail"]["steps"], r["steps"])) for r in rows))
+    in_trail = {(r["symbol"], r["trail"]["t"] + k * M15, r["side"]) for r in rows for k, c in enumerate(r["trail"]["sig"]) if c == "1"}
+    logged = {(s["symbol"], s["t"], s["side"]) for s in watch.log(limit=5000) if s["t"] >= START + (1120 - kw.TRAIL) * M15}
+    check("las senales de la tira son las anotadas en esas velas", in_trail == logged and in_trail, f"{len(in_trail)} contra {len(logged)}")
     status = watch.status()
     check("el vigilante dice que solo registra", status["sends"] is False and status["armed"] == 1 and status["pairs"] == 2)
 
@@ -217,6 +227,27 @@ try:
     check("si Bybit no da la vela recien cerrada espera sin anotar", waiting is True and len(again.log(limit=5000)) == n0
           and any(r.get("waiting") for r in again.state()))
     hide_last["on"] = False
+
+    # --- las velas del detalle de los Semaforos (01/12) ---
+    from fastapi import FastAPI  # noqa: E402
+    mini = FastAPI()
+    mini.include_router(kw.make_router(again))
+    with TestClient(mini) as client:
+        before = dict(calls)
+        got = client.get("/api/central/candles/BTCUSDT?tf=15m&n=40").json()
+        kept = again._candles[("BTCUSDT", "15m")]["rows"]
+        check("las velas del detalle son las ultimas que guarda el vigilante, todas cerradas",
+              got["candles"] == [[r["timestamp"], r["open"], r["high"], r["low"], r["close"]] for r in kept[-40:]]
+              and all(c[0] + M15 <= clock.ms for c in got["candles"]))
+        check("y no le piden nada a Bybit", calls == before, str(calls))
+        sol = client.get("/api/central/candles/SOLUSDT?tf=1h&n=10")
+        check("una moneda o un marco que no vigila se piden una vez", sol.status_code == 200 and len(sol.json()["candles"]) == 10
+              and calls["full"] == before["full"] + 1)
+        client.get("/api/central/candles/SOLUSDT?tf=1h&n=10")
+        check("y despues quedan guardados", calls["full"] == before["full"] + 1)
+        check("una moneda o un marco malos responden 400", client.get("/api/central/candles/btc?tf=15m").status_code == 400
+              and client.get("/api/central/candles/BTCUSDT?tf=9h").status_code == 400)
+        check("n va de 5 a 300 velas", len(client.get("/api/central/candles/BTCUSDT?tf=15m&n=1").json()["candles"]) == 5)
 
     # --- por lista: todas las de la suite, y una moneda que llega despues ---
     clock.set(1170)

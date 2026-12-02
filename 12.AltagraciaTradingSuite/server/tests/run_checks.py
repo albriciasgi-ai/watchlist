@@ -138,6 +138,57 @@ def market_checks(c):
     r = c.get("/api/vwap/BTCUSDT?interval=15m&band_multipliers=x,y&vwap_type=raro", headers=H)
     check("VWAP: parametros invalidos vuelven a los de fabrica", r.status_code == 200 and r.json().get("vwap_type") == "session")
 
+    # VWAP de sesion con memoria (01/12): como en vivo, cambia la vela en curso, se suma una vela y la ventana se corre.
+    # Cada vez, igual al bit que calcularlo todo
+    import copy as _copy
+    import random as _random
+
+    def full_vwap(rows, config):
+        pts = mr.vwap_calculator.calculate_vwap_with_bands(_copy.deepcopy(rows), "session", dict(config))
+        return [(p["timestamp"], p["vwap"], p["bands"], p.get("session_start")) for p in pts]
+
+    def memo_vwap(rows, config, key):
+        pts = mr._session_vwap(_copy.deepcopy(rows), dict(config), key)
+        return [(p["timestamp"], p["vwap"], p["bands"], p.get("session_start")) for p in pts]
+
+    rnd = _random.Random(5)
+    for label, tf_ms, n, extra in (("1m", 60_000, 3000, {}), ("15m", M15, 600, {}), ("4h", 4 * 3_600_000, 400, {}),
+                                   ("acciones", 5 * 60_000, 900, {"session_of": lambda t: int(t) // 86_400_000})):
+        config = {"reset_hour": 0, "band_multipliers": [1.0, 2.0, 3.0], "apply_crypto_adjustment": True, **extra}
+        key = ("PRUEBA", label, 0, bool(extra), (1.0, 2.0, 3.0), True)
+        rows = fake_candles(n, tf_ms)
+        same, steps = True, 0
+        for step in range(12):
+            if step % 3 == 1:     # la vela en curso cambia
+                rows[-1] = {**rows[-1], "close": rows[-1]["close"] + rnd.uniform(-1, 1),
+                            "high": rows[-1]["high"] + 0.5, "volume": rows[-1]["volume"] + 50}
+            elif step % 3 == 2:   # cierra y empieza otra, y la ventana se corre una vela
+                last = rows[-1]
+                rows = rows[1:-1] + [{**last, "in_progress": False},
+                                     {**last, "timestamp": last["timestamp"] + tf_ms, "in_progress": True}]
+            same = same and memo_vwap(rows, config, key) == full_vwap(rows, config)
+            steps += 1
+        check(f"VWAP con memoria igual al bit que calcularlo todo ({label}, {steps} pedidos)", same)
+    hits = [k for k in mr._VWAP_SESSIONS if k[0] == "PRUEBA"]
+    check("VWAP con memoria: guarda por sesion, con su tope", 0 < len(mr._VWAP_SESSIONS) <= mr._VWAP_SESSIONS_MAX and hits)
+
+    # Medidor de CPU (01/12): con un hilo ocupado, lo encuentra a el y a su funcion
+    import threading as _th
+    stop = _th.Event()
+
+    def spin_busy():
+        while not stop.is_set():
+            sum(i * i for i in range(2000))
+
+    worker = _th.Thread(target=spin_busy, name="prueba-ocupada", daemon=True)
+    worker.start()
+    r = c.get("/api/suite/cpu?seconds=1", headers=H).json()
+    stop.set()
+    worker.join()
+    check("Medidor de CPU: encuentra el hilo ocupado y su funcion",
+          r.get("success") and any(x["where"] == "prueba-ocupada" for x in r["threads"])
+          and any("spin_busy" in x["where"] for x in r["total"]), str(r)[:300])
+
     # S&R clasico: solo velas cerradas, mismo formato que App 1
     r = c.get("/api/support-resistance/BTCUSDT?interval=15m&days=30&z_score_threshold=0&left_bars=5&right_bars=5", headers=H).json()
     data = r.get("data", {})

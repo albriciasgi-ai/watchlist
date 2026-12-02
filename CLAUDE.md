@@ -91,6 +91,415 @@ variantes (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, sección 8); 
 
 ---
 
+### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: la Suite ya no Tarda al Cambiar de Pestaña
+
+**Pedido:** cada vez que el usuario elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión. Medido con su suite: no era la red ni el bot. El servidor de la suite usaba 0.93 núcleos sin parar, sobre todo en el VWAP, y cada pedido esperaba turno. Después pidió corregirlo («Sí, corrígelo»).
+
+**Cambios:**
+1. **El cálculo del VWAP** (`vwap_calculator.py` de App 1): sin buscar la sesión desde la primera vela en cada punto. Las bandas dan igual al bit. Los 5 marcos de una moneda: de 2.4 s a 0.7 s.
+2. **El servidor de la suite guarda el VWAP de cada sesión** y calcula solo lo que cambió (`market_routes._session_vwap`). Cada 30 s: 65 ms para los 5 marcos, contra unos 2,400.
+3. **Solo el gráfico a la vista repide el VWAP** (App 1: `setLiveActive` del VWAP y del `IndicatorManager`, con el `isActive` de `MiniChart`). Antes eran los 5 marcos de cada moneda, también con otro módulo a la vista.
+4. **El Bot, el Journal y los Semáforos quedan armados** al salir de ellos, sin pedir nada mientras no se ven. Antes se armaban de cero en cada visita.
+5. **`/api/suite/cpu?seconds=N`:** en qué gasta el servidor su tiempo, sin instalar nada (`cpu_sampler.py`).
+6. **Pruebas:** `test_vwap_fast.py` (5) de App 1, contra el cálculo de antes; `run_checks.py` de la suite suma 6 (55); `leaks.test.mjs` suma 2 (45).
+
+**IMPORTANTE:**
+- Llega a la suite del usuario al unir esta rama a main y poner al día su carpeta. La suite se reinicia sola al abrirla y arma la página nueva. En App 1, reiniciar su backend (9000) o esperar a que se recargue solo; su reproducción no cambia.
+- **Probado en una copia aislada** con BTC 15m: mirando el gráfico, un solo pedido del VWAP cada 30 s (el de 15m); en el Bot, ninguno; al volver, al instante. El Bot, la Watchlist y los Semáforos, bien al ir y volver.
+- **Sin medir:** lo demás que hace el servidor en segundo plano en la suite del usuario (se cerró en plena medición). Con este código, `/api/suite/cpu` lo dice. No se probó en Electron.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Servidor más liviano (01/12)"
+
+---
+
+### Altagracia Trading Suite - 1 Diciembre 2026: Acciones, el Ejecutor de las Órdenes (el Simulador o el Bot con Alpaca)
+
+**Pedido:** unir a main la fase 8 (el bot con Alpaca, hecho por otra sesión el 30/11) y construir el cambio de ejecutor.
+
+**Cambios:**
+1. **La fase 8 en main** con el PR #101 (fusión fdb30aeb).
+2. **`stock_exec.py`:** el panel de acciones, las posiciones del gráfico y la semiautomática pasan por un ejecutor: el
+   simulador de fábrica, o el bot con Alpaca con `"stocks_executor": "bot"`, que traduce la misma orden a
+   `/api/stocks/order` del bot y devuelve su estado con la forma del simulador.
+3. **Página:** con el bot, el panel dice la cuenta de Alpaca (PAPER o LIVE).
+4. **Pruebas:** `stock_exec_checks.py` (18).
+
+**IMPORTANTE:**
+- Apagado de fábrica, y el ejecutor «bot» solo vale con los datos en vivo (`stocks_live`).
+- Sin probar contra el bot real ni Alpaca paper: pide tu visto bueno.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones: el ejecutor de las órdenes, el simulador o el bot con
+Alpaca (01/12)"
+
+---
+
+### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: Los Semáforos con la Tira de Cada Estrategia, en Verde y Fucsia
+
+**Pedido:** en el mapa de los Semáforos, cada estrategia traía una línea de precio que el usuario vio «genérica», sin
+relación con la moneda analizada y sin poder hacerle clic: pidió algo más útil. Aceptó la propuesta, la vio en un mock
+(https://claude.ai/artifact/FZboGAfWL8xuNMYwaPQngb) y pidió construirla. De los colores: «me gustan los verdes del verde
+semáforo. Puedes mezclarlo con otros colores, no sólo amarillo? como rosado, fucsia y otros»; entre dos temas eligió el
+fucsia.
+
+**Cambios:**
+1. **La tira de cada cuadro,** en lugar de la línea de 24 h de la moneda (que era la misma en todas sus estrategias):
+   - las últimas velas de la estrategia en su marco, una fila por capa (C contexto, Z zona y 1, 2… los pasos), cada
+     celda llena, a medias o vacía;
+   - ▲ o ▼ donde dio señal y la vela de ahora enmarcada; la última columna es lo que dicen las luces de ahora;
+   - al pasar el mouse, la hora de esa vela y cada capa en palabras.
+2. **El detalle del elegido:**
+   - las velas de su marco con la franja de su zona, sus señales y las líneas de «Si se da»;
+   - al pasar el mouse dice cada capa, y un clic abre su gráfico;
+   - los cuadros tienen un tamaño máximo (330 × 200 px): con pocas estrategias no llenan el mapa.
+3. **Los colores:** el «verde semáforo» para lo que está listo y el fucsia a medio camino, en todos los estilos,
+   mezclados con el fondo de las tarjetas, y también en «Lista por etapa».
+4. **Servidor:**
+   - cada fila de `/api/central/state` trae `trail`, sus últimas 60 velas capa por capa (`kitchen.status(trail=)` y
+     `side_trail` de App 1, sin cambiar lo que se evalúa);
+   - la ruta nueva `/api/central/candles/{symbol}` da las velas que ya guarda el vigilante.
+5. **Las acciones** (fase 5, en main desde el mismo día con el PR #99): su tira y las velas de su detalle son las de su
+   reloj en diferido, con la hora de cada vela (las noches no son velas). Ya no piden su línea de la sesión.
+6. **Pruebas:** `kitchen_checks.py` (54), `central_stock_checks.py` (22), `test_kitchen.py` de App 1 (69) y
+   `semmap.test.mjs` (20). Pasan las 18 de la página y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla con la carpeta principal al día, y arma la página nueva. App 1 no cambia a la
+  vista.
+- **Visto en pantalla** en una copia aislada (bot falso, velas reales de Bybit), a 1366×768, en Muhammad y Oscuro: la
+  tira y su globo, el detalle con sus velas, «Si se da» y la zona fuera de la vista, «Uno por estrategia y moneda» y
+  «Lista por etapa». Las estrategias de la copia solo daban «quieta» y «con su contexto».
+- **Sin ver en pantalla:** los cuadros en verde con datos reales (solo en las pruebas y en el mock), una acción en el
+  mapa (su tira y sus velas, solo con las pruebas), el clic del detalle abriendo su gráfico, Nítido, Personalizado,
+  Electron, y nada contra el bot real ni Bybit.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "La tira de los Semáforos y el fucsia (01/12)"
+
+---
+
+### Altagracia Trading Suite - 1 Diciembre 2026: Acciones, Listo para el Vivo en Datos (Fase 7)
+
+**Pedido:** «Sí, sigue»: la fase 7 del plan de acciones.
+
+**Cambios:**
+1. **Servidor:** `stock_stream.py`, el grabador por el WebSocket de Alpaca: junta las ráfagas por minuto, escribe el día
+   en curso con el código del minuto a minuto, cura al momento con el histórico lo que el WebSocket no tuvo entero, y
+   aplica anulaciones y correcciones. El reloj de las acciones va sin atraso con el vivo encendido.
+2. **Apagado de fábrica:** se enciende con `"stocks_live": "sip"` (plan de pago). `/api/stocks/live` da su estado.
+3. **Página:** el encabezado dice «En vivo» con el reloj sin atraso.
+4. **Pruebas:** `stock_stream_checks.py` (16).
+
+**IMPORTANTE:**
+- Nada cambia con la configuración de fábrica.
+- **Probado** con el WebSocket real de IEX (clave y suscripción, con la bolsa cerrada) y con el cierre real del 30/11 de 5
+  acciones reproducido a velocidad real y a 5 veces: siguió el ritmo con el 5 y el 14 % de un núcleo, y la cinta quedó
+  idéntica a armarla de una vez.
+- **Sin ver:** el flujo real con la bolsa abierta.
+- Lo que sigue según el plan es la fase 8 (el bot con Alpaca), empezada por otra sesión.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones: listo para el vivo, los datos (01/12, fase 7)" y
+`docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
+### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: Acciones en Diferido, el Núcleo y la Fase 6 (los Detectores)
+
+**Pedido:** las decisiones del plan de acciones («núcleo de 20 para medir y con los datos decidimos si pasar a las 99»;
+Lee-Ready; 30 días y luego 60; «las de mayor capitalización y mejor desempeño de los últimos 3 años»), y después la
+fase 6.
+
+**Cambios:**
+1. **El núcleo:** de las 40 mayores por capitalización, las 20 con la mejor suma de su puesto por capitalización y por
+   rendimiento de 3 años. Es el núcleo de fábrica de la suite. La historia de 30 días con Lee-Ready se baja aparte
+   (`stock_history_run.py`).
+2. **Servidor:** el Swing y los sabios y SMC en las acciones (`stock_detect.py`), y las reglas en vivo (Impulso y FVG
+   nuevo) con `rule_watch` y `stocks=True`.
+3. **Página:** la pestaña «Detectores» del panel de acciones de la Watchlist.
+4. **App 1:** ABBV en las velas de acciones (`alpaca_candles.py`).
+5. **Pruebas:** `stock_detect_checks.py` (20).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Nada se envía.
+- GE no entra en las reglas: App 1 no tiene sus velas a propósito (sus spin-offs).
+- **Sin hacer de la fase 6:** el order flow de las acciones en el probador de App 1, que pide 60 días de almacén.
+- Lo que sigue según el plan es la fase 7.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones en diferido: los detectores (01/12, fase 6)" y
+`docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
+### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: Acciones en Diferido, Fase 5 (Cocina, Central y Semáforos)
+
+**Pedido:** «Sí, sigue»: la fase 5 del plan de acciones.
+
+**Cambios:**
+1. **Servidor:**
+   - el vigilante de la central evalúa las estrategias armadas en acciones del registro con el reloj en diferido y sus
+     velas (una noche no es un hueco), y anota sus señales con la hora del mercado;
+   - lo que calcula el gráfico: la VWAP de la sesión regular, y el interés abierto «no aplica»;
+   - la semiautomática manda las señales de una acción al simulador (nunca al bot), con origen CENTRAL.
+2. **App 1** (`kitchen.py`): con la suite, una acción del núcleo cuenta con su almacén de Alpaca para los bloques de
+   order flow. En App 1 nada cambia.
+3. **Página:** la pestaña «Cocina» en el gráfico de una acción, y los Semáforos con acciones (su línea, su reloj y «Si se
+   da» en acciones enteras).
+4. **Pruebas:** `central_stock_checks.py` (19); `stock_sim_checks.py` suma una (48).
+5. **Corregido al probar:** el simulador leía mal el día oficial de una acción del núcleo, y la semiautomática no
+   conseguía el precio.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Nada de acciones va al bot ni a Alpaca.
+- **Visto en una copia aislada** con el 30/11 repetido y datos reales de Alpaca: armar en AAPL desde la Cocina, el
+  semáforo, y la semiautomática mandando la señal al simulador.
+- **Sin ver:** una sesión en vivo, Electron, los estilos Personalizado y Muhammad y una estrategia de acciones con order flow.
+- Lo que sigue según el plan es la fase 6: Swing, sabios y reglas en vivo en acciones, y el almacén para el probador.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones en diferido: la cocina, la central y los semáforos (01/12,
+fase 5)" y `docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
+### Altagracia Trading Suite - 1 Diciembre 2026: Acciones en Diferido, Fase 4 (el Scanner)
+
+**Pedido:** «Sí, sigue»: la fase 4 del plan de acciones, el scanner en diferido.
+
+**Cambios:**
+1. **Servidor:**
+   - `stock_scanner.py` (nuevo): el universo líquido de cada sesión (NYSE, Nasdaq y ARCA, de 5 USD o más y 20 M USD
+     diarios o más, hasta 1,500) y sus velas de 1 minuto hasta el reloj;
+   - el volumen relativo a su hora, el costo en R con el spread al reloj, y las listas En juego, Hueco de apertura,
+     Tendencia con fuerza y Mis acciones, con sus entradas y salidas anotadas;
+   - rutas `/api/stocks/scanner/*` y `/api/stocks/map?extra=`.
+2. **Página:** en la Watchlist con acciones, «Qué acciones › Scanner» para el mapa y la cuadrícula, y la pestaña
+   «Scanner» del panel (`StockScannerPanel.jsx`). Una acción del scanner se abre en el gráfico y se opera simulada aunque
+   no esté en la suite; «Agregar a la suite» la suma al registro.
+3. **Pruebas:** `stock_scanner_checks.py` (39).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Solo mira: no envía nada ni graba estas acciones.
+- **Medido con datos reales** (el 01/12, con la bolsa cerrada: la sesión completa): el universo en unos 4 minutos y
+  ponerse al día en unos 2; 30 en juego, 207 con hueco y 71 en tendencia. Visto a 1366×768 en Nítido y Oscuro.
+- **Sin ver:** una sesión en vivo con la bolsa abierta (con las pruebas), Electron y los estilos Personalizado y Muhammad.
+- Lo que sigue según el plan es la fase 5: la cocina, la central y los semáforos en diferido.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones en diferido: el scanner (01/12, fase 4)" y
+`docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
+### Altagracia Trading Suite - 1 Diciembre 2026: Acciones en Diferido, Fase 3 (el Simulador y el Journal de Entrenamiento)
+
+**Pedido:** «Sí, sigue con la 3»: el simulador de órdenes y el journal de entrenamiento del plan de acciones.
+
+**Cambios:**
+1. **Servidor:** `stock_sim.py` (nuevo):
+   - llena cada orden con los trades reales que siguen al reloj en diferido, sin proyecciones: a mercado con el siguiente
+     trade; limit y objetivo cuando un trade pasa más allá; stop al precio del trade que lo toca;
+   - el núcleo con su cinta y las demás con sus velas de 1 minuto; costo de 0.02 % por lado; órdenes del día y «cerrar
+     antes del cierre» (15:55 de Nueva York);
+   - rutas `/api/stocks/sim/*`, con el journal en la forma del del bot y las medidas de `journal_measures`.
+2. **Página:**
+   - el panel de trading de acciones (`StockTradingPanel.jsx`): Trading, Posición y Cinta, todo SIMULADO;
+   - las órdenes y posiciones en el gráfico con sus acciones (`simBook.js`);
+   - las imágenes de decisión, apertura y cierre, y el análisis post-trade;
+   - el Journal con la fuente «Bybit · Entrenamiento (acciones)».
+3. **Pruebas:** `stock_sim_checks.py` (47).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Nunca envía nada a Alpaca ni al bot de Bybit.
+- **Visto en pantalla** en una copia aislada con datos reales, con su reloj corrido para repetir sesiones (la bolsa ya
+  había cerrado), a 1366×768 en Nítido y Oscuro: cinco órdenes con la cinta real iguales trade a trade a un cálculo
+  aparte, y una con velas de punta a punta (panel, gráfico, SL movido, cierre, Journal con imágenes y medidas).
+- **Sin ver:** Electron, los estilos Personalizado y Muhammad, el cierre antes del cierre en vivo y una posición que pasa
+  la noche (estos dos, con las pruebas).
+- Lo que sigue según el plan es la fase 4: el scanner de acciones en diferido.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones en diferido: el simulador y el journal de entrenamiento
+(01/12, fase 3)" y `docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
+### Altagracia Trading Suite + App 1 - 30 Noviembre 2026: Acciones en Diferido, Fase 2 (el Gráfico)
+
+**Pedido:** «Sí, sigue»: la fase 2 del plan, el reloj de acciones y el gráfico en diferido.
+
+**Cambios:**
+1. **Suite, servidor:**
+   - `stock_candles.py` (nuevo): las velas de acciones al reloj, 17.5 minutos atrás, en todos los marcos;
+     `/api/historical` y los indicadores del servidor las usan;
+   - rutas `/api/stocks/clock`, `/stream`, `/tape/{ACC}` y `/map`;
+   - la VWAP de la sesión regular; sin interés abierto, y las acciones nunca van al bot.
+2. **Suite, página:**
+   - el gráfico: «Cripto · Acciones» por pestaña, el núcleo y «solo velas», el reloj en el encabezado, sin los
+     indicadores de los futuros, y la cinta del núcleo en el panel derecho;
+   - `stockStream.js`: el vivo de las acciones, por el WebSocketManager de App 1;
+   - la Watchlist: «Cripto · Acciones», el mapa contra el cierre anterior con el hueco de la apertura, la cuadrícula y
+     la acción elegida.
+3. **App 1:** los footprints y Elementos OF de una acción de 1 hora al día van desde la apertura, como sus velas;
+   `vwap_calculator` acepta la sesión; `WebSocketManager` acepta otra fuente.
+4. **Pruebas:** `stock_chart_checks.py` (58), `stockstream.test.mjs` (7) y `stockclock.test.mjs` (4); al día
+   `watchmap.test.mjs` (14) y `test_alpaca_store.py` (11).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arranca el minuto a minuto con las claves de Alpaca. Al primer arranque con la
+  bolsa abierta se pone al día desde las 04:00 de Nueva York: unos 9 minutos con 3 acciones de núcleo; con las 20, más.
+- **Visto en pantalla** en una copia aislada con datos reales de Alpaca (30/11, hacia las 11 de Nueva York en
+  diferido), a 1366×768, en Nítido y Oscuro:
+  - el mapa, la cuadrícula y la acción elegida;
+  - AAPL de 1m a 1h con footprints, Elementos OF, VWAP de la sesión y la cinta;
+  - la vela en curso hasta el segundo del reloj, y nada posterior;
+  - cripto como antes.
+- **Sin ver:** Electron, los estilos Personalizado y Muhammad, el mercado cerrado y el cierre de una sesión en vivo.
+- Lo que sigue según el plan es la fase 3: el simulador de órdenes y el journal de entrenamiento. La fase 8 va en otra
+  sesión.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones en diferido: el gráfico (30/11, fase 2)" y
+`docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
+### Altagracia Trading Suite + App 1 - 30 Noviembre 2026: Acciones en Diferido, Fase 1 (los Datos)
+
+**Pedido:** tras el concepto (entrada de abajo), el usuario pidió «hagamos todo como si ya tuviéramos esto solucionado»:
+todo simulado en diferido, mientras él abre su cuenta real.
+
+**Cambios:**
+1. **App 1:**
+   - `alpaca_tape.py` (nuevo): la cinta de acciones con el lado de Lee-Ready, la bolsa, las condiciones y el NBBO de
+     cada trade;
+   - `alpaca_store.py`: el precio de cada minuto sin lotes impares (como la vela de Alpaca), y unir tramos de un día;
+   - `footprint_store.py` y `of_elements.py` leen el día en curso de una acción.
+2. **Suite:**
+   - `stocks.py`: el registro y el calendario;
+   - `stock_feed.py`: el SIP minuto a minuto, 16 minutos tarde;
+   - `stock_history.py`: el repaso nocturno y la historia;
+   - `stock_routes.py`: las rutas `/api/stocks`.
+3. **Pruebas:** `stocks_checks.py` (85).
+
+**IMPORTANTE:**
+- La suite lo arranca sola con las claves de Alpaca. Al primer arranque arma los últimos 3 días de bolsa del núcleo, con
+  cerca de 1.5 horas de descarga en segundo plano. La historia de 30 días espera a que se pida.
+- **Probado con datos reales:** 20 minutos de la apertura de AAPL, NVDA y SPY contra las velas de 1 minuto de Alpaca:
+  59 de 60 minutos idénticos en volumen, trades y precios. El otro tenía 19 trades anulados de menos.
+- Las otras 79 acciones guardan solo sus velas de 1 minuto. Armar su día oficial cada noche espera la decisión del
+  usuario.
+- Nada se ve todavía: el gráfico en diferido es la fase 2. La fase 8 (el bot con Alpaca) va en otra sesión.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones en diferido: los datos (30/11, fase 1)" y
+`docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
+### TradingBot - 30 Noviembre 2026: El Bot con Alpaca, Probado en Alpaca Paper (fase 8 del plan de acciones)
+
+**Pedido:** el usuario decidió el 30/11 llevar las acciones de Alpaca a la suite: plan gratis, todo simulado en diferido y todo listo para los trades reales. Esta es la fase 8 de ese plan: el adaptador de Alpaca en el bot, probado y apagado para las estrategias. Lo usará al pasar al plan de pago, con la cuenta real que está abriendo.
+
+**Cambios** (`3.TradingBot_Python/backend`; la suite no cambia):
+1. **Capa de broker** (`trading/brokers.py`): Bybit quedó detrás de ella sin cambiar su comportamiento. Una acción (símbolo sin USDT) va siempre a Alpaca: las rutas de Bybit la rechazan sin llamar a Bybit.
+2. **Cuentas por broker:** cada cuenta dice su broker y su modo (Demo o Real; Paper o Live), con una activa por broker. Riesgo diario por broker y una sola pausa. Una cuenta Live de Alpaca se activa solo con `live_allowed`.
+3. **Orden de acciones** (`trading/alpaca_broker.py`):
+   - bracket Market o Limit con stop y objetivo, vigencia de día o GTC;
+   - acciones enteras por riesgo: si 1 acción arriesga más de lo fijado, no sale;
+   - un `client_order_id` que sale de la señal: un reintento no la duplica.
+4. **Frenos:** mercado abierto, cierre del día cerca, cuenta y acción que se pueden operar, corto prestable, sin posición ni orden pendiente, cotización al día (si no, puede estar en halt), precio cerca de la señal, spread, poder de compra, órdenes automáticas por día y riesgo diario; además pausa, origen y señal vieja.
+5. **Protección:**
+   - una posición sin su stop recibe uno nuevo; si no se puede, se cierra con el mercado abierto y se avisa;
+   - mover el stop o el objetivo reemplaza su pata; cerrar cancela antes las patas;
+   - «cerrar antes del cierre» por ticket: de fábrica en marcos intradía, 5 minutos antes del cierre según el reloj de Alpaca.
+6. **Cuenta en vivo** (`trading/alpaca_stream.py`): el WebSocket `trade_updates` (marcos binarios) y una foto por REST cada 4 s, con las órdenes «held» que Alpaca no da como abiertas.
+7. **Journal de acciones** (`trading/alpaca_journal.py`, aparte del de Bybit): trades FIFO con las ejecuciones, P&L neto de las tasas de las ventas (SEC y TAF, estimadas), R contra el stop inicial y su origen.
+8. **Rutas** `/api/stocks/*`: orden, cerrar, mover el stop, cancelar, posiciones, órdenes, ajustes, apagar y journal, con las palabras de confirmación de la suite.
+9. **Pruebas:** `alpaca_checks.py` (129) con un Alpaca falso (`alpaca_fake.py`: REST por `httpx.MockTransport` y WebSocket local), que imita también lo visto en paper. Las cinco de Bybit siguen pasando igual (129).
+10. **Prueba en Alpaca paper,** con el visto bueno del usuario: 2 acciones de F (unos 24 USD), en tres vueltas. La última pasó 25 de 25 y la cuenta quedó sin posiciones ni órdenes.
+    - Se vieron la orden y su reintento sin duplicar, el stream, mover el stop, quitar y poner el objetivo, reponer un stop cancelado, cerrar y el journal (R −0.12).
+    - También una Limit con sus patas y su cancelación, y el rechazo de un `client_order_id` repetido.
+
+**IMPORTANTE:**
+- Hay que reiniciar el bot. Sin una cuenta de Alpaca activa nada cambia: Bybit sigue como siempre.
+- **Apagado para las estrategias:** los orígenes automáticos de acciones vienen bloqueados, aparte de los de Bybit. Las órdenes de acciones de la suite siguen yendo a su simulador.
+- **Hallado al revisar:** Alpaca no activa el stop de un bracket hasta que la entrada se llena entera. Una entrada a medias deja lo lleno sin stop: a los 20 s el bot cancela el resto y lo protege con su stop y su objetivo.
+- **El halt se estima por la cotización:** Alpaca no lo da por REST.
+- **Hallado en paper y corregido:**
+  - Alpaca no da como abiertas (`status=open`, ni con `nested=true`) las órdenes «held»: el stop de un bracket lleno y el de una OCO. El bot veía la posición sin stop. Ahora pide también las de `status=all`;
+  - justo después de mover el stop, la lista todavía daba el viejo como «held» junto al nuevo: el bot descarta el que ya fue reemplazado;
+  - el estado no traía el reloj de Alpaca hasta la primera orden.
+- **Confirmado en paper:**
+  - las patas heredan la vigencia del bracket;
+  - el stop «held» se mueve con PATCH y sigue en su bracket;
+  - cancelar una pata de una OCO cancela la otra.
+- **Sin probar:** una entrada que se queda a medias, el halt, cerrar a las 15:55, un corto y live.
+- La suite todavía no tiene la interfaz (Cabina, selector de broker): es de otra fase.
+- Sin commit todavía.
+
+**Ver:** `10.TradingBotDesktop/CLAUDE.md` sección "Broker Alpaca: acciones de EE. UU. (30 Noviembre 2026)" y `docs/PLAN_ACCIONES_SUITE.md`, «El bot con Alpaca»
+
+---
+
+### Acciones de Alpaca en la Suite - 30 Noviembre 2026: Concepto y Medición (sin Código en las Apps)
+
+**Pedido:** llevar a la suite el seguimiento y el trading en vivo de las acciones de Alpaca (App 1 ya tiene 99 con su
+histórico). Evaluar:
+- cómo serían los footprints y si las acciones van al almacén;
+- su lugar en el bot, el scanner, el journal y la cocina;
+- cuánto disco ocupan y con cuántas empezar con el order flow completo en tiempo real.
+
+Sin código todavía.
+
+**Cambios:** ninguno en el código de las apps.
+1. **Plan:** `docs/PLAN_ACCIONES_SUITE.md`, con:
+   - lo verificado de Alpaca y lo medido;
+   - el diseño por módulo y el bot;
+   - las fases y las decisiones pendientes.
+2. **Medición**, solo leyendo `OrderFlowData/alpaca`: 31 sesiones de AAPL, NVDA y SPY, y las velas diarias de las 99,
+   que traen el número de trades.
+
+**IMPORTANTE:**
+- **El disco no es el freno:**
+  - con el formato de la cinta de Bybit, una acción pesa de 2.4 a 3.1 bytes por trade (unos 4 con la bolsa y las
+    condiciones);
+  - las 99 completas, con el almacén y el flujo, serían unos 28 GB por año, y el núcleo de 20 propuesto, unos 13 GB;
+  - guardar el JSON tal como llega serían unos 0.7 TB por año.
+- **El freno es el plan de datos:**
+  - gratis, solo IEX en vivo (4.3 % del volumen) y 30 acciones, y el SIP completo llega con 15 minutos de atraso;
+  - el order flow completo en vivo pide Algo Trader Plus (99 USD al mes).
+- **Las 99 juntas:**
+  - 22.9 millones de trades por sesión: 981 por segundo de promedio y unos 2,500 en el cierre, unas 43 veces el ritmo
+    de BTC;
+  - NVDA llegó a 60,625 en un segundo.
+- **Las acciones van al almacén,** en el formato de App 1 y en su carpeta. El histórico SIP de Alpaca hace de día
+  oficial y tapa los huecos: no hace falta la nube.
+- **Decidido el 30/11:** plan gratis y todo simulado, porque todas las estrategias del usuario usan volumen y en vivo el
+  plan gratis solo da el de IEX:
+  - las acciones van en diferido, con el SIP completo unos 17 minutos atrás;
+  - sus órdenes se simulan en la suite con los trades reales que siguen, sin proyecciones;
+  - sin la vista en vivo de IEX;
+  - todo listo para los trades reales: el bot con Alpaca y el grabador en vivo se construyen y se prueban ahora (con
+    un Alpaca falso, paper y el WebSocket de IEX), y se usan al pasar al plan de pago.
+- **Riesgo del SIP, revisado el 30/11:**
+  - el FAQ de datos de Alpaca dice que sin suscripción se puede pedir el SIP del histórico de hace 15 minutos o más;
+  - la página de paper dice que una cuenta solo paper solo tiene derecho a IEX.
+
+  Técnicamente funciona; el riesgo es de condiciones de uso. **Visto en su panel el 30/11: la cuenta es solo paper,**
+  con el plan Basic, así que el riesgo aplica. Salidas: abrir la cuenta de corretaje (la abre el usuario), preguntarle
+  a Alpaca o pagar Algo Trader Plus.
+  El usuario decidió seguir como si estuviera resuelto: abre la cuenta real en paralelo, y con la app lista se prueba
+  si funciona sin ella.
+- **Fase 0, medida el 30/11** (solo lectura, con la cuenta solo paper):
+  - el minuto del SIP de hace 16 llegó completo: 65,537 trades del núcleo de 19 bolsas en 3.4 s; el de hace 10
+    minutos fue rechazado;
+  - los quotes son el NBBO y caben (de 1 a 2.4 por trade en acciones, de 5 a 10 en SPY);
+  - la regla del tick coincide con Lee-Ready en el 83 a 86 % del volumen, y el delta del minuto cambia de signo en 1
+    de cada 5 minutos: se propone Lee-Ready en el núcleo;
+  - el histórico marca las correcciones con el campo `u`, y las condiciones que no son agresión son el 12.9 % del
+    volumen de NVDA, que hoy el conector deja fuera;
+  - un día de NVDA pesa 58 MB comprimido (14 bytes por trade).
+- **Pendiente:**
+  - las decisiones del usuario: el núcleo, el lado del agresor y la historia;
+  - la fase 0, que usa las claves paper y pide su visto bueno.
+
+**Ver:** `docs/PLAN_ACCIONES_SUITE.md`
+
+---
+
 ### App 1 - 1 Diciembre 2026: Guía de Perfil y Liquidaciones Rehecha, con Esquemas Paso a Paso
 
 **Pedido:** rehacer también la guía de perfil y liquidaciones, «con dibujos claros explicativos y fáciles de entender».

@@ -31,6 +31,10 @@ import '@app1/components/drawing/DrawingToolbar.css';
 import '@app1/components/drawing/DrawingSidebar.css';
 import TradingPanel from './TradingPanel.jsx';
 import KitchenLive from './KitchenLive.jsx';
+import StockTradingPanel from './StockTradingPanel.jsx';
+import { runSimAction, simLinesFor, subscribeSim } from './simBook.js';
+import { isStock } from './stockStream.js';
+import { clockLabel } from './stockClock.js';
 import { TF_MS as KITCHEN_TF } from './central.js';
 import { strategyIndicators } from '@app1/components/kitchen/kitchenDoc.js';
 import OffscreenCapture from './OffscreenCapture.jsx';
@@ -118,6 +122,11 @@ const WITH_SETTINGS = new Set([
   'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'EMA', 'VP Periodic', 'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF',
   'Rangos horizontales', 'Estructura SMC', ...WILLIAMS_NAMES,
 ]);
+// Acciones de EE. UU. (30/11/2026, docs/PLAN_ACCIONES_SUITE.md, fase 2): sin interés abierto, liquidaciones ni
+// Hyperliquid (son de los futuros), y el Swing del servidor todavía no las vigila. Con una acción a la vista no se
+// ofrecen ni se encienden; lo elegido para cripto queda igual
+const STOCK_HIDDEN = ['Open Interest', 'OI-Volume Confluence', 'Liquidaciones', 'Liquidaciones Hyperliquid', 'Swing Detector'];
+const STOCK_OFF = Object.fromEntries(STOCK_HIDDEN.map(name => [name, false]));
 const DEFAULT_VP_CONFIG = {
   mode: 'dynamic', rowCount: 100, valueAreaPercent: 70, hideWhenFixedRanges: false, showPOC: true, showVAH: true, showVAL: true,
 };
@@ -225,6 +234,31 @@ function StatusDots({ onOpenBot }) {
   );
 }
 
+/**
+ * El reloj de las acciones en el encabezado (30/11/2026, fase 2): «Diferido 17.5 min · 10:42 NY · abierta · cierra en
+ * 5 h 18 min». Lo lee del servidor cada 30 s y avanza solo entre lecturas; es una pieza aparte para que el gráfico no se
+ * vuelva a dibujar con cada paso del reloj
+ */
+function StockClockLabel() {
+  const [state, setState] = useState(null);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const read = () => getJson('/api/stocks/clock').then(info => alive && setState({ info, readAt: Date.now() }))
+      .catch(e => alive && setState({ error: e.message }));
+    read();
+    const timer = setInterval(read, 30000);
+    const tick = setInterval(() => setTick(n => n + 1), 10000);
+    return () => { alive = false; clearInterval(timer); clearInterval(tick); };
+  }, []);
+  if (!state) return null;
+  if (state.error) {
+    return <span className="current-time-compact" title={state.error}>Diferido · sin reloj (¿faltan las claves de Alpaca?)</span>;
+  }
+  const label = clockLabel(state.info, state.readAt);
+  return <span className="current-time-compact" title={label.title}>{label.text}</span>;
+}
+
 export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpenWatchlist = null, onModule = null, focusTrade = null, focusSymbol = null,
   onBackToJournal = null, onOpenLights = null }) {
   const saved = useMemo(loadSettings, []);
@@ -232,6 +266,15 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   const [symbols, setSymbols] = useState([saved.symbol || 'BTCUSDT']);
   // Una pestaña abierta por el scanner (23/11) arranca ya con su moneda y su marco, sin armar antes los de la última vez
   const [symbol, setSymbol] = useState(focusSymbol?.symbol || saved.symbol || 'BTCUSDT');
+  // Cripto o acciones (30/11/2026, fase 2): sale de lo que está a la vista; cada mercado recuerda el último
+  const market = isStock(symbol) ? 'stocks' : 'crypto';
+  const lastByMarket = useRef({
+    crypto: saved.cryptoSymbol || (!isStock(saved.symbol || '') && saved.symbol) || 'BTCUSDT',
+    stocks: saved.stockSymbol || (isStock(saved.symbol || '') && saved.symbol) || 'AAPL',
+  });
+  lastByMarket.current[market] = symbol;
+  const [stockList, setStockList] = useState(null);   // { nucleo, velas }: el registro de acciones
+  const [tapeMin, setTapeMin] = useState(0);
   const [activeTimeframe, setActiveTimeframe] = useState(TIMEFRAMES.includes(focusSymbol?.tf) ? focusSymbol.tf
     : TIMEFRAMES.includes(saved.timeframe) ? saved.timeframe : '15m');
   // Los gráficos de 1D, 1W y 1M se arman al abrirlos por primera vez y después quedan armados, como los demás
@@ -267,8 +310,11 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     [view],
   );
   const currentStates = useMemo(() => statesFor(symbol), [statesFor, symbol]);
-  const currentStatesRef = useRef(currentStates);
-  currentStatesRef.current = currentStates;
+  // Lo que se enciende en el gráfico: con una acción, sin los indicadores de los futuros (STOCK_HIDDEN)
+  const chartStates = useMemo(() => (market === 'stocks' ? { ...currentStates, ...STOCK_OFF } : currentStates),
+    [currentStates, market]);
+  const currentStatesRef = useRef(chartStates);
+  currentStatesRef.current = chartStates;
   const [showList, setShowList] = useState(false);
   const [settingsFor, setSettingsFor] = useState(null);
   const [currentTool, setCurrentTool] = useState('select');
@@ -338,7 +384,8 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   symbolRef.current = symbol;
   const activeTfRef = useRef(activeTimeframe);
   activeTfRef.current = activeTimeframe;
-  const getPositionLines = useCallback(() => linesFor(symbolRef.current), []);
+  // Las acciones (fase 3, 01/12/2026): sus órdenes y posiciones son las del simulador, nunca las del bot de Bybit
+  const getPositionLines = useCallback(() => (isStock(symbolRef.current) ? simLinesFor(symbolRef.current) : linesFor(symbolRef.current)), []);
   // Journal (paso 4): una imagen del gráfico a la vista, subida al servidor de la suite (mismo contrato que App 1)
   const captureFor = useCallback(async (name, options = {}) => {
     const tf = activeTfRef.current;
@@ -376,6 +423,11 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
       },
     }));
   }, [captureFor, saveContext]);
+
+  // Una orden simulada de acciones (fase 3): la imagen de la decisión con lo elegido, para el journal de entrenamiento
+  const handleSimDecision = useCallback(({ symbol: sym, levels }) => (sym === symbolRef.current
+    ? captureFor(`sim-decision-${Date.now()}`, { context: true, items: levels })
+    : Promise.resolve({ image: null, frame: null })), [captureFor]);
 
   // Una Limit del panel cancelada sin llenarse: lo elegido para ella vuelve a la lista, para la orden que la reemplace
   useEffect(() => subscribeCancels(async (line) => {
@@ -417,7 +469,11 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   }, []);
   const afterQueuedRef = useRef(new Set()); // imágenes "después" ya en la cola, para no encolarlas dos veces
   const finishOffscreen = useCallback((job, image) => {
-    if (image) {
+    if (image && job.sim) {
+      // una orden simulada de acciones: la imagen va a su trade de entrenamiento
+      postJson(`/api/stocks/sim/${encodeURIComponent(job.sim)}/image`, { kind: job.kind, image, frame: job.tf, at: job.at })
+        .catch(e => console.warn('[entrenamiento] imagen no guardada:', e.message));
+    } else if (image) {
       saveContext({ kind: job.kind, symbol: job.symbol, side: job.side, at: job.at, image, frame: job.tf,
                     ...(job.until ? { until: job.until } : {}) });
     }
@@ -548,6 +604,60 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     });
   }, [captureFor, saveContext, pumpOffscreen, chartSize, closePlan, openPlan]);
 
+  // Las órdenes simuladas de acciones (fase 3, 01/12/2026): el gráfico se redibuja cuando cambian, y la pestaña 1 toma
+  // las imágenes de apertura (con lo elegido) y de cierre (el trade con su caja), como las de los trades del bot. Van a su
+  // trade de entrenamiento (/api/stocks/sim/{id}/image)
+  useEffect(() => {
+    let last = '';
+    let known = null; // id -> estado en la lectura anterior
+    return subscribeSim((book) => {
+      if (isStock(symbolRef.current)) {
+        const key = JSON.stringify(simLinesFor(symbolRef.current));
+        if (key !== last) {
+          last = key;
+          chartRefs.current[activeTfRef.current]?.forceRedraw?.();
+        }
+      }
+      if (book.error && !book.at) return;
+      if (book.executor === 'bot') { known = null; return; }   // las de Alpaca no son trades de entrenamiento
+      const now = new Map([...book.orders, ...book.recent].map(o => [o.id, o]));
+      if (TAB === 1 && known) {
+        const shot = (kind, o) => {
+          const items = o.decision?.levels || [];
+          const side = o.side === 'long' ? 'Buy' : 'Sell';
+          const at = kind === 'open' ? o.fill_at : o.exit_at;
+          const box = kind === 'close'
+            ? { side: o.side, entry: o.fill_price, stop: o.stop, target: o.target, start: o.fill_at, end: o.exit_at }
+            : null;
+          const tf = kind === 'close' ? closeFrame(o.fill_at, o.exit_at, activeTfRef.current) : activeTfRef.current;
+          const options = kind === 'open' ? { context: true, items } : { showFrom: o.fill_at, items };
+          if (o.symbol === symbolRef.current && tf === activeTfRef.current && chartRefs.current[tf]?.isShown?.()) {
+            setTimeout(async () => {
+              captureBoxRef.current = box ? { symbol: o.symbol, box } : null;
+              const pending = captureFor(`sim-${kind}-${o.id}`, options);
+              captureBoxRef.current = null;
+              const { image, frame } = await pending;
+              if (image) {
+                postJson(`/api/stocks/sim/${encodeURIComponent(o.id)}/image`, { kind, image, frame, at })
+                  .catch(e => console.warn('[entrenamiento] imagen no guardada:', e.message));
+              }
+            }, 1500);
+          } else {
+            offscreenQueueRef.current.push({ id: `sim-${kind}-${o.id}`, sim: o.id, kind, symbol: o.symbol, side, at, tf,
+                                             days: DAYS[tf], size: chartSize(), options, box });
+            pumpOffscreen();
+          }
+        };
+        for (const [id, o] of now) {
+          const before = known.get(id);
+          if (o.fill_at && (!before || before.status === 'pending')) shot('open', o);
+          if (o.status === 'closed' && (!before || before.status !== 'closed') && o.exit_at) shot('close', o);
+        }
+      }
+      known = new Map([...now].map(([id, o]) => [id, { status: o.status }]));
+    });
+  }, [captureFor, pumpOffscreen, chartSize]);
+
   // Análisis post-trade (13/11/2026, pedido del usuario): desde "Ver en el gráfico", dibujar sobre el trade (por ejemplo
   // sus conclusiones) y guardar una imagen en el journal. Lo dibujado va a una capa del trade (data/journal/analysis), que
   // los gráficos muestran en lugar de los dibujos de la moneda mientras dura el análisis (drawingsSource de MiniChart):
@@ -648,10 +758,17 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
       const shot = await captureFor(`analysis-${Date.now()}`);
       if (!shot.image) throw new Error('no se pudo tomar la imagen del gráfico');
       const note = analysisNote.trim();
-      await postJson('/api/journal/context', {
-        kind: 'analysis', symbol: t.symbol, side: t.side, at: Date.now(), trade_id: t.trade_id, image: shot.image, frame: shot.frame,
-        ...(note ? { note } : {}),
-      });
+      if (String(t.trade_id).startsWith('sim-')) {
+        // un trade de entrenamiento de acciones (fase 3): la imagen va a su orden simulada
+        await postJson(`/api/stocks/sim/${encodeURIComponent(t.trade_id)}/image`, {
+          kind: 'analysis', image: shot.image, frame: shot.frame, at: Date.now(), ...(note ? { note } : {}),
+        });
+      } else {
+        await postJson('/api/journal/context', {
+          kind: 'analysis', symbol: t.symbol, side: t.side, at: Date.now(), trade_id: t.trade_id, image: shot.image, frame: shot.frame,
+          ...(note ? { note } : {}),
+        });
+      }
       setAnalysisNote('');
       result = { ok: true, message: `Imagen del análisis guardada en el journal del trade (${shot.frame})` };
     } catch (e) {
@@ -663,7 +780,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     setTimeout(() => setPositionNotice(n => (n === result ? null : n)), result.ok ? 5000 : 12000);
   };
   const handlePositionAction = useCallback(async (action) => {
-    const result = await runPositionAction(action);
+    const result = action?.line?.simId ? await runSimAction(action) : await runPositionAction(action);
     chartRefs.current[activeTfRef.current]?.forceRedraw?.();
     if (result) {
       setPositionNotice(result);
@@ -713,6 +830,18 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strategyView]);
 
+  // Las acciones (30/11, fase 2): el núcleo (con order flow) y las demás (solo velas), del registro del servidor
+  useEffect(() => {
+    if (market !== 'stocks' || stockList) return undefined;
+    let alive = true;
+    getJson('/api/stocks/registry').then(d => alive && setStockList({ nucleo: d.nucleo || [], velas: d.velas || [] }))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [market, stockList]);
+  const changeMarket = (next) => {
+    if (next !== market) setSymbol(lastByMarket.current[next]);
+  };
+
   const readSymbols = useCallback(() => getJson('/api/suite/symbols').then(d => setSymbols(d.symbols)).catch(() => {}), []);
   useEffect(() => onSymbolsChanged(list => setSymbols(list)), []);
   useEffect(() => { readSymbols(); }, [readSymbols]);
@@ -722,6 +851,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
       const tabs = Object.fromEntries(TIMEFRAMES.map(tf => [tf, { vpConfig: tabStates[tf].vpConfig, oiMode: tabStates[tf].oiMode }]));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         symbol, timeframe: activeTimeframe, tabs, showTrading, sidePanel, swingVisual, strategyView,
+        cryptoSymbol: lastByMarket.current.crypto, stockSymbol: lastByMarket.current.stocks,
         indicators: sharedStates, indicatorMode, coinIndicators: coinStates,
         ...(TAB > 1 ? { indicatorsCustom: ownIndicators } : {}),
       }));
@@ -1180,9 +1310,13 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   };
 
   const states = currentStates;
-  const enabledCount = Object.values(states).filter(Boolean).length;
+  const listed = Object.entries(states).filter(([name]) => market !== 'stocks' || !STOCK_HIDDEN.includes(name));
+  const enabledCount = Object.values(chartStates).filter(Boolean).length;
   const newTheme = isNewTheme();
+  const stocksOn = market === 'stocks';
+  const stockNames = [...(stockList?.nucleo || []), ...(stockList?.velas || [])];
 
+  // Con acciones también (fase 5, 01/12): la cocina evalúa sus velas en diferido y las arma en el servidor
   const kitchenOn = showTrading && sidePanel === 'kitchen' && !!KITCHEN_TF[activeTimeframe];
   kitchenOnRef.current = kitchenOn;
   return (
@@ -1223,12 +1357,35 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
       <div className="backtesting-header compact">
         <div className="header-left">
           <span className="app-title">📊</span>
-          <select className="suite-select symbol-select" value={symbol} onChange={(e) => setSymbol(e.target.value)} aria-label="Moneda">
-            {symbols.map(s => <option key={s} value={s}>{s}</option>)}
-            {/* Una moneda abierta desde el scanner de la Watchlist (22/11) que no es de la suite: sin grabar su libro ni su cinta */}
-            {symbol && symbols.length > 0 && !symbols.includes(symbol) && <option value={symbol}>{symbol} · sin grabar</option>}
+          <select className="suite-select" value={market} onChange={(e) => changeMarket(e.target.value)} aria-label="Mercado"
+            title="Cripto (Bybit, en vivo) o acciones de EE. UU. (Alpaca, en diferido: 17.5 minutos atrás)">
+            <option value="crypto">Cripto</option>
+            <option value="stocks">Acciones</option>
           </select>
-          {adding ? (
+          <select className="suite-select symbol-select" value={symbol} onChange={(e) => setSymbol(e.target.value)} aria-label={stocksOn ? 'Acción' : 'Moneda'}>
+            {stocksOn ? (
+              <>
+                {stockList?.nucleo?.length > 0 && (
+                  <optgroup label="Núcleo (con order flow)">
+                    {stockList.nucleo.map(s => <option key={s} value={s}>{s}</option>)}
+                  </optgroup>
+                )}
+                {stockList?.velas?.length > 0 && (
+                  <optgroup label="Solo velas">
+                    {stockList.velas.map(s => <option key={s} value={s}>{s} · solo velas</option>)}
+                  </optgroup>
+                )}
+                {!stockNames.includes(symbol) && <option value={symbol}>{symbol} · del scanner</option>}
+              </>
+            ) : (
+              <>
+                {symbols.map(s => <option key={s} value={s}>{s}</option>)}
+                {/* Una moneda abierta desde el scanner de la Watchlist (22/11) que no es de la suite: sin grabar su libro ni su cinta */}
+                {symbol && symbols.length > 0 && !symbols.includes(symbol) && <option value={symbol}>{symbol} · sin grabar</option>}
+              </>
+            )}
+          </select>
+          {stocksOn ? null : adding ? (
             <span className="suite-add">
               <input
                 autoFocus
@@ -1246,7 +1403,8 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
             <button type="button" className="btn-action-compact" onClick={() => setAdding(true)} title="Agregar una moneda de Bybit">+</button>
           )}
           {TAB > 1 && <span className="current-time-compact">Pestaña {TAB}</span>}
-          <StatusDots onOpenBot={onOpenBot} />
+          {/* Con una acción, el reloj en diferido en lugar de los puntos de la grabación de cripto y del bot (no aplican) */}
+          {stocksOn ? <StockClockLabel /> : <StatusDots onOpenBot={onOpenBot} />}
         </div>
 
         <div className="header-center">
@@ -1262,9 +1420,11 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
               {newTheme ? <><Icon name="rect" size={15} /><span>Watchlist</span></> : '▦'}
             </button>
           )}
-          <button className="btn-action-compact theme-settings-btn" onClick={openMap} title="Mapa de liquidez del libro grabado, en otra pestaña: este gráfico no cambia">
-            {newTheme ? <><Icon name="profile" size={15} /><span>Mapa</span></> : '▤'}
-          </button>
+          {!stocksOn && (
+            <button className="btn-action-compact theme-settings-btn" onClick={openMap} title="Mapa de liquidez del libro grabado, en otra pestaña: este gráfico no cambia">
+              {newTheme ? <><Icon name="profile" size={15} /><span>Mapa</span></> : '▤'}
+            </button>
+          )}
           {mapNote && <span className="suite-add-error">{mapNote}</span>}
           <button className="btn-action-compact theme-settings-btn" onClick={onOpenBot} title="Bot: estado, configuración y riesgo">
             {newTheme ? <><Icon name="sliders" size={15} /><span>Bot</span></> : '🤖'}
@@ -1316,7 +1476,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                 </div>
                 {/* Dos columnas (21/11/2026): con los indicadores de Williams y SMC la lista era muy larga */}
                 <div style={{ columnCount: 2, columnGap: 16 }}>
-                {Object.entries(states).map(([name, enabled]) => (
+                {listed.map(([name, enabled]) => (
                   <label key={name} style={{ display: 'block', padding: '6px 0', cursor: 'pointer', fontSize: 13, color: '#333', breakInside: 'avoid' }}>
                     <input type="checkbox" checked={enabled} onChange={(e) => toggle(name, e.target.checked)} style={{ marginRight: 8 }} />
                     {name}
@@ -1353,7 +1513,9 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                   Restablecer orden y altura de paneles
                 </button>
                 <div style={{ fontSize: 11, color: '#666', marginTop: 6 }}>
-                  Los footprints llegan hasta el último minuto guardado (cerca de 1 minuto atrás).
+                  {stocksOn
+                    ? 'Acciones: todo llega hasta el reloj en diferido (17.5 minutos atrás). Footprints y Elementos OF solo en el núcleo; sin interés abierto, liquidaciones ni Swing.'
+                    : 'Los footprints llegan hasta el último minuto guardado (cerca de 1 minuto atrás).'}
                 </div>
               </div>
             )}
@@ -1361,7 +1523,8 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
           <button
             className="btn-action-compact"
             onClick={() => setShowTrading(v => !v)}
-            title={showTrading ? 'Ocultar el panel de trading' : 'Mostrar el panel de trading'}
+            title={stocksOn ? (showTrading ? 'Ocultar la cinta' : 'Mostrar la cinta')
+              : (showTrading ? 'Ocultar el panel de trading' : 'Mostrar el panel de trading')}
           >
             {showTrading ? '⟩' : '⟨'}
           </button>
@@ -1383,7 +1546,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                   interval={tf}
                   days={DAYS[tf]}
                   isActive={active && activeTimeframe === tf}
-                  indicatorStates={currentStates}
+                  indicatorStates={chartStates}
                   backtestingMode={false}
                   vpConfig={tabStates[tf].vpConfig}
                   vpFixedRange={tabStates[tf].vpFixedRange}
@@ -1466,6 +1629,35 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
           )}
         </div>
 
+        {stocksOn ? (
+          // Acciones (fase 3, 01/12): el panel de trading SIMULADO (trading, posición y la cinta del núcleo). Las órdenes
+          // van al simulador de la suite, que las llena con los trades reales que siguen al reloj; nunca al bot de Bybit
+          // La cocina con acciones (fase 5): la misma pestaña, en diferido; sus órdenes semiautomáticas van al simulador
+          <div className={`backtesting-sidebar ${showTrading ? '' : 'hidden'}`} style={{ width: showTrading ? (sidePanel === 'kitchen' ? 380 : 340) : 0 }}>
+            <div className="sidebar-tabs">
+              <button className={`tab-btn ${sidePanel === 'trading' ? 'active' : ''}`} onClick={() => setSidePanel('trading')}>Panel de trading</button>
+              <button className={`tab-btn ${sidePanel === 'kitchen' ? 'active' : ''}`} onClick={() => setSidePanel('kitchen')}
+                title="La cocina de estrategias de App 1 con esta acción, en diferido: armarla en el servidor, que la evalúa al cierre de cada vela">Cocina</button>
+            </div>
+            {showTrading && (
+              <div style={{ display: sidePanel === 'trading' ? 'contents' : 'none' }}>
+                <StockTradingPanel symbol={symbol} shapes={shapes} active={active && sidePanel === 'trading'} onClose={() => setShowTrading(false)}
+                  onDecision={handleSimDecision} tapeMin={tapeMin} onTapeMin={setTapeMin} />
+              </div>
+            )}
+            {sidePanel === 'kitchen' && showTrading && (
+              <div className="sidebar-content">
+                {KITCHEN_TF[activeTimeframe]
+                  ? (strategyView && !strategyDoc
+                    ? <div className="price-hint" style={{ margin: 10 }}>Leyendo la estrategia guardada…</div>
+                    : <KitchenLive symbol={symbol} timeframe={activeTimeframe} getChart={getActiveChart} picked={kitchenPick}
+                        onBands={handleKitchenBands} shapes={shapes} onOpenLights={onOpenLights}
+                        strategy={strategyDoc} onDropStrategy={() => setStrategyView(null)} onLevelsKey={setKitchenLevelsKey} />)
+                  : <div className="price-hint" style={{ margin: 10 }}>La cocina trabaja en 1m, 5m, 15m, 1h y 4h: elige uno de esos marcos.</div>}
+              </div>
+            )}
+          </div>
+        ) : (
         <div className={`backtesting-sidebar ${showTrading ? '' : 'hidden'}`} style={{ width: showTrading ? (sidePanel === 'kitchen' ? 380 : 340) : 0 }}>
           <div className="sidebar-tabs">
             <button className={`tab-btn ${sidePanel === 'trading' ? 'active' : ''}`} onClick={() => setSidePanel('trading')}>Panel de trading</button>
@@ -1487,6 +1679,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
             </div>
           )}
         </div>
+        )}
       </div>
 
       {settingsFor && renderSettings()}

@@ -8,7 +8,8 @@ import { INTERVAL_CODE, SWING, attachSwing, feedSwing, frameName, onSwingChanged
 import ScannerPanel, { GRID_COUNTS, GRID_LISTS, LIST_SHORT, costClass } from './ScannerPanel.jsx';
 import SuiteShell from './SuiteShell.jsx';
 import WatchMap from './WatchMap.jsx';
-import WatchSide, { PinnedCoin, SIDE_TABS } from './WatchSide.jsx';
+import WatchSide, { PinnedCoin, PinnedStock, SIDE_TABS, StockDetectorsTab, StockSide } from './WatchSide.jsx';
+import StockScannerPanel, { STOCK_LISTS } from './StockScannerPanel.jsx';
 import { IconDown, IconPlus } from './uxIcons.jsx';
 
 /**
@@ -29,6 +30,10 @@ import { IconDown, IconPlus } from './uxIcons.jsx';
  * - Scanner (22/11, docs/PLAN_SCANNER.md): las monedas de una lista suya entran a la Watchlist con «Monedas». No se graban:
  *   solo velas de Bybit, hasta «Agregar a la suite». Una moneda del scanner se abre en otra pestaña (23/11), para no
  *   cambiar el análisis del gráfico principal: la que ya abrió el scanner o la primera libre de la 2 a la 5 (tabChoice.js).
+ * - Acciones (30/11/2026, docs/PLAN_ACCIONES_SUITE.md, fase 2): «Cripto · Acciones». Con acciones, el núcleo o todas las
+ *   del registro, en diferido (17.5 minutos atrás): el mapa con el cambio contra el cierre anterior y la línea de la
+ *   sesión, y la cuadrícula con sus gráficos (stockStream.js). Una acción se abre en el gráfico principal. Sin scanner,
+ *   detectores ni Swing todavía (fases 4 y 6).
  */
 
 // 1D, 1W y 1M (16/11): la semana empieza el lunes y el mes el día 1; el mes no tiene Swing
@@ -270,9 +275,9 @@ function CoinsMenu({ source, onSource, scanList, onScanList, scanCount, onScanCo
 }
 
 /** Los indicadores livianos de la vista Gráficos, los mismos para todas las monedas */
-function IndicatorsMenu({ indicators, onChange }) {
+function IndicatorsMenu({ indicators, onChange, skip = [] }) {
   const menu = useMenu();
-  const count = Object.values(indicators).filter(Boolean).length;
+  const count = Object.entries(indicators).filter(([name, on]) => on && !skip.includes(name)).length;
   return (
     <div className="ux-anchor" ref={menu.ref}>
       <button type="button" className="wl2-pick" aria-expanded={menu.open} onClick={() => menu.setOpen(v => !v)}>
@@ -280,7 +285,7 @@ function IndicatorsMenu({ indicators, onChange }) {
       </button>
       {menu.open && (
         <div className="ux-menu wl2-menu wl2-menu-ind" role="menu">
-          {LIGHT.map(([name, label]) => (
+          {LIGHT.filter(([name]) => !skip.includes(name)).map(([name, label]) => (
             <label key={name} className="wl2-menu-row">
               <input type="checkbox" checked={!!indicators[name]} onChange={(e) => onChange({ ...indicators, [name]: e.target.checked })} />{label}
             </label>
@@ -360,6 +365,22 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
     : 'panel' in saved ? saved.panel != null : saved.showPanel !== false));
   const [sideTab, setSideTab] = useState(() => (SIDE_IDS.includes(saved.sideTab) ? saved.sideTab
     : saved.panel === 'scanner' ? 'scanner' : saved.panel === 'swing' ? 'detectores' : 'mercado'));
+  // Cripto o acciones (30/11/2026, fase 2): las acciones van en diferido; el núcleo (con order flow) o todas
+  const [wlMarket, setWlMarket] = useState(saved.market === 'acciones' ? 'acciones' : 'cripto');
+  const [stockSet, setStockSet] = useState(['todas', 'scanner'].includes(saved.stockSet) ? saved.stockSet : 'nucleo');
+  // El scanner de acciones (01/12, fase 4): qué lista va a la Watchlist, la del panel y su pestaña
+  const [stockScanList, setStockScanList] = useState(['enjuego', 'hueco', 'tendencia'].includes(saved.stockScanList) ? saved.stockScanList : 'enjuego');
+  const [stockSideTab, setStockSideTab] = useState(['scanner', 'detectores'].includes(saved.stockSideTab) ? saved.stockSideTab : 'acciones');
+  // Los detectores de las acciones (fase 6): el Swing, los sabios y SMC y las reglas en vivo, con sus rutas de /api/stocks
+  const [sSwing, setSSwing] = useState({ status: null, log: [], error: null, saving: false });
+  const [sWsmc, setSWsmc] = useState({ status: null, log: [], error: null, saving: false });
+  const [sRules, setSRules] = useState({ status: null, report: null, log: [], error: null, saving: false });
+  const [stockPanelList, setStockPanelList] = useState('enjuego');
+  const [stockScan, setStockScan] = useState({ status: null, lists: {}, error: null });
+  const [stockList, setStockList] = useState(null);   // { nucleo, velas }: el registro de acciones del servidor
+  const stocksOn = wlMarket === 'acciones';
+  const stocksRef = useRef(stocksOn);
+  stocksRef.current = stocksOn;
   // Scanner (22/11): de dónde salen las monedas, qué lista, cuántas y las fijadas
   const [source, setSource] = useState(['mias', 'scanner', 'ambas'].includes(saved.source) ? saved.source : 'mias');
   const [scanList, setScanList] = useState(GRID_LISTS.some(([k]) => k === saved.scanList) ? saved.scanList : 'enjuego');
@@ -379,7 +400,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
   const [ruleState, setRules] = useState({ status: null, report: null, log: [], error: null, saving: false });
   const days = clampDays(tf, daysByTf[tf]);
   const showGrid = view === 'graficos';
-  const detectorsOn = active && panelOpen && sideTab === 'detectores';
+  const detectorsOn = active && !stocksOn && panelOpen && sideTab === 'detectores';
 
   const wrapRef = useRef(null);
   const chartRefs = useRef({});
@@ -409,6 +430,33 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
     return () => { alive = false; clearInterval(timer); stop(); };
   }, []);
   const symbolsAdded = (list) => { setSymbols(list); symbolsChanged(list); };
+  useEffect(() => {
+    if (!stocksOn || stockList) return undefined;
+    let alive = true;
+    getJson('/api/stocks/registry').then(d => alive && setStockList({ nucleo: d.nucleo || [], velas: d.velas || [] }))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [stocksOn, stockList]);
+
+  // El scanner de acciones: estado y listas cada 30 s mientras se usan (la de la Watchlist y la del panel)
+  const stockScanOn = active && stocksOn && ((panelOpen && stockSideTab === 'scanner') || stockSet === 'scanner');
+  const readStockScan = useCallback(async () => {
+    const names = [...new Set([...(stockSet === 'scanner' ? [stockScanList] : []), ...(panelOpen && stockSideTab === 'scanner' ? [stockPanelList] : [])])];
+    try {
+      const [status, ...lists] = await Promise.all([
+        getJson('/api/stocks/scanner/status'), ...names.map(n => getJson(`/api/stocks/scanner/list?lista=${n}&limit=50`))]);
+      setStockScan(s => ({ status, error: null, lists: { ...s.lists, ...Object.fromEntries(names.map((n, i) => [n, lists[i]])) } }));
+    } catch (e) {
+      setStockScan(s => ({ ...s, error: e.message }));
+    }
+  }, [stockSet, stockScanList, panelOpen, stockSideTab, stockPanelList]);
+  useEffect(() => {
+    if (!stockScanOn) return undefined;
+    readStockScan();
+    const timer = setInterval(readStockScan, 30000);
+    return () => clearInterval(timer);
+  }, [stockScanOn, readStockScan]);
+  const stockScanKey = (stockScan.lists[stockScanList]?.rows || []).slice(0, 20).map(r => r.symbol).join(',');
 
   const ordered = useMemo(
     () => [...order.filter(s => symbols.includes(s)), ...symbols.filter(s => !order.includes(s))],
@@ -417,7 +465,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
 
   // Scanner: estado y listas cada 30 s mientras se usan: la de la Watchlist, y la del panel en Mercado o Scanner
   const panelScan = panelOpen && (sideTab === 'scanner' || sideTab === 'mercado');
-  const scanOn = active && (panelScan || source !== 'mias');
+  const scanOn = active && !stocksOn && (panelScan || source !== 'mias');
   const readScan = useCallback(async () => {
     const names = [...new Set([...(source !== 'mias' ? [scanList] : []), ...(panelScan ? [panelList] : [])])];
     try {
@@ -448,9 +496,11 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
   }, [scanTopKey]);
   // Lo que se ve: las tuyas, la lista del scanner y las fijadas (desde el 29/11 las fijadas se ven siempre)
   const gridSymbols = useMemo(() => {
+    if (stocksOn && stockSet === 'scanner') return stockScanKey ? stockScanKey.split(',') : [];
+    if (stocksOn) return stockList ? (stockSet === 'todas' ? [...stockList.nucleo, ...stockList.velas] : stockList.nucleo) : [];
     const extra = [...pins, ...(source === 'mias' ? [] : scanShown)].filter((s, i, all) => all.indexOf(s) === i);
     return source === 'scanner' ? extra : [...ordered, ...extra.filter(s => !ordered.includes(s))];
-  }, [source, ordered, pins, scanShown]);
+  }, [stocksOn, stockList, stockSet, stockScanKey, source, ordered, pins, scanShown]);
   const gridRef = useRef(gridSymbols);
   gridRef.current = gridSymbols;
   // El porqué de cada moneda: de la lista de la Watchlist, o de otra lista leída
@@ -465,7 +515,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
   const togglePin = (sym) => setPins(p => (p.includes(sym) ? p.filter(s => s !== sym) : [...p, sym]));
   // Una moneda del scanner (23/11) se abre en otra pestaña: el análisis del gráfico principal no se toca. Con la
   // Watchlist en «Las dos», las de la suite siguen abriéndose en el gráfico principal
-  const fromScanner = (sym) => source === 'scanner' || !symbols.includes(sym);
+  const fromScanner = (sym) => !stocksOn && (source === 'scanner' || !symbols.includes(sym));
   const [scanNote, setScanNote] = useState('');
   const openScanCoin = (sym, frame) => {
     setScanNote(openScannerTab(sym, frame) ? '' : 'Las pestañas 2 a 5 están abiertas: cierra una para abrir la moneda en otra pestaña');
@@ -491,11 +541,12 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
         tf, daysByTf, columns, order: ordered, indicators, view, mapLine, mapOrder, panelOpen, sideTab, source, scanList, scanCount, pins,
+        market: wlMarket, stockSet, stockScanList, stockSideTab,
       }));
     } catch {
       // Sin almacenamiento la vista dura hasta cerrar la página
     }
-  }, [tf, daysByTf, columns, ordered, indicators, view, mapLine, mapOrder, panelOpen, sideTab, source, scanList, scanCount, pins]);
+  }, [tf, daysByTf, columns, ordered, indicators, view, mapLine, mapOrder, panelOpen, sideTab, source, scanList, scanCount, pins, wlMarket, stockSet, stockScanList, stockSideTab]);
 
   // Los gráficos se arman de a uno, en el orden de la cuadrícula. Un cambio de marco o de días los arma de nuevo
   useEffect(() => {
@@ -583,7 +634,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
           const st = feedsRef.current[sym] || (feedsRef.current[sym] = {});
           attachSwing(st, swingOf(chartRefs.current[sym].getIndicatorManager?.()), SWING_VISUAL);
         });
-        if (!indicatorsRef.current[SWING]) return;
+        if (!indicatorsRef.current[SWING] || stocksRef.current) return;   // el Swing del servidor no vigila acciones
         for (let i = 0; i < list.length && alive; i += 4) {
           await Promise.all(list.slice(i, i + 4).map(async (sym) => {
             const version = `${swingVersion.current.all}:${swingVersion.current[sym] || 0}`;
@@ -667,6 +718,31 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
       setter(s => ({ ...s, saving: false }));
     }
   };
+  // Los de las acciones, mientras se ve su pestaña Detectores
+  const stockDetOn = active && stocksOn && panelOpen && stockSideTab === 'detectores';
+  const readStockDet = useCallback(async () => {
+    const one = async (setter, base, withReport) => {
+      try {
+        const [status, log, report] = await Promise.all([getJson(`${base}/status`), getJson(`${base}/log?limit=${withReport ? 600 : 40}`),
+          withReport ? getJson(`${base}/report`) : Promise.resolve(null)]);
+        const rows = withReport ? (log.events || []).filter(e => e.type === 'entrada' || e.type === 'salida' || e.type === 'revision').slice(0, 25)
+          : (log.signals || []);
+        setter(s => ({ ...s, status, report, log: rows, error: null }));
+      } catch (e) {
+        setter(s => ({ ...s, error: e.message }));
+      }
+    };
+    await Promise.all([one(setSSwing, '/api/stocks/swing'), one(setSWsmc, '/api/stocks/wsmc'), one(setSRules, '/api/stocks/rules', true)]);
+  }, []);
+  useEffect(() => {
+    if (!stockDetOn) return undefined;
+    readStockDet();
+    const timer = setInterval(readStockDet, 30000);
+    return () => clearInterval(timer);
+  }, [stockDetOn, readStockDet]);
+  const changeSSwing = changer(setSSwing, '/api/stocks/swing/config', readStockDet);
+  const changeSWsmc = changer(setSWsmc, '/api/stocks/wsmc/config', readStockDet);
+  const changeSRules = changer(setSRules, '/api/stocks/rules/config', readStockDet);
   const changeSwing = changer(setSwing, '/api/swing/config', readSwing);
   const changeWsmc = changer(setWsmc, '/api/wsmc/config', readWsmc);
   const changeDx = changer(setDx, '/api/dx/config', readDx);
@@ -677,7 +753,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
     if (import.meta.env.DEV) window.__suiteWatchlist = { chartRefs, visibleRef, feedsRef };
   }, []);
 
-  const states = useMemo(() => ({ ...ALL_OFF, ...indicators }), [indicators]);
+  const states = useMemo(() => ({ ...ALL_OFF, ...indicators, ...(stocksOn ? { [SWING]: false } : {}) }), [indicators, stocksOn]);
   const watched = new Set(swing.status?.symbols || []);
   const liveTf = swing.status ? frameName(swing.status.interval) : null;
 
@@ -689,15 +765,33 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
     list.splice(list.indexOf(to) + (down ? 1 : 0), 0, from);
     setOrder(list);
   };
-  const originOf = useCallback((sym) => (symbols.includes(sym) && source !== 'scanner' ? 'mias' : 'scanner'), [symbols, source]);
+  const originOf = useCallback((sym) => (stocksOn ? (stockList?.nucleo?.includes(sym) ? 'mias' : 'scanner')
+    : symbols.includes(sym) && source !== 'scanner' ? 'mias' : 'scanner'), [stocksOn, stockList, symbols, source]);
   const market = scan.lists[panelList]?.market || Object.values(scan.lists).find(l => l?.market)?.market || null;
   const sourceText = source === 'mias' ? 'En la Watchlist: tus monedas. Una lista del scanner se suma con «Monedas», arriba.'
     : `En la Watchlist: ${source === 'ambas' ? 'tus monedas y ' : ''}las primeras ${scanCount} de «${LIST_SHORT[scanList]}». Se cambia en «Monedas», arriba.`;
 
   const tools = (
     <>
-      <CoinsMenu source={source} onSource={setSource} scanList={scanList} onScanList={setScanList} scanCount={scanCount} onScanCount={setScanCount}
-                 pins={pins} onUnpin={togglePin} suiteCount={symbols.length} listCounts={scan.status?.lists} />
+      <MiniSeg label="Mercado" value={wlMarket} onChange={setWlMarket}
+               items={[['cripto', 'Cripto', 'Las monedas de la suite y del scanner, en vivo (Bybit)'],
+                       ['acciones', 'Acciones', 'Las acciones de EE. UU., en diferido: 17.5 minutos atrás (Alpaca)']]} />
+      {stocksOn ? (
+        <>
+          <MiniSeg label="Qué acciones" value={stockSet} onChange={setStockSet}
+                   items={[['nucleo', `Núcleo${stockList ? ` (${stockList.nucleo.length})` : ''}`, 'Las del núcleo: con footprints, Elementos OF y cinta'],
+                           ['todas', `Todas${stockList ? ` (${stockList.nucleo.length + stockList.velas.length})` : ''}`, 'El núcleo y las demás (solo velas)'],
+                           ['scanner', 'Scanner', 'Las primeras 20 de una lista del scanner de acciones, en diferido']]} />
+          {stockSet === 'scanner' && (
+            <select className="ux-input ux-select-sm" value={stockScanList} onChange={(e) => setStockScanList(e.target.value)} aria-label="Lista del scanner">
+              {STOCK_LISTS.filter(([k]) => k !== 'mias').map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
+          )}
+        </>
+      ) : (
+        <CoinsMenu source={source} onSource={setSource} scanList={scanList} onScanList={setScanList} scanCount={scanCount} onScanCount={setScanCount}
+                   pins={pins} onUnpin={togglePin} suiteCount={symbols.length} listCounts={scan.status?.lists} />
+      )}
       {view === 'mapa' ? (
         <>
           <MiniSeg label="La línea de cada cuadro" value={mapLine} onChange={setMapLine}
@@ -718,7 +812,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
               {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-          <IndicatorsMenu indicators={indicators} onChange={setIndicators} />
+          <IndicatorsMenu indicators={indicators} onChange={setIndicators} skip={stocksOn ? [SWING] : []} />
         </>
       )}
     </>
@@ -726,7 +820,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
   const aside = (
     <>
       {scanNote && <span className="ux-small ux-warn-text wl2-note" title={scanNote}>{scanNote}</span>}
-      <AddCoin onAdded={symbolsAdded} />
+      {!stocksOn && <AddCoin onAdded={symbolsAdded} />}
       <button type="button" className={`wl2-panel-btn ${panelOpen ? 'on' : ''}`} aria-pressed={panelOpen} onClick={() => setPanelOpen(v => !v)}
               title={panelOpen ? 'Ocultar el panel' : 'Mostrar el panel: mercado, scanner y detectores'} aria-label="Panel">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg>
@@ -735,27 +829,31 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
   );
 
   const pinnedSym = view === 'mapa' && selected && gridSymbols.includes(selected) ? selected : null;
-  const pinned = pinnedSym ? (
+  const pinned = pinnedSym && stocksOn ? (
+    <PinnedStock symbol={pinnedSym} coin={mapData[pinnedSym]} onOpen={() => openCoin(pinnedSym)} onClose={() => setSelected(null)} />
+  ) : pinnedSym ? (
     <PinnedCoin symbol={pinnedSym} coin={mapData[pinnedSym]} origin={originOf(pinnedSym)} scanRow={scanRowOf[pinnedSym] || null}
                 inSuite={symbols.includes(pinnedSym)} pinned={pins.includes(pinnedSym)} onOpen={() => openCoin(pinnedSym)}
                 onTogglePin={() => togglePin(pinnedSym)} onAdd={onOpenCoins ? () => onOpenCoins(pinnedSym) : null} onClose={() => setSelected(null)} />
   ) : null;
 
   return (
-    <SuiteShell module="watchlist" onNavigate={onModule} onOpenTheme={onOpenTheme} tabs={VIEWS} tab={view} onTab={chooseView}
+    <SuiteShell module="watchlist" active={active} onNavigate={onModule} onOpenTheme={onOpenTheme} tabs={VIEWS} tab={view} onTab={chooseView}
                 tools={tools} aside={aside} clock={false}>
       <div className="wl2-body">
         <div className="wl2-left">
           {view === 'mapa' && (
-            <WatchMap active={active} symbols={gridSymbols} originOf={originOf} selected={selected}
-                      onOpen={openMapCoin} order={mapOrder} lineMode={mapLine} onData={setMapData} />
+            <WatchMap key={wlMarket} active={active} symbols={gridSymbols} originOf={originOf} selected={selected}
+                      onOpen={openMapCoin} order={mapOrder} lineMode={mapLine} onData={setMapData}
+                      market={stocksOn ? 'stocks' : 'crypto'} />
           )}
           {gridOn && (
             <div className="wl2-grid ux-card" style={{ display: showGrid ? 'flex' : 'none' }}>
               <div className="wl-grid-wrap" ref={wrapRef}>
                 {gridSymbols.length === 0 && (
                   <div className="wl-empty">
-                    {source === 'mias' ? 'Todavía sin monedas.'
+                    {stocksOn ? (stockList ? 'Sin acciones en el registro.' : 'Leyendo las acciones…')
+                      : source === 'mias' ? 'Todavía sin monedas.'
                       : scan.error ? `Sin respuesta del scanner: ${scan.error}`
                         : !scan.lists[scanList] ? 'Esperando la lista del scanner…'
                           : `Ninguna moneda en «${LIST_SHORT[scanList]}» por ahora.`}
@@ -815,7 +913,20 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
             </div>
           )}
         </div>
-        {panelOpen && (
+        {panelOpen && stocksOn && (
+          <StockSide pinned={pinned} onHide={() => setPanelOpen(false)} tab={stockSideTab} onTab={setStockSideTab}
+            enJuego={stockScan.status?.lists?.enjuego ?? null}
+            detectors={(
+              <StockDetectorsTab swing={sSwing} wsmc={sWsmc} rules={sRules} symbols={stockList?.nucleo || []} gridTf={tf}
+                onSwing={changeSSwing} onWsmc={changeSWsmc} onRules={changeSRules} onOpenChart={(sym, frame) => onOpenChart(sym, frame || tf)} />
+            )}
+            scanner={(
+              <StockScannerPanel active={active && stockSideTab === 'scanner'} scan={stockScan} panelList={stockPanelList} onPanelList={setStockPanelList}
+                registry={stockList} onRegistry={setStockList} onOpenChart={(sym) => onOpenChart(sym, tf)}
+                onSelect={(sym) => { if (gridSymbols.includes(sym)) setSelected(sym); }} onRefresh={readStockScan} />
+            )} />
+        )}
+        {panelOpen && !stocksOn && (
           <WatchSide
             tab={sideTab}
             onTab={setSideTab}

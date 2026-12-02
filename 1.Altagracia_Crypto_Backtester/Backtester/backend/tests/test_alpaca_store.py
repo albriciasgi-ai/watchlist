@@ -57,7 +57,13 @@ def direct(trades, tf_min, step):
     t, p, s, side = t[keep], p[keep], s[keep], side[keep]
     out = {}
     for ti, pi, si, sd in zip(t.tolist(), p.tolist(), s.tolist(), side.tolist()):
-        start = ti // 60_000_000 // tf_min * tf_min * 60_000
+        minute = ti // 60_000_000
+        if tf_min >= 60:
+            # Desde la apertura de las 09:30 (14:30 UTC en noviembre), como las velas de la acción (30/11/2026)
+            opening = minute // 1440 * 1440 + 870
+            start = (opening + (minute - opening) // tf_min * tf_min) * 60_000
+        else:
+            start = minute // tf_min * tf_min * 60_000
         cents = round(pi * 10_000) // 100  # celda de 0.01, hacia abajo
         level = cents // round(step / 0.01)
         q = round(si * 100)
@@ -72,7 +78,7 @@ def direct(trades, tf_min, step):
     return out
 
 
-@pytest.mark.parametrize("tf,step", [(1, 0.01), (5, 0.01), (15, 0.05), (60, 0.1)])
+@pytest.mark.parametrize("tf,step", [(1, 0.01), (5, 0.01), (15, 0.05), (60, 0.1), (240, 0.1)])
 def test_footprint_igual_al_calculo_directo_de_los_trades(stock, tf, step):
     day = "2026-11-17"
     start_ms = (OPEN_US + DAY_US) // 1000
@@ -157,3 +163,41 @@ def test_elementos_of_leen_el_flujo_de_las_acciones(stock):
     assert bars[0]["maxd"] == pytest.approx(max(0.0, cum.max()))
     assert bars[0]["mind"] == pytest.approx(min(0.0, cum.min()))
     assert bars[0]["delta"] == pytest.approx(cum[-1])
+
+
+def test_velas_de_una_hora_al_dia_desde_la_apertura(stock):
+    """30/11/2026 (el gráfico en diferido de la suite): en una acción, 1 hora y 4 horas van desde las 09:30 de Nueva York
+    y el día desde su medianoche, como sus velas; la última vela termina al cierre. Las monedas siguen en UTC."""
+    opening = (OPEN_US + DAY_US) // 1000                     # 2026-11-17 14:30 UTC
+    close = opening + 390 * 60_000
+    total = fs.footprints(SYM, 1, opening, close)["footprints"]
+    volume = sum(f["total_volume"] for f in total)
+    for tf, n in ((60, 7), (240, 2)):
+        got = fs.footprints(SYM, tf, opening, close)["footprints"]
+        assert [f["candle_timestamp"] for f in got] == [opening + k * tf * 60_000 for k in range(n)]
+        assert all(f["complete"] for f in got)              # la última (20:30 o 18:30 UTC) cierra a las 21:00
+        assert sum(f["total_volume"] for f in got) == pytest.approx(volume)
+    midnight = opening - 870 * 60_000 + 300 * 60_000          # 00:00 de Nueva York = 05:00 UTC en noviembre
+    day = fs.footprints(SYM, 1440, midnight, midnight + 86_400_000)["footprints"]
+    assert [f["candle_timestamp"] for f in day] == [midnight] and day[0]["complete"]
+    assert day[0]["total_volume"] == pytest.approx(volume)
+    # A media sesión la vela de 4 horas en curso no está completa; la de 1 hora ya cerrada sí
+    half = fs.footprints(SYM, 240, opening, close, known_until_ms=opening + 300 * 60_000)["footprints"]
+    assert [f["complete"] for f in half] == [True, False]
+    # Los Elementos OF arman las mismas velas
+    bars = oe.detect(SYM, 60, opening, close, close)["bars"]
+    assert [b["t"] for b in bars] == [opening + k * 3_600_000 for k in range(7)]
+    # Horario de verano: la apertura es a las 13:30 UTC y la medianoche a las 04:00 UTC
+    july = int(dt.datetime(2026, 7, 15, 13, 45, tzinfo=dt.timezone.utc).timestamp()) // 60
+    assert fs.ny_offset_min([july]).tolist() == [-240]
+    assert int(fs._bucket_start([july], 60, True)[0]) * 60 == int(dt.datetime(2026, 7, 15, 13, 30, tzinfo=dt.timezone.utc).timestamp())
+    assert int(fs._bucket_start([july + 240], 240, True)[0]) * 60 == int(dt.datetime(2026, 7, 15, 17, 30, tzinfo=dt.timezone.utc).timestamp())
+    assert int(fs._bucket_start([july], 1440, True)[0]) * 60 == int(dt.datetime(2026, 7, 15, 4, 0, tzinfo=dt.timezone.utc).timestamp())
+    # Los cambios de horario: 2.o domingo de marzo a las 07:00 UTC y 1.er domingo de noviembre a las 06:00 UTC
+    edge = lambda *d: int(dt.datetime(*d, tzinfo=dt.timezone.utc).timestamp()) // 60
+    assert fs.ny_offset_min([edge(2026, 3, 8, 6, 59), edge(2026, 3, 8, 7, 0)]).tolist() == [-300, -240]
+    assert fs.ny_offset_min([edge(2026, 11, 1, 5, 59), edge(2026, 11, 1, 6, 0)]).tolist() == [-240, -300]
+    # Una moneda (o una acción en 1, 5 y 15 minutos) no cambia
+    assert not fs.session_aligned("BTCUSDT", 60) and not fs.session_aligned(SYM, 15)
+    assert int(fs.bucket_start("BTCUSDT", [july], 60)[0]) == july // 60 * 60
+

@@ -20,6 +20,12 @@
 #   POST /api/central/auto/ticket/off {"arm", "symbol"}: quita un ticket
 #   POST /api/central/auto/off        apaga todo: el interruptor general y cada ticket (sin palabra: frenar es libre)
 #
+# Acciones (01/12/2026, docs/PLAN_ACCIONES_SUITE.md, fase 5): la senal de una accion va al simulador de la suite
+# (stock_sim.py), nunca al bot de Bybit ni a Alpaca: una orden a mercado en acciones enteras, con su stop y su objetivo y
+# «cerrar antes del cierre», que se llena con los trades reales que siguen al reloj en diferido. Los frenos son los mismos
+# (el precio es el del reloj) mas los del simulador (la bolsa abierta, una orden o posicion por accion). Queda en el
+# journal de entrenamiento con el origen CENTRAL y el nombre de la estrategia.
+#
 # Datos en data/kitchen/auto.json. Ninguna estrategia ha pasado las tres fases del probador: de fabrica todo esta apagado
 # y el origen CENTRAL viene bloqueado en el bot.
 import json
@@ -27,6 +33,8 @@ import logging
 import math
 import re
 import time
+
+import numpy as np
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -72,9 +80,10 @@ def clean_ticket(body: dict) -> dict:
 
 
 class KitchenAuto:
-    def __init__(self, folder: Path, watch, bot, price, now=None):
+    def __init__(self, folder: Path, watch, bot, price, now=None, sim=None):
         self.path = Path(folder) / "auto.json"
         self.watch = watch
+        self.sim = sim             # el simulador de acciones (stock_sim.StockSim): las senales de una accion van a el
         self._bot = bot            # async (metodo, ruta, **kw) -> dict; HTTPException si el bot dice que no o no responde
         self._price = price        # async (moneda) -> ultimo precio
         self._now = now or _now_ms
@@ -123,7 +132,8 @@ class KitchenAuto:
         entry = next((a for a in self.watch.armed if a["id"] == arm), None)
         if entry is None:
             raise ValueError("esa estrategia no esta armada")
-        if not isinstance(symbol, str) or not SYMBOL_RE.match(symbol) or symbol not in self.watch.symbols_of(entry):
+        if not isinstance(symbol, str) or not (SYMBOL_RE.match(symbol) or self.watch.is_stock(symbol)) \
+                or symbol not in self.watch.symbols_of(entry):
             raise ValueError("esa moneda no esta entre las de la estrategia armada")
         ticket = {**clean_ticket(body), "arm": arm, "symbol": symbol, "on": body.get("on") is not False, "created_at": self._now()}
         self.tickets[f"{arm}|{symbol}"] = ticket
@@ -184,6 +194,8 @@ class KitchenAuto:
             return self._skip("la estrategia tiene bloques que no cuentan en vivo")
         if self.sent_today() >= self.config["max_per_day"]:
             return self._skip(f"tope de {self.config['max_per_day']} ordenes por dia")
+        if self.watch.is_stock(signal["symbol"]):
+            return await self._to_sim(signal, ticket, side)
         try:
             price = float(await self._price(signal["symbol"]))
         except Exception as e:
@@ -233,6 +245,47 @@ class KitchenAuto:
         if status == "unknown":
             return {"kind": "auto", "status": "unknown", "why": str(out.get("message") or "resultado desconocido")[:200], **sent}
         return {"kind": "auto", "status": "failed", "why": str(out.get("message") or status or "el bot no la acepto")[:200], **sent}
+
+    async def _to_sim(self, signal: dict, ticket: dict, side: str):
+        """Una accion: la orden va al simulador (fase 5), con los frenos de siempre al precio del reloj."""
+        if self.sim is None:
+            return self._skip("sin el simulador de acciones")
+        import stock_sim                      # aqui: el modulo del simulador no se carga si no hay acciones
+        try:
+            price = await self.sim.last_price(signal["symbol"])
+        except Exception as e:
+            return self._skip(f"sin precio de la accion al reloj ({type(e).__name__})")
+        if not price:
+            return self._skip("sin precio de la accion al reloj")
+        atr = signal.get("atr") or 0
+        if not atr > 0:
+            return self._skip("la senal no trae ATR: no se puede poner el stop")
+        if abs(price - signal["close"]) > self.config["max_move_atr"] * atr:
+            return self._skip(f"el precio se alejo mas de {self.config['max_move_atr']} ATR del cierre de la senal", price=price)
+        plan = kitchen.signal_plan(ticket, {"side": signal["side"], "atr": atr, "zone": signal.get("zone"), "swing": signal.get("swing")},
+                                   {"low": signal.get("low"), "high": signal.get("high")}, price)
+        if not plan["ok"]:
+            return self._skip(plan["why"], price=price)
+        qty = int(math.floor(float(plan["quantity"]) + 1e-9))
+        if qty < 1:
+            return self._skip("con ese tamano no alcanza para una accion", price=price)
+        label = f"{signal['name']} v{signal['v']}"[:60]
+        import alpaca_data                     # la hora de Nueva York sin la base de zonas (Windows no la trae)
+        from datetime import datetime, timezone
+        ny_ms = signal["t"] + int(alpaca_data.ny_offset_ms(np.array([signal["t"]], np.int64))[0])
+        bar = datetime.fromtimestamp(ny_ms / 1000, timezone.utc).strftime("%d/%m %H:%M")
+        sent = {"price": price, "stop": plan["stop"], "target": plan["target"], "quantity": qty, "side": side,
+                "stop_from": plan["from"], "strategy": signal["strategy"], "v": signal["v"],
+                "to": "bot (Alpaca)" if getattr(self.sim, "kind", "simulador") == "bot" else "simulador"}
+        try:
+            order = await self.sim.place({
+                "symbol": signal["symbol"], "side": side, "type": "market", "qty": qty, "stop": plan["stop"],
+                "target": plan["target"], "eod": True, "origin": ORIGIN, "pattern": label, "current_price": price,
+                "client_key": signal["key"], "signal_at": signal.get("known_at"),     # con el bot: sin duplicar ni tarde
+                "decision": {"note": f"Semiautomática: {label} · señal de la vela de las {bar} de Nueva York", "levels": []}})
+        except stock_sim.SimError as e:
+            return self._skip(f"{'el bot' if sent['to'] != 'simulador' else 'el simulador'} no la puso: {e}"[:200], price=price)
+        return {"kind": "auto", "status": "sent", "order_id": order["id"], "bot_status": order.get("bot_status") or "simulada", **sent}
 
     def view(self) -> dict:
         return {"success": True, "config": self.config, "limits": LIMITS, "tickets": list(self.tickets.values()),

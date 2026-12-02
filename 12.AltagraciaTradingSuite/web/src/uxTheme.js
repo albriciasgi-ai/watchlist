@@ -94,7 +94,8 @@ export function uxVars() {
     '--ux-step-bg': stepBg,
     '--ux-step-text': readable(mix(step, text, dark ? 0 : 0.3), stepBg),
     '--ux-block': `rgb(${TONES.block})`,
-    // El semáforo de los Semáforos (29/11): verde, amarillo y blanco, con el verde de subida y el amarillo de la divergencia
+    // El semáforo de los Semáforos (29/11): verde, fucsia y blanco (desde el 01/12: el «verde semáforo» y el fucsia que eligió
+    // el usuario, mezclados con el fondo de las tarjetas)
     ...semVars(semPalette({ up, warn, card, text, line: THEME.line || '#E4E5E5', dark })),
     colorScheme: dark ? 'dark' : 'light',
     fontFamily: THEME.font || "'Segoe UI', system-ui, sans-serif",

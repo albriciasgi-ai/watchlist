@@ -7,6 +7,7 @@ Supports session, anchored, and rolling VWAP types
 """
 
 import numpy as np
+from bisect import bisect_left
 from typing import List, Dict, Optional
 from datetime import datetime, timezone
 
@@ -29,7 +30,8 @@ class VWAPCalculator:
     def calculate_session_vwap(
         self,
         candles: List[Dict],
-        reset_hour: int = 0
+        reset_hour: int = 0,
+        session_of=None
     ) -> List[Dict]:
         """
         Calculate VWAP with daily reset at specified hour (UTC)
@@ -37,6 +39,9 @@ class VWAPCalculator:
         Args:
             candles: List of candles with format {timestamp, high, low, close, volume}
             reset_hour: Hour (0-23) when VWAP resets, in UTC (default: 0 = midnight)
+            session_of: opcional (30/11/2026, las acciones de la suite): de la hora de una vela, su sesion; la VWAP
+                vuelve a empezar cuando cambia. Una accion solo tiene velas en su sesion regular, que nunca pasa por
+                reset_hour. Sin ella, todo como antes
 
         Returns:
             List of VWAP data points with cumulative calculations
@@ -48,6 +53,7 @@ class VWAPCalculator:
         cumulative_pv = 0.0
         cumulative_volume = 0.0
         last_session_start = None
+        last_session = None
 
         for candle in candles:
             timestamp_ms = candle['timestamp']
@@ -56,8 +62,15 @@ class VWAPCalculator:
             dt_utc = datetime.fromtimestamp(timestamp_ms / 1000, tz=timezone.utc)
             current_hour = dt_utc.hour
 
+            if session_of is not None:
+                session = session_of(timestamp_ms)
+                if last_session_start is None or session != last_session:
+                    cumulative_pv = 0.0
+                    cumulative_volume = 0.0
+                    last_session_start = timestamp_ms
+                    last_session = session
             # Reset on new session (when hour matches reset_hour)
-            if last_session_start is None or current_hour == reset_hour:
+            elif last_session_start is None or current_hour == reset_hour:
                 # Check if we're actually at a new day (not just same hour different candle)
                 if last_session_start is None:
                     cumulative_pv = 0.0
@@ -222,7 +235,8 @@ class VWAPCalculator:
         candles: List[Dict],
         vwap_data: List[Dict],
         multipliers: List[float] = [1.0, 2.0, 3.0],
-        apply_crypto_adjustment: bool = True
+        apply_crypto_adjustment: bool = True,
+        bands_from: int = 0
     ) -> List[Dict]:
         """
         Calculate standard deviation bands around VWAP
@@ -232,6 +246,9 @@ class VWAPCalculator:
             vwap_data: VWAP data from one of the calculate methods
             multipliers: List of multipliers for bands (default: [1.0, 2.0, 3.0])
             apply_crypto_adjustment: Apply +15% crypto volatility adjustment (default: True)
+
+            bands_from: los puntos anteriores quedan sin tocar (01/12/2026: el servidor de la suite pone ahi las bandas
+                que ya tenia, porque solo dependen de las velas de su sesion hasta ese punto)
 
         Returns:
             vwap_data with added 'bands' dictionary for each point
@@ -247,40 +264,58 @@ class VWAPCalculator:
 
         # For session/anchored VWAP, we need to track cumulative variance
         # For each point, calculate variance from session/anchor start
+        #
+        # 01/12/2026: el mismo calculo, sin repetir trabajo. Antes cada punto buscaba el comienzo de su sesion desde
+        # la primera vela (crecia con el cuadrado de las velas: 4h de 365 dias, 2.4 millones de pasos) y volvia a
+        # calcular el precio tipico de cada vela de su ventana. Ahora el precio tipico y el volumen se calculan una vez
+        # y el comienzo de la sesion sale de una busqueda binaria. Las sumas son las mismas, en el mismo orden: las
+        # bandas dan igual al bit (tests/test_vwap_fast.py las compara con el calculo de antes).
+        n_candles = len(candles)
+        tps = [(c['high'] + c['low'] + c['close']) / 3.0 for c in candles]
+        vols = [c['volume'] for c in candles]
+        stamps = [p['timestamp'] for p in vwap_data]
+        sorted_stamps = all(stamps[k] <= stamps[k + 1] for k in range(len(stamps) - 1))
 
-        for i in range(len(vwap_data)):
+        for i in range(max(0, int(bands_from)), len(vwap_data)):
             vwap_point = vwap_data[i]
             vwap_value = vwap_point['vwap']
 
-            # Determine calculation window based on VWAP type
+            # Determine calculation window based on VWAP type: velas [start_idx, end_idx)
             if 'session_start' in vwap_point:
                 # Session VWAP - use from session start to current
                 session_start_ts = vwap_point['session_start']
-                start_idx = 0
-                for j in range(i + 1):
-                    if vwap_data[j]['timestamp'] >= session_start_ts:
-                        start_idx = j
-                        break
-                window_candles = candles[start_idx:i + 1]
+                if sorted_stamps:
+                    start_idx = bisect_left(stamps, session_start_ts, 0, i + 1)
+                    if start_idx > i:
+                        start_idx = 0
+                else:
+                    start_idx = 0
+                    for j in range(i + 1):
+                        if stamps[j] >= session_start_ts:
+                            start_idx = j
+                            break
+                end_idx = i + 1
 
             elif 'anchor_index' in vwap_point:
                 # Anchored VWAP - use from anchor to current
                 anchor_idx = vwap_point['anchor_index']
                 actual_idx = anchor_idx + (i - 0)  # Index in original candles array
-                window_candles = candles[anchor_idx:actual_idx + 1]
+                start_idx, end_idx = anchor_idx, actual_idx + 1
 
             elif 'window_size' in vwap_point:
                 # Rolling VWAP - use rolling window
                 period = vwap_point['period']
-                start_idx = max(0, i - period + 1)
-                window_candles = candles[start_idx:i + 1]
+                start_idx, end_idx = max(0, i - period + 1), i + 1
 
             else:
                 # Fallback: use all candles up to current
-                window_candles = candles[:i + 1]
+                start_idx, end_idx = 0, i + 1
+
+            end_idx = min(end_idx, n_candles)  # como el corte de una lista
+            start_idx = min(start_idx, end_idx)
 
             # Calculate variance
-            if len(window_candles) < 2:
+            if end_idx - start_idx < 2:
                 # Not enough data for variance, use zero bands
                 vwap_point['bands'] = {}
                 for j, mult in enumerate(adjusted_multipliers):
@@ -292,14 +327,9 @@ class VWAPCalculator:
             total_weighted_sq_diff = 0.0
             total_volume = 0.0
 
-            for candle in window_candles:
-                typical_price = (candle['high'] + candle['low'] + candle['close']) / 3.0
-                volume = candle['volume']
-
-                sq_diff = (typical_price - vwap_value) ** 2
-                weighted_sq_diff = sq_diff * volume
-
-                total_weighted_sq_diff += weighted_sq_diff
+            for k in range(start_idx, end_idx):
+                volume = vols[k]
+                total_weighted_sq_diff += ((tps[k] - vwap_value) ** 2) * volume
                 total_volume += volume
 
             # Variance and standard deviation
@@ -348,7 +378,7 @@ class VWAPCalculator:
         # Calculate VWAP based on type
         if vwap_type == 'session':
             reset_hour = config.get('reset_hour', 0)
-            vwap_data = self.calculate_session_vwap(candles, reset_hour)
+            vwap_data = self.calculate_session_vwap(candles, reset_hour, config.get('session_of'))
 
         elif vwap_type == 'anchored':
             anchor_timestamp = config.get('anchor_timestamp')

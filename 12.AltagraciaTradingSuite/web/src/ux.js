@@ -160,9 +160,10 @@ export function sideSign(side) {
 }
 export const sideWord = (side) => (sideSign(side) > 0 ? 'Largo' : sideSign(side) < 0 ? 'Corto' : '—');
 
-const ORIGIN_NAMES = { MANUAL: 'Panel', CENTRAL: 'Central', WATCHLIST: 'Watchlist', ORDERFLOW: 'Order Flow', ANALIZADOR: 'Analizador' };
-export const ORIGIN_DOTS = { MANUAL: 'accent', CENTRAL: 'zone', WATCHLIST: 'block', ORDERFLOW: 'step', ANALIZADOR: 'ctx' };
-const SOURCE_NAMES = { SWING_DETECTOR: 'Swing', backend_realtime: 'patrones', MANUAL_TRADE: '' };
+const ORIGIN_NAMES = { MANUAL: 'Panel', CENTRAL: 'Central', WATCHLIST: 'Watchlist', ORDERFLOW: 'Order Flow', ANALIZADOR: 'Analizador', ENTRENAMIENTO: 'Entrenamiento' };
+export const ORIGIN_DOTS = { MANUAL: 'accent', CENTRAL: 'zone', WATCHLIST: 'block', ORDERFLOW: 'step', ANALIZADOR: 'ctx', ENTRENAMIENTO: 'accent' };
+// cinta y velas: de dónde salió el llenado de una orden simulada de acciones (01/12/2026)
+const SOURCE_NAMES = { SWING_DETECTOR: 'Swing', backend_realtime: 'patrones', MANUAL_TRADE: '', cinta: 'con la cinta', velas: 'con velas de 1 min' };
 
 /** El origen de una orden o un trade en palabras, con el color de su punto: { label, dot } */
 export function originInfo(origin, source = null, pattern = null) {
@@ -213,7 +214,7 @@ export function accountInfo(account, mode = null) {
   const m = String(account?.mode || mode || '').toLowerCase();
   const real = m === 'live' || m === 'real';
   if (!m) return { label: 'Sin cuenta', name: '', real: false, known: false };
-  return { label: real ? 'REAL' : m === 'testnet' ? 'TESTNET' : 'DEMO', name: account?.name || '', real, known: true };
+  return { label: real ? 'REAL' : m === 'testnet' ? 'TESTNET' : m === 'sim' ? 'SIMULADA' : 'DEMO', name: account?.name || '', real, known: true };
 }
 
 // ---------- Cuentas ----------

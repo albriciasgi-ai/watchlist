@@ -1,23 +1,28 @@
 // El mapa de los Semáforos (29/11/2026, pedido del usuario): el mapa de calor de la Watchlist, pero con qué tan lista
 // está cada estrategia para dar señal, «como un semáforo real donde el rojo lo reemplaza el blanco»:
 //  - verde: con señal ahora, a punto (le falta el último paso) o con una señal en sus últimas 10 velas;
-//  - amarillo: a medio camino (con su contexto, cerca de la zona, en ella o con pasos del gatillo cumplidos);
+//  - fucsia (hasta el 01/12, amarillo): a medio camino (con su contexto, cerca de la zona, en ella o con pasos del
+//    gatillo cumplidos);
 //  - blanco: quietas (lejos de su zona, sin su contexto o sin datos para contar).
-// Los colores salen del estilo elegido: el verde es el de subida de App 1 (el de la Watchlist) y el amarillo, el de la
-// divergencia llevado al amarillo de un semáforo. Sin React, para probarlo con node (tests/semmap.test.mjs). Las etapas
-// salen de centralBoard.js y las luces de cada capa, de central.js: el servidor evalúa (kitchen_watch.py).
+// Los colores (01/12, elegidos por el usuario entre dos temas de un mock): el «verde semáforo» y el fucsia, iguales en
+// todos los estilos, mezclados con el fondo de las tarjetas del estilo elegido. Sin React, para probarlo con node
+// (tests/semmap.test.mjs). Las etapas
+// salen de centralBoard.js y las luces de cada capa, de central.js: el servidor evalúa (kitchen_watch.py). Desde el
+// 01/12, cada cuadro lleva la tira de su estrategia (sus últimas velas, capa por capa) en lugar de la línea de 24 h de
+// la moneda, y el detalle, las velas de su marco con su zona y «Si se da».
 import { TF_MS, semaphoreCells } from './central.js';
 import { nextCloses, signalAction, stageOf, zoneShort } from './centralBoard.js';
-import { curvePoints, legible, mix, priceShort } from './watchMap.js';
+import { clockText } from './ux.js';
+import { legible, mix, priceShort } from './watchMap.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const arrow = (side) => (side > 0 ? '▲' : side < 0 ? '▼' : '');
 const bars = (n) => (n === 1 ? '1 vela' : `${n} velas`);
 
-/** El grupo (blanco, amarillo o verde) y el escalón de cada estado: con más escalón, el color es más fuerte */
+/** El grupo (blanco, fucsia o verde) y el escalón de cada estado: con más escalón, el color es más fuerte */
 export const SEM_LIGHT = {
   signal: ['green', 3], near: ['green', 2], fired: ['green', 1],
-  trigger: ['yellow', 4], zone: ['yellow', 3], close: ['yellow', 2], context: ['yellow', 1],
+  trigger: ['middle', 4], zone: ['middle', 3], close: ['middle', 2], context: ['middle', 1],
   far: ['white', 0], loading: ['white', 0], nodata: ['white', 0], wait: ['white', 0],
 };
 /**
@@ -27,7 +32,7 @@ export const SEM_LIGHT = {
 export const SEM_RANK = { signal: 10, near: 9, fired: 8, trigger: 7, zone: 6, close: 5, context: 4, far: 3, loading: 2, nodata: 1, wait: 0 };
 export const SEM_GROUPS = [
   ['green', 'En verde', 'con señal, a punto o con una señal en sus últimas velas'],
-  ['yellow', 'En amarillo', 'a medio camino: con su contexto, cerca de su zona, en ella o con pasos del gatillo'],
+  ['middle', 'En fucsia', 'a medio camino: con su contexto, cerca de su zona, en ella o con pasos del gatillo'],
   ['white', 'En blanco', 'quietas: lejos de su zona, sin su contexto o sin datos'],
 ];
 /** Las etapas de la leyenda, de quieta a señal (una por color) */
@@ -37,21 +42,27 @@ export const SEM_LEGEND = [['far', 'quieta'], ['context', 'contexto'], ['close',
 export const RECENT_BARS = 10;
 
 // ---------- Colores ----------
+// El tema 2 del mock que eligió el usuario el 01/12/2026: el «verde semáforo» para lo que está listo (señal, a punto y
+// señal reciente) y el fucsia para lo que va a medio camino. Hasta ese día eran el verde de subida del estilo y un
+// amarillo sacado de la divergencia. Son los mismos en todos los estilos: solo cambia el fondo con que se mezclan.
+export const SEM_GREEN = '#22A447';
+export const SEM_MIDDLE = '#D9309A';
+
 /**
- * Los colores del semáforo con el estilo de ahora: cuatro amarillos, tres verdes y el blanco (el fondo de las tarjetas),
- * cada uno con un texto que se lee encima (contraste de 4.5 o más). theme: { up, warn, card, text, line, dark }
+ * Los colores del semáforo con el estilo de ahora: cuatro fucsias, tres verdes y el blanco (el fondo de las tarjetas),
+ * cada uno con un texto que se lee encima (contraste de 4.5 o más). theme: { card, text, line, dark } (los demás campos
+ * del estilo no cuentan)
  */
-export function semPalette({ up = '#089981', warn = '#F59E0B', card = '#FFFFFF', text = '#1F2328', line = '#E4E5E5', dark = false } = {}) {
+export function semPalette({ card = '#FFFFFF', text = '#1F2328', line = '#E4E5E5', dark = false } = {}) {
   const inks = [text, '#FFFFFF', '#111418'];
-  const yellow = mix(warn, '#FFD200', 0.6);
-  const yellows = (dark ? [0.2, 0.32, 0.48, 0.66] : [0.17, 0.3, 0.46, 0.66]).map(t => legible(mix(card, yellow, t), inks));
-  const greens = (dark ? [0.34, 0.56] : [0.34, 0.6]).map(t => legible(mix(card, up, t), inks));
-  greens.push(legible(dark ? mix(up, '#FFFFFF', 0.12) : mix(up, '#000000', 0.22), inks));
+  const middles = (dark ? [0.2, 0.32, 0.48, 0.66] : [0.14, 0.28, 0.45, 0.66]).map(t => legible(mix(card, SEM_MIDDLE, t), inks));
+  const greens = (dark ? [0.34, 0.56] : [0.34, 0.6]).map(t => legible(mix(card, SEM_GREEN, t), inks));
+  greens.push(legible(dark ? mix(SEM_GREEN, '#FFFFFF', 0.12) : mix(SEM_GREEN, '#000000', 0.22), inks));
   const white = { bg: card, fg: text };
   const stages = {};
-  for (const [stage, [group, step]] of Object.entries(SEM_LIGHT)) stages[stage] = group === 'white' ? white : (group === 'yellow' ? yellows : greens)[step - 1];
-  // Las luces de cada capa: verde si se cumple, amarillo a medias y blanco (con su borde) si todavía no
-  return { stages, yellows, greens, white, yellow, green: up, card, text, line, dark, go: greens[1].bg, half: yellows[2].bg, idle: card };
+  for (const [stage, [group, step]] of Object.entries(SEM_LIGHT)) stages[stage] = group === 'white' ? white : (group === 'middle' ? middles : greens)[step - 1];
+  // Las luces de cada capa: verde si se cumple, fucsia a medias y blanco (con su borde) si todavía no
+  return { stages, middles, greens, white, middle: SEM_MIDDLE, green: SEM_GREEN, card, text, line, dark, go: greens[1].bg, half: middles[2].bg, idle: card };
 }
 
 /** La paleta como variables de CSS (--sem-*), para los cuadros, el detalle y las celdas de la lista */
@@ -137,7 +148,7 @@ export function semTiles(rows, signals = [], { by = 'moneda', now = Date.now() }
 
 /** Cuántos cuadros hay de cada color */
 export function semCounts(tiles) {
-  const out = { green: 0, yellow: 0, white: 0 };
+  const out = { green: 0, middle: 0, white: 0 };
   for (const tile of tiles || []) out[tile.group] = (out[tile.group] || 0) + 1;
   return out;
 }
@@ -169,13 +180,15 @@ export function semHint(item) {
   return z ? (z.endsWith('ATR') ? `zona a ${z}` : z) : '';
 }
 
+// Una zona fija de otra moneda queda a miles de ATR: «a más de 99 ATR», como en «cómo va»
+const capAtr = (text) => text.replace(/a (\d+(?:\.\d+)?) ATR/, (m, d) => `a ${Number(d) >= 100 ? 'más de 99' : d} ATR`);
+
 /** Las luces de cada capa (contexto, zona y pasos), sin la de la señal: { key, label, name, state, text } */
 export function semMarks(row) {
   return semaphoreCells(row).filter(c => c.key !== 'signal').map((c) => {
     const step = c.key.startsWith('step') ? Number(c.key.slice(4)) + 1 : null;
     const split = c.text.indexOf(': ');
-    // Una zona fija de otra moneda queda a miles de ATR: «a más de 99 ATR», como en «cómo va»
-    const text = (split > 0 ? c.text.slice(split + 2) : '').replace(/a (\d+(?:\.\d+)?) ATR/, (m, d) => `a ${Number(d) >= 100 ? 'más de 99' : d} ATR`);
+    const text = capAtr(split > 0 ? c.text.slice(split + 2) : '');
     return {
       key: c.key, state: c.state, label: c.key === 'context' ? 'C' : c.key === 'zone' ? 'Z' : String(step),
       name: split > 0 ? c.text.slice(0, split) : c.text, text,
@@ -196,78 +209,146 @@ export function semCloses(rows, now = Date.now()) {
   return nextCloses([...pairs.keys()], now).map(c => ({ ...c, pairs: pairs.get(c.tf)?.size || 0 }));
 }
 
-// ---------- La línea de 24 h con la zona ----------
-/** La zona más cercana de una fila, en % desde la apertura de hace 24 h de la moneda: { lo, hi } o null */
-export function zonePct(row, coin) {
-  const z = row?.zone;
-  if (!z?.has || !isNum(z.lo) || !isNum(z.hi) || !(coin?.open24 > 0)) return null;
-  return { lo: (Math.min(z.lo, z.hi) / coin.open24 - 1) * 100, hi: (Math.max(z.lo, z.hi) / coin.open24 - 1) * 100 };
+// ---------- La tira de cada cuadro (01/12) ----------
+// Pedido del usuario (01/12/2026): la línea de 24 h de la moneda era la misma para todas sus estrategias y no tenía que
+// ver con su marco. La tira es la historia de las luces de la estrategia en su propio marco: el servidor dice cada capa
+// vela a vela (kitchen.side_trail de App 1, `trail` de cada fila de /api/central/state) y aquí se pinta con la misma
+// regla de las luces (semaphoreCells), así la última columna es lo que dicen las luces de ahora.
+
+const LEVEL = { on: 2, near: 1, off: 0 };
+const layerLabel = (key) => (key === 'context' ? 'C' : key === 'zone' ? 'Z' : String(Number(key.slice(4)) + 1));
+
+/** Una vela de la tira como una fila del estado, para pasarla por las mismas luces */
+function trailSnap(row, tr, k) {
+  const flags = tr.zone ? parseInt(tr.zone[k], 16) || 0 : 0;
+  return {
+    ready: true, side: row.side,
+    context: { has: !!tr.ctx, ok: tr.ctx ? tr.ctx[k] === '1' : null, bars: null },
+    zone: {
+      has: !!tr.zone, ok: !!(flags & 1), touch: !!(flags & 2), near: !!(flags & 4), left: !!(flags & 8),
+      rel: row.zone?.rel ?? null, distAtr: Array.isArray(tr.dist) && isNum(tr.dist[k]) ? tr.dist[k] : null,
+    },
+    steps: (tr.steps || []).map(s => ({ live: s.live?.[k] === '1', have: Number(s.have?.[k]) || 0, need: s.need, left: null })),
+    stepsTotal: (tr.steps || []).length,
+    signal: tr.sig?.[k] === '1', near: tr.near?.[k] === '1',
+  };
 }
 
-// La zona se dibuja como una franja si cabe sin aplastar la línea: el rango con ella no pasa de este múltiplo del de la línea
-const ZONE_FIT = 2.2;
-
 /**
- * La línea de 24 h de un cuadro de w × h px con la zona más cercana de su estrategia: la franja de la zona si cabe
- * (si no, `edge`: hacia dónde queda y a qué % del precio) y, con una señal en las 24 h, su marca (mark: { at, price,
- * side }). Escala propia de la moneda, de al menos ±1 %.
+ * La tira de un cuadro: sus últimas `cols` velas (como mucho, las que trajo el servidor), una fila por capa de la
+ * estrategia (C el contexto, Z la zona y 1, 2… los pasos), cada celda 2 (llena: se cumple), 1 (a medias: cerca de la zona,
+ * un paso con parte de sus bloques o el que se espera) o 0. La última columna es la vela de ahora.
+ * Devuelve { n, times, rows: [{ key, label, cells }], signals (1 largo, -1 corto, 0), near, snaps } o null sin tira
  */
-export function semCurve(coin, row, w, h, mark = null, pad = 3) {
-  const pts = curvePoints(coin);
-  if (!pts || !(w > 4) || !(h > 4)) return null;
-  let lo = Math.min(0, ...pts);
-  let hi = Math.max(0, ...pts);
-  if (hi - lo < 2) {
-    const mid = (hi + lo) / 2;
-    lo = mid - 1;
-    hi = mid + 1;
+export function semTrail(row, cols = 30) {
+  const tr = row?.trail;
+  if (!row?.ready || !tr || !(tr.n > 0) || typeof tr.sig !== 'string' || tr.sig.length < tr.n) return null;
+  const n = Math.max(1, Math.min(tr.n, Math.floor(cols) || 1));
+  const start = tr.n - n;
+  const step = TF_MS[row.tf] || 0;
+  const snaps = [];
+  const times = [];
+  for (let k = start; k < tr.n; k += 1) {
+    snaps.push(trailSnap(row, tr, k));
+    times.push(Array.isArray(tr.times) && isNum(tr.times[k]) ? tr.times[k] : tr.t + k * step);
   }
-  const zone = zonePct(row, coin);
-  let edge = null;
-  if (zone) {
-    const top = Math.max(hi, zone.hi);
-    const bottom = Math.min(lo, zone.lo);
-    if (top - bottom <= (hi - lo) * ZONE_FIT) {
-      lo = bottom;
-      hi = top;
-    } else {
-      const price = isNum(coin.price) ? coin.price : coin.open24 * (1 + pts[pts.length - 1] / 100);
-      const up = Math.min(row.zone.lo, row.zone.hi) > price;
-      const gap = up ? Math.min(row.zone.lo, row.zone.hi) / price - 1 : 1 - Math.max(row.zone.lo, row.zone.hi) / price;
-      edge = { up, pct: Math.max(0, gap * 100) };
+  const levels = snaps.map(s => Object.fromEntries(semaphoreCells(s).map(c => [c.key, LEVEL[c.state] ?? 0])));
+  const keys = semaphoreCells(snaps[n - 1]).map(c => c.key).filter(key => key !== 'signal');
+  return {
+    n, times, snaps,
+    rows: keys.map(key => ({ key, label: layerLabel(key), cells: levels.map(l => l[key] ?? 0) })),
+    signals: snaps.map(s => (s.signal ? (row.side < 0 ? -1 : 1) : 0)),
+    near: snaps.map(s => s.near),
+  };
+}
+
+/** Las columnas de la tira que caben en `width` px: una cada 8 px después de la columna de las letras, de 12 a 60 */
+export const trailCols = (width, label = 13, pitch = 8) => Math.max(12, Math.min(60, Math.floor((width - label) / pitch)));
+
+/** Lo que dice la tira al pasar el mouse por una vela: su hora y cada capa en palabras, como las luces */
+export function trailTip(snap, at) {
+  if (!snap) return [];
+  const lines = [isNum(at) ? `Vela de las ${clockText(at)}` : 'Vela'];
+  for (const c of semaphoreCells(snap)) {
+    if (c.key === 'signal') continue;
+    const text = c.key === 'context' ? `Contexto: ${snap.context.ok ? 'se cumple' : 'no se cumple'}` : c.text;
+    lines.push(`${layerLabel(c.key)} · ${capAtr(text)}`);
+  }
+  if (snap.signal) lines.push(`${arrow(snap.side)} Señal de ${snap.side < 0 ? 'corto' : 'largo'}`);
+  else if (snap.near) lines.push('A punto: falta el último paso');
+  return lines;
+}
+
+// ---------- El gráfico del detalle (01/12) ----------
+/**
+ * El gráfico del detalle en w × h px: las velas de su marco ([hora, apertura, máximo, mínimo, cierre], de
+ * /api/central/candles), la franja de su zona más cercana si cabe sin aplastar las velas (si no, `zoneEdge`: hacia dónde
+ * queda), sus señales de la tira y, en los `right` px de la derecha, las líneas de «Si se da» (plan: lo que da signalPlan)
+ * que caben en la escala.
+ */
+export function detailChart(candles, row, plan, w, h, { right = 78, pad = 7 } = {}) {
+  const list = (candles || []).filter(c => Array.isArray(c) && c.length >= 5 && c.slice(0, 5).every(isNum));
+  if (!list.length || !(w > right + 40) || !(h > 30)) return null;
+  let lo = Math.min(...list.map(c => c[3]));
+  let hi = Math.max(...list.map(c => c[2]));
+  const range = hi - lo || Math.abs(hi) * 0.002 || 1;
+  // La orden entra en la escala si queda cerca (a 3 rangos o menos): una muy lejos aplastaría las velas
+  const levels = plan?.ok ? [['stop', plan.stop], ['entry', plan.entry], ['target', plan.target]].filter(([, v]) => isNum(v)) : [];
+  for (const [, v] of levels) {
+    if (v >= lo - range * 3 && v <= hi + range * 3) {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
     }
   }
-  const margin = (hi - lo) * 0.05;
+  const z = row?.zone;
+  const zone = z?.has && isNum(z.lo) && isNum(z.hi) ? [Math.min(z.lo, z.hi), Math.max(z.lo, z.hi)] : null;
+  let zoneEdge = null;
+  if (zone) {
+    if (zone[0] <= hi + range * 1.5 && zone[1] >= lo - range * 1.5) {
+      lo = Math.min(lo, zone[0]);
+      hi = Math.max(hi, zone[1]);
+    } else {
+      zoneEdge = zone[0] > hi ? 'up' : 'down';
+    }
+  }
+  const margin = (hi - lo) * 0.06 || 1;
   lo -= margin;
   hi += margin;
   const f1 = (v) => Number(v.toFixed(1));
-  const y = (v) => pad + (h - 2 * pad) * (1 - (v - lo) / (hi - lo));
-  const n = pts.length;
-  const x = (i) => 1 + Math.min(n - 1, Math.max(0, i)) * (w - 4) / (n - 1);
-  const last = n - 1;
-  const out = {
-    line: pts.map((v, i) => `${f1(x(i))},${f1(y(v))}`).join(' '),
-    zeroY: f1(y(0)), lastX: f1(x(last)), lastY: f1(y(pts[last])), edge, band: null, mark: null,
+  const y = (p) => f1(pad + (h - 2 * pad) * (hi - p) / (hi - lo));
+  const plotW = w - right;
+  const step = plotW / list.length;
+  const body = Math.max(1, Math.min(7, step * 0.64));
+  const bars = list.map((c, i) => {
+    const x = i * step + (step - body) / 2;
+    return {
+      t: c[0], i, x: f1(x), cx: f1(x + body / 2), w: f1(body), open: c[1], high: c[2], low: c[3], close: c[4], up: c[4] >= c[1],
+      top: y(Math.max(c[1], c[4])), bottom: y(Math.min(c[1], c[4])), yHigh: y(c[2]), yLow: y(c[3]),
+    };
+  });
+  const trail = semTrail(row, row?.trail?.n || 0);
+  const marks = [];
+  if (trail) {
+    trail.times.forEach((t, k) => {
+      if (!trail.signals[k]) return;
+      const b = bars.find(bar => bar.t === t);
+      if (b) marks.push({ x: b.cx, y: trail.signals[k] > 0 ? f1(b.yLow + 8) : f1(b.yHigh - 8), up: trail.signals[k] > 0 });
+    });
+  }
+  return {
+    w, h, plotW, step, lo, hi, bars, marks, zoneEdge, trail,
+    zone: zone && !zoneEdge ? { top: y(zone[1]), bottom: y(zone[0]) } : null,
+    lines: levels.filter(([, v]) => v >= lo && v <= hi).map(([kind, v]) => ({ kind, price: v, y: y(v) })),
   };
-  if (zone && !edge) {
-    const top = y(zone.hi);
-    out.band = { y: f1(top), h: f1(Math.max(1.5, y(zone.lo) - top)) };
-  }
-  if (mark && isNum(mark.at) && isNum(mark.price) && isNum(coin.t0) && coin.step_ms > 0 && mark.at >= coin.t0) {
-    const at = (mark.at - coin.t0) / coin.step_ms;
-    out.mark = { x: f1(x(at)), y: f1(y((mark.price / coin.open24 - 1) * 100)), up: mark.side > 0 };
-  }
-  return out;
 }
 
-/** La marca de la señal de un cuadro (la de ahora o la reciente, también si está a punto otra vez): { at, price, side } o null */
-export function signalMark(item) {
-  const step = TF_MS[item?.row?.tf];
-  if (!step) return null;
-  if (item.stage === 'signal' && isNum(item.row.t) && isNum(item.row.close)) return { at: item.row.t + step, price: item.row.close, side: item.row.side };
-  const s = item.recent?.signal;
-  if (s && isNum(s.t) && isNum(s.close)) return { at: isNum(s.known_at) ? s.known_at : s.t + step, price: s.close, side: s.side };
-  return null;
+/** Lo que dice el detalle al pasar el mouse por una vela: su hora, su cierre y, si cae en la tira, cada capa */
+export function candleTip(chart, index) {
+  const b = chart?.bars?.[index];
+  if (!b) return [];
+  const k = chart.trail ? chart.trail.times.indexOf(b.t) : -1;
+  const layers = k >= 0 ? trailTip(chart.trail.snaps[k], b.t).slice(1) : [];
+  return [`Vela de las ${clockText(b.t)} · cierre ${priceShort(b.close)}`, ...layers];
 }
 
 // ---------- «Si se da» ----------
@@ -303,9 +384,13 @@ export function quantityText(q) {
 export function planText(plan, exit, symbol) {
   if (!plan?.ok) return plan?.why || '';
   const coin = String(symbol || '').replace(/USDT$/, '');
-  const size = exit?.sizeMode === 'fixed' ? `${exit.amount} USDT de posición` : `con ${exit?.amount ?? 10} USDT de riesgo`;
+  // Una acción (fase 5, 01/12/2026): va al simulador en acciones enteras y en USD
+  const stock = !/USDT$/.test(String(symbol || ''));
+  const unit = stock ? 'USD' : 'USDT';
+  const size = exit?.sizeMode === 'fixed' ? `${exit.amount} ${unit} de posición` : `con ${exit?.amount ?? 10} ${unit} de riesgo`;
+  const qty = stock ? `${Math.floor((plan.quantity || 0) + 1e-9)} acciones de` : quantityText(plan.quantity);
   return [`${plan.side === 'long' ? 'largo' : 'corto'} en ≈ ${priceShort(plan.entry)}`, `stop ${priceShort(plan.stop)} (${STOP_FROM[plan.from] || 'en ATR'})`,
-    `objetivo ${priceShort(plan.target)} (${plan.rr} R)`, `${quantityText(plan.quantity)} ${coin} ${size}`].join(' · ');
+    `objetivo ${priceShort(plan.target)} (${plan.rr} R)`, `${qty} ${coin} ${size}${stock ? ' (simulada)' : ''}`].join(' · ');
 }
 
 /** El título de un cuadro (al pasar el mouse) */

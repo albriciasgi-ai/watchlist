@@ -15,6 +15,12 @@
 #   GET  /api/rules/log      lo anotado, lo mas nuevo primero (?record=, ?symbol=, ?limit=)
 #   GET  /api/rules/config   POST /api/rules/config {"enabled": bool}
 #
+# Acciones (01/12/2026, docs/PLAN_ACCIONES_SUITE.md, fase 6): con stocks=True la misma clase registra las reglas en las
+# acciones del nucleo, en diferido: las velas de 4 horas de stock_candles (desde las 09:30 de Nueva York, la ultima de la
+# sesion mas corta), al reloj de las acciones y vigiladas cada minuto de ese reloj. Una noche o un fin de semana no son un
+# hueco: rule_tester ya lo sabe de las acciones (is_stock), y aqui no se exige que las velas sean seguidas. Datos en
+# data/stocks/rules y rutas en /api/stocks/rules.
+#
 # Nunca envia nada. Datos en data/rules: config.json, span/{moneda}.json.gz (las velas vistas), orders/{regla}/{moneda}.json,
 # log/AAAA-MM-DD.jsonl y detector.lock. SUITE_RULES=0 lo apaga; sin esa variable vale SUITE_SWING, que las pruebas ponen en 0.
 import asyncio
@@ -151,8 +157,10 @@ def flow_ready(symbol, bars) -> bool:
 class RuleWatch:
     """Varias reglas de velas de 4 horas registradas en vivo sobre las mismas velas."""
 
-    def __init__(self, folder: Path, symbols_source=None, fetch_recent=None, refresh=None, ready=None, now=None, records=None):
+    def __init__(self, folder: Path, symbols_source=None, fetch_recent=None, refresh=None, ready=None, now=None, records=None,
+                 stocks=False):
         self.folder = Path(folder)
+        self.stocks = bool(stocks)   # acciones: velas por sesion, cerradas segun su fuente, sin exigir que sean seguidas
         self.records = records or RECORDS
         self.rules = {rid: rt.clean_rule(rec["rule"]) for rid, rec in self.records.items()}
         for rid, rule in self.rules.items():
@@ -178,6 +186,10 @@ class RuleWatch:
         self.round = None
         self._symbols = None
         self._load_recent()
+
+    def _off(self) -> bool:
+        """Apagado en este servidor: las de cripto con SUITE_RULES (o SUITE_SWING); las de acciones, con SUITE_STOCKS."""
+        return os.environ.get("SUITE_STOCKS", "1") == "0" if self.stocks else _env_off()
 
     def symbols(self) -> list:
         if self._symbols is None:
@@ -310,12 +322,14 @@ class RuleWatch:
             last = span["bars"][-1]["t"] if span and span["bars"] else None
             missing = WARM_BARS if last is None else int((now - last) // STEP) + 2
             rows = await self._fetch_recent(symbol, INTERVAL, max(3, min(1000, missing)))
-            closed = [r for r in rows if r["timestamp"] + STEP <= now and r["high"] >= r["low"] > 0]
+            # Acciones: la fuente dice cual esta en curso (la ultima de la sesion cierra a las 16:00, antes de sus 4 horas)
+            closed = [r for r in rows if (not r.get("in_progress") if self.stocks else r["timestamp"] + STEP <= now)
+                      and r["high"] >= r["low"] > 0]
             if not closed:
-                raise RuntimeError("Bybit no dio velas cerradas")
+                raise RuntimeError("sin velas cerradas" if self.stocks else "Bybit no dio velas cerradas")
             fresh = [dict(t=int(r["timestamp"]), o=r["open"], h=r["high"], l=r["low"], c=r["close"], delta=0.0, vol=r["volume"])
                      for r in closed if last is None or r["timestamp"] > last]
-            if any(b["t"] - a["t"] != STEP for a, b in zip(fresh, fresh[1:])):
+            if not self.stocks and any(b["t"] - a["t"] != STEP for a, b in zip(fresh, fresh[1:])):
                 raise RuntimeError("faltan velas entre las que da Bybit: se espera a que esten todas")
             changed = False
             if span is None:
@@ -323,7 +337,7 @@ class RuleWatch:
                 span = {"since": closed[-1]["timestamp"] + STEP, "bars": fresh}
                 changed = True
             elif fresh:
-                if fresh[0]["t"] != last + STEP:
+                if not self.stocks and fresh[0]["t"] != last + STEP:
                     raise RuntimeError("faltan velas entre lo visto y lo que da Bybit (mas de 1,000 velas sin abrir la suite)")
                 span["bars"] += fresh
                 changed = True
@@ -573,7 +587,7 @@ class RuleWatch:
                                "open": sorted((o for o in rows if o["status"] == "abierta"), key=lambda o: o.get("entry_t") or 0)}
         errors = {s: st["error"] for s, st in states.items() if st.get("error")}
         waiting = {s: st["waiting"] for s, st in states.items() if st.get("waiting")}
-        return {"success": True, "sends": False, "enabled": self.config["enabled"], "env_off": _env_off(),
+        return {"success": True, "sends": False, "enabled": self.config["enabled"], "env_off": self._off(),
                 "detecting": bool(self._task is not None and self._lock_fh is not None and self.config["enabled"]),
                 "other_process": self.other_process, "tf": "4h", "symbols": len(self.symbols()), "checked": len(states),
                 "since": self.since(), "round": self.round, "config_error": self.config_error, "records": records,
@@ -589,7 +603,7 @@ class RuleWatch:
 
     # --- bucle ---
     async def start(self):
-        if _env_off() or self._task is not None:
+        if self._off() or self._task is not None:
             return
         self._wake = asyncio.Event()
         self.other_process = not self._take_lock()
@@ -613,7 +627,10 @@ class RuleWatch:
                 now = self._now()
                 # Al arrancar, enseguida (pone al dia lo que paso con la suite cerrada). Despues, tras cada cierre de 4 horas,
                 # o antes si alguna regla quedo esperando el OI o el funding
-                wake_at = now + 20_000 if first else (now - CHECK_DELAY_MS) // STEP * STEP + STEP + CHECK_DELAY_MS
+                if self.stocks:
+                    wake_at = now + (20_000 if first else 60_000)   # cada minuto del reloj de las acciones: sus velas no van en punto
+                else:
+                    wake_at = now + 20_000 if first else (now - CHECK_DELAY_MS) // STEP * STEP + STEP + CHECK_DELAY_MS
                 if retry_at is not None:
                     wake_at = min(wake_at, retry_at)
                 first = False
@@ -701,8 +718,8 @@ def make_router(watch: RuleWatch, prefix: str = "/api/rules") -> APIRouter:
     async def rules_log(record: str = None, symbol: str = None, limit: int = 200):
         if record is not None and record not in watch.records:
             raise HTTPException(400, "regla desconocida")
-        if symbol is not None and not SYMBOL_RE.match(symbol):
-            raise HTTPException(400, "moneda invalida")
+        if symbol is not None and not (symbol in watch.symbols() if watch.stocks else SYMBOL_RE.match(symbol)):
+            raise HTTPException(400, "accion invalida" if watch.stocks else "moneda invalida")
         return {"success": True, "events": watch.log(record, symbol, limit)}
 
     return router

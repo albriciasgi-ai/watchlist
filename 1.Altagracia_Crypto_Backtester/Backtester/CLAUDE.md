@@ -686,6 +686,7 @@ Para la app en tiempo real, que usará este lector (requisito 8 de la integraci�
 - **Suprimir (12/11):** solo responde el `MiniChart` a la vista y solo guarda si borró algo. Con un gráfico por marco, los ocultos guardaban su lista sin borrar a la vez
 - **Footprint parcial (12/11):** con días en vivo, una vela que toca un hueco de grabación (`gap`) lleva "parcial" sobre su footprint. Los días oficiales no tienen huecos
 - **Step parejo en vivo (12/11):** sin step escrito, el indicador envía `step_mode=uniform` en vez de `max_levels`, y el servidor de la suite da un solo step para todas las velas. El modal de Order Flow lo explica y oculta "Máximo de niveles por vela" en vivo. El campo del step acepta decimales (`step="any"`). En reproducción nada cambia
+- **El VWAP en vivo, más liviano (01/12, para la suite):** `vwap_calculator.calculate_std_bands` busca la sesión de cada punto con una búsqueda binaria y calcula el precio típico una vez (igual al bit: `tests/test_vwap_fast.py`), y acepta `bands_from` (los puntos anteriores quedan sin tocar). En vivo, el VWAP de un gráfico que no está a la vista no repide cada 30 s (`setLiveActive` del indicador y del `IndicatorManager`, con el `isActive` de `MiniChart`); al volver a verse se pone al día. En reproducción nada cambia. Ver `12.AltagraciaTradingSuite/CLAUDE.md`, "Servidor más liviano (01/12)"
 - **Pedidos en vivo (12/11), solo con `backtestingMode` falso:** la vela en curso se pide hasta la hora del gráfico; si la respuesta llega a menos de lo pedido (el almacén en vivo va detrás) se repide cada 10 s (`LIVE_LAG_WAIT_MS`); y cada minuto se repiden las velas sin datos o con hueco (`_liveRefresh`). En reproducción nada cambia
 - **Posiciones reales en vivo (12/11):** `components/positionLines.js` dibuja las posiciones y órdenes de la cuenta del bot si quien monta `MiniChart` pasa `getPositionLines`, como en TradingView:
   - entrada con tamaño y P&L al último precio;
@@ -1219,6 +1220,7 @@ Pedido del usuario: llevar la cocina a la suite en vivo (`docs/PLAN_CENTRAL_ESTR
 - **Motor** (`kitchen.py`), sin cambiar lo que da `evaluate`:
   - `status(symbol, tf, rows, doc, page, settings, back)`: por lado, `side_now()` en la última vela cerrada, y las señales de las últimas `back` velas con su ATR, su vela y su zona;
   - (29/11, para los Semáforos de la suite) `status` trae también la vela de ahora (`high`, `low`) y el swing anterior (`swing`, el mismo de `Facts.swing_before`), y `side_now` da en la zona los precios de la más cercana (`lo`, `hi`, la misma de `distAtr`): con ellos la suite dibuja la franja de la zona y dice «Si se da». No cambia lo que se evalúa (`test_el_estado_dice_los_precios_de_la_zona_mas_cercana` y `test_el_estado_trae_la_vela_de_ahora_y_el_swing_anterior`);
+  - (01/12, para la tira de los Semáforos de la suite) `status(..., trail=N)`: cada lado trae además `trail`, sus últimas N velas (hasta `TRAIL_MAX`, 120) con lo que daba `side_now` al cierre de cada una (`side_trail`). Por capa, una cadena con un carácter por vela: `ctx`, `zone` (un dígito hexadecimal: 1 se cumple, 2 la toca, 4 cerca y 8 salió de ella) con `dist` en ATR, por paso `live` y `have` (con `need` y `of`), `sig` y `near`; `t` es la hora de la primera, y `times` la de cada una solo si falta alguna. Sin `trail` la respuesta es la de siempre, y no cambia lo que se evalúa (`test_la_tira_de_cada_vela_es_lo_que_el_estado_decia_en_ella` la compara con pedir el estado en cada vela, y `test_la_tira_dice_la_zona_y_la_hora_de_cada_vela_si_falta_alguna`);
   - `side_now(facts, doc, s, i)`: `context` (`ok`, `bars`: velas seguidas en que se cumple), `zone` (`ok`, `touch`, `near`, `distAtr`), `steps` (por paso: `done`, `reachedAgo`, `live` y `left`, las velas que le quedan de plazo), `stepsLive`, `armed`, `near`, `signal` y `rank` (señal, pasos vigentes y escenario armado: para ordenar por etapas);
   - `unavailable`: los bloques que no cuentan, con su motivo: `page` (lo calcula el gráfico y no vino en el pedido; `page_has`) o el estado del order flow. Un bloque así no se cumple;
   - `LIVE`: con él, `FlowBook._detect` pide `of_elements.detect(..., live=True)`. Solo lo enciende la suite;
@@ -1487,7 +1489,7 @@ MiniChart (getTradeBands)   filas bajo las velas, señales, líneas, zonas y la 
 
 ```bash
 cd backend
-.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 65 desde el 28/11
+.venv\Scripts\python.exe -m pytest tests/test_kitchen.py     # 69 desde el 01/12
 .venv\Scripts\python.exe -m pytest tests/test_kitchen_tester.py   # 18: la cocina en el backtesting global (29/11)
 cd ../frontend
 node tests/kitchen.test.mjs                                  # 46 desde el 29/11
@@ -4147,6 +4149,51 @@ OrderFlowData/alpaca/flow/<SIM>/<AAAA>/<SIM>_<día>.npz   delta dentro del minut
 - cierre temprano y feriado;
 - días casi vacíos;
 - `START`.
+
+### La cinta de acciones y el día en curso (30/11/2026)
+
+Para la fase 1 de las acciones en la suite (`docs/PLAN_ACCIONES_SUITE.md`): la suite pide el SIP minuto a minuto,
+16 minutos tarde, y arma aquí lo que leen los footprints y los Elementos OF. Las piezas de App 1:
+- **`alpaca_tape.py` (nuevo):** la cinta de un día de acciones con el lado de Lee-Ready, la bolsa, las condiciones y el
+  NBBO de cada trade. Formato del día cerrado «OFS1» (columnas por planos con zlib, como el OFT1 de `ingest.py`) y del día
+  en curso (registros de 32 bytes que se agregan). Las condiciones siguen la tabla del Market Data FAQ de Alpaca:
+  - M, Q y 9 y los trades anulados o incorrectos (campo `u`) no entran;
+  - las que no son agresión y las subastas suman volumen sin lado;
+  - el lote impar y las demás que la vela de 1 minuto no usa para el precio llevan la bandera NOPRICE.
+- **`alpaca_store.py`:**
+  - `build_store_day` acepta `price_ok`: la apertura, el máximo, el mínimo y el cierre de cada minuto salen solo de los
+    trades que la vela de Alpaca usa para el precio. Sin él, todo queda como antes;
+  - `merge_store` y `merge_flow` unen tramos de un mismo día.
+- **`footprint_store.py`:** una acción también puede tener solo su día en curso (`alpaca/live/store`, `ALPACA_LIVE_DIR`).
+  Con `live=True` se lee, con su estado en `alpaca/live/tape/<ACC>/<año>/<ACC>_<día>.json`. Las monedas no cambian.
+- **`of_elements.py`:** el flujo del día en curso de una acción, en `alpaca/live/flow`.
+
+Probado con datos reales el 30/11: 20 minutos de la apertura de AAPL, NVDA y SPY, contra las velas de 1 minuto de Alpaca.
+59 de 60 minutos fueron idénticos en volumen, trades y los cuatro precios; el otro tenía 19 trades anulados de menos.
+Pruebas: las de la suite (`12.AltagraciaTradingSuite/server/tests/stocks_checks.py`, 85). Siguen pasando
+`test_alpaca_store.py`, `test_stocks.py`, `test_footprint_live.py`, `test_footprint_rules.py`, `test_of_elements*.py`,
+`test_alpaca_candles.py` (87) y `test_kitchen*.py` (73).
+
+### El gráfico de acciones en la suite (30/11/2026, fase 2)
+
+Para el gráfico en diferido de la suite (`12.AltagraciaTradingSuite/CLAUDE.md`, "Acciones en diferido: el gráfico"):
+- **`footprint_store.py`: las velas de una acción de 1 hora al día van como sus velas.** 1 hora y 4 horas desde la
+  apertura de cada sesión (09:30 de Nueva York) y el día desde la medianoche de Nueva York, como `alpaca_candles.py`; la
+  última vela de la sesión termina al cierre (16:00). `session_aligned(símbolo, marco)`, `bucket_start` y `bucket_end`;
+  `_candles` y `_cell_sums` aceptan `aligned`. El horario de Nueva York sale de `ny_offset_min` (la regla del horario de
+  verano, sin tzdata). Antes iban en UTC: los footprints de 1h de una acción caían en las 14:00 y sus velas en las 14:30.
+  Las monedas, y las acciones en 1, 5, 15 y 30 minutos (las 09:30 ya caen en su borde), no cambian.
+- **`of_elements.py`:** `_compute_day` arma las velas igual (`aligned`) y cada una lleva su final (`te`): el elemento de
+  la última vela de la sesión se conoce al cierre.
+- **`vwap_calculator.py`:** `calculate_session_vwap` acepta `session_of` (de la hora de una vela, su sesión): la VWAP
+  vuelve a empezar cuando cambia. Una acción solo tiene velas en su sesión regular, que nunca pasa por la hora 0 UTC donde
+  se reiniciaba: la suite le da el día UTC. Sin `session_of`, todo como antes.
+- **`WebSocketManager.js`: otra fuente para algunas monedas** (`setSource`, `deliver`). Las que atiende la fuente no se
+  piden a Bybit; la fuente recibe `watch` y `unwatch` y entrega mensajes con la forma de los de Bybit, que llegan a los
+  mismos suscriptores. La suite registra la de las acciones (`stockStream.js`). Sin fuente, nada cambia.
+- Pruebas: `test_alpaca_store.py` suma la alineación (11; la del footprint de 60 minutos ahora espera las velas desde
+  las 09:30) y la suite prueba la VWAP de la sesión y la fuente del WebSocket. Pasan 181 de App 1 (cocina, motores 8 y 9,
+  footprints, Elementos OF, almacén de acciones, contexto del trade y acciones del probador).
 
 ## BARRIDO DE SEÑALES (23/11/2026)
 

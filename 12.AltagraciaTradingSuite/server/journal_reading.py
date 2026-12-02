@@ -54,6 +54,8 @@ def _clean(value):
 
 async def oi_series(symbol: str, start_ms: int, end_ms: int) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     """(minutos, valores) del interes abierto de 5 minutos entre start_ms y end_ms, o None sin datos."""
+    if not str(symbol).endswith("USDT"):
+        return None  # una accion (01/12/2026, el journal de entrenamiento): no tiene interes abierto ni va a Bybit
     points: Dict[int, float] = {}
     local = await run_in_threadpool(oi_store.points, symbol)
     if local is not None:
