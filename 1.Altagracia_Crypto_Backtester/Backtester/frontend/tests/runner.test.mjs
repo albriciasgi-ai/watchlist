@@ -29,13 +29,13 @@ function engine(at) {
   return { evaluate, calls };
 }
 
-function runner({ at = [], mode = 'auto', armedAt = 1300, busy = false } = {}) {
+function runner({ at = [], mode = 'auto', armedAt = 1300, busy = false, price = undefined } = {}) {
   const fake = engine(at);
   const orders = [];
   const doc = { ...blankDoc(), side: 'short' };
   const r = new KitchenRunner(
     { id: 'k_a', name: 'Prueba A', version: 2, doc, tf: '15m', mode, from: candles[armedAt].timestamp },
-    { symbol: 'BTCUSDT', candles: () => candles, page: () => null, evaluate: fake.evaluate, busy: () => busy, order: (plan) => { orders.push(plan); return { ok: true, order: { tradeNumber: orders.length } }; } }
+    { symbol: 'BTCUSDT', candles: () => candles, page: () => null, evaluate: fake.evaluate, busy: () => busy, price, order: (plan) => { orders.push(plan); return { ok: true, order: { tradeNumber: orders.length } }; } }
   );
   return { r, orders, fake };
 }
@@ -98,6 +98,33 @@ test('una señal que se ve tarde (más de 3 velas) solo avisa', async () => {
   r.update({ now: closeOf(1310), price: 100 });
   assert.equal(orders.length, 0);
   assert.equal(r.log[0].status, 'missed');
+});
+
+test('sin lo calculado para la vela de ahora, el reloj se retiene en el cierre de la vela en curso', async () => {
+  // 02/12, tanda 3: la primera señal caía antes de la primera respuesta y se perdía sin anotarse
+  const { r } = runner({ at: [1305] });
+  assert.equal(r.waiting(closeOf(1300)), true);
+  assert.equal(r.nextStop(closeOf(1300)), closeOf(1301), 'antes de su primera respuesta, el cierre de la vela en curso');
+  r.update({ now: closeOf(1300), price: 100 });
+  await settle();
+  assert.equal(r.waiting(closeOf(1300)), false);
+  assert.equal(r.nextStop(closeOf(1300)), closeOf(1305), 'con ella, el de su próxima señal');
+  const failing = new KitchenRunner({ id: 'k_b', name: 'B', version: 1, doc: blankDoc(), tf: '15m', mode: 'auto', from: candles[1300].timestamp },
+    { symbol: 'BTCUSDT', candles: () => candles, page: () => null, evaluate: async () => { throw new Error('caído'); }, busy: () => false, order: () => ({ ok: true }) });
+  failing.update({ now: closeOf(1300), price: 100 });
+  await settle();
+  assert.equal(failing.waiting(closeOf(1300)), false, 'con un error no retiene: la reproducción no se cuelga');
+});
+
+test('una señal vista tarde entra al precio de la hora del reloj, no al cierre de su vela', async () => {
+  // 02/12, tanda 3: con el cierre de la vela, la orden quedaba limit lejos del precio y la cuenta ocupada 18 días
+  const { r, orders } = runner({ at: [1305], price: (time) => (time === closeOf(1307) ? 104 : 100) });
+  r.update({ now: closeOf(1300), price: null });
+  await settle();
+  r.update({ now: closeOf(1307), price: null });
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0].entry, 104);
+  assert.equal(orders[0].tag.late, 2);
 });
 
 test('al retroceder, la vela que vuelve a cerrar avisa otra vez', async () => {

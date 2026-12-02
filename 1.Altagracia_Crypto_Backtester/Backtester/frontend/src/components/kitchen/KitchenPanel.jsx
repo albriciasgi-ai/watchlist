@@ -316,7 +316,7 @@ const Offer = ({ item, doc, side, expressSide, at, tfMs, onAdd, used }) => {
 
 export default function KitchenPanel({
   symbol, timeframe, getCandles, currentTime, isPlaying, picked, onBands, shapes, getShapes, getProfiles, getPage,
-  currentPrice, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit,
+  currentPrice, priceNow, onPause, isBusy, onBox, onDropBox, onOrder, speed, onPlay, onStopAt, stopHit,
   onSaved = null, savedExtra = null, footNote = null,   // La suite: avisar un guardado, lo que suma a cada estrategia guardada (armar) y su nota final
   live = false,   // En la suite la señal la da el servidor: aquí no se avisa ni se abren órdenes
   scope = '', preset = null,  // La suite: el borrador propio de un gráfico abierto para una estrategia guardada
@@ -684,7 +684,7 @@ export default function KitchenPanel({
   }, [runPrefs]);
 
   const exit = useMemo(() => normalizeExit(doc.exit), [doc.exit]);
-  liveRef.current = { currentPrice, currentTime, lastTime, tfMs, exit, run, name, savedAs, main, timeframe, stopHit };
+  liveRef.current = { currentPrice, priceNow, currentTime, lastTime, tfMs, exit, run, name, savedAs, main, timeframe, stopHit };
 
   /** Quita del gráfico la caja de una propuesta que no llegó a ser una orden */
   const dropProposal = useCallback(() => {
@@ -735,7 +735,10 @@ export default function KitchenPanel({
     if (isBusy?.(live.savedAs.id)) { setAlert({ ...base, status: 'busy' }); resume(); return; }   // Una a la vez, en la cuenta de esta estrategia
     const index = lastClosedIndex(live.main, live.timeframe, signal.time + live.tfMs);
     const bar = index >= 0 && live.main[index].timestamp === signal.time ? live.main[index] : null;
-    const plan = signalPlan(live.exit, { signal, candle: bar, entry: live.currentPrice });
+    // El precio de la hora del reloj (02/12; App 1 lo da con `priceNow`): el de la pantalla puede ser de una hora simulada
+    // antes, y con él una señal vista tarde quedaba como una limit lejos del precio
+    const clock = Number(live.priceNow?.());
+    const plan = signalPlan(live.exit, { signal, candle: bar, entry: clock > 0 ? clock : live.currentPrice });
     if (!plan.ok) { setAlert({ ...base, status: 'error', message: plan.why }); resume(); return; }
     const full = {
       ...plan, time: live.lastTime + live.tfMs, sizeMode: live.exit.sizeMode, amount: live.exit.amount,

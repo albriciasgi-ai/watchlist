@@ -401,6 +401,21 @@ def test_un_fvg_se_recorta_con_cada_vela_que_entra_y_termina_cuando_se_llena():
     assert (alone["a"], alone["b"], alone["lo"], alone["hi"]) == (23, 24, 100.0, 101.0)
 
 
+def test_las_zonas_de_liquidaciones_cubren_todo_lo_recorrido(monkeypatch):
+    """02/12, tanda 3 de las pruebas: las zonas se armaban solo en las últimas LIQ_BARS velas. Con lo adelantado lo
+    recorrido llega a 3,000 velas, y la vela de ahora quedaba antes de ellas: sin zonas, sin señales."""
+    data = object()
+    monkeypatch.setattr(kitchen.liq_store, "_sources", lambda symbol: [(data, None)])
+    monkeypatch.setattr(kitchen.liq_sweeps, "zones_at", lambda symbol, t, o, sources, cache: ([{"low": o - 1.0, "high": o + 1.0}], None))
+    facts = kitchen.Facts("LIQSPAN", 60, walk(4000))
+    first = min(z["a"] for z in facts.zones("liq"))
+    assert first == facts.n - kitchen.LIQ_BARS
+    facts.need_liq(2400)
+    assert min(z["a"] for z in facts.zones("liq")) == facts.n - 2400 - (kitchen.LIQ_BARS - 1000)
+    facts.need_liq(500)                      # Uno más corto no achica lo ya armado
+    assert facts.liq_span == 2400 + kitchen.LIQ_BARS - 1000
+
+
 def test_un_soporte_una_resistencia_o_un_order_block_valen_hasta_el_cierre_que_los_rompe():
     facts = kitchen.Facts("TEST", 60, walk(900))
     for kind in ("sr", "ob"):

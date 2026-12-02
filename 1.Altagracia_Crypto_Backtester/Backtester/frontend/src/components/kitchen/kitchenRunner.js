@@ -34,7 +34,8 @@ function pageKeysOf(doc) {
 
 /**
  * arm: { id, name, version, doc, tf, mode, from, watch }. deps: { symbol, candles(tf), page(tf, velas, conocidas), evaluate(símbolo,
- * cuerpo, señal), order(plan), busy(idEstrategia), changed() }. `from` es la última vela cerrada al armarla: lo anterior no avisa.
+ * cuerpo, señal), order(plan), busy(idEstrategia), changed(), price(hora) }. `price` (02/12): el precio a una hora del reloj;
+ * con él, una señal vista tarde entra al precio de ese momento y no al cierre de su vela. `from` es la última vela cerrada al armarla: lo anterior no avisa.
  * `watch` (02/12): solo mira. Calcula y recorta igual, pero no atiende señales ni abre órdenes: lo usa el 2.º gráfico de una
  * estrategia para pintar sus filas. Ahí también vuelve a pedir si faltó una serie del gráfico, y `invalidate()` pide de nuevo
  */
@@ -99,9 +100,25 @@ export class KitchenRunner {
     return fresh ? (fresh.signals || []).map(signal => fresh.times?.[signal.i]).filter(Number.isFinite) : [];
   }
 
-  /** La hora en que el reloj se detiene por esta estrategia: el cierre de la vela de su próxima señal, o null */
+  /**
+   * Si todavía no tiene lo calculado para la vela de ahora (02/12): la primera respuesta, o el order flow que se está
+   * leyendo, o la simulación pasó lo adelantado. Mientras tanto el reloj se retiene en el cierre de la vela en curso:
+   * antes seguía, y una señal de esas velas se veía tarde o se perdía sin anotarse (tanda 3 de las pruebas). Con un
+   * error no retiene: la reproducción no se queda colgada
+   */
+  waiting(now) {
+    if (this.watch || this.stopped || this.error) return false;
+    const last = this.lastTime(now);
+    if (last === null) return false;
+    const have = this.result;
+    return !have || have.symbol !== this.deps.symbol || !!have.pending || last < have.baseTime || last > have.endTime;
+  }
+
+  /** La hora en que el reloj se detiene por esta estrategia: el cierre de la vela de su próxima señal, o null. Si todavía
+   *  no tiene lo calculado, el cierre de la vela en curso */
   nextStop(now) {
     const last = this.lastTime(now);
+    if (last !== null && this.waiting(now)) return last + 2 * this.tfMs;
     if (last === null || !this.result || this.result.pending || this.result.symbol !== this.deps.symbol) return null;
     return nextSignalClose(this.result, last, this.tfMs);
   }
@@ -113,11 +130,11 @@ export class KitchenRunner {
     if (last === null) return;
     // Si la simulación retrocede, las velas que vuelven a cerrar avisan otra vez
     if (this.seenUntil === null || last < this.seenUntil) this.seenUntil = last;
-    if (!this.watch) this.attend(last, price);
+    if (!this.watch) this.attend(last, price, now);
     this.request(now, last, playing, speed);
   }
 
-  attend(last, price) {
+  attend(last, price, now) {
     const have = this.result;
     if (!have || have.pending || have.symbol !== this.deps.symbol) return;
     const fresh = asOf(have, last, VIEW_BARS);
@@ -134,8 +151,12 @@ export class KitchenRunner {
     const main = this.deps.candles(this.tf) || [];
     const index = lastClosedIndex(main, this.tf, signal.time + this.tfMs);
     const bar = index >= 0 && main[index].timestamp === signal.time ? main[index] : null;
-    // Sin precio (la parada del reloj, antes de que la pantalla se ponga al día), la entrada es el cierre de la vela de la señal
-    const plan = signalPlan(this.exit, { signal, candle: bar, entry: Number.isFinite(price) && price > 0 ? price : bar?.close });
+    // La entrada es el precio de la hora del reloj (02/12). Antes, sin él, el cierre de la vela de la señal: una señal vista
+    // tarde (hasta 3 velas) quedaba como una limit a ese cierre, lejos del precio, y la cuenta ocupada hasta llenarse (en la
+    // tanda 3 de las pruebas, 18 días). Sin `deps.price`, el precio que llegue y si no, el cierre
+    const live = Number.isFinite(now) ? Number(this.deps.price?.(now)) : NaN;
+    const entryPrice = live > 0 ? live : Number.isFinite(price) && price > 0 ? price : bar?.close;
+    const plan = signalPlan(this.exit, { signal, candle: bar, entry: entryPrice });
     if (!plan.ok) return this.note({ ...entry, status: 'error', why: plan.why });
     const out = this.deps.order({
       ...plan, time: last + this.tfMs, sizeMode: this.exit.sizeMode, amount: this.exit.amount, boxId: null,

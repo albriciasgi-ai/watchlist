@@ -72,3 +72,31 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 2. **Corregido (el usuario eligió el tope): el stop «en el swing anterior» no tenía tope.** El corto de T08 del 05/02 entró en 70,844 con el stop en 77,242 (9 % del precio, el swing alto de la caída anterior) y el objetivo en 58,048. Siguió abierto hasta el final de la prueba (01/03) y dejó pasar 37 señales. Con el stop en la zona pasa algo parecido: el corto de T06 del 17/02, con un order block ancho, tenía el stop a 4.4 %. Ahora el stop en el swing o en la zona tiene un tope, «A lo sumo a 5 ATR de la entrada» de fábrica (0 = sin tope): más lejos, va en ATR, como cuando el swing queda del lado equivocado. Repetida sola con el tope, T08 tuvo el corto del 05/02 con el stop a 1.5 ATR (2.66 % del precio), que cerró en su objetivo ese día: 18 trades en lugar de 11, 30 señales con la posición ocupada en lugar de 37, y +56.17 en lugar de +45.59. 7 de sus 48 señales tenían el swing a más de 5 ATR.
 3. **Con el stop detrás de la vela, una pérdida pasa de 1R:** el primer trade de T05 perdió 14.23 arriesgando 10 (el stop pegado a la vela y las comisiones). Pasa lo mismo que en «Comparar» desde el 28/11 (una pérdida en el stop mínimo da cerca de −1.6 R): con el stop cerca, las comisiones pesan. Sin revisar si el tamaño por riesgo debería descontarlas.
 4. **Sin señales en dos meses:** la ruptura de fractal (WF) sola no dio ninguna en BTC 1h del 01/01 al 01/03, y con el Alligator despierto como contexto los sabios dieron 1. La regla del 2.º y el 3.º sabio (motores 10 a 14) los pide en cadena: es raro, no un fallo.
+
+## Tanda 3: 15 minutos, de 1 a 3 pasos, largos solos y cortos solos
+
+| | Estrategia | Contexto | Zona | Gatillo | Salida |
+|---|---|---|---|---|---|
+| T09 | Solo largos | EMA 20, 50 y 200 ordenadas | soportes y resistencias, a 0.5 ATR | toca la zona → (en cualquier orden, hasta 6 velas) rebote en la EMA 50 o martillo → cruce de la EMA 20 (hasta 12 velas después) | stop detrás de la vela, 2R |
+| T10 | Largos y cortos | — | zonas de liquidaciones; el precio sale de ellas a favor (hasta 5 velas) | vela con volumen alto | stop 1.5 ATR, 2R |
+| T11 | Solo cortos | viene de un tramo de 3 ATR en contra (24 velas) | — | envolvente o martillo → cambio de carácter (hasta 12 velas) → delta de la vela a favor, 10 % del volumen o más (en la misma vela o hasta 4) | stop en el swing anterior, 2R |
+| T12 | Largos y cortos | — | — | canal gaussiano o cruce de las EMA 20 y 50 (cualquiera, en 5 velas) | stop en el swing con tope de 3 ATR, 2.5R |
+
+**Referencia del motor (enero 2026):** T09 12 señales, T10 211, T11 2 y T12 166 (165 desde que se armó: la primera, a las 04:00 UTC, cae antes del comienzo de la simulación, las 00:00 de Colombia).
+
+**Reproducción de enero 2026, las cuatro armadas a la vez** (la tercera corrida, con los arreglos de abajo): cada corredor vio exactamente las señales del motor. Las 168 órdenes entraron a mercado, ninguna tarde.
+
+| | Trades | Acierto | P&L | R por trade | Caída mayor | Señales |
+|---|---|---|---|---|---|---|
+| T09 | 9 | 33 % | −35.20 | −0.39 R | −53.86 | 12 (3 con la posición ocupada) |
+| T10 | 94 + 1 abierta | 31 % | −279.33 | −0.30 R | −357.09 | 211 (117 con la posición ocupada) |
+| T11 | 2 | 50 % | +5.54 | +0.28 R | −13.45 | 2 |
+| T12 | 62 | 26 % | −288.64 | −0.47 R | −312.24 | 165 (103 con la posición ocupada) |
+
+Un mes de una moneda en 15 minutos: no dicen nada de la ventaja de cada una. Con stops de 1.5 ATR o detrás de la vela en 15m, la comisión pesa (ver la tanda 2, punto 3).
+
+### Hallado y corregido
+
+1. **Una señal vista tarde quedaba como una limit lejos del precio.** En la primera corrida, la primera señal de T09 (02/01 15:30) se vio 3 velas tarde: el corredor armó la orden con el cierre de la vela de la señal, el precio ya se había ido y la orden quedó limit a ese cierre. Esperó 18 días (se llenó el 20/01) con la cuenta ocupada: 1 trade de 12 señales. Ahora el corredor y la pestaña Cocina toman el precio de la hora del reloj (`deps.price` y `priceNow`, con `priceAt`): la entrada es la de ese momento, a mercado. Con el arreglo, T09 abrió 9 trades.
+2. **Las zonas de liquidaciones solo existían en las últimas 1,300 velas del pedido.** Con lo adelantado, el pedido de un corredor llega hasta 2,000 velas más allá de la vela de ahora, y la vela de ahora quedaba antes de esas 1,300: sin zonas y sin señales (a T10 le faltaron 44 del 19 al 21/01). Le pasaba también a la referencia: con 2,976 velas recorridas daba señales solo desde el 18/01 (100 en lugar de 211). Ahora las zonas cubren todo lo recorrido (`Facts.need_liq`).
+3. **El reloj no esperaba la primera respuesta del motor.** Al armar y reproducir de inmediato, las velas pasaban antes de que el corredor tuviera lo calculado: su primera señal se veía tarde (el caso 1) o se perdía sin anotarse (como la primera de T04 en la tanda 1). Ahora, mientras un corredor no tiene lo calculado para la vela de ahora (la primera respuesta, el order flow que se está leyendo o lo adelantado que se acabó), el reloj se detiene en el cierre de la vela en curso y sigue solo cuando llega (`KitchenRunner.waiting`). Con un error del backend no espera, para no colgarse; pausar a mano lo suelta.

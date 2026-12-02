@@ -1408,6 +1408,8 @@ const BacktestingApp = () => {
   /**
    * Controles de reproducción
    */
+  // El reloj retenido hasta que los corredores tengan lo calculado (02/12): al llegar, la reproducción sigue sola
+  const kitchenHoldRef = useRef(false);
   const handlePlay = () => {
     console.log('[BacktestingApp] handlePlay clicked', {
       hasController: !!timeControllerRef.current,
@@ -1425,6 +1427,7 @@ const BacktestingApp = () => {
   latestRef.current.handlePlay = handlePlay;
 
   const handlePause = () => {
+    kitchenHoldRef.current = false;   // Pausado a mano: lo que esperaba a un corredor ya no sigue solo
     console.log('[BacktestingApp] handlePause clicked');
     captureHold.cancel();
     if (timeControllerRef.current) {
@@ -1714,6 +1717,10 @@ const BacktestingApp = () => {
     return { ok: true, order };
   };
   const kitchenOrder = useCallback((plan) => latestRef.current.kitchenOrder(plan), []);
+  const kitchenPriceNow = useCallback(() => {
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    return Number.isFinite(now) ? priceAt(marketDataRef.current?.timeframes, now) : null;
+  }, []);
   // Con lo calculado por adelantado, la cocina sabe en qué vela cae la próxima señal: el reloj se detiene justo en su
   // cierre (`stopAt`), la cocina la atiende y, si no toca quedar en pausa, sigue
   const [kitchenStop, setKitchenStop] = useState(null);
@@ -1724,7 +1731,7 @@ const BacktestingApp = () => {
     // Sin la pestaña Cocina abierta nadie más decide: sigue antes de abrir las órdenes (la imagen de apertura detiene y
     // suelta el reloj como siempre). Con ella abierta, la pestaña sigue si no le toca quedar en pausa
     const tabOpen = !!latestRef.current.kitchenOpen;
-    if (!tabOpen && runnersRef.current.size) latestRef.current.handlePlay?.();
+    if (!tabOpen && runnersRef.current.size) latestRef.current.kitchenPlay();
     runnersRef.current.forEach(runner => runner.update({ now: time, playing: !tabOpen, speed: latestRef.current.playbackSpeed, price: null }));
     latestRef.current.applyStop();
   };
@@ -1744,7 +1751,14 @@ const BacktestingApp = () => {
     kitchenStopRef.current = Number.isFinite(time) ? time : null;
     latestRef.current.applyStop();
   }, []);
-  const kitchenPlay = useCallback(() => latestRef.current.handlePlay?.(), []);
+  // Seguir la reproducción, salvo que un corredor todavía no tenga lo calculado para la vela de ahora: entonces espera
+  latestRef.current.kitchenPlay = () => {
+    const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    if ([...runnersRef.current.values()].some(runner => runner.waiting(now))) { kitchenHoldRef.current = true; return; }
+    kitchenHoldRef.current = false;
+    latestRef.current.handlePlay?.();
+  };
+  const kitchenPlay = useCallback(() => latestRef.current.kitchenPlay(), []);
 
   // Imagen de cierre: la simulación ya pasó las velas que siguen al trade
   useEffect(() => {
@@ -1873,7 +1887,8 @@ const BacktestingApp = () => {
       busy: (strategyId) => accountBusy(orderManagerRef.current, strategyAccount(strategyId)),
       order: (plan) => latestRef.current.kitchenOrder(plan),
       changed: bumpRunners,
-      poke: bumpRunners
+      poke: bumpRunners,
+      price: (time) => priceAt(marketDataRef.current?.timeframes, time)   // El de la hora del reloj, no el de la pantalla
     });
     runnersRef.current.set(arm.id, runner);
   }, [bumpRunners]);
@@ -1916,6 +1931,8 @@ const BacktestingApp = () => {
       now: timeControllerRef.current?.currentTime ?? currentTime, playing: isPlaying, speed: playbackSpeed, price: currentPrice
     }));
     latestRef.current.applyStop?.();
+    // Retenido por un corredor que esperaba lo calculado: si ya lo tienen todos, sigue
+    if (kitchenHoldRef.current) latestRef.current.kitchenPlay();
   }, [currentTime, isPlaying, playbackSpeed, runnersTick]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Otra moneda: los corredores eran de la anterior
   useEffect(() => () => { runnersRef.current.forEach(runner => runner.stop()); runnersRef.current.clear(); setArmed([]); }, [symbol]);
@@ -2953,6 +2970,7 @@ const BacktestingApp = () => {
           getProfiles={getKitchenProfiles}
           getPage={getKitchenPage}
           currentPrice={currentPrice}
+          priceNow={kitchenPriceNow}
           onPause={handlePause}
           isBusy={kitchenBusy}
           onBox={kitchenBox}

@@ -86,6 +86,10 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 4. **La barra de cuentas** ya no muestra la estrategia abierta en la Cocina si no está armada ni tiene órdenes.
 5. **La cantidad** sale con 6 cifras significativas (Historial, Rendimiento, Órdenes pendientes, confirmación y dashboard).
 7. **Tras la tanda 2 (T05 a T08, 1h): el stop en el swing o en la zona tiene un tope** (lo eligió el usuario: «sí, ponle tope»). El corto de T08 entró con el swing a 9 % del precio y quedó abierto semanas. Ahora, a más de 5 ATR de la entrada (de fábrica; 0 = sin tope) va en ATR. En la cocina, la semiautomática de la suite y el backtesting global. Las salidas con otros stops conservan su huella; en el backtesting global, una estrategia con el stop en la zona o en el swing es otra regla y se vuelve a correr.
+8. **Tras la tanda 3 (T09 a T12, 15m):**
+   - una señal vista tarde entra al precio de la hora del reloj: antes quedaba como una limit al cierre de su vela y la cuenta ocupada (en T09, 18 días);
+   - las zonas de liquidaciones cubren todo lo recorrido: con lo adelantado, la vela de ahora quedaba fuera de las últimas 1,300 velas y no veía ninguna;
+   - el reloj espera a que cada estrategia armada tenga lo calculado para la vela de ahora: antes su primera señal podía verse tarde o perderse.
 6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
 
 **IMPORTANTE:**

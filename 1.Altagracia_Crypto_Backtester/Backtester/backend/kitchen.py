@@ -679,6 +679,7 @@ class Facts:
         self._bw = None
         self._vpa = {}
         self._zones, self._layers = {}, {}
+        self.liq_span = LIQ_BARS               # Velas, desde la última, con zonas de liquidaciones (need_liq lo agranda)
         self._zone_ix = {}                     # id de una lista de zonas -> (la lista, sus inicios, fines y bordes): _bounds
         self._flow, self._flow_first, self._cvd = None, None, {}
         self._flow_more = {}                   # Elementos OF detectados con otros parámetros que los de fábrica
@@ -1068,7 +1069,7 @@ class Facts:
 
         out, chains = [], []
         if first is None:
-            first = 0 if self.full else max(0, self.n - LIQ_BARS)   # La fase entera: todas sus velas (29/11)
+            first = 0 if self.full else max(0, self.n - self.liq_span)   # La fase entera: todas sus velas (29/11)
         last = self.n - 1 if last is None else last
         for i in range(first, last + 1):
             bar = self.bars[i]
@@ -1090,11 +1091,24 @@ class Facts:
             out += [finish(chain) for k, chain in enumerate(chains) if k not in used]
             chains = following
         out += [finish(chain) for chain in chains]
-        if not self.full and len(rows) > 4 * LIQ_BARS:
+        if not self.full and len(rows) > 4 * max(LIQ_BARS, self.liq_span):
             limit = self.bars[first]["t"]
             for t in [t for t in rows if t < limit]:
                 del rows[t]
         return out
+
+    def need_liq(self, view):
+        """Que las zonas de liquidaciones cubran lo recorrido (02/12). Eran siempre las últimas LIQ_BARS velas: con lo
+        adelantado (lo recorrido crece hasta 2,000 velas más allá), la vela de ahora quedaba antes de ellas y no veía
+        ninguna zona. Con un pedido más largo que lo ya armado, se arman otra vez (lo que se mostraba en cada vela queda
+        guardado: solo se piden las nuevas)."""
+        span = int(view) + LIQ_BARS - 1000
+        if self.full or span <= self.liq_span:
+            return
+        self.liq_span = span
+        for key in [key for key in self._zones if isinstance(key, tuple) and key[0] == "liq"]:
+            del self._zones[key]
+        self._layers.clear()
 
     def _liq_at(self, i):
         """Las zonas de liquidaciones para la vela elegida i. En la fase entera (29/11) se arman con las LIQ_BARS velas
@@ -1818,6 +1832,7 @@ def evaluate(symbol, tf, rows, doc=None, view=1000, pick=None, pick_price=None, 
     doc = clean_doc(doc)
     facts = facts_for(symbol, tf, bars)
     start = max(0, facts.n - max(1, min(MAX_VIEW, int(view or 1000))))
+    facts.need_liq(facts.n - start)
     out = answer(facts, doc, start, pick, pick_price, offers, page, settings)
     out["ms"] = int((time.perf_counter() - began) * 1000)
     return out
