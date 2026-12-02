@@ -55,6 +55,61 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 - 2 Diciembre 2026: Order Flow de Acciones en el Probador y Práctica en Vivo con Alpaca Paper
+
+**Pedido:** para el probador, «sólo 3 acciones [...] Apple, nvidia y google», con los días completos de 2023 a 2025 y la
+opción de bajar otras; y «haz lo que falta para que podamos pasar a hacer trades simulados pero en vivo, para poder
+empezar a practicar en demo».
+
+**Cambios:**
+1. **Suite, el periodo largo:** una cola de días por acción y periodo, con Lee-Ready y el calendario real de Alpaca de esos
+   años; en Activos › Acciones, «Bajar AAPL, NVDA y GOOGL…», «Periodo…» por acción y los días de cada una en cada fase del
+   probador.
+2. **App 1, el probador:** una regla con Elementos OF (o una estrategia de la cocina con order flow) en una acción con su
+   almacén de Alpaca corre sobre ese almacén, solo en sus días, y sus fases salen de ellos. Las reglas de solo velas siguen
+   con las velas desde 2016.
+3. **Suite, Bot › Configuración › Acciones (Alpaca):** agregar la cuenta paper (también con las claves de la suite),
+   activarla o apagar Alpaca; los datos en vivo (apagado, IEX o SIP) y el ejecutor (simulador o bot), guardados en
+   `config/suite.json`; los ajustes de las acciones del bot, sus orígenes y las cuentas LIVE.
+4. **Pruebas:** `stock_exec_checks.py` (53) y `test_stock_flow.py` de App 1 (4).
+
+**IMPORTANTE:**
+- **Nada se bajó todavía:** el periodo de AAPL, NVDA y GOOGL se pide desde Activos con la suite al día: unos 2,250 días,
+  unas 18 GB y unas 75 horas con la suite abierta, después de los 60 días que ya bajan.
+- **Para practicar:** reiniciar el bot (el que corre es de antes de la fase 8); en la suite, la paper activa, IEX y el
+  ejecutor «bot», y reiniciar la suite. Con IEX el precio va en vivo pero el order flow del día es de un solo exchange.
+- Visto en una copia aislada con un bot falso; ninguna orden a Alpaca paper ni al bot real. El backtesting global de App 1
+  con acciones y order flow se probó con AAPL leyendo su almacén real, no en pantalla.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "El periodo largo para el probador, y practicar en vivo con Alpaca
+paper (02/12)" y `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, «Acciones en el probador»
+
+---
+
+### Altagracia Trading Suite - 2 Diciembre 2026: Activos, la Decisión de Alpaca en el Journal y Alpaca en la Cabina
+
+**Pedido:** lo que quedaba del plan de acciones antes del plan de pago: el módulo «Activos», la decisión de una orden de
+Alpaca en un journal, las posiciones de Alpaca en la Cabina, la historia de 60 días del núcleo y el order flow de las
+acciones en el probador.
+
+**Cambios:**
+1. **Activos:** «Monedas» pasa a «Activos», con «Cripto» (lo de siempre) y «Acciones»: por acción, su grupo, el lado
+   del agresor, los días de historia, lo que ocupa y la cola; pasar al núcleo o sacarla, y pedir 30 o 60 días.
+2. **La decisión de Alpaca:** con el ejecutor «bot», la imagen, lo elegido y la nota van al journal de la suite con la
+   orden de Alpaca, y se unen a su trade. El Journal suma la fuente «Alpaca (acciones)».
+3. **La Cabina:** las posiciones y órdenes de la cuenta de Alpaca del bot, con cerrar, mover y cancelar.
+4. **La historia de 60 días** del núcleo, pedida a la suite: unas 17 horas.
+5. **Pruebas:** `stock_exec_checks.py` (31).
+
+**IMPORTANTE:**
+- **El order flow en el probador:** hecho después, el mismo día (entrada de arriba).
+- Visto en una copia aislada con un bot falso; nada contra el bot real ni Alpaca paper.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Activos, la decisión de Alpaca en el Journal y Alpaca en la
+Cabina (02/12)"
+
+---
+
 ### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: los Elementos OF Guardan sus Umbrales entre Pedidos
 
 **Pedido:** con el arreglo de las acciones ya en su suite (PR #106), la medición con `/api/suite/cpu` mostró que lo que más pesaba

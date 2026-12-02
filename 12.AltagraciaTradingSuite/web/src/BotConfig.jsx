@@ -1,9 +1,11 @@
 // Configuración del bot (29/11/2026, fase 2 del rediseño; antes una sola página larga, como App 10). Por secciones:
-// riesgo, orígenes de alertas, monedas (con su editor al lado), cuentas de Bybit, celulares y método de ejecución.
+// riesgo, orígenes de alertas, monedas (con su editor al lado), cuentas de Bybit, acciones con Alpaca (02/12, AlpacaConfig.jsx),
+// celulares y método de ejecución.
 // Cada cambio pide la confirmación propia con el antes → después, y el servidor sigue pidiendo su palabra:
 // CAMBIAR_CONFIG y, el apalancamiento (que el bot fija ya en Bybit, desde el 13/11), CAMBIAR_APALANCAMIENTO.
 import React, { useCallback, useEffect, useState } from 'react';
 import { getJson, postJson } from './api.js';
+import AlpacaConfig from './AlpacaConfig.jsx';
 import BotAccounts from './BotAccounts.jsx';
 import MobileDevices from './MobileDevices.jsx';
 import { usePoll, usePulse } from './botPulse.js';
@@ -25,6 +27,7 @@ export const SECTIONS = [
   ['origenes', 'Orígenes de alertas', IconBell],
   ['monedas', 'Monedas', IconCoins],
   ['cuentas', 'Cuentas de Bybit', IconWallet],
+  ['alpaca', 'Acciones (Alpaca)', IconWallet],
   ['celulares', 'Celulares', IconPhone],
   ['ejecucion', 'Ejecución', IconGear],
 ];
@@ -449,6 +452,7 @@ export default function BotConfig({ active = true, section = 'monedas', onSectio
     origenes: !settings ? '…' : `${origins.filter(o => o.on).length} de ${origins.length} permitidos`,
     monedas: !coins ? '…' : `${coins.length} · ${operating} operan`,
     cuentas: accounts.error ? 'sin respuesta' : `${list.length} · activa: ${activeAccount?.name || '—'}`,
+    alpaca: 'Cuenta paper o live, datos en vivo y ejecutor',
     celulares: mobile.error ? 'sin respuesta' : `${devices.length === 1 ? '1 emparejado' : `${devices.length} emparejados`} · puerta ${mobile.data?.gate?.enabled ? 'encendida' : 'apagada'}`,
     ejecucion: !settings ? '…' : settings.use_integrated_tpsl ? 'Integrado: TP y SL con la orden' : 'Secuencial: orden y luego TP y SL',
   };
@@ -466,6 +470,7 @@ export default function BotConfig({ active = true, section = 'monedas', onSectio
         </section>
       );
     }
+    if (section === 'alpaca') return <AlpacaConfig active={active} />;
     if (section === 'celulares') {
       return (
         <section className="ux-card ux-section ux-legacy-in">

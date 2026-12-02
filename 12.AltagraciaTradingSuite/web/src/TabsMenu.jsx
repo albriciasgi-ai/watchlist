@@ -47,7 +47,7 @@ export default function TabsMenu({ onModule, buttonClass = 'suite-btn', children
           ))}
           {/* El módulo "Monedas" (23/11): en una fila aparte, para no ensanchar las de arriba */}
           <div className="tabs-menu-row">
-            <span className="tabs-menu-name">Monedas</span>
+            <span className="tabs-menu-name">Activos</span>
             <button type="button" className="suite-btn" onClick={() => go(TAB, 'monedas')}
               title="Qué se guarda de cada moneda: su grabación en el PC, su almacén y lo demás">Abrir aquí</button>
           </div>
