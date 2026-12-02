@@ -540,6 +540,8 @@ class KitchenWatch:
                   "close": sig["close"], "high": sig["high"], "low": sig["low"], "atr": sig["atr"], "zone": sig["zone"],
                   "swing": sig.get("swing"), "market": "stocks" if stock else "crypto",
                   "unavailable": len(out["unavailable"]),
+                  # Largo y corto en la misma vela (02/12): la semiautomatica no abre ninguno, como la cocina y el global
+                  "both": any(o["t"] == sig["t"] and o["side"] != sig["side"] for o in out["signals"]),
                   "text": f"Señal de {SIDE_NAME[sig['side']]} · {entry['name']} v{entry['v']} · {symbol} {entry['tf']}"}
         path = self._day_file(known)
         self._append(path, signal)      # primero se anota: pase lo que pase despues, la senal no se repite

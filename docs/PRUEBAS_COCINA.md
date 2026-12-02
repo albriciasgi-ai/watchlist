@@ -380,5 +380,5 @@ El usuario respondió los cinco puntos «para decidir»:
 2. **«Que todas incluyan las comisiones».** Hecho. El tamaño por riesgo cuenta la comisión de entrada (0.02 % maker en una limit, 0.055 % taker en las demás) y la de salida en el stop (taker). Así lo hacen el panel de trading de App 1 y de la suite, la orden de una señal de la cocina, las estrategias armadas, el backtesting global y el R de «Comparar». Lo que se ve («pierde», «gana») también las incluye.
 3. **«Que sean 30».** Hecho. En 1m la cocina calienta con 44,640 velas (31 días) y el motor acepta 48,000 por pedido. En los demás marcos, lo mismo de antes.
 4. **«Que sea más lenta, solo para esas que tienen el swing».** Ya era así: solo las estrategias que leen una marca del gráfico detienen el reloj en cada vela.
-5. **La semiautomática con largo y corto en la misma vela:** el usuario pidió una sugerencia (más abajo, en el chat).
+5. **La semiautomática con largo y corto en la misma vela:** el usuario pidió una sugerencia; se le propuso que no abra ninguno, como la cocina y el backtesting global, y dijo «Sí, que no abra». Hecho: el vigilante marca cada señal con `both` y la semiautomática la deja en «solo avisó». Pruebas: `kitchen_checks.py` (55) y `kitchen_auto_checks.py` (49).
 

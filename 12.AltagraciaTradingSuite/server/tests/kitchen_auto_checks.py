@@ -128,7 +128,7 @@ TICKET = {"arm": "kvol-v1-15m", "symbol": "BTCUSDT", "sides": "both", "sizeMode"
 run = asyncio.run
 
 try:
-    doc = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}], "win": 3}], "links": []}
+    doc = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "favor"}}], "win": 3}], "links": []}
     kitchen_store.upsert({"id": "kvol", "name": "Volumen alto", "symbol": "BTCUSDT", "tf": "15m", "versions": [{"v": 1, "at": 1, "doc": doc}]})
     watch = kw.KitchenWatch(TMP / "k", symbols_source=lambda: ["BTCUSDT", "ETHUSDT"], fetch_full=fetch_full, fetch_recent=fetch_recent, now=clock)
     auto = ka.KitchenAuto(TMP / "k", watch, bot, last_price, now=clock)
@@ -183,6 +183,7 @@ try:
         got = run(auto.on_signal(signal(3, **more)))
         check(name, got["status"] == "skipped" and word in got["why"] and len(bot.trades()) == before, str(got))
 
+    skipped("largo y corto en la misma vela no abren ninguno, como la cocina", "misma vela", both=True)
     skipped("una senal que llega una vela tarde solo avisa", "tarde", late=1)
     skipped("una que se anota mucho despues del cierre, tambien", "tarde", delay_ms=91_000)
     skipped("con un hueco en las velas solo avisa", "hueco", gap=True)

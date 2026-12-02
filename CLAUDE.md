@@ -64,14 +64,14 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 2. **Comisiones en el tamaño por riesgo** (`orderPlan.js`): la de entrada (0.02 % en una limit, 0.055 % en las demás) y la de salida en el stop. En el panel de trading de App 1 y de la suite, la orden de una señal, las estrategias armadas, el backtesting global y el R de «Comparar». Lo que se ve («pierde», «gana») también.
 3. **31 días en 1m:** la cocina calienta con 44,640 velas.
 4. **El Swing:** ya detenía el reloj solo en las estrategias que lo leen; no cambió.
-5. **Pruebas:** `test_kitchen.py` suma 3 y cambia una (74), `orders.test.mjs` y `kitchen.test.mjs`, al día.
+5. **La semiautomática de la suite** (el usuario, tras la sugerencia: «Sí, que no abra»): con largo y corto en la misma vela no abre ninguno, como la cocina y el global (`both` en la señal del vigilante).
+6. **Pruebas:** `test_kitchen.py` suma 3 y cambia una (74), `orders.test.mjs`, `kitchen.test.mjs` y `semmap.test.mjs` al día; `kitchen_checks.py` (55) y `kitchen_auto_checks.py` (49).
 
 **IMPORTANTE:**
 - Basta reiniciar el backend de App 1 (se recarga solo) y recargar su página; la suite se reinicia sola al abrirla.
 - **Medido con las velas reales:** T17 (BTC 4h) da 67 señales con 300 o 2,000 velas hacia atrás, y T14 en ETH, 131 con 840 o 3,000. El primer pedido de cada marco lee el archivo de velas (unos 5 s).
 - **Cambia el tamaño de las órdenes** por riesgo: un poco menor, porque el riesgo incluye las comisiones.
 - **Sin ver en pantalla:** compila y las pruebas pasan.
-- **El punto 5,** la semiautomática con largo y corto en la misma vela, espera la respuesta del usuario.
 
 **Ver:** `docs/PRUEBAS_COCINA.md`, "Lo decidido tras las 50 (02/12)", y `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "Lo decidido tras las 50 estrategias (02/12)"
 
