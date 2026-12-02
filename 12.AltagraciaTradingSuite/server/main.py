@@ -49,6 +49,7 @@ import candles  # noqa: E402  velas de Bybit, compartidas con market_routes
 import market_routes  # noqa: E402  indicadores en vivo (OI, VWAP, S&R, Elementos OF, patrones)
 import bot_routes  # noqa: E402  configuracion, riesgo, claves y ordenes del panel de trading
 import journal_routes  # noqa: E402  journal (paso 4): imagenes, contexto de decision, medidas e informe
+import journal_measures  # noqa: E402  las medidas de App 1 de un trade (tambien las del entrenamiento de acciones)
 from journal_store import JournalStore  # noqa: E402
 import official  # noqa: E402  dias oficiales que faltan, con las herramientas del panel
 import recorder  # noqa: E402  grabacion propia de trades (live/local), un solo proceso a la vez
@@ -72,6 +73,15 @@ import scanner  # noqa: E402  scanner de monedas (22/11): mira todos los perpetu
 import scan_follow  # noqa: E402  seguimiento de los hallazgos del scanner (24/11): mide cada uno a las 24 h; nunca envia
 import watch_map  # noqa: E402  el mapa de la Watchlist (29/11): precio, cambio y linea de 24 h de cada moneda; solo lee
 import alpaca_data  # noqa: E402  acciones de EE. UU. desde Alpaca: footprints, velas y OI de opciones
+import stocks  # noqa: E402  acciones (30/11): registro (núcleo y demás) y calendario de la bolsa de Nueva York
+import stock_feed  # noqa: E402  el SIP minuto a minuto, 16 minutos tarde: el día en curso de las acciones
+import stock_history  # noqa: E402  los días cerrados de las acciones: repaso nocturno e historia
+import stock_routes  # noqa: E402  rutas /api/stocks
+import stock_scanner  # noqa: E402  el scanner de acciones en diferido (fase 4)
+import stock_sim  # noqa: E402  el simulador de órdenes de acciones y el journal de entrenamiento (fase 3)
+import stock_candles  # noqa: E402  las velas de las acciones en diferido (17.5 minutos atrás), para el gráfico
+import stock_detect  # noqa: E402  el Swing y los sabios de Williams y SMC en las acciones, en diferido (fase 6)
+import stock_stream  # noqa: E402  listo para el vivo: el grabador por WebSocket (fase 7), apagado de fabrica
 import mobile_devices  # noqa: E402  celulares emparejados y pedidos firmados
 import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos push
 import mobile_gate  # noqa: E402  puerta movil: otro puerto, apagada de fabrica
@@ -125,10 +135,25 @@ async def _central_swing(symbol: str, minutes: int, rows: list):
     return signals, rules["swingBars"]
 
 
+async def _central_stock_rows(symbol: str, tf: str) -> list:
+    """Las velas cerradas de una accion al reloj en diferido (fase 5 de las acciones), con la forma de las de Bybit."""
+    rows = await STOCK_CANDLES.candles(symbol, kitchen_watch.TFS[tf][0], kitchen_watch.DAYS[tf])
+    return [{k: r[k] for k in ("timestamp", "open", "high", "low", "close", "volume")} for r in rows if not r.get("in_progress")]
+
+
+# Las acciones en la central (01/12/2026, fase 5): las del registro, con su reloj, sus velas y, en el nucleo, el order
+# flow hasta donde llego el minuto a minuto. Se leen al usarse: STOCK_* se arman mas abajo
+_CENTRAL_STOCKS = {
+    "ok": lambda s: s in STOCK_REGISTRY.all(),
+    "clock": lambda: STOCK_CANDLES.clock(),
+    "rows": _central_stock_rows,
+    "flow_until": lambda s: (STOCK_FRONTIER.cursor or None) if s in STOCK_REGISTRY.nucleo() else None,
+} if alpaca_data.configured() else None
 CENTRAL = kitchen_watch.KitchenWatch(
     Path(CONFIG["data_dir"]) / "kitchen", symbols_source=lambda: SYMBOLS.load(),
     flow_until=lambda symbol: market_routes._store_until(symbol, int(time.time() * 1000)),
-    page_source=kitchen_page.PageSeries(market_routes.vwap_calculator.calculate_vwap_with_bands, _central_oi, _central_swing))
+    page_source=kitchen_page.PageSeries(market_routes.vwap_calculator.calculate_vwap_with_bands, _central_oi, _central_swing),
+    stocks=_CENTRAL_STOCKS)
 app.include_router(kitchen_watch.make_router(CENTRAL))
 RULES = rule_watch.RuleWatch(Path(CONFIG["data_dir"]) / "rules")   # docs/PLAN_REGLAS_EN_VIVO.md
 app.include_router(rule_watch.make_router(RULES))
@@ -143,6 +168,82 @@ FOLLOW = scan_follow.FollowTracker(Path(CONFIG["data_dir"]) / "scanner",
                                    price_of=lambda s: (SCANNER.tickers.get(s) or {}).get("price"))
 app.include_router(scan_follow.make_router(FOLLOW))
 app.include_router(alpaca_data.make_router())
+
+
+# Acciones de EE. UU. (30/11/2026, docs/PLAN_ACCIONES_SUITE.md): plan gratis de Alpaca y todo simulado, en diferido. El
+# SIP se pide minuto a minuto 16 minutos tarde (stock_feed) y cada día cerrado queda oficial (stock_history)
+async def _stock_calendar(start: str, end: str) -> list:
+    return await alpaca_data._get(alpaca_data._trading_url(), "/v2/calendar", {"start": start, "end": end})
+
+STOCK_REGISTRY = stocks.StockRegistry(CONFIG["data_dir"], DATA / "alpaca" / "candles")
+STOCK_CALENDAR = stocks.MarketCalendar(CONFIG["data_dir"], fetch=_stock_calendar, ny_offset=alpaca_data.ny_offset_ms)
+STOCK_HISTORY = stock_history.StockHistory(Path(CONFIG["data_dir"]) / "stocks", DATA / "alpaca", STOCK_REGISTRY,
+                                           STOCK_CALENDAR)
+STOCK_FEED = stock_feed.StockFeed(Path(CONFIG["data_dir"]) / "stocks", DATA / "alpaca", STOCK_REGISTRY, STOCK_CALENDAR,
+                                  on_day_final=STOCK_HISTORY.enqueue_night)
+# El gráfico de una acción (fase 2): velas, footprints y Elementos OF cortados en el reloj en diferido
+# Listo para el vivo (01/12/2026, fase 7): con "stocks_live" ("sip" con el plan de pago; "iex" solo para probar), el
+# grabador por WebSocket arma el día en curso al momento y el reloj de las acciones va sin atraso. Apagado de fábrica:
+# el minuto a minuto, 16 minutos tarde, sigue siendo la fuente (y queda de respaldo con el vivo encendido)
+_STOCKS_LIVE = str(CONFIG.get("stocks_live") or "").strip().lower()
+if _STOCKS_LIVE and _STOCKS_LIVE not in stock_stream.FEEDS:
+    print(f"[SUITE] stocks_live {_STOCKS_LIVE!r} no es sip ni iex: el vivo de las acciones queda apagado")
+STOCK_STREAM = (stock_stream.StockStream(Path(CONFIG["data_dir"]) / "stocks" / "stream", STOCK_FEED, STOCK_REGISTRY,
+                                         STOCK_CALENDAR, feed_name=_STOCKS_LIVE)
+                if _STOCKS_LIVE in stock_stream.FEEDS and alpaca_data.configured() else None)
+STOCK_FRONTIER = stock_stream.FrontierView(STOCK_FEED, lambda: STOCK_STREAM)   # hasta dónde llegó el día en curso
+STOCK_CANDLES = stock_candles.StockCandles(STOCK_FEED.paths, STOCK_CALENDAR, STOCK_FRONTIER)
+if STOCK_STREAM is not None:
+    STOCK_CANDLES.lag_ms = 0
+
+
+@app.get("/api/stocks/live")
+async def stocks_live_status():
+    """El vivo de las acciones (fase 7): apagado, o el estado del grabador por WebSocket."""
+    return {"success": True, "on": STOCK_STREAM is not None, "setting": _STOCKS_LIVE or None,
+            "lag_ms": STOCK_CANDLES.lag_ms, "stream": STOCK_STREAM.status() if STOCK_STREAM is not None else None}
+if alpaca_data.configured():
+    candles.STOCK_SOURCE = STOCK_CANDLES.candles
+    market_routes.STOCK_CLOCK = STOCK_CANDLES.clock
+# El scanner de acciones en diferido (fase 4): el universo líquido, minuto a minuto hasta el reloj, y sus listas
+STOCK_SCANNER = stock_scanner.StockScanner(Path(CONFIG["data_dir"]) / "stocks", STOCK_REGISTRY, STOCK_CALENDAR, STOCK_CANDLES)
+app.include_router(stock_scanner.make_router(STOCK_SCANNER))
+app.include_router(stock_routes.make_router(STOCK_REGISTRY, STOCK_CALENDAR, STOCK_FEED, STOCK_HISTORY, STOCK_CANDLES,
+                                            scanner=STOCK_SCANNER))
+# El simulador de órdenes de acciones y su journal de entrenamiento (fase 3): llena con los trades reales que siguen
+STOCK_SIM = stock_sim.StockSim(Path(CONFIG["data_dir"]) / "stocks", STOCK_FEED.paths, STOCK_REGISTRY, STOCK_CALENDAR,
+                               STOCK_CANDLES, STOCK_FRONTIER, extra=lambda: STOCK_SCANNER.universe["stocks"].keys())
+app.include_router(stock_sim.make_router(STOCK_SIM, journal_measures.trade_measures))
+
+
+# Los detectores en las acciones del nucleo, en diferido (01/12/2026, fase 6): el Swing y los sabios y SMC con las reglas
+# del servidor de cripto, y las reglas en vivo (Impulso y FVG nuevo; B1 usa el OI, que las acciones no tienen). Nunca
+# envian nada. Solo las acciones que rule_tester reconoce como acciones (las que tienen velas en App 1) van a las reglas:
+# sin ellas tomaria la comision de Bybit
+async def _stock_closed(symbol: str, interval: str, days: int) -> list:
+    rows = await STOCK_CANDLES.candles(symbol, interval, days)
+    return [r for r in rows if not r.get("in_progress")]
+
+
+def _stock_rule_symbols() -> list:
+    import rule_tester
+    return [s for s in STOCK_REGISTRY.nucleo() if rule_tester.is_stock(s)]
+
+
+async def _stock_rule_rows(symbol: str, interval: str, limit: int) -> list:
+    return await STOCK_CANDLES.candles(symbol, interval, STOCK_RULE_DAYS)
+
+STOCK_RULE_DAYS = 400      # unas 270 sesiones: la historia que calienta el ATR y el volumen por hora del probador
+STOCK_SWING = stock_detect.StockDetector("swing", Path(CONFIG["data_dir"]) / "stocks" / "swing", STOCK_REGISTRY.nucleo,
+                                         _stock_closed, STOCK_CANDLES.clock, STOCK_CANDLES._end)
+STOCK_WSMC = stock_detect.StockDetector("wsmc", Path(CONFIG["data_dir"]) / "stocks" / "wsmc", STOCK_REGISTRY.nucleo,
+                                        _stock_closed, STOCK_CANDLES.clock, STOCK_CANDLES._end)
+STOCK_RULES = rule_watch.RuleWatch(Path(CONFIG["data_dir"]) / "stocks" / "rules", symbols_source=_stock_rule_symbols,
+                                   fetch_recent=_stock_rule_rows, now=STOCK_CANDLES.clock, stocks=True,
+                                   records={k: v for k, v in rule_watch.RECORDS.items() if k != "b1"})
+app.include_router(stock_detect.make_router(STOCK_SWING))
+app.include_router(stock_detect.make_router(STOCK_WSMC))
+app.include_router(rule_watch.make_router(STOCK_RULES, prefix="/api/stocks/rules"))
 
 
 @app.on_event("startup")
@@ -172,6 +273,16 @@ async def _startup():
     await CENTRAL.start()
     await SCANNER.start()
     await FOLLOW.start()
+    if alpaca_data.configured():
+        await STOCK_FEED.start()
+        if STOCK_STREAM is not None:
+            await STOCK_STREAM.start()
+        await STOCK_HISTORY.start()
+        await STOCK_SIM.start()
+        await STOCK_SCANNER.start()
+        await STOCK_SWING.start()
+        await STOCK_WSMC.start()
+        await STOCK_RULES.start()
     COINS.start()
     if MOBILE_GATE.host and os.environ.get("SUITE_MOBILE", "1") != "0":
         MOBILE_EVENTS.start()
@@ -191,6 +302,15 @@ async def _shutdown():
     await CENTRAL.stop()
     await FOLLOW.stop()
     await SCANNER.stop()
+    await STOCK_SIM.stop()
+    await STOCK_SCANNER.stop()
+    await STOCK_SWING.stop()
+    await STOCK_WSMC.stop()
+    await STOCK_RULES.stop()
+    if STOCK_STREAM is not None:
+        await STOCK_STREAM.stop()
+    await STOCK_FEED.stop()
+    await STOCK_HISTORY.stop()
     official.stop()
     await book_cloud.stop()
     await hl_cloud.stop()
@@ -250,7 +370,7 @@ async def _local_only(request: Request, call_next):
 
 def _symbol(symbol: str) -> str:
     symbol = (symbol or "").upper()
-    if not SYMBOL_RE.match(symbol):
+    if not SYMBOL_RE.match(symbol) and not candles.is_stock(symbol):
         raise HTTPException(status_code=400, detail="simbolo invalido")
     return symbol
 
@@ -480,7 +600,8 @@ async def _last_price(symbol: str) -> float:
     return (await ticker(symbol))["price"]
 
 
-AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price)
+AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price,
+                                sim=STOCK_SIM)   # las senales de una accion van al simulador (fase 5)
 app.include_router(kitchen_auto.make_router(AUTO))
 
 
@@ -555,6 +676,17 @@ async def ticker(symbol: str):
     hit = _tickers.get(symbol)
     if hit and time.time() - hit[0] < 1:
         return hit[1]
+    if candles.is_stock(symbol):
+        # Acciones (30/11): el precio al reloj en diferido, no el de Bybit
+        try:
+            item = await STOCK_CANDLES.stream(symbol, "1")
+        except alpaca_data.AlpacaError as e:
+            raise HTTPException(status_code=503, detail=f"sin precio de Alpaca: {e}")
+        if item.get("price") is None:
+            raise HTTPException(status_code=503, detail="sin precio de esta accion todavia")
+        out = {"success": True, "symbol": symbol, "price": item["price"], "at": item["clock"], "delayed": True}
+        _tickers[symbol] = (time.time(), out)
+        return out
     try:
         await candles.bybit_turn()
         r = await _http.get(CONFIG["bybit_url"] + "/v5/market/tickers", params={"category": "linear", "symbol": symbol})

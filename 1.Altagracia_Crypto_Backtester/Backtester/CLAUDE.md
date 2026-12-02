@@ -3746,6 +3746,51 @@ OrderFlowData/alpaca/flow/<SIM>/<AAAA>/<SIM>_<día>.npz   delta dentro del minut
 - días casi vacíos;
 - `START`.
 
+### La cinta de acciones y el día en curso (30/11/2026)
+
+Para la fase 1 de las acciones en la suite (`docs/PLAN_ACCIONES_SUITE.md`): la suite pide el SIP minuto a minuto,
+16 minutos tarde, y arma aquí lo que leen los footprints y los Elementos OF. Las piezas de App 1:
+- **`alpaca_tape.py` (nuevo):** la cinta de un día de acciones con el lado de Lee-Ready, la bolsa, las condiciones y el
+  NBBO de cada trade. Formato del día cerrado «OFS1» (columnas por planos con zlib, como el OFT1 de `ingest.py`) y del día
+  en curso (registros de 32 bytes que se agregan). Las condiciones siguen la tabla del Market Data FAQ de Alpaca:
+  - M, Q y 9 y los trades anulados o incorrectos (campo `u`) no entran;
+  - las que no son agresión y las subastas suman volumen sin lado;
+  - el lote impar y las demás que la vela de 1 minuto no usa para el precio llevan la bandera NOPRICE.
+- **`alpaca_store.py`:**
+  - `build_store_day` acepta `price_ok`: la apertura, el máximo, el mínimo y el cierre de cada minuto salen solo de los
+    trades que la vela de Alpaca usa para el precio. Sin él, todo queda como antes;
+  - `merge_store` y `merge_flow` unen tramos de un mismo día.
+- **`footprint_store.py`:** una acción también puede tener solo su día en curso (`alpaca/live/store`, `ALPACA_LIVE_DIR`).
+  Con `live=True` se lee, con su estado en `alpaca/live/tape/<ACC>/<año>/<ACC>_<día>.json`. Las monedas no cambian.
+- **`of_elements.py`:** el flujo del día en curso de una acción, en `alpaca/live/flow`.
+
+Probado con datos reales el 30/11: 20 minutos de la apertura de AAPL, NVDA y SPY, contra las velas de 1 minuto de Alpaca.
+59 de 60 minutos fueron idénticos en volumen, trades y los cuatro precios; el otro tenía 19 trades anulados de menos.
+Pruebas: las de la suite (`12.AltagraciaTradingSuite/server/tests/stocks_checks.py`, 85). Siguen pasando
+`test_alpaca_store.py`, `test_stocks.py`, `test_footprint_live.py`, `test_footprint_rules.py`, `test_of_elements*.py`,
+`test_alpaca_candles.py` (87) y `test_kitchen*.py` (73).
+
+### El gráfico de acciones en la suite (30/11/2026, fase 2)
+
+Para el gráfico en diferido de la suite (`12.AltagraciaTradingSuite/CLAUDE.md`, "Acciones en diferido: el gráfico"):
+- **`footprint_store.py`: las velas de una acción de 1 hora al día van como sus velas.** 1 hora y 4 horas desde la
+  apertura de cada sesión (09:30 de Nueva York) y el día desde la medianoche de Nueva York, como `alpaca_candles.py`; la
+  última vela de la sesión termina al cierre (16:00). `session_aligned(símbolo, marco)`, `bucket_start` y `bucket_end`;
+  `_candles` y `_cell_sums` aceptan `aligned`. El horario de Nueva York sale de `ny_offset_min` (la regla del horario de
+  verano, sin tzdata). Antes iban en UTC: los footprints de 1h de una acción caían en las 14:00 y sus velas en las 14:30.
+  Las monedas, y las acciones en 1, 5, 15 y 30 minutos (las 09:30 ya caen en su borde), no cambian.
+- **`of_elements.py`:** `_compute_day` arma las velas igual (`aligned`) y cada una lleva su final (`te`): el elemento de
+  la última vela de la sesión se conoce al cierre.
+- **`vwap_calculator.py`:** `calculate_session_vwap` acepta `session_of` (de la hora de una vela, su sesión): la VWAP
+  vuelve a empezar cuando cambia. Una acción solo tiene velas en su sesión regular, que nunca pasa por la hora 0 UTC donde
+  se reiniciaba: la suite le da el día UTC. Sin `session_of`, todo como antes.
+- **`WebSocketManager.js`: otra fuente para algunas monedas** (`setSource`, `deliver`). Las que atiende la fuente no se
+  piden a Bybit; la fuente recibe `watch` y `unwatch` y entrega mensajes con la forma de los de Bybit, que llegan a los
+  mismos suscriptores. La suite registra la de las acciones (`stockStream.js`). Sin fuente, nada cambia.
+- Pruebas: `test_alpaca_store.py` suma la alineación (11; la del footprint de 60 minutos ahora espera las velas desde
+  las 09:30) y la suite prueba la VWAP de la sesión y la fuente del WebSocket. Pasan 181 de App 1 (cocina, motores 8 y 9,
+  footprints, Elementos OF, almacén de acciones, contexto del trade y acciones del probador).
+
 ## BARRIDO DE SEÑALES (23/11/2026)
 
 Pedido del usuario: antes de buscar con el algoritmo genético, un barrido ordenado que diga dónde puede haber algo. Su idea: no clasificar por un stop y un objetivo (sesgan hacia un estilo de salida), sino mirar en cada punto de entrada hasta dónde fue el precio a favor y hasta dónde se devolvió. En los cinco marcos de la app: 5m, 15m, 1h, 4h y 1D.

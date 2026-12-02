@@ -24,6 +24,8 @@ import math
 
 from fastapi.concurrency import run_in_threadpool
 
+import candles   # is_stock: las acciones (01/12/2026, fase 5) tienen su VWAP de la sesion regular y no tienen OI
+
 VIEW = 1000                 # Lo recorrido de la cocina (VIEW_BARS de kitchenDoc.js)
 OI_EMA = 13                 # calculateFlowMode: EMA(OI, 13)
 DEFAULTS = {
@@ -175,17 +177,25 @@ class PageSeries:
             page["nums"]["delta"] = delta_series(tail)
         if "cvd" in wanted:
             page["nums"]["cvd"] = cvd_series(tail, cfg["cvd"]["resetPeriod"])
+        stock = candles.is_stock(symbol)
         if wanted & set(LINE_KEYS):
             try:
                 v = cfg["vwap"]
-                points = await run_in_threadpool(self._vwap_calc, rows, v["type"], {
-                    "reset_hour": v["resetHour"], "anchor_timestamp": v["anchorTimestamp"], "rolling_period": v["rollingPeriod"],
-                    "band_multipliers": v["bandMultipliers"], "apply_crypto_adjustment": v["applyCryptoAdjustment"]})
+                conf = {"reset_hour": v["resetHour"], "anchor_timestamp": v["anchorTimestamp"], "rolling_period": v["rollingPeriod"],
+                        "band_multipliers": v["bandMultipliers"], "apply_crypto_adjustment": v["applyCryptoAdjustment"]}
+                if stock:
+                    # Como el grafico (fase 2): la sesion regular de cada dia y sin el +15 % de las bandas, que es de cripto
+                    conf["apply_crypto_adjustment"] = False
+                    if v["type"] == "session":
+                        conf["session_of"] = lambda t: int(t) // 86_400_000
+                points = await run_in_threadpool(self._vwap_calc, rows, v["type"], conf)
                 lines = vwap_lines(tail, points)
                 page["lines"].update({k: lines[k] for k in wanted if k in lines})
             except Exception as e:
                 errors["vwap"] = f"{type(e).__name__}: {e}"[:160]
-        if wanted & set(OI_KEYS):
+        if wanted & set(OI_KEYS) and stock:
+            errors["oi"] = "no aplica: las acciones no tienen interes abierto"
+        elif wanted & set(OI_KEYS):
             try:
                 step = max(tf_minutes, 5) * 60_000
                 points = await self._oi_points(symbol, tf_minutes, tail[0]["timestamp"] - 3 * step, tail[-1]["timestamp"] + 1)

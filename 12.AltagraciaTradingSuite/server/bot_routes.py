@@ -28,6 +28,9 @@ def _symbol(value) -> str:
     s = str(value or "").upper()
     if not SYMBOL_RE.match(s):
         raise HTTPException(status_code=400, detail="simbolo invalido")
+    if not s.endswith("USDT"):
+        # una acción nunca va al bot de Bybit (lo decidió el usuario el 20/11): sus órdenes van al simulador
+        raise HTTPException(status_code=400, detail="las acciones no van al bot de Bybit")
     return s
 
 

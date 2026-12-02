@@ -2,13 +2,15 @@
 // cuadro). Un cuadro por moneda: el color dice cuánto se movió en 24 h (la misma escala para todas, con los colores del
 // estilo elegido) y la línea, cómo se movió. Un clic la elige (el panel la muestra arriba) y un doble clic la abre en el
 // gráfico. Los datos salen de /api/watch/map (server/watch_map.py), cada 20 s mientras se ve; las cuentas, de watchMap.js.
+// Acciones (30/11/2026, market="stocks"): de /api/stocks/map, en diferido; el color dice el cambio contra el cierre
+// anterior y la línea, la sesión desde ese cierre (se ve el hueco de la apertura). Con la bolsa cerrada, la última sesión.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useUiTheme from '@app1/components/useUiTheme.js';
 import { THEME } from '@app1/components/uiTheme.js';
 import { getJson } from './api.js';
 import { clockText } from './ux.js';
 import {
-  changePct, changeText, commonRange, mapPalette, mapSummary, orderSymbols, priceShort, scaleOf, tileCurve, tileLayout, toneOf, usdShort,
+  changePct, changeText, commonRange, mapPalette, mapSummary, orderSymbols, priceShort, scaleOf, stockCoin, tileCurve, tileLayout, toneOf, usdShort,
 } from './watchMap.js';
 
 const REFRESH_MS = 20000;
@@ -17,7 +19,9 @@ const GAP = 6;
 const TILE_PAD_X = 8;
 const TILE_CHROME = 12 + 17 + 14 + 4;   // relleno, cabecera, pie y separaciones: lo que queda es la línea
 
-export default function WatchMap({ active, symbols, originOf, selected, onSelect, onOpen, order = 'cambio', lineMode = 'propia', onData }) {
+export default function WatchMap({ active, symbols, originOf, selected, onSelect, onOpen, order = 'cambio', lineMode = 'propia', onData,
+  market = 'crypto' }) {
+  const stocks = market === 'stocks';
   const revision = useUiTheme();
   const [data, setData] = useState({ coins: {}, at: null, error: null, loading: true });
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -31,7 +35,14 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
     let timer = null;
     const read = async () => {
       try {
-        const d = await getJson(`/api/watch/map?symbols=${encodeURIComponent(key)}`);
+        let d;
+        if (stocks) {
+          // extra: las del scanner que no están en el registro (fase 4); el servidor ignora las que sí están
+          const r = await getJson(`/api/stocks/map?extra=${encodeURIComponent(key)}`);
+          d = { at: r.clock, coins: Object.fromEntries((r.rows || []).map(row => [row.symbol, stockCoin(row)])) };
+        } else {
+          d = await getJson(`/api/watch/map?symbols=${encodeURIComponent(key)}`);
+        }
         if (!alive) return;
         setData(prev => ({ coins: { ...prev.coins, ...(d.coins || {}) }, at: d.at, source: d.source, error: null, loading: false }));
         const pending = Object.values(d.coins || {}).some(c => c.pending);
@@ -44,7 +55,7 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
     };
     const start = setTimeout(read, 120);
     return () => { alive = false; clearTimeout(start); clearTimeout(timer); };
-  }, [active, key]);
+  }, [active, key, stocks]);
   useEffect(() => { onData?.(data.coins); }, [data.coins, onData]);
 
   // El tamaño del espacio del mapa: de ahí salen las columnas y el tamaño de los cuadros
@@ -74,15 +85,15 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
   return (
     <section className="wl2-map ux-card" aria-label="Mapa de calor de la Watchlist">
       <div className="wl2-map-head">
-        <b className="ux-h2">Cambio en 24 h</b>
-        <span className="ux-muted">· {list.length} monedas{summary.n ? ` · ${summary.up} suben y ${summary.down} bajan` : ''}</span>
+        <b className="ux-h2">{stocks ? 'Cambio contra el cierre anterior' : 'Cambio en 24 h'}</b>
+        <span className="ux-muted">· {list.length} {stocks ? 'acciones' : 'monedas'}{summary.n ? ` · ${summary.up} suben y ${summary.down} bajan` : ''}</span>
         <span className="ux-grow" />
         <span className="ux-small ux-muted">el color dice cuánto se movió; la línea, cómo</span>
-        {data.at && <span className="ux-small ux-faint">· Bybit {clockText(data.at)}</span>}
+        {data.at && <span className="ux-small ux-faint">· {stocks ? `en diferido, a las ${clockText(data.at)}` : `Bybit ${clockText(data.at)}`}</span>}
       </div>
       <div className="wl2-map-grid" ref={gridRef}>
         {list.length === 0 ? (
-          <div className="wl2-empty"><b>Sin monedas</b><span className="ux-small ux-muted">Elige cuáles se ven en «Monedas», arriba.</span></div>
+          <div className="wl2-empty"><b>{stocks ? 'Sin acciones' : 'Sin monedas'}</b><span className="ux-small ux-muted">{stocks ? 'El registro de acciones del servidor está vacío.' : 'Elige cuáles se ven en «Monedas», arriba.'}</span></div>
         ) : data.error && !Object.keys(data.coins).length ? (
           <div className="wl2-empty"><b>Sin respuesta del servidor</b><span className="ux-small ux-muted">{data.error}</span></div>
         ) : layout.tileW > 0 && (
@@ -98,7 +109,9 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
                 <button key={sym} type="button" className={`wl2-tile ${selected === sym ? 'on' : ''}`}
                         style={{ background: tone.bg, color: tone.fg }}
                         onClick={() => onSelect(selected === sym ? null : sym)} onDoubleClick={() => onOpen(sym)}
-                        title={`${name} · ${priceShort(coin?.price)} · ${changeText(pct)} en 24 h · vol ${usdShort(coin?.turnover24h)}\n${mine ? 'Mis monedas' : 'Del scanner'} · un clic la elige, doble clic la abre`}>
+                        title={stocks
+                          ? `${name} · ${priceShort(coin?.price)} · ${changeText(pct)} contra el cierre anterior${coin?.gap != null ? ` · hueco de apertura ${changeText(coin.gap)}` : ''} · vol ${usdShort(coin?.turnover24h)}${coin?.day && !coin?.live ? ` · sesión del ${coin.day}` : ''}\n${mine ? 'Núcleo (con order flow)' : 'Solo velas'} · un clic la elige, doble clic la abre en el gráfico`
+                          : `${name} · ${priceShort(coin?.price)} · ${changeText(pct)} en 24 h · vol ${usdShort(coin?.turnover24h)}\n${mine ? 'Mis monedas' : 'Del scanner'} · un clic la elige, doble clic la abre`}>
                   <span className="wl2-tile-head">
                     <span className="wl2-odot" style={{ background: mine ? 'var(--ux-accent)' : 'var(--ux-zone)' }} />
                     <b className="ux-ellipsis">{name}</b>
@@ -123,22 +136,22 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
         )}
       </div>
       <div className="wl2-legend">
-        <div className="wl2-scale" aria-label="Escala del cambio de 24 h">
+        <div className="wl2-scale" aria-label={stocks ? 'Escala del cambio contra el cierre anterior' : 'Escala del cambio de 24 h'}>
           <div className="wl2-scale-bar">{scale.map((c, i) => <span key={i} style={{ background: c }} />)}</div>
           <div className="wl2-scale-ticks">
             <span style={{ left: '8.33%' }}>−10%</span><span style={{ left: '25%' }}>−3%</span><span style={{ left: '50%' }}>0</span>
             <span style={{ left: '75%' }}>+3%</span><span style={{ left: '91.67%' }}>+10%</span>
           </div>
         </div>
-        <span className="ux-legend"><span className="wl2-odot" style={{ background: 'var(--ux-accent)' }} />Mis monedas</span>
-        <span className="ux-legend"><span className="wl2-odot" style={{ background: 'var(--ux-zone)' }} />Del scanner</span>
+        <span className="ux-legend"><span className="wl2-odot" style={{ background: 'var(--ux-accent)' }} />{stocks ? 'Núcleo (con order flow)' : 'Mis monedas'}</span>
+        <span className="ux-legend"><span className="wl2-odot" style={{ background: 'var(--ux-zone)' }} />{stocks ? 'Solo velas' : 'Del scanner'}</span>
         <span className="ux-legend">
           <svg width="34" height="16" viewBox="0 0 34 16" aria-hidden="true">
             <rect x="0" y="4" width="34" height="8" fill="var(--ux-text)" fillOpacity="0.06" />
             <path d="M0 8H34" stroke="var(--ux-text)" strokeOpacity="0.35" strokeDasharray="2 3" />
             <polyline points="1,9 7,7 12,11 18,6 24,3 30,5 33,2" fill="none" stroke="var(--ux-text)" strokeWidth="1.4" strokeLinejoin="round" />
           </svg>
-          {lineMode === 'comun' ? 'misma escala para todas' : 'escala de cada una'} · franja: ±1% · raya: hace 24 h
+          {lineMode === 'comun' ? 'misma escala para todas' : 'escala de cada una'} · franja: ±1% · raya: {stocks ? 'el cierre anterior' : 'hace 24 h'}
         </span>
         <span className="ux-grow" />
         <span className="ux-small ux-muted">Clic: verla al lado · doble clic: abrirla</span>

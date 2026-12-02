@@ -14,7 +14,7 @@ import {
   SEM_LEGEND, pctShort, semCurve, semHint, semLabel, semMarks, sideArrow, signalMark, ticketAllows, tileTitle,
 } from './semMap.js';
 import { clockText } from './ux.js';
-import { tileLayout } from './watchMap.js';
+import { stockCoin, tileLayout } from './watchMap.js';
 
 const REFRESH_MS = 20000;
 const PENDING_MS = 4000;
@@ -32,11 +32,20 @@ export function useCoinLines(active, symbols) {
     if (!active || !key) return undefined;
     let alive = true;
     let timer = null;
+    // Las acciones (fase 5, 01/12/2026): de /api/stocks/map, en diferido; su línea es la de la sesión
+    const all = key.split(',');
+    const crypto = all.filter(s => /USDT$/.test(s));
+    const stocks = all.filter(s => !/USDT$/.test(s));
     const read = async () => {
       try {
-        const d = await getJson(`/api/watch/map?symbols=${encodeURIComponent(key)}`);
+        const d = crypto.length ? await getJson(`/api/watch/map?symbols=${encodeURIComponent(crypto.join(','))}`) : { coins: {} };
+        let more = {};
+        if (stocks.length) {
+          const r = await getJson(`/api/stocks/map?extra=${encodeURIComponent(stocks.join(','))}`).catch(() => ({ rows: [] }));
+          more = Object.fromEntries((r.rows || []).filter(row => stocks.includes(row.symbol)).map(row => [row.symbol, stockCoin(row)]));
+        }
         if (!alive) return;
-        setCoins(prev => ({ ...prev, ...(d.coins || {}) }));
+        setCoins(prev => ({ ...prev, ...(d.coins || {}), ...more }));
         timer = setTimeout(read, Object.values(d.coins || {}).some(c => c.pending) ? PENDING_MS : REFRESH_MS);
       } catch {
         if (alive) timer = setTimeout(read, REFRESH_MS);
@@ -214,6 +223,7 @@ export function SemDetail({ tile, item, coin, ticket, autoOn, plan, closeIn, onS
     <section className="ux-card sem-detail" aria-label="La estrategia elegida">
       <div className={`sem-detail-head ${item.stage}`}>
         <b className="sem-detail-sym">{short(r.symbol)}</b>
+        {r.market === 'stocks' && <span className="ux-small ux-muted" title="Una acción: en diferido, 17.5 minutos atrás; su semiautomática va al simulador">acción · diferido</span>}
         <span className="sem-badge">{semLabel(item)}</span>
         <span className="ux-grow" />
         <span className="ux-small" title="Ahí se vuelve a evaluar">{closeIn < 1 ? 'cierra en menos de 1 min' : `cierra en ${closeIn} min`}</span>

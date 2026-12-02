@@ -312,7 +312,7 @@ def _load_bars(symbol, tf, day, known_min, live=False):
     if data is None:
         result = []
     else:
-        result = _compute_day(data, tf, min(known_min, day_start + 1440), flow)
+        result = _compute_day(data, tf, min(known_min, day_start + 1440), flow, aligned=fs.session_aligned(symbol, tf))
     if complete:
         with _lock:
             _cache[key] = (result, flow is not None)
@@ -322,7 +322,10 @@ def _load_bars(symbol, tf, day, known_min, live=False):
 
 
 def _live_flow_path(symbol, day):
-    root = LIVE_FLOW_DIR if LIVE_FLOW_DIR is not None else fs.LIVE_DIR.parent / "flow"
+    if fs.is_stock(symbol):
+        root = fs.ALPACA_LIVE_DIR.parent / "flow"      # el día en curso de las acciones (lo arma la suite)
+    else:
+        root = LIVE_FLOW_DIR if LIVE_FLOW_DIR is not None else fs.LIVE_DIR.parent / "flow"
     return root / symbol / day.isoformat()[:4] / f"{symbol}_{day.isoformat()}.npz"
 
 
@@ -349,7 +352,7 @@ def _load_live_bars(symbol, tf, day, day_start, known_min, data, key):
         with np.load(path) as z:
             flow = {name: z[name] for name in z.files}
     gaps = [(a // 60000, -(-b // 60000)) for a, b in data.get("_gaps") or []]
-    result = _compute_day(data, tf, cut, flow, gaps)
+    result = _compute_day(data, tf, cut, flow, gaps, aligned=fs.session_aligned(symbol, tf))
     with _lock:
         _cache[live_key] = (result, flow is not None, stamp)
         while len(_cache) > MAX_CACHED_DAYS:
@@ -412,8 +415,10 @@ def _sweep_dominance(ask, bid, lo, step, side, p0, p1):
     return s / o if o > 0 else 99.0
 
 
-def _compute_day(data, tf, known_min, flow=None, gaps=None):
-    """gaps: huecos de grabación en minutos [(inicio, fin)]; una vela que toca uno se omite (volumen incompleto)."""
+def _compute_day(data, tf, known_min, flow=None, gaps=None, aligned=False):
+    """gaps: huecos de grabación en minutos [(inicio, fin)]; una vela que toca uno se omite (volumen incompleto).
+    aligned: velas desde la apertura de cada sesión (acciones de 1 hora al día, footprint_store.session_aligned); cada
+    vela lleva entonces su final (te), que puede ser el cierre de la bolsa."""
     ps, qs, ticks = (int(x) for x in data["info"])
     m = data["m"]
     keep = m < known_min
@@ -422,16 +427,17 @@ def _compute_day(data, tf, known_min, flow=None, gaps=None):
     step = analysis_step(float(data["o"][0]) / ps, tf, ticks / ps)
     st = max(ticks, int(round(step * ps / ticks)) * ticks)
     lev = data["cl"] * ticks // st
-    bar = m // tf
+    bar = fs._bucket_start(m, tf, aligned)
     bars = []
     starts = np.r_[0, np.nonzero(np.diff(bar))[0] + 1]
     ends = np.r_[starts[1:], len(m)]
     md = (data["buy"].astype(float) - data["sell"].astype(float)) / qs
     for a, e in zip(starts, ends):
-        t0 = int(bar[a]) * tf
-        if t0 + tf > known_min:
+        t0 = int(bar[a])
+        t_end = fs._bucket_end(t0, tf, aligned)
+        if t_end > known_min:
             continue
-        if gaps and any(ga < t0 + tf and gb > t0 for ga, gb in gaps):
+        if gaps and any(ga < t_end and gb > t0 for ga, gb in gaps):
             continue
         ca, ce = np.searchsorted(data["cr"], [a, e])
         if ce <= ca:
@@ -447,6 +453,8 @@ def _compute_day(data, tf, known_min, flow=None, gaps=None):
         cum = np.cumsum(md[a:e])
         f.update(t=t0 * 60000, o=o, c=c, h=float(data["h"][a:e].max()) / ps, l=float(data["l"][a:e].min()) / ps,
                  lo=lo, step=st / ps, maxd=max(0.0, float(cum.max())), mind=min(0.0, float(cum.min())))
+        if aligned:
+            f["te"] = t_end * 60000
         if flow is not None and np.array_equal(flow["m"][np.searchsorted(flow["m"], m[a]):][:e - a], m[a:e]):
             _flow_facts(flow, f, t0, tf, md[a:e])
             if "sweep_real" in f:
@@ -839,7 +847,7 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
         p = bars[i - 1] if i else None
         p = p if _contiguous(f, p, tf) else None
         in_range = f["t"] >= start_ms
-        known = f["t"] + tf * 60000
+        known = f.get("te", f["t"] + tf * 60000)
         col = f["col"]
 
         def add(code, direction, lo, hi, value=None, threshold=None, t0=None, known_at=None):
@@ -898,9 +906,9 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
         if nxt is not None and _contiguous(nxt, f, tf):
             vl, vh = _price_va(f)
             if nxt["l"] > vh:
-                add("VA", 1, vl, vh, known_at=nxt["t"] + tf * 60000)
+                add("VA", 1, vl, vh, known_at=nxt.get("te", nxt["t"] + tf * 60000))
             elif nxt["h"] < vl:
-                add("VA", -1, vl, vh, known_at=nxt["t"] + tf * 60000)
+                add("VA", -1, vl, vh, known_at=nxt.get("te", nxt["t"] + tf * 60000))
 
         # Con filtro de volumen: la vela contra la mediana de las 20 anteriores
         if "A" in f and i >= VOLUME_BARS:
@@ -974,7 +982,7 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
         swing = _ex_swing(bars, i)
         if swing is not None and f["ex_value"] is not None and limit("EX") is not None and -f["ex_value"] >= limit("EX"):
             add("EX", f["ex_side"], *_rows_price(f, *_edge_rows(f, f["turn_top"], 1)), f["ex_value"], -limit("EX"),
-                known_at=bars[swing]["t"] + tf * 60000)
+                known_at=bars[swing].get("te", bars[swing]["t"] + tf * 60000))
         if f["suck"] is not None and limit("RS") is not None and f["suck"] >= limit("RS"):
             add("RS", col, *_rows_price(f, 0, 2), f["suck"], limit("RS"))
         need = max(own("SQ", "min", CATALOG["SQ"][3]), limit("SQ")) if limit("SQ") is not None else None
