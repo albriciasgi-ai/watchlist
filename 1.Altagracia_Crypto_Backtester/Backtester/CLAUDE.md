@@ -1387,7 +1387,9 @@ Pedido del usuario: 50 estrategias de la cocina, de a 4 armadas a la vez en la r
 - **«Comparar»** (`CompareAccounts.jsx`): «sin abrir» es `busy` más `missed` (las tarde y las con error de `runner.counts`); al pasar el mouse dice cuántas de cada una.
 - **La barra de cuentas** recibe solo las estrategias armadas como `extra`: la abierta en la Cocina sin armar ya no sale. El foco sigue usando su cuenta.
 - **`quantityText`** (`blindClock.js`): sin fecha oculta, la cantidad con 6 cifras significativas (`Number(q.toPrecision(6))`).
-- Pruebas: `blind.test.mjs` suma un caso y `journalExcel.test.mjs` de la suite sigue en 12.
+- **Tope del stop en el swing o en la zona** (tras la tanda 2; el usuario: «sí, ponle tope»): `exit.maxAtr` (`EXIT_CAP` = 5, de 0 a 50; 0 = sin tope), en `signalPlan` y `signal_plan` con la misma cuenta. Si el swing o el borde de la zona queda a más de `maxAtr` ATR de la entrada, el stop va en ATR con su nota. Va aparte de `EXIT_LIMITS`: el ticket de la semiautomática no lo pide y toma el de fábrica. `clean_exit` solo lo trae con esos dos stops, así las demás salidas conservan su huella; las corridas del backtesting global con el stop en la zona o en el swing cambian de huella. En la capa 4, «A lo sumo a N ATR de la entrada» bajo esos dos stops. Pruebas: `test_el_stop_en_el_swing_o_en_la_zona_tiene_tope_en_atr` y la de paridad con `maxAtr` al azar; en la página, `kitchen.test.mjs`.
+- **Visto en pantalla** con T08 sola (BTC 1h, 01/01 al 01/03): el corto del 05/02 con el stop a 1.5 ATR (2.66 %) en lugar del swing a 9 %, y la fila nueva en la capa 4.
+- Pruebas: `blind.test.mjs` suma un caso y `journalExcel.test.mjs` de la suite sigue en 12. Tanda 2 en `docs/PRUEBAS_COCINA.md`.
 
 **Visto en pantalla** el 02/12 (copia aislada, T03 y T04 armadas en automático, BTC 4h del 01/01 al 06/02/2026): la barra con «Manual», T04 y T03; T03 con Profit Factor 2.84 (95.89 ÷ 33.77) y «Ratio» 1.70x; «9 (1 sin abrir)» en «Comparar»; cantidades como 0.00566492.
 

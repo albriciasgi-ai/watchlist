@@ -2103,6 +2103,10 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
 EXIT_STOPS = ("atr", "candle", "zone", "swing")
 EXIT_LIMITS = {"atr": (1.5, 0.2, 10.0), "buf": (0.1, 0.0, 2.0), "rr": (2.0, 0.2, 20.0), "amount": (10.0, 0.01, 1e9)}
 MIN_STOP_ATR = 0.25       # Un stop más cerca que esto de la entrada se lleva hasta aquí
+# Tope del stop en el swing o en la zona (02/12, pedido del usuario): más lejos que esto de la entrada, en ATR, va el de
+# ATR. 0 = sin tope. Aparte de EXIT_LIMITS: el ticket de la semiautomática no lo pide y toma el de fábrica
+EXIT_CAP = (5.0, 0.0, 50.0)
+CAPPED_STOPS = ("zone", "swing")
 
 
 def clean_exit(raw):
@@ -2114,6 +2118,11 @@ def clean_exit(raw):
         value = raw.get(key)
         ok = isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) != float("inf")
         out[key] = max(low, min(high, float(value))) if ok else default
+    if out["stop"] in CAPPED_STOPS:
+        # Solo con esos stops: las demás salidas conservan su huella (y sus corridas del backtesting global)
+        value, (default, low, high) = raw.get("maxAtr"), EXIT_CAP
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool) and value == value and abs(value) != float("inf")
+        out["maxAtr"] = max(low, min(high, float(value))) if ok else default
     return out
 
 
@@ -2154,6 +2163,11 @@ def signal_plan(exit_raw, signal, candle, entry, fee=0.0):
     if stop is not None and direction * (entry - stop) <= 0:
         what = {"zone": "El borde de la zona", "swing": "El swing anterior"}.get(origin, "La vela de la señal")
         note = f"{what} no queda detrás de la entrada: el stop va en ATR."
+        origin, stop = "atr", None
+    cap = exit_.get("maxAtr", 0)
+    if stop is not None and origin in CAPPED_STOPS and cap > 0 and direction * (entry - stop) > cap * atr:
+        what = "El borde de la zona" if origin == "zone" else "El swing anterior"
+        note = f"{what} quedaba a más de {cap:g} ATR de la entrada: el stop va en ATR."
         origin, stop = "atr", None
     if stop is None:
         stop = entry - direction * exit_["atr"] * atr

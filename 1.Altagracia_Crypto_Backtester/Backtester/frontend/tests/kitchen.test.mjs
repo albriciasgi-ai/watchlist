@@ -524,12 +524,12 @@ test('los bloques de lo que calcula el gráfico dicen su serie y qué indicador 
 // ==================== La salida, el aviso y la orden de una señal (paso 1.3) ====================
 
 test('la salida trae sus valores de fábrica, queda dentro de rango y un documento de antes se abre con ella', () => {
-  assert.deepEqual(blankDoc().exit, { stop: 'atr', atr: 1.5, buf: 0.1, rr: 2, sizeMode: 'risk', amount: 10 });
+  assert.deepEqual(blankDoc().exit, { stop: 'atr', atr: 1.5, buf: 0.1, rr: 2, maxAtr: 5, sizeMode: 'risk', amount: 10 });
   // Guardado antes del paso 1.3: sin salida
   const old = normalizeDoc({ side: 'long', ctx: [], gat: [{ blocks: [{ id: 'HM' }] }], links: [] });
   assert.deepEqual(old.exit, blankExit());
   assert.deepEqual(normalizeExit({ stop: 'nada', atr: 99, buf: -1, rr: '', sizeMode: 'fixed', amount: 'x' }),
-    { stop: 'atr', atr: 10, buf: 0, rr: 2, sizeMode: 'fixed', amount: 10 });
+    { stop: 'atr', atr: 10, buf: 0, rr: 2, maxAtr: 5, sizeMode: 'fixed', amount: 10 });
   const doc = setExit(blankDoc(), { stop: 'candle', rr: 3 });
   assert.equal(doc.exit.stop, 'candle');
   assert.equal(doc.exit.rr, 3);
@@ -545,7 +545,7 @@ test('la salida entra en la frase y cambiarla es otra versión', () => {
   assert.equal(exitText(doc), 'Salida: stop a 1.5 ATR de la entrada, objetivo a 2R, arriesgando 10 USDT.');
   assert.equal(exitText(setExit(doc, { stop: 'candle', rr: 3, sizeMode: 'fixed', amount: 100 })),
     'Salida: stop detrás de la vela de la señal, con 0.1 ATR de aire, objetivo a 3R, con 100 USDT.');
-  assert.equal(exitText(setExit(doc, { stop: 'zone', buf: 0 })), 'Salida: stop en el borde lejano de la zona, objetivo a 2R, arriesgando 10 USDT.');
+  assert.equal(exitText(setExit(doc, { stop: 'zone', buf: 0 })), 'Salida: stop en el borde lejano de la zona (a lo sumo 5 ATR), objetivo a 2R, arriesgando 10 USDT.');
   assert.match(phrase(setExit(doc, { rr: 4 })), /Gatillo: estrella fugaz\. Salida: .* objetivo a 4R/);
   // Sin gatillo no hay señales: la frase no habla de la salida
   assert.doesNotMatch(phrase(addBlock(blankDoc(), 'ctx', protoOf('lejos'), at(0), H)), /Salida/);
@@ -586,6 +586,15 @@ test('la orden de una señal: stop en ATR, detrás de la vela o en el borde leja
   const wrong = signalPlan({ ...blankExit(), stop: 'zone' }, { signal: { side: -1, atr: 2, zone: [90, 91] }, candle, entry: 100 });
   assert.deepEqual([wrong.stop, wrong.from], [103, 'atr']);
   assert.match(wrong.note, /no queda detrás/);
+  // Tope (02/12): el swing o la zona a más de maxAtr ATR (5 de fábrica) de la entrada vuelven al de ATR; 0 = sin tope
+  const far = { side: -1, atr: 2, zone: [110, 116], swing: [95, 116] };
+  for (const stop of ['swing', 'zone']) {
+    const capped = signalPlan({ ...blankExit(), stop, buf: 0 }, { signal: far, candle, entry: 100 });
+    assert.deepEqual([capped.stop, capped.from], [103, 'atr']);
+    assert.match(capped.note, /más de 5 ATR/);
+    assert.equal(signalPlan({ ...blankExit(), stop, buf: 0, maxAtr: 0 }, { signal: far, candle, entry: 100 }).stop, 116);
+  }
+  assert.match(exitText({ exit: { ...blankExit(), stop: 'swing' } }), /a lo sumo 5 ATR/);
   // Un stop pegado a la entrada se lleva al mínimo, para que el tamaño por riesgo no se dispare
   const tight = signalPlan({ ...blankExit(), stop: 'candle', buf: 0 }, { signal: { side: -1, atr: 2 }, candle: { high: 100.1, low: 99 }, entry: 100 });
   assert.equal(tight.stop, 100 + MIN_STOP_ATR * 2);

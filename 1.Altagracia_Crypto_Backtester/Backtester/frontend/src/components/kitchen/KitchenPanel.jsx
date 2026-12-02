@@ -19,7 +19,7 @@ import {
   BLOCK_FAMILIES, EVENT, LINE_OPTIONS, STATE, VP_PARTS, ZONE_TYPES, allBlocks, blockDef, dirForSeries, dirOptions, isAbsDir, blockText, kindIn, lineLabel, pageSource, pickText, protoOf, zoneName
 } from './kitchenCatalog.js';
 import {
-  EXIT_LIMITS, MAX_PICKS, MAX_STEPS, SIDE_NAMES, SIGNAL_LATE_MAX, TF_MINUTES, VIEW_BARS, ZONE_NEAR, ZONE_OUT, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow,
+  EXIT_CAP, EXIT_LIMITS, MAX_PICKS, MAX_STEPS, SIDE_NAMES, SIGNAL_LATE_MAX, TF_MINUTES, VIEW_BARS, ZONE_NEAR, ZONE_OUT, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow,
   freshSignal, kitchenTag, normalizeExit, setExit, signalPlan, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose,
   docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mergeStores, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
@@ -1608,6 +1608,14 @@ export default function KitchenPanel({
             <input type="number" min={EXIT_LIMITS.atr[1]} max={EXIT_LIMITS.atr[2]} step={0.1} value={exit.atr}
               onChange={e => { const value = Number(e.target.value); if (e.target.value !== '' && value >= EXIT_LIMITS.atr[1]) change(setExit(doc, { atr: value })); }} />
             <span>ATR de la entrada</span>
+          </div>
+        )}
+        {(exit.stop === 'zone' || exit.stop === 'swing') && (
+          <div className="kt-row small" title="Si el borde de la zona o el swing queda más lejos que esto de la entrada, el stop va a la distancia de arriba. 0 = sin tope.">
+            <span className="kt-label">A lo sumo a</span>
+            <input type="number" min={EXIT_CAP[1]} max={EXIT_CAP[2]} step={0.5} value={exit.maxAtr}
+              onChange={e => { const value = Number(e.target.value); if (e.target.value !== '' && value >= 0) change(setExit(doc, { maxAtr: value })); }} />
+            <span>ATR de la entrada (0 = sin tope)</span>
           </div>
         )}
         {exit.stop === 'zone' && !zone.picks.length && <div className="kt-note">La estrategia no tiene zonas en la capa 2: mientras no las tenga, el stop va en ATR.</div>}

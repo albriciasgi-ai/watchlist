@@ -20,6 +20,8 @@ export const SIDE_NAMES = { short: 'Solo cortos', long: 'Solo largos', both: 'La
 // La salida (paso 1.3): de dónde sale el stop de una señal, el objetivo en R y el tamaño de la orden
 export const EXIT_STOPS = ['atr', 'candle', 'zone', 'swing'];
 export const EXIT_LIMITS = { atr: [1.5, 0.2, 10], buf: [0.1, 0, 2], rr: [2, 0.2, 20], amount: [10, 0.01, 1e9] };
+export const EXIT_CAP = [5, 0, 50];                 // Tope del stop en el swing o en la zona, en ATR (02/12); 0 = sin tope
+export const CAPPED_STOPS = ['zone', 'swing'];
 export const MIN_STOP_ATR = 0.25;              // Un stop más cerca que esto de la entrada se lleva hasta aquí
 export const SIGNAL_LATE_MAX = 3;              // Una señal vale hasta estas velas después de la suya
 // Pedido por adelantado (27/11): la página manda también velas que todavía no ocurrieron en la simulación y muestra
@@ -35,7 +37,7 @@ const newStep = (src = null) => ({ mode: 'all', min: 1, win: 5, blocks: [], src 
 export const blankZone = () => ({ picks: [], rel: 'near', atr: ZONE_NEAR.default, when: 'first' });
 
 /** La salida de fábrica: el stop del probador (1.5 ATR desde la entrada), objetivo de 2R y 10 USDT de riesgo por trade */
-export const blankExit = () => ({ stop: 'atr', atr: EXIT_LIMITS.atr[0], buf: EXIT_LIMITS.buf[0], rr: EXIT_LIMITS.rr[0], sizeMode: 'risk', amount: EXIT_LIMITS.amount[0] });
+export const blankExit = () => ({ stop: 'atr', atr: EXIT_LIMITS.atr[0], buf: EXIT_LIMITS.buf[0], rr: EXIT_LIMITS.rr[0], maxAtr: EXIT_CAP[0], sizeMode: 'risk', amount: EXIT_LIMITS.amount[0] });
 
 /** La cocina en blanco */
 export const blankDoc = () => ({ side: 'short', ctx: [], ctxWhen: 'first', zone: blankZone(), gat: [newStep()], links: [], exit: blankExit() });
@@ -91,12 +93,12 @@ export function normalizeExit(raw) {
   const base = blankExit();
   if (!raw || typeof raw !== 'object') return base;
   const within = (key) => {
-    const [, low, high] = EXIT_LIMITS[key];
+    const [, low, high] = key === 'maxAtr' ? EXIT_CAP : EXIT_LIMITS[key];
     const value = Number(raw[key]);
     return raw[key] !== null && raw[key] !== '' && Number.isFinite(value) ? Math.max(low, Math.min(high, value)) : base[key];
   };
   return {
-    stop: EXIT_STOPS.includes(raw.stop) ? raw.stop : base.stop, atr: within('atr'), buf: within('buf'), rr: within('rr'),
+    stop: EXIT_STOPS.includes(raw.stop) ? raw.stop : base.stop, atr: within('atr'), buf: within('buf'), rr: within('rr'), maxAtr: within('maxAtr'),
     sizeMode: raw.sizeMode === 'fixed' ? 'fixed' : 'risk', amount: within('amount')
   };
 }
@@ -472,9 +474,9 @@ export const linkText = (link) => `${link.type === 'any' ? 'en cualquier orden' 
 export function exitText(doc) {
   const exit = normalizeExit(doc.exit);
   const beyond = exit.buf > 0 ? `, con ${plain(exit.buf)} ATR de aire` : '';
-  const stop = exit.stop === 'zone' ? `stop en el borde lejano de la zona${beyond}`
+  const stop = exit.stop === 'zone' ? `stop en el borde lejano de la zona${beyond}${exit.maxAtr > 0 ? ` (a lo sumo ${plain(exit.maxAtr)} ATR)` : ''}`
     : exit.stop === 'candle' ? `stop detrás de la vela de la señal${beyond}`
-      : exit.stop === 'swing' ? `stop en el swing anterior${beyond}`
+      : exit.stop === 'swing' ? `stop en el swing anterior${beyond}${exit.maxAtr > 0 ? ` (a lo sumo ${plain(exit.maxAtr)} ATR)` : ''}`
         : `stop a ${plain(exit.atr)} ATR de la entrada`;
   const size = exit.sizeMode === 'risk' ? `arriesgando ${plain(exit.amount)} USDT` : `con ${plain(exit.amount)} USDT`;
   return `Salida: ${stop}, objetivo a ${plain(exit.rr)}R, ${size}.`;
@@ -511,6 +513,11 @@ export function signalPlan(exitRaw, { signal, candle, entry }) {
   }
   if (stop !== null && dir * (entry - stop) <= 0) {
     note = `${from === 'zone' ? 'El borde de la zona' : from === 'swing' ? 'El swing anterior' : 'La vela de la señal'} no queda detrás de la entrada: el stop va en ATR.`;
+    from = 'atr';
+    stop = null;
+  }
+  if (stop !== null && CAPPED_STOPS.includes(from) && exit.maxAtr > 0 && dir * (entry - stop) > exit.maxAtr * atr) {
+    note = `${from === 'zone' ? 'El borde de la zona' : 'El swing anterior'} quedaba a más de ${plain(exit.maxAtr)} ATR de la entrada: el stop va en ATR.`;
     from = 'atr';
     stop = null;
   }

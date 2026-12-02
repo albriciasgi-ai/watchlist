@@ -1316,6 +1316,8 @@ def test_la_orden_de_una_senal_es_la_misma_en_el_motor_y_en_la_pagina():
         swing = rnd.choice([None, [entry - atr * rnd.uniform(0.2, 6), entry + atr * rnd.uniform(0.2, 6)], [None, entry + atr], [entry + atr, None]])
         exit_ = {"stop": rnd.choice(["atr", "candle", "zone", "swing", "otro"]), "atr": rnd.choice([0.1, 1.5, 3, 40]), "buf": rnd.choice([0, 0.1, 5]),
                  "rr": rnd.choice([0.1, 2, 3.5, 60]), "sizeMode": rnd.choice(["risk", "fixed"]), "amount": rnd.choice([0, 10, 250.5])}
+        if rnd.random() < 0.7:
+            exit_["maxAtr"] = rnd.choice([0, 1, 2.5, 5, 80])
         cases.append({"exit": exit_, "signal": {"side": side, "atr": atr if rnd.random() > 0.05 else None, "zone": zone, "swing": swing}, "candle": candle, "entry": entry})
     run = subprocess.run(["node", str(HERE / "kitchen_plan.mjs")], input=json.dumps(cases), capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert run.returncode == 0, run.stderr[-600:]
@@ -1390,6 +1392,22 @@ def test_el_swing_anterior_de_una_senal_es_el_ultimo_confirmado_de_cada_lado_y_n
     assert short["from"] == "swing" and short["stop"] == 108.0
     none = kitchen.signal_plan({"stop": "swing"}, {"side": 1, "atr": 2.0, "swing": [None, 108.0]}, None, 100.0)
     assert none["from"] == "atr" and "swing" in none["note"] and none["stop"] == pytest.approx(97.0)
+
+
+def test_el_stop_en_el_swing_o_en_la_zona_tiene_tope_en_atr():
+    """02/12, pedido del usuario tras la tanda 2: un corto de T08 entró con el stop en el swing a 9 % del precio y quedó
+    abierto semanas. Más lejos que `maxAtr` ATR de la entrada (5 de fábrica; 0 = sin tope), el stop va en ATR."""
+    far = {"side": -1, "atr": 2.0, "swing": [95.0, 116.0], "zone": [110.0, 116.0]}
+    for stop in ("swing", "zone"):
+        plan = kitchen.signal_plan({"stop": stop, "buf": 0.0, "atr": 1.5}, far, None, 100.0)   # 16 = 8 ATR > 5
+        assert plan["from"] == "atr" and "5 ATR" in plan["note"] and plan["stop"] == pytest.approx(103.0)
+        loose = kitchen.signal_plan({"stop": stop, "buf": 0.0, "maxAtr": 10}, far, None, 100.0)
+        assert loose["from"] == stop and loose["stop"] == 116.0
+        free = kitchen.signal_plan({"stop": stop, "buf": 0.0, "maxAtr": 0}, far, None, 100.0)
+        assert free["from"] == stop and free["stop"] == 116.0
+    # Las salidas sin ese stop conservan su huella: no traen maxAtr
+    assert "maxAtr" not in kitchen.clean_exit({"stop": "atr", "maxAtr": 3}) and "maxAtr" not in kitchen.clean_exit({"stop": "candle"})
+    assert kitchen.clean_exit({"stop": "swing"})["maxAtr"] == 5.0 and kitchen.clean_exit({"stop": "zone", "maxAtr": 99})["maxAtr"] == 50.0
 
 
 def test_salir_de_la_zona_es_una_condicion_de_la_capa_estuvo_en_ella_y_cierra_fuera():

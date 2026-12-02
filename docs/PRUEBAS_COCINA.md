@@ -43,3 +43,32 @@ Son 3 meses de una sola moneda: no dicen nada de la ventaja de cada una (eso lo 
 6. **Corregido: la cantidad del Historial salía con todos sus decimales** (0.005348431190522558). Ahora va con 6 cifras significativas (`quantityText`), también en Rendimiento, Órdenes pendientes, la confirmación y el dashboard.
 
 **Visto en pantalla tras corregir** (la copia aislada, T03 y T04 armadas, BTC 4h del 01/01 al 06/02/2026): la barra de cuentas con «Manual», T04 y T03, sin «Prueba Shorts» abierta en la Cocina; T03 con Profit Factor 2.84 (95.89 ÷ 33.77) y «Ratio» 1.70x en el medidor; «9 (1 sin abrir)» en «Comparar»; y cantidades como 0.00566492.
+
+## Tanda 2: una familia por estrategia, con zona y dos pasos (1 hora, largos y cortos)
+
+| | Estrategia | Contexto | Zona | Gatillo | Salida |
+|---|---|---|---|---|---|
+| T05 | Williams | cierre del lado de la EMA 200 | — | barra divergente, AO tres barras o sabio breakout (cualquiera, en 3 velas) | stop detrás de la vela, 2R |
+| T06 | SMC | — | order blocks, que la vela los toque | rechazo en la zona y, en la misma vela o hasta 6 después, cambio de carácter interno | stop en el borde lejano de la zona, 2R |
+| T07 | Order flow | CVD de 20 velas a favor | FVG, a 0.3 ATR o menos | llega a la zona y, hasta 4 velas después, absorción, Exhaustion Print o acumulación (al menos 1, en 3 velas) | stop 1.5 ATR, 2R |
+| T08 | VPA | medidor a favor (0.3) | — | ruptura con volumen | stop en el swing anterior con 0.2 ATR de aire, 2R |
+
+**Referencia del motor (01/01 al 01/03/2026):** T05 5 señales, T06 15, T07 4 y T08 48.
+
+**Reproducción del 01/01 al 01/03/2026,** las cuatro armadas a la vez (T05 sola, en una segunda corrida: abajo): cada corredor vio exactamente las señales del motor. Las 30 órdenes entraron a mercado al cierre de su vela; ninguna tarde ni con error.
+
+| | Trades | Acierto | P&L | R por trade | Caída mayor | Señales |
+|---|---|---|---|---|---|---|
+| T05 | 5 | 40 % | +1.24 | — | — | 5 |
+| T06 | 10 + 1 abierta | 30 % | −21.07 | −0.21 R | −40.52 | 15 (4 con la posición ocupada) |
+| T07 | 4 | 25 % | −14.13 | −0.35 R | −21.85 | 4 |
+| T08 | 10 + 1 abierta | 50 % | +45.59 | +0.46 R | −42.33 | 48 (37 con la posición ocupada) |
+
+Dos meses de una moneda: no dicen nada de la ventaja de cada una.
+
+### Hallado
+
+1. **No es de la app: T05 se armó con su primera versión.** El generador la subió otra vez con otro documento pero con el mismo número de versión, y el registro conserva una versión guardada (como debe). El generador ahora la borra antes de volver a subirla, solo en la copia aislada. Repetida sola, T05 dio sus 5 señales y 5 trades.
+2. **Corregido (el usuario eligió el tope): el stop «en el swing anterior» no tenía tope.** El corto de T08 del 05/02 entró en 70,844 con el stop en 77,242 (9 % del precio, el swing alto de la caída anterior) y el objetivo en 58,048. Siguió abierto hasta el final de la prueba (01/03) y dejó pasar 37 señales. Con el stop en la zona pasa algo parecido: el corto de T06 del 17/02, con un order block ancho, tenía el stop a 4.4 %. Ahora el stop en el swing o en la zona tiene un tope, «A lo sumo a 5 ATR de la entrada» de fábrica (0 = sin tope): más lejos, va en ATR, como cuando el swing queda del lado equivocado. Repetida sola con el tope, T08 tuvo el corto del 05/02 con el stop a 1.5 ATR (2.66 % del precio), que cerró en su objetivo ese día: 18 trades en lugar de 11, 30 señales con la posición ocupada en lugar de 37, y +56.17 en lugar de +45.59. 7 de sus 48 señales tenían el swing a más de 5 ATR.
+3. **Con el stop detrás de la vela, una pérdida pasa de 1R:** el primer trade de T05 perdió 14.23 arriesgando 10 (el stop pegado a la vela y las comisiones). Pasa lo mismo que en «Comparar» desde el 28/11 (una pérdida en el stop mínimo da cerca de −1.6 R): con el stop cerca, las comisiones pesan. Sin revisar si el tamaño por riesgo debería descontarlas.
+4. **Sin señales en dos meses:** la ruptura de fractal (WF) sola no dio ninguna en BTC 1h del 01/01 al 01/03, y con el Alligator despierto como contexto los sabios dieron 1. La regla del 2.º y el 3.º sabio (motores 10 a 14) los pide en cadena: es raro, no un fallo.

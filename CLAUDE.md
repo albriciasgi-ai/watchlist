@@ -85,10 +85,11 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 3. **«Comparar»:** «sin abrir» suma las señales tarde y con error, no solo las de la posición ocupada.
 4. **La barra de cuentas** ya no muestra la estrategia abierta en la Cocina si no está armada ni tiene órdenes.
 5. **La cantidad** sale con 6 cifras significativas (Historial, Rendimiento, Órdenes pendientes, confirmación y dashboard).
+7. **Tras la tanda 2 (T05 a T08, 1h): el stop en el swing o en la zona tiene un tope** (lo eligió el usuario: «sí, ponle tope»). El corto de T08 entró con el swing a 9 % del precio y quedó abierto semanas. Ahora, a más de 5 ATR de la entrada (de fábrica; 0 = sin tope) va en ATR. En la cocina, la semiautomática de la suite y el backtesting global. Las salidas con otros stops conservan su huella; en el backtesting global, una estrategia con el stop en la zona o en el swing es otra regla y se vuelve a correr.
 6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
 
 **IMPORTANTE:**
-- Basta recargar App 1: no cambió el backend. La suite arma su página al abrirla (el Excel).
+- Recargar App 1 (el backend se recarga solo con el tope). La suite se reinicia sola al abrirla.
 - **Visto en pantalla** en una copia aislada con T03 y T04 armadas: los cuatro arreglos.
 - Las tandas siguientes, en `docs/PRUEBAS_COCINA.md`.
 
