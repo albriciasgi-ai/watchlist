@@ -622,9 +622,10 @@ test('la señal que toca avisar: la de la última vela cerrada, una sola vez y n
   assert.deepEqual([gone.time, gone.missed], [at(6), true]);
   // La simulación retrocedió a la vela 4: la señal de la vela 6 todavía no existe
   assert.equal(freshSignal(result, { seenUntil: at(3), lastTime: at(4), tfMs: H }), null);
-  // Largos y cortos en la misma vela: una sola, la de largo primero
+  // Largos y cortos en la misma vela: una sola, marcada `both` para no entrar (02/12, como el probador, H19)
   const both = { success: true, times, signals: [{ i: 6, side: -1, atr: 1 }, { i: 6, side: 1, atr: 1 }] };
-  assert.equal(freshSignal(both, { seenUntil: at(5), lastTime: at(6), tfMs: H }).side, 1);
+  assert.deepEqual([freshSignal(both, { seenUntil: at(5), lastTime: at(6), tfMs: H }).side, freshSignal(both, { seenUntil: at(5), lastTime: at(6), tfMs: H }).both], [1, true]);
+  assert.equal(freshSignal(result, { seenUntil: at(5), lastTime: at(6), tfMs: H }).both, false);
   assert.equal(freshSignal(null, { seenUntil: 0, lastTime: at(6), tfMs: H }), null);
   assert.equal(freshSignal({ success: true, times, signals: [] }, { seenUntil: 0, lastTime: at(6), tfMs: H }), null);
 });

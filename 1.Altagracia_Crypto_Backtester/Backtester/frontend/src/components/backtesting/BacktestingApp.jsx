@@ -1934,6 +1934,13 @@ const BacktestingApp = () => {
     // Retenido por un corredor que esperaba lo calculado: si ya lo tienen todos, sigue
     if (kitchenHoldRef.current) latestRef.current.kitchenPlay();
   }, [currentTime, isPlaying, playbackSpeed, runnersTick]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Un indicador encendido o apagado (02/12): las estrategias armadas que leen series del gráfico piden de nuevo, en
+  // lugar de seguir con lo calculado sin ellas hasta agotar lo adelantado
+  const indicatorsKey = JSON.stringify(Object.fromEntries(Object.entries(tabStates).map(([tf, state]) => [tf, Object.keys(state?.indicatorStates || {}).filter(name => state.indicatorStates[name]).sort()])));
+  useEffect(() => {
+    runnersRef.current.forEach(runner => { if (runner.keys?.length) runner.invalidate(); });
+    if (runnersRef.current.size) bumpRunners();
+  }, [indicatorsKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Otra moneda: los corredores eran de la anterior
   useEffect(() => () => { runnersRef.current.forEach(runner => runner.stop()); runnersRef.current.clear(); setArmed([]); }, [symbol]);
   const armedIds = useMemo(() => armed.map(entry => entry.id), [armed]);
@@ -1947,7 +1954,7 @@ const BacktestingApp = () => {
   };
   const compareSignals = useCallback(() => Object.fromEntries([...runnersRef.current.values()].map(runner => (
     // Sin abrir (02/12): con la posición ocupada, y también las que se vieron tarde o no pudieron abrirse
-    [strategyAccount(runner.id), { signals: runner.signals, busy: runner.counts.busy, missed: (runner.counts.missed || 0) + (runner.counts.error || 0) }]
+    [strategyAccount(runner.id), { signals: runner.signals, busy: runner.counts.busy, missed: (runner.counts.missed || 0) + (runner.counts.error || 0), both: runner.counts.both || 0 }]
   ))), []);
 
   // ==================== El foco del gráfico (28/11, etapa 3) ====================

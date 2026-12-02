@@ -78,6 +78,9 @@ export class KitchenRunner {
   invalidate() {
     this.stale = true;
     this.lackTries = 0;
+    // Una armada también reintenta si la serie todavía no llega (02/12, tanda 4): al encender el indicador, el gráfico
+    // la calcula un momento después. Sin esto quedaba sin ella hasta agotar lo adelantado (T16: sus 8 primeras señales)
+    this.retryLack = true;
   }
 
   /** La última vela cerrada del marco de la estrategia en esa hora simulada */
@@ -146,6 +149,7 @@ export class KitchenRunner {
     this.signals += 1;
     const entry = { time: signal.time, side: signal.side > 0 ? 'long' : 'short' };
     if (signal.missed) return this.note({ ...entry, status: 'missed' });
+    if (signal.both) return this.note({ ...entry, status: 'both' });   // Largo y corto en la misma vela: no entra
     if (this.arm.mode === 'alert') return this.note({ ...entry, status: 'alert' });
     if (this.deps.busy(this.arm.id)) return this.note({ ...entry, status: 'busy' });
     const main = this.deps.candles(this.tf) || [];
@@ -208,7 +212,7 @@ export class KitchenRunner {
       this.error = null;
       // Solo para mirar: con la reproducción en pausa nadie más vuelve a pedir, así que la serie que faltó se pide aquí,
       // un rato después (el gráfico la está calculando)
-      if (this.watch && lacking && this.lackTries < LACK_TRIES) {
+      if ((this.watch || this.retryLack) && lacking && this.lackTries < LACK_TRIES) {
         this.lackTries += 1;
         clearTimeout(this.lackTimer);
         this.lackTimer = setTimeout(() => {
@@ -218,6 +222,7 @@ export class KitchenRunner {
         }, this.deps.lackGapMs ?? LACK_GAP_MS);
       } else if (!lacking) {
         this.lackTries = 0;
+        this.retryLack = false;
       }
     }).catch(problem => {
       if (problem?.name !== 'AbortError') this.error = problem?.message || 'No se pudo consultar el backend';
@@ -236,6 +241,7 @@ export function runnerText(item) {
     case 'busy': return `señal de ${side}: ya tenía una posición en su cuenta, solo avisó`;
     case 'missed': return `señal de ${side} que llegó tarde: solo avisó`;
     case 'alert': return `señal de ${side} (solo avisa)`;
+    case 'both': return 'señales de largo y de corto en la misma vela: no abrió, como en el backtesting global';
     default: return `señal de ${side}: no abrió (${item.why || 'error'})`;
   }
 }

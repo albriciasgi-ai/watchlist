@@ -1395,6 +1395,12 @@ Pedido del usuario: 50 estrategias de la cocina, de a 4 armadas a la vez en la r
   - **El reloj espera a los corredores** (`KitchenRunner.waiting`): sin lo calculado para la vela de ahora (la primera respuesta, el order flow que se lee, o la simulación pasó lo adelantado), `nextStop` da el cierre de la vela en curso; al llegar ahí, `kitchenPlay` no sigue (`kitchenHoldRef`) hasta que todos lo tengan. Con un error del backend no espera; pausar a mano lo suelta.
   - Pruebas: `runner.test.mjs` suma 2 (13); `test_kitchen.py`, `test_las_zonas_de_liquidaciones_cubren_todo_lo_recorrido`.
   - **Visto en pantalla** (copia aislada, BTC 15m, enero 2026, armadas y reproduciendo de inmediato a 50000x): las cuatro con exactamente las señales del motor (12, 211, 2 y 165), 168 órdenes a mercado y ninguna tarde.
+- **Tras la tanda 4 (T13 a T16, 1h):**
+  - **Largo y corto en la misma vela:** `freshSignal` lo marca (`both`); el corredor y la pestaña Cocina no abren ninguno y lo anotan (estado `both`, «Comparar» lo cuenta entre las que no abrieron), como el probador (H19, motor 6). Antes tomaban el largo y no anotaban el corto.
+  - **Aviso bajo lo armado** (`ArmControls`): con `runner.result.lacking`, «⚠ Lee lo que calcula el gráfico: enciende … en Indicadores» (`pageIndicators`).
+  - **Al cambiar los indicadores** (`indicatorsKey` en `BacktestingApp`), las armadas con series del gráfico (`runner.keys`) llaman a `invalidate()`, que ahora también deja reintentar a una armada (`retryLack`) hasta que llega la serie, con el tope de `LACK_TRIES`.
+  - Pruebas: `runner.test.mjs` suma 1 (14) y `kitchen.test.mjs` cambia la de dos señales en una vela.
+  - **Visto en pantalla** (BTC 1h, 01/01 al 01/03, el VWAP encendido el 06/01 con la reproducción andando): T13 y T14 exactas (7 y 108), T15 con sus 9 velas de largo y corto anotadas, T16 con exactamente las 73 señales desde que se encendió el VWAP, y el aviso con el VWAP apagado.
 - Pruebas: `blind.test.mjs` suma un caso y `journalExcel.test.mjs` de la suite sigue en 12. Tanda 2 en `docs/PRUEBAS_COCINA.md`.
 
 **Visto en pantalla** el 02/12 (copia aislada, T03 y T04 armadas en automático, BTC 4h del 01/01 al 06/02/2026): la barra con «Manual», T04 y T03; T03 con Profit Factor 2.84 (95.89 ÷ 33.77) y «Ratio» 1.70x; «9 (1 sin abrir)» en «Comparar»; cantidades como 0.00566492.

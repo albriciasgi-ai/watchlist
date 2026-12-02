@@ -90,6 +90,10 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
    - una señal vista tarde entra al precio de la hora del reloj: antes quedaba como una limit al cierre de su vela y la cuenta ocupada (en T09, 18 días);
    - las zonas de liquidaciones cubren todo lo recorrido: con lo adelantado, la vela de ahora quedaba fuera de las últimas 1,300 velas y no veía ninguna;
    - el reloj espera a que cada estrategia armada tenga lo calculado para la vela de ahora: antes su primera señal podía verse tarde o perderse.
+9. **Tras la tanda 4 (T13 a T16, 1h):**
+   - largo y corto en la misma vela no abren ninguno, como el backtesting global (H19): la cocina abría el largo y no anotaba el corto;
+   - una estrategia armada que lee una serie del gráfico con su indicador apagado lo avisa bajo lo armado;
+   - al encender o apagar un indicador, las armadas que leen series del gráfico vuelven a pedir: antes seguían sin la serie hasta agotar lo adelantado.
 6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
 
 **IMPORTANTE:**

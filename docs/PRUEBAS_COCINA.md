@@ -100,3 +100,33 @@ Un mes de una moneda en 15 minutos: no dicen nada de la ventaja de cada una. Con
 1. **Una señal vista tarde quedaba como una limit lejos del precio.** En la primera corrida, la primera señal de T09 (02/01 15:30) se vio 3 velas tarde: el corredor armó la orden con el cierre de la vela de la señal, el precio ya se había ido y la orden quedó limit a ese cierre. Esperó 18 días (se llenó el 20/01) con la cuenta ocupada: 1 trade de 12 señales. Ahora el corredor y la pestaña Cocina toman el precio de la hora del reloj (`deps.price` y `priceNow`, con `priceAt`): la entrada es la de ese momento, a mercado. Con el arreglo, T09 abrió 9 trades.
 2. **Las zonas de liquidaciones solo existían en las últimas 1,300 velas del pedido.** Con lo adelantado, el pedido de un corredor llega hasta 2,000 velas más allá de la vela de ahora, y la vela de ahora quedaba antes de esas 1,300: sin zonas y sin señales (a T10 le faltaron 44 del 19 al 21/01). Le pasaba también a la referencia: con 2,976 velas recorridas daba señales solo desde el 18/01 (100 en lugar de 211). Ahora las zonas cubren todo lo recorrido (`Facts.need_liq`).
 3. **El reloj no esperaba la primera respuesta del motor.** Al armar y reproducir de inmediato, las velas pasaban antes de que el corredor tuviera lo calculado: su primera señal se veía tarde (el caso 1) o se perdía sin anotarse (como la primera de T04 en la tanda 1). Ahora, mientras un corredor no tiene lo calculado para la vela de ahora (la primera respuesta, el order flow que se está leyendo o lo adelantado que se acabó), el reloj se detiene en el cierre de la vela en curso y sigue solo cuando llega (`KitchenRunner.waiting`). Con un error del backend no espera, para no colgarse; pausar a mano lo suelta.
+
+## Tanda 4: 1 hora; cuatro pasos, order flow con zona, cajas con VPA y el VWAP del gráfico
+
+| | Estrategia | Contexto | Zona | Gatillo | Salida |
+|---|---|---|---|---|---|
+| T13 | Cuatro pasos (el máximo) | — | — | impulso de 2 ATR en 3 velas → pausa → rebote en la EMA 20 → volumen alto (cada uno hasta 10 velas después) | stop detrás de la vela, 2R |
+| T14 | Order flow | delta de la vela a favor | order blocks, a 1 ATR | stacked imbalance, volume imbalance o sweep (cualquiera, en 3 velas) | stop en el borde lejano de la zona, 2R |
+| T15 | Cajas y VPA | — | — | ruptura o compresión de caja → (en cualquier orden, hasta 6 velas) esfuerzo con resultado o ruptura con volumen | stop 1.5 ATR, 2R |
+| T16 | El VWAP del gráfico | cierre del lado del VWAP (lo calcula el gráfico) | — | order block, barrido de iguales, breaker o ruptura con volumen (cualquiera, en 3 velas) | stop detrás de la vela, 2R |
+
+**Referencia (01/01 al 01/03/2026):** T13 7 señales, T14 108, T15 94 y T16 85. La de T16 se calculó en la página, con el VWAP del gráfico (`getKitchenSeries`), en un solo pedido.
+
+**Reproducción, las cuatro armadas a la vez** (la segunda corrida, con los arreglos de abajo; el VWAP se encendió el 06/01 con la reproducción andando): T13 y T14, exactamente las del motor; T15, las 94 (85 velas, 9 de ellas con largo y corto a la vez); T16, exactamente las 73 desde que se encendió el VWAP. Todas las órdenes entraron a mercado, ninguna tarde.
+
+| | Trades | Acierto | P&L | R por trade | Caída mayor | Señales |
+|---|---|---|---|---|---|---|
+| T13 | 5 | 60 % | +34.15 | +0.68 R | −11.22 | 7 (2 con la posición ocupada) |
+| T14 | 26 + 1 abierta | 35 % | −14.56 | −0.06 R | −74.57 | 108 (81 ocupada) |
+| T15 | 45 + 1 abierta | 36 % | −20.36 | −0.05 R | −103.47 | 85 velas (30 ocupada, 9 con largo y corto) |
+| T16 | 43 | 44 % | +94.80 | +0.22 R | −99.96 | 73 desde el 06/01 (30 ocupada) |
+
+Dos meses de una moneda: no dicen nada de la ventaja de cada una.
+
+### Hallado y corregido
+
+1. **Largo y corto en la misma vela: la cocina abría el largo; el backtesting global, ninguno.** El probador no entra con señales opuestas en la misma vela (H19 del protocolo de pruebas, motor 6), y la regla de una estrategia de la cocina en el global hace lo mismo. Los corredores y la pestaña Cocina tomaban el largo y no anotaban el corto (a T15 le faltaban 9 señales en la cuenta). Ahora `freshSignal` lo marca (`both`): no abre ninguna, lo anota («señales de largo y de corto en la misma vela: no abrió») y «Comparar» lo cuenta entre las que no abrieron.
+2. **Una estrategia armada que lee una serie del gráfico, con su indicador apagado, no lo decía.** En la Cocina, bajo lo armado, ahora dice «⚠ Lee lo que calcula el gráfico: enciende VWAP en Indicadores, en el marco 1h».
+3. **Al encender ese indicador, la estrategia armada seguía sin la serie hasta agotar lo adelantado.** A T16 le faltaron sus 8 primeras señales (del 01 al 05/01). Ahora, al encender o apagar un indicador, las armadas que leen series del gráfico vuelven a pedir, y reintentan unos segundos hasta que el gráfico la calcula (`invalidate` y `retryLack`).
+
+**Sin cambiar (leído en el código, sin probar):** la semiautomática de la suite atiende cada señal por su lado (`kitchen_auto.on_signal`). Con largo y corto en la misma vela, el segundo no saldría porque la moneda ya tiene una orden, pero no se descartan los dos como aquí.

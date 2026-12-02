@@ -732,6 +732,7 @@ export default function KitchenPanel({
     if (byStop) hitRef.current = hit.nonce;
     const resume = () => { if (byStop) onPlay?.(); };
     if (signal.missed) { setAlert({ ...base, status: 'missed' }); resume(); return; }
+    if (signal.both) { setAlert({ ...base, status: 'both' }); resume(); return; }   // Largo y corto en la misma vela: no entra
     if (isBusy?.(live.savedAs.id)) { setAlert({ ...base, status: 'busy' }); resume(); return; }   // Una a la vez, en la cuenta de esta estrategia
     const index = lastClosedIndex(live.main, live.timeframe, signal.time + live.tfMs);
     const bar = index >= 0 && live.main[index].timestamp === signal.time ? live.main[index] : null;
@@ -1209,6 +1210,7 @@ export default function KitchenPanel({
           )}
           {alert.status === 'busy' && <div className="no">Esta estrategia ya tiene una posición abierta o una orden esperando en su cuenta: va una a la vez, así que esta señal solo avisa.</div>}
           {alert.status === 'missed' && <div className="no">Pasaron {candles(alert.signal.late)} desde esa vela (la reproducción iba más rápido que el cálculo): ya no se propone la orden. Vale hasta {candles(SIGNAL_LATE_MAX)} después.</div>}
+          {alert.status === 'both' && <div className="no">Esa vela dio señal de largo y de corto a la vez: no se abre ninguna, como en el backtesting global.</div>}
           {alert.status === 'expired' && <div className="no">La propuesta venció sin abrirse: pasaron más de {candles(SIGNAL_LATE_MAX)}. Su caja se quitó del gráfico.</div>}
           {alert.message && <div className="no">{alert.message}</div>}
           {alert.status !== 'proposed' && (

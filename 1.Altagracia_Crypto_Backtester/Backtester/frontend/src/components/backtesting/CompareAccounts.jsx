@@ -76,8 +76,8 @@ export default function CompareAccounts({ orderManager, accounts, signals }) {
                 <td style={cell}>{row.avgR === null ? '—' : `${row.avgR >= 0 ? '+' : '−'}${Math.abs(row.avgR).toFixed(2)} R`}</td>
                 <td style={cell}>{row.maxDrawdown ? `−${row.maxDrawdown.toFixed(2)}` : '0'}</td>
                 <td style={cell}>{row.worstStreak}</td>
-                <td style={cell} title={Number.isFinite(row.signals) ? `Sin abrir: ${row.busy || 0} con su posición ocupada y ${row.missed || 0} vistas tarde o con error` : undefined}>
-                  {Number.isFinite(row.signals) ? `${row.signals}${(row.busy || 0) + (row.missed || 0) ? ` (${(row.busy || 0) + (row.missed || 0)} sin abrir)` : ''}` : '—'}
+                <td style={cell} title={Number.isFinite(row.signals) ? `Sin abrir: ${row.busy || 0} con su posición ocupada, ${row.missed || 0} vistas tarde o con error y ${row.both || 0} velas con largo y corto a la vez` : undefined}>
+                  {Number.isFinite(row.signals) ? `${row.signals}${(row.busy || 0) + (row.missed || 0) + (row.both || 0) ? ` (${(row.busy || 0) + (row.missed || 0) + (row.both || 0)} sin abrir)` : ''}` : '—'}
                 </td>
               </tr>
             ))}

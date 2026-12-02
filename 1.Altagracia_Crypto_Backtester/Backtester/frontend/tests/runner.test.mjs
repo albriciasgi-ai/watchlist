@@ -228,6 +228,34 @@ test('una armada (no solo para mirar) no repite por una serie que faltó', async
   r.stop();
 });
 
+test('una armada vuelve a pedir al cambiar los indicadores, hasta que llega la serie que lee', async () => {
+  // 02/12, tanda 4: armada con el VWAP apagado, al encenderlo seguía sin él hasta agotar lo adelantado
+  const doc = { ...blankDoc(), side: 'short', ctx: [{ uid: 'u1', id: 'side', p: { line: 'p:vwap', dir: 'favor' } }] };
+  const fake = engine([]);
+  let page = null;
+  let pokes = 0;
+  const r = new KitchenRunner(
+    { id: 'k_d', name: 'Prueba D', version: 1, doc, tf: '15m', mode: 'auto', from: candles[1300].timestamp },
+    { symbol: 'BTCUSDT', candles: () => candles, page: () => page, evaluate: fake.evaluate, busy: () => false, order: () => ({ ok: true }),
+      poke: () => { pokes += 1; }, lackGapMs: 5 }
+  );
+  r.update({ now: closeOf(1300), price: 100 });
+  await settle();
+  r.invalidate();                                   // Se encendió el VWAP: el gráfico todavía no lo calculó
+  r.update({ now: closeOf(1300), price: 100 });
+  await settle();
+  assert.equal(fake.calls.length, 2);
+  await new Promise(done => setTimeout(done, 20));
+  assert.ok(pokes >= 1, 'reintenta un momento después');
+  page = { lines: { vwap: Array(2000).fill(100) }, nums: {}, marks: {} };
+  r.update({ now: closeOf(1300), price: 100 });
+  await settle();
+  assert.equal(fake.calls.length, 3);
+  assert.ok(fake.calls[2].page?.lines?.vwap, 'con la serie');
+  assert.equal(r.result.lacking, false);
+  r.stop();
+});
+
 let failed = 0;
 for (const [name, run] of tests) {
   try {

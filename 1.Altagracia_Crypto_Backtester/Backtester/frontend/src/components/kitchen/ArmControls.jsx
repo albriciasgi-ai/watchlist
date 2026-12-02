@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { MAX_ARMED, RUN_MODES, runnerText } from './kitchenRunner.js';
 import { isBlind, maskDate } from '../backtesting/blindClock.js';
+import { pageIndicators } from './kitchenDoc.js';
 
 const when = (time) => (isBlind() ? maskDate(time) : new Date(time).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }));
 
@@ -19,6 +20,10 @@ export default function ArmControls({ item, armed, runner, count, onArm, onDisar
         </div>
         <div>Su cuenta: «{item.name}». Cuenta desde la vela que cerró al armarla, con la pestaña Cocina abierta o cerrada.</div>
         {runner?.error && <div>No pudo consultar el motor: {runner.error}</div>}
+        {/* 02/12, tanda 4: armada, una estrategia que lee una serie del gráfico con su indicador apagado no daba señales sin decirlo */}
+        {runner?.result?.lacking && (
+          <div>⚠ Lee lo que calcula el gráfico: enciende {pageIndicators(armed.doc).join(', ') || 'su indicador'} en Indicadores, en el marco {armed.tf}. Mientras esté apagado, esos bloques no cuentan.</div>
+        )}
         {(runner?.log || []).map((entry, i) => <div key={i}>{when(entry.time)} · {runnerText(entry)}</div>)}
       </div>
     );

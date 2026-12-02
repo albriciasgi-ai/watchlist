@@ -552,7 +552,9 @@ export function freshSignal(result, { seenUntil, lastTime, tfMs }) {
   }
   if (!found) return null;
   const late = Math.round((lastTime - found.time) / tfMs);
-  return { ...found, late, missed: late > SIGNAL_LATE_MAX };
+  // Largo y corto en la misma vela (02/12): no se entra, como en el probador (H19 del protocolo de pruebas, motor 6)
+  const both = result.signals.some(signal => result.times?.[signal.i] === found.time && signal.side !== found.side);
+  return { ...found, late, missed: late > SIGNAL_LATE_MAX, both };
 }
 
 /** La marca de una orden nacida de la cocina: de qué estrategia y versión, y de qué señal */
