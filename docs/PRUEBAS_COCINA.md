@@ -130,3 +130,31 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 3. **Al encender ese indicador, la estrategia armada seguía sin la serie hasta agotar lo adelantado.** A T16 le faltaron sus 8 primeras señales (del 01 al 05/01). Ahora, al encender o apagar un indicador, las armadas que leen series del gráfico vuelven a pedir, y reintentan unos segundos hasta que el gráfico la calcula (`invalidate` y `retryLack`).
 
 **Sin cambiar (leído en el código, sin probar):** la semiautomática de la suite atiende cada señal por su lado (`kitchen_auto.on_signal`). Con largo y corto en la misma vela, el segundo no saldría porque la moneda ya tiene una orden, pero no se descartan los dos como aquí.
+
+## Tanda 5: 4 horas; «Solo avisa», monto fijo, el contexto en la señal y salir de una zona en contra
+
+| | Estrategia | Lo que prueba | Gatillo | Salida |
+|---|---|---|---|---|
+| T17 | FVG nuevo o rechazo en un FVG, zona FVG «toca» | el modo «Solo avisa» | FVG nuevo (0.3 ATR) o rechazo en la zona (cualquiera, en 2 velas) | stop en la zona, 2R |
+| T18 | Impulso de 2 ATR en 3 velas | tamaño por monto fijo (500 USDT) | impulso | stop 1.5 ATR, 3R |
+| T19 | EMA 200 a favor, mirada en la señal | el contexto al final («cuándo se mira: en la señal») | un sabio (breakout, 1.º o 2.º) → en cualquier orden, cruce de la EMA 20 | stop en el swing, 2R |
+| T20 | Sale de un soporte o resistencia en contra | «sale de» la zona, en contra del trade | cambio de carácter, envolvente o martillo | stop detrás de la vela, 2R |
+
+**Referencia (01/11/2025 al 01/03/2026):** T17 59 señales, T18 32, T19 2 y T20 4.
+
+**Reproducción, las cuatro armadas a la vez:** T18, T19 y T20 dieron exactamente las del motor. T17 avisó 65 veces y no abrió ninguna orden, como pide «Solo avisa». Las 6 de más se explican abajo. Las 23 órdenes de T18 fueron de 500 USDT. Todas a mercado, ninguna tarde.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T17 | 0 (solo avisa) | — | — | 65 avisos |
+| T18 | 23 | 26 % | −39.55 | 32 (9 con la posición ocupada) |
+| T19 | 2 | 0 % | −21.62 | 2 |
+| T20 | 4 | 0 % | −46.34 | 4 |
+
+### Hallado
+
+1. **Para decidir: las zonas que conoce la cocina dependen de cuántas velas viejas lleva el pedido.** T17 vio 6 señales más que la referencia (del 13 al 20/11), y la referencia las da también si se le pasan 2,000 velas de 4h hacia atrás en lugar de 300. La causa es un FVG de 4h de hace más de 6 meses que seguía abierto. Lo dice el diseño de la cocina («conoce las zonas nacidas en las velas que recibe»: unos 216 días en 4h), pero tiene dos efectos:
+   - **Entre pedidos:** con lo adelantado, cada pedido nuevo empieza más adelante. Una zona muy vieja puede contar en un pedido y dejar de contar en el siguiente.
+   - **Frente al backtesting global:** el global arma la fase entera y conoce todas las zonas, así que una estrategia con zonas puede dar más señales allí que en la simulación.
+
+   Una salida sería una memoria de zonas por moneda y marco que no dependa de dónde empieza el pedido. No se cambió.
