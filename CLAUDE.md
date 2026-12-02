@@ -55,6 +55,30 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: los Elementos OF Guardan sus Umbrales entre Pedidos
+
+**Pedido:** con el arreglo de las acciones ya en su suite (PR #106), la medición con `/api/suite/cpu` mostró que lo que más pesaba
+eran los Elementos OF de BTC 5m que piden sus gráficos (pedidos de 11 a 35 s en el registro). El usuario pidió revisarlo («Sí,
+revísalo»).
+
+**Cambios:**
+1. **Causa:** cada pedido recalculaba los umbrales de cada día con las velas de sus 30 días anteriores (`of_elements._thresholds`):
+   el 81 % del pedido.
+2. **App 1** (`of_elements.py`): los umbrales se guardan entre pedidos (`_thr_cache`, hasta 3,000) con una huella de las velas de
+   esa ventana; si un día en vivo cambia, se calculan otra vez. Nada más cambia.
+3. **Pruebas:** `test_of_elements.py` suma 1 (21).
+
+**IMPORTANTE:**
+- Hay que reiniciar el backend de App 1 (9000); la suite se reinicia sola al abrirla.
+- **Medido en un proceso aparte** con los trades reales de BTC: el pedido del gráfico de 1.4 a 0.24 s, e igual al bit en 6 casos
+  (5m, 15m y 1h, con ajustes propios y un tramo de hace 40 días).
+- **Sin medir en su suite:** con el código en la carpeta principal y la suite reabierta, `/api/suite/cpu` lo dice.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "ELEMENTOS DE ORDER FLOW", "Umbrales guardados entre pedidos
+(02/12)"
+
+---
+
 ### Altagracia Trading Suite - 2 Diciembre 2026: las Acciones ya no Ocupan el Servidor
 
 **Pedido:** con el arreglo del VWAP en su suite, el usuario la abrió para medirla: de 0.93 a 0.54 núcleos. Lo que quedaba era casi todo de las acciones, en el hilo que atiende la página. Pidió corregirlo («Sí, corrígelo»).

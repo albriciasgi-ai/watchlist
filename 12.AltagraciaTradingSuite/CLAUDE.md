@@ -277,6 +277,10 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 - **Pruebas:** `stocks_checks.py` suma 4 (89): el horario de a uno igual que de a muchos junto a cada cambio de 2016 a 2030, la hora de NY a UTC guardada en cada día y el día UTC en sus bordes.
 - **Sin medir en su suite:** llega al unir esta rama a main; después, `/api/suite/cpu` lo dice.
 
+**Medido en su suite después (02/12, 09:05, 11 minutos tras el reinicio):** lo de las acciones ya no aparece; el proceso siguió en 0.9 núcleos y el hilo principal ocupado bajó de cerca del 45 % al 37 %, casi todo leyendo la red (descargas tras el reinicio). Lo que más pesaba eran los Elementos OF de BTC 5m que piden los gráficos (pedidos de 11 a 35 s en el registro), en un hilo aparte.
+
+**Los Elementos OF (02/12).** El usuario pidió revisarlo («Sí, revísalo»). Cada pedido recalculaba los umbrales de cada día con sus 30 días anteriores (`of_elements._thresholds`, el 81 % del pedido). Ahora se guardan entre pedidos con una huella de esas velas (App 1, `of_elements._thr_cache`): el pedido del gráfico (BTC 5m) baja de 1.4 a 0.24 s en un proceso aparte, igual al bit en 6 casos reales. Ver `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "ELEMENTOS DE ORDER FLOW", "Umbrales guardados entre pedidos (02/12)". Sin medir en su suite.
+
 ## Gráfico en vivo
 
 - `MiniChart` con `backtestingMode={false}`: velas de `/api/historical` y el WebSocket de Bybit del navegador (`WebSocketManager.js` de App 1).

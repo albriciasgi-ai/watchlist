@@ -167,6 +167,11 @@ def clean_overrides(raw):
 
 _cache = OrderedDict()
 _lock = threading.Lock()
+# Los umbrales de cada día (02/12/2026): salen de las velas de sus 30 días anteriores, que no cambian de un pedido a
+# otro. Antes se calculaban en cada pedido (el 81 % de lo que tardaba el gráfico de la suite en pedir sus Elementos OF);
+# ahora se guardan con una huella de esas velas: si un día en vivo cambia (la nube tapa un hueco), se calculan otra vez
+_thr_cache = OrderedDict()
+MAX_CACHED_THRESHOLDS = 3000
 
 
 def analysis_step(price, interval_minutes, cell):
@@ -827,8 +832,24 @@ def detect(symbol, interval_minutes, start_ms, end_ms, known_until_ms, target=DE
             if d not in windows:
                 window = [bars[j] for k in range(1, WINDOW_DAYS + 1) for j in day_index.get(d - dt.timedelta(days=k), [])]
                 window.sort(key=lambda x: x["t"])
-                windows[d] = window
-            thresholds[key] = _thresholds(windows[d], key[1], absorb_pct)
+                # La huella de esas velas: cuántas, su volumen y su delta, y si el primer día de la ventana es el primero
+                # cargado (sus primeras velas no ven las anteriores en el extremo de 5 velas)
+                windows[d] = (window, (d - dt.timedelta(days=WINDOW_DAYS) == load_from, len(window),
+                                       round(sum(f["vol"] for f in window), 6), round(sum(f["delta"] for f in window), 6),
+                                       window[0]["t"] if window else None, window[-1]["t"] if window else None))
+            window, mark = windows[d]
+            big = (symbol, tf, bool(live), key, mark)
+            with _lock:
+                hit = _thr_cache.get(big)
+                if hit is not None:
+                    _thr_cache.move_to_end(big)
+            if hit is None:
+                hit = (_thresholds(window, key[1], absorb_pct),)
+                with _lock:
+                    _thr_cache[big] = hit
+                    while len(_thr_cache) > MAX_CACHED_THRESHOLDS:
+                        _thr_cache.popitem(last=False)
+            thresholds[key] = hit[0]
         return thresholds[key]
 
     # La absorción mira los intentos de las velas anteriores, también las de antes del tramo pedido: así da lo mismo
