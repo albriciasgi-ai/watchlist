@@ -55,6 +55,26 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 2 Diciembre 2026: El Riesgo del Ticket de la Semiautomática Incluye las Comisiones
+
+**Pedido:** las primeras órdenes de la semiautomática (cuenta Demo, BTC 5m) salieron bien, pero los dos stops costaron 13.16 y 14.97 USDT con 10 de riesgo en el ticket: la cuenta era solo de precio. El usuario pidió incluir las comisiones.
+
+**Cambios:**
+1. **App 1** (`kitchen.signal_plan`): parámetro `fee`, 0 de fábrica. Con el tamaño por riesgo, la cantidad sale de lo que cuesta una unidad en el stop: el precio y las dos comisiones.
+2. **Suite** (`kitchen_auto.py`): la semiautomática de las monedas pasa la comisión taker (0.055% por lado), como las alertas del bot. Las acciones van al simulador sin comisión.
+3. **Ticket:** el campo dice «Arriesga (en el stop, con comisiones)» y la nota lo explica.
+4. **Pruebas:** `kitchen_auto_checks.py` (48), `test_kitchen.py` y `test_kitchen_tester.py` (87).
+
+**IMPORTANTE:**
+- Llega a la suite del usuario al unir esta rama a main y poner al día su carpeta; la suite se reinicia sola al abrirla.
+- **El deslizamiento sigue fuera:** no se sabe antes. En el segundo trade de Demo el llenado salió 51 USDT de BTC peor que el precio con que se calculó.
+- **La cocina de App 1 y el backtesting global no cambian.**
+- **Sin ver en pantalla:** compila y las pruebas pasan.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo"
+
+---
+
 ### Altagracia Trading Suite + App 1 - 2 Diciembre 2026: Order Flow de Acciones en el Probador y Práctica en Vivo con Alpaca Paper
 
 **Pedido:** para el probador, «sólo 3 acciones [...] Apple, nvidia y google», con los días completos de 2023 a 2025 y la

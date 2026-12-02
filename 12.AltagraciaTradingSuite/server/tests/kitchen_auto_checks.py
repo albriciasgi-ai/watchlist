@@ -157,7 +157,9 @@ try:
     o = sent[0]
     check("a mercado, siempre con stop y objetivo a cada lado del precio", o["order_type"] == "Market" and o["side"] == "Buy"
           and o["stopLoss"] == 97.0 and o["takeProfit"] == 106.0 and o["currentPrice"] == 100.0)
-    check("el tamano sale del riesgo del ticket", abs(o["quantity"] - 10 / 3.0) < 1e-9)
+    # El riesgo incluye la comision taker de entrada y la de salida en el stop (02/12): 3 de precio + 0.055% de 100 y de 97
+    check("el tamano sale del riesgo del ticket, con las dos comisiones", abs(o["quantity"] - 10 / (3.0 + ka.TAKER_FEE * 197)) < 1e-9
+          and abs(o["quantity"] * (3.0 + ka.TAKER_FEE * (100 + 97)) - 10) < 1e-9)
     check("lleva origen propio, la estrategia con su version y la clave de la senal",
           o["origin"] == "CENTRAL" and o["pattern"] == "Volumen alto v1" and o["client_key"] == signal()["key"])
     check("antes mira el bot: pausa, posiciones y ordenes de la moneda",
