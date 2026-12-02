@@ -289,3 +289,27 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 | T42 | 43 + 1 abierta | 30 % | −105.13 | 67 (23) |
 | T43 | 24 + 1 abierta | 36 % | +4.25 | 56 (31) |
 | T44 | 30 | 20 % | −223.10 | 37 (7) |
+
+## Tanda 12: 5 minutos, del 05 al 12/10/2026; los últimos elementos de order flow
+
+| | Estrategia | Gatillo | Salida |
+|---|---|---|---|
+| T45 | Mínimo/máximo delta chico y volumen alto | los dos («todos»), en 2 velas | stop 2 ATR, 2R |
+| T46 | Imbalance reload, reversal o volume decline | cualquiera, con filtro de volumen de 1.5 | stop 2 ATR, 1.5R |
+| T47 | Orderflows gap, slingshot o POC wave | cualquiera | stop en el swing, tope de 4 ATR, 2R |
+| T48 | Δ/Vol extremo o rechazo | contexto: delta de la vela a favor, 10 % del volumen o más; zona: soportes y resistencias | stop en la zona, 2R |
+
+**Referencia (desde las 05:00 UTC del 05/10):** T45 24 señales (25 con más historia, abajo), T46 351, T47 329 y T48 83.
+
+**Reproducción, las cuatro armadas a la vez:** las señales del motor. T46 tuvo 33 velas con largo y corto a la vez, y T47 2: cada una cuenta una vez y no abre (tanda 4). Todas las órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T45 | 16 | 38 % | −67.56 | 25 (9 con la posición ocupada) |
+| T46 | 96 | 37 % | −670.81 | 351 (189 ocupada, 33 velas con largo y corto) |
+| T47 | 67 | 31 % | −624.41 | 329 (258 ocupada, 2 velas con largo y corto) |
+| T48 | 68 | 24 % | −1,575.30 | 83 (15 ocupada) |
+
+**De la referencia, no de la app:** T45 vio una señal más que la referencia (06/10 02:20). «Volumen alto para su hora» compara con la misma hora de los 30 días anteriores, y en 5m la referencia de 8,000 velas no llega a 30 días; con 9,000, da esa señal. El corredor manda más velas.
+
+**Para tener en cuenta:** en 1 minuto, el calentamiento de la cocina se corta en 8,000 velas (unos 5.5 días), así que «volumen alto para su hora» no tiene sus 30 días. No se probó en 1m.
