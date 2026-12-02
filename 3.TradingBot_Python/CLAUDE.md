@@ -18,7 +18,12 @@ Bot de trading automatizado que ejecuta ordenes en Bybit basado en alertas.
 │   │   ├── risk_calculator.py   # Calculadora riesgo
 │   │   ├── rate_limiter.py      # Token Bucket rate limiter
 │   │   ├── direction_manager.py # Filtros direccion
-│   │   └── alert_parser.py      # Parser alertas ATAS
+│   │   ├── alert_parser.py      # Parser alertas ATAS
+│   │   ├── brokers.py           # Capa de broker (30/11/2026): Bybit o Alpaca segun el simbolo, riesgo diario por broker
+│   │   ├── alpaca_client.py     # Cliente REST de Alpaca (Trading API v2 y la foto de una accion)
+│   │   ├── alpaca_broker.py     # Acciones: bracket, frenos, proteccion y cerrar antes del cierre
+│   │   ├── alpaca_stream.py     # Cuenta de Alpaca en vivo: trade_updates y foto por REST
+│   │   └── alpaca_journal.py    # Journal de acciones: trades FIFO con las ejecuciones
 │   └── requirements.txt
 │
 ├── frontend/
@@ -48,6 +53,7 @@ Bot de trading automatizado que ejecuta ordenes en Bybit basado en alertas.
 - **Soporte Market y Limit orders** con TP/SL integrado
 - **Varias cuentas de Bybit** (12/11/2026), una activa a la vez, manejadas desde la suite: ver `10.TradingBotDesktop/CLAUDE.md` sección "Cuentas de Bybit"
 - **Cuenta en tiempo real** (12/11/2026): WebSocket privado de Bybit (`trading/private_stream.py`), cerrar posición, mover SL/TP y cancelar órdenes por API, aviso de posiciones sin stop y guardado seguro (`trading/safe_io.py`): ver `10.TradingBotDesktop/CLAUDE.md` sección "Cuenta en tiempo real y posiciones desde la suite"
+- **Acciones con Alpaca** (30/11/2026, fase 8 del plan de acciones): capa de broker, cuentas por broker, orden bracket con sus frenos, protección, cerrar antes del cierre, `trade_updates` y journal FIFO, rutas `/api/stocks/*`. Probado con un Alpaca falso y en Alpaca paper (2 acciones de F, 30/11), y apagado para las estrategias: ver `10.TradingBotDesktop/CLAUDE.md` sección "Broker Alpaca: acciones de EE. UU."
 
 ## Optimizaciones (Enero 2026)
 

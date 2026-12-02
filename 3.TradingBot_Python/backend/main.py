@@ -32,6 +32,11 @@ from pathlib import Path
 from datetime import datetime, date
 
 from trading.bybit_client import BybitClient
+from trading.brokers import ALPACA, BROKERS, BYBIT, MODES, BrokerSlot, DailyRisk, broker_for, is_stock
+from trading.alpaca_broker import STOCK_SYMBOL_RE, AlpacaBroker, StockOrderError
+from trading.alpaca_client import AlpacaClient
+from trading.alpaca_client import dec as _dec
+from trading.alpaca_stream import position_record as alpaca_position_record
 from trading.order_manager import OrderManager
 from trading.risk_calculator import RiskCalculator, DEFAULT_TAKER_FEE
 from trading.direction_manager import DirectionManager
@@ -47,6 +52,8 @@ CONFIG_DIR = Path(os.environ.get("BOT_CONFIG_DIR") or (BACKEND_DIR.parent / "con
 TRADING_CONFIG_FILE = CONFIG_DIR / "trading_config.json"
 # Journal de trades reales (paso 4): junto a config/, fuera de git. Con BOT_CONFIG_DIR de pruebas queda en su carpeta
 JOURNAL_FILE = Path(os.environ.get("BOT_JOURNAL_DIR") or (CONFIG_DIR.parent / "journal")) / "trades.jsonl"
+# Journal de las acciones (Alpaca, 30/11/2026): aparte, en la misma carpeta
+ALPACA_JOURNAL_FILE = JOURNAL_FILE.parent / "alpaca_trades.jsonl"
 
 # Alert log file for received alerts
 ALERT_LOG_DIR = Path(os.environ.get("BOT_LOG_DIR") or (BACKEND_DIR / "logs"))
@@ -126,6 +133,11 @@ def log_received_alert(symbol: str, side: str, pattern: str, price: float, confi
         print(f"[ERROR] Failed to write alert log: {e}")
 
 
+def _log_blocked_stock(symbol: str, side: str, pattern: str, origin: str, price: float = 0.0):
+    """Una orden de acciones bloqueada por su origen queda en alerts_received.log, como una de Bybit."""
+    log_received_alert(symbol, side, pattern, float(price or 0), 100, f"BLOCKED_ORIGIN:{origin}", origin, origin)
+
+
 # ==========================
 # Pydantic Models
 # ==========================
@@ -195,7 +207,9 @@ class AccountAddRequest(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     api_key: str = Field(min_length=1, max_length=200)
     api_secret: str = Field(min_length=1, max_length=200)
-    demo: bool = False
+    demo: bool = False                 # Bybit: Demo o Real
+    broker: str = "bybit"              # "bybit" o "alpaca" (30/11/2026)
+    mode: Optional[str] = None         # Alpaca: "paper" o "live" (obligatorio para Alpaca)
 
 
 class AccountRenameRequest(BaseModel):
@@ -207,10 +221,13 @@ ACCOUNT_ID_RE = re.compile(r"^[a-f0-9]{12}$")
 
 class AccountStore:
     """
-    Cuentas de Bybit guardadas (pedido del usuario el 12/11/2026): varias claves, reales o demo, con nombre.
-    El bot opera con UNA a la vez, la activa; sus claves siguen tambien en credentials.json, que es lo que
-    carga al arrancar (App 10 y lo anterior no cambian). Mismo cuidado que credentials.json: archivo local,
-    fuera de git. La primera vez, la clave de credentials.json pasa a ser la "Cuenta principal".
+    Cuentas guardadas (pedido del usuario el 12/11/2026; por broker desde el 30/11/2026): varias claves de Bybit
+    (Demo o Real) y de Alpaca (Paper o Live), con nombre. Una activa POR BROKER:
+    - "active" es la de Bybit, la de siempre: sus claves siguen tambien en credentials.json, que es lo que carga al
+      arrancar (App 10 y lo anterior no cambian);
+    - "active_by_broker" tiene la de cada broker (la de Bybit copia "active").
+    Una cuenta guardada antes, sin broker, es de Bybit. Mismo cuidado que credentials.json: archivo local, fuera de git.
+    La primera vez, la clave de credentials.json pasa a ser la "Cuenta principal".
     """
 
     def __init__(self, path: Path, credentials_file: Path):
@@ -222,7 +239,7 @@ class AccountStore:
             data = json.loads(self.path.read_text(encoding="utf-8"))  # ilegible: error, nunca una lista vacia
             if not isinstance(data, dict) or not isinstance(data.get("accounts"), list):
                 raise ValueError("accounts.json no tiene el formato esperado")
-            return data
+            return self._normalize(data)
         data = {"active": None, "accounts": []}
         if self.credentials_file.exists():
             creds = json.loads(self.credentials_file.read_text(encoding="utf-8"))
@@ -230,27 +247,61 @@ class AccountStore:
                 acc = self.new_account("Cuenta principal", creds["api_key"], creds["api_secret"], bool(creds.get("demo")))
                 data = {"active": acc["id"], "accounts": [acc]}
                 self.save(data)
+        return self._normalize(data)
+
+    @staticmethod
+    def _normalize(data: Dict[str, Any]) -> Dict[str, Any]:
+        for acc in data["accounts"]:
+            if isinstance(acc, dict) and acc.get("broker") not in BROKERS:
+                acc["broker"] = BYBIT
+        saved = data.get("active_by_broker") if isinstance(data.get("active_by_broker"), dict) else {}
+        data["active_by_broker"] = {b: saved.get(b) for b in BROKERS}
+        data["active_by_broker"][BYBIT] = data.get("active")
         return data
 
     def save(self, data: Dict[str, Any]) -> None:
+        by_broker = data.get("active_by_broker") if isinstance(data.get("active_by_broker"), dict) else {}
+        data["active_by_broker"] = {**{b: by_broker.get(b) for b in BROKERS}, BYBIT: data.get("active")}
         write_json_atomic(self.path, data)
 
     @staticmethod
-    def new_account(name: str, api_key: str, api_secret: str, demo: bool) -> Dict[str, Any]:
-        return {"id": secrets.token_hex(6), "name": name.strip(), "api_key": api_key.strip(), "api_secret": api_secret.strip(),
-                "demo": bool(demo), "created_at": datetime.now().isoformat(timespec="seconds"),
-                "validated": None, "validation_message": None}
+    def new_account(name: str, api_key: str, api_secret: str, demo: bool, broker: str = BYBIT,
+                    mode: Optional[str] = None) -> Dict[str, Any]:
+        acc = {"id": secrets.token_hex(6), "name": name.strip(), "api_key": api_key.strip(), "api_secret": api_secret.strip(),
+               "demo": bool(demo), "broker": broker, "created_at": datetime.now().isoformat(timespec="seconds"),
+               "validated": None, "validation_message": None}
+        if broker == ALPACA:
+            acc["mode"] = "live" if mode == "live" else "paper"
+            acc["demo"] = acc["mode"] == "paper"
+        return acc
 
     @staticmethod
     def find(data: Dict[str, Any], account_id: str) -> Optional[Dict[str, Any]]:
         return next((a for a in data["accounts"] if a.get("id") == account_id), None)
 
     @staticmethod
+    def broker_of(acc: Dict[str, Any]) -> str:
+        return acc.get("broker") if acc.get("broker") in BROKERS else BYBIT
+
+    @staticmethod
+    def mode_of(acc: Dict[str, Any]) -> str:
+        """Demo o live en Bybit; paper o live en Alpaca."""
+        if AccountStore.broker_of(acc) == ALPACA:
+            return "live" if acc.get("mode") == "live" else "paper"
+        return "demo" if acc.get("demo") else "live"
+
+    @staticmethod
+    def active_for(data: Dict[str, Any], acc: Dict[str, Any]) -> Optional[str]:
+        """La cuenta activa del broker de esa cuenta."""
+        return (data.get("active_by_broker") or {}).get(AccountStore.broker_of(acc))
+
+    @staticmethod
     def public(acc: Dict[str, Any], active_id: Optional[str]) -> Dict[str, Any]:
         """Lo que sale por la API: nunca el secreto, y de la clave solo los ultimos 4 caracteres."""
         key = acc.get("api_key") or ""
-        return {"id": acc["id"], "name": acc.get("name"), "demo": bool(acc.get("demo")),
-                "mode": "demo" if acc.get("demo") else "live", "key_hint": f"...{key[-4:]}" if key else None,
+        mode = AccountStore.mode_of(acc)
+        return {"id": acc["id"], "name": acc.get("name"), "broker": AccountStore.broker_of(acc),
+                "demo": mode in ("demo", "paper"), "mode": mode, "key_hint": f"...{key[-4:]}" if key else None,
                 "active": acc["id"] == active_id, "created_at": acc.get("created_at"),
                 "validated": acc.get("validated"), "validation_message": acc.get("validation_message")}
 
@@ -312,8 +363,15 @@ async def reject_foreign_origins(request: Request, call_next):
 
 class AppState:
     def __init__(self):
-        self.bybit_client: Optional[BybitClient] = None
-        self.order_manager: Optional[OrderManager] = None
+        # Capa de broker (30/11/2026): lo de cada broker vive en su BrokerSlot. Lo de Bybit se sigue leyendo con los
+        # nombres de siempre (bybit_client, order_manager, stream, active_account, account_switching, risk_lock y
+        # daily_risk_*), que son propiedades sobre su slot: su comportamiento no cambia.
+        self.brokers: Dict[str, BrokerSlot] = {
+            BYBIT: BrokerSlot(BYBIT, DailyRisk(BYBIT, log=lambda level, msg: self.log(level, msg),
+                                               save=lambda: self.save_bot_settings())),
+        }
+        self.bybit_client = None
+        self.order_manager = None
         self.risk_calculator = RiskCalculator()
         self.direction_manager = DirectionManager(str(CONFIG_DIR / "trading_directions.json"))
         self.alert_parser = AlertParser()
@@ -323,13 +381,13 @@ class AppState:
         self.max_logs = 1000
         self.credentials_file = CONFIG_DIR / "credentials.json"
         self.accounts = AccountStore(CONFIG_DIR / "accounts.json", self.credentials_file)
-        self.active_account: Optional[Dict[str, Any]] = None  # id, nombre y modo de la cuenta activa
+        self.active_account = None  # id, nombre y modo de la cuenta activa de Bybit
         self.accounts_lock = asyncio.Lock()  # una sola escritura de accounts.json a la vez
         # Mientras cambia la cuenta (o las claves) ninguna orden empieza, y una orden en curso impide el cambio:
         # asi una orden nunca revisa la posicion en una cuenta y se envia por otra
-        self.account_switching: bool = False
+        self.account_switching = False
         # Cuenta activa en tiempo real (WebSocket privado + foto por REST): posiciones, ordenes y ejecuciones
-        self.stream: Optional[PrivateStream] = None
+        self.stream = None
         # Posiciones sin SL: desde cuando se ven asi y a cuales ya se aviso (una vez por posicion)
         self.unprotected_since: Dict[str, float] = {}
         self.unprotected_alerted: set = set()
@@ -343,12 +401,7 @@ class AppState:
         self.order_history: List[Dict[str, Any]] = []  # Store order history (persistent)
         # Bot settings - configurable execution method
         self.use_integrated_tpsl: bool = False  # False = 3-call method (default), True = integrated method
-        # Daily risk tracking
-        self.daily_risk_limit: float = 0.0  # 0 = no limit
-        self.daily_risk_used: float = 0.0  # accumulated risk today
-        self.daily_risk_date: str = ""  # date string YYYY-MM-DD
-        self.daily_risk_trades: int = 0  # trades count today
-        self.risk_lock = asyncio.Lock()  # un solo candado para reservar riesgo diario
+        # Riesgo diario de Bybit: en su BrokerSlot (daily_risk_*, risk_lock y los metodos de siempre lo leen de ahi)
         # Alert origin filter
         self.allowed_origins: Dict[str, bool] = dict(DEFAULT_ALLOWED_ORIGINS)
         # Pausa global del trading
@@ -359,6 +412,105 @@ class AppState:
         self.recent_alerts: Dict[str, float] = {}
         # Avisos criticos recientes (para la interfaz tras reconectar)
         self.critical_alerts: List[Dict[str, Any]] = []
+        # Alpaca (acciones de EE. UU., 30/11/2026): su cuenta activa, su riesgo diario, sus ordenes y su journal.
+        # Apagado para las estrategias de fabrica (todos sus origenes automaticos bloqueados)
+        alpaca = AlpacaBroker(
+            risk=DailyRisk(ALPACA, log=lambda level, msg: self.log(level, msg), save=lambda: self.save_bot_settings(),
+                           tag="[RISK alpaca]"),
+            journal_path=ALPACA_JOURNAL_FILE, origins=list(DEFAULT_ALLOWED_ORIGINS),
+            log=lambda level, msg: self.log(level, msg), alert=self._handle_critical_alert,
+            broadcast=self.broadcast_event, history=self.add_order_to_history, paused=lambda: self.trading_paused,
+            lock_for=self.get_symbol_lock, save=lambda: self.save_bot_settings(), log_blocked=_log_blocked_stock)
+        # Solo pruebas: sin la cuenta en vivo, otra direccion del WebSocket (un Alpaca falso local) y fotos mas seguidas
+        alpaca.stream_enabled = os.environ.get("BOT_ALPACA_STREAM", "1") != "0"
+        alpaca.ws_url = os.environ.get("BOT_ALPACA_WS_URL") or None
+        alpaca.snapshot_every = float(os.environ.get("BOT_ALPACA_SNAPSHOT_S") or 4.0)
+        self.brokers[ALPACA] = alpaca
+
+    @property
+    def alpaca(self) -> AlpacaBroker:
+        return self.brokers[ALPACA]
+
+    # ---------- Bybit detras de la capa de broker: los nombres de siempre, sobre su BrokerSlot ----------
+    @property
+    def bybit(self) -> BrokerSlot:
+        return self.brokers[BYBIT]
+
+    @property
+    def bybit_client(self):
+        return self.brokers[BYBIT].client
+
+    @bybit_client.setter
+    def bybit_client(self, value):
+        self.brokers[BYBIT].client = value
+
+    @property
+    def order_manager(self):
+        return self.brokers[BYBIT].order_manager
+
+    @order_manager.setter
+    def order_manager(self, value):
+        self.brokers[BYBIT].order_manager = value
+
+    @property
+    def stream(self):
+        return self.brokers[BYBIT].stream
+
+    @stream.setter
+    def stream(self, value):
+        self.brokers[BYBIT].stream = value
+
+    @property
+    def active_account(self):
+        return self.brokers[BYBIT].account
+
+    @active_account.setter
+    def active_account(self, value):
+        self.brokers[BYBIT].account = value
+
+    @property
+    def account_switching(self) -> bool:
+        return self.brokers[BYBIT].switching
+
+    @account_switching.setter
+    def account_switching(self, value: bool):
+        self.brokers[BYBIT].switching = bool(value)
+
+    @property
+    def risk_lock(self) -> asyncio.Lock:
+        return self.brokers[BYBIT].risk.lock
+
+    @property
+    def daily_risk_limit(self) -> float:
+        return self.brokers[BYBIT].risk.limit
+
+    @daily_risk_limit.setter
+    def daily_risk_limit(self, value):
+        self.brokers[BYBIT].risk.limit = value
+
+    @property
+    def daily_risk_used(self) -> float:
+        return self.brokers[BYBIT].risk.used
+
+    @daily_risk_used.setter
+    def daily_risk_used(self, value):
+        self.brokers[BYBIT].risk.used = value
+
+    @property
+    def daily_risk_trades(self) -> int:
+        return self.brokers[BYBIT].risk.trades
+
+    @daily_risk_trades.setter
+    def daily_risk_trades(self, value):
+        self.brokers[BYBIT].risk.trades = value
+
+    @property
+    def daily_risk_date(self) -> str:
+        return self.brokers[BYBIT].risk.date
+
+    @daily_risk_date.setter
+    def daily_risk_date(self, value):
+        self.brokers[BYBIT].risk.date = value
 
     def load_config(self):
         """Load trading configuration from JSON"""
@@ -505,12 +657,17 @@ class AppState:
                                  f"Used today: ${self.daily_risk_used:.2f} ({self.daily_risk_trades} trades)")
                     if self.trading_paused:
                         self.log("warning", "[PAUSA] El bot arranco EN PAUSA: no abrira operaciones")
+                    # Alpaca: sus ajustes, sus origenes (bloqueados de fabrica) y su riesgo diario
+                    self.alpaca.load_settings(settings.get("alpaca"))
+                    by_broker = settings.get("daily_risk_by_broker")
+                    self.alpaca.risk.load((by_broker or {}).get(ALPACA) if isinstance(by_broker, dict) else None)
             except Exception as e:
                 self.log("error", f"Failed to load bot settings: {str(e)}")
                 self.use_integrated_tpsl = False
         else:
             self.use_integrated_tpsl = False
             self.daily_risk_date = date.today().isoformat()
+            self.alpaca.risk.load(None)
 
     def save_bot_settings(self):
         """Save bot settings to JSON file"""
@@ -524,7 +681,10 @@ class AppState:
                 "daily_risk_trades": self.daily_risk_trades,
                 "allowed_origins": self.allowed_origins,
                 "trading_paused": self.trading_paused,
-                "taker_fee_rate": float(self.taker_fee_rate)
+                "taker_fee_rate": float(self.taker_fee_rate),
+                # Alpaca (30/11/2026): sus ajustes y su riesgo diario. El de Bybit sigue arriba, con sus claves de siempre
+                "alpaca": self.alpaca.settings_to_dict(),
+                "daily_risk_by_broker": {ALPACA: self.alpaca.risk.to_dict()},
             }
             write_json_atomic(self.bot_settings_file, settings)
         except Exception as e:
@@ -555,56 +715,23 @@ class AppState:
         self.log("info", "Order history cleared by user")
 
     def _reset_daily_risk_if_new_day(self):
-        """Reset daily risk counters if it's a new day"""
-        today = date.today().isoformat()
-        if self.daily_risk_date != today:
-            if self.daily_risk_used > 0:
-                self.log("info", f"[RISK] New day detected. Previous day ({self.daily_risk_date}): "
-                         f"{self.daily_risk_trades} trades, ${self.daily_risk_used:.2f} risked")
-            self.daily_risk_date = today
-            self.daily_risk_used = 0.0
-            self.daily_risk_trades = 0
-            self.save_bot_settings()
+        """Reset daily risk counters if it's a new day (riesgo diario de Bybit, en su BrokerSlot)"""
+        self.brokers[BYBIT].risk.reset_if_new_day()
 
     def check_daily_risk_limit(self, risk_amount: float) -> Dict[str, Any]:
-        """Consulta (sin reservar) si una operacion cabe en el limite diario"""
-        self._reset_daily_risk_if_new_day()
-        if self.daily_risk_limit <= 0:
-            return {"allowed": True}
-        remaining = round(self.daily_risk_limit - self.daily_risk_used, 6)
-        if round(float(risk_amount), 6) > remaining + 1e-6:
-            return {
-                "allowed": False,
-                "limit": self.daily_risk_limit,
-                "used": self.daily_risk_used,
-                "remaining": remaining,
-                "requested": risk_amount,
-                "trades_today": self.daily_risk_trades
-            }
-        return {"allowed": True, "remaining": remaining - risk_amount}
+        """Consulta (sin reservar) si una operacion de Bybit cabe en su limite diario"""
+        return self.brokers[BYBIT].risk.check(risk_amount)
 
     async def reserve_daily_risk(self, risk_amount: float) -> Dict[str, Any]:
         """
-        Reserva el riesgo de una operacion ANTES de ejecutarla, bajo un candado global.
+        Reserva el riesgo de una operacion de Bybit ANTES de ejecutarla, bajo el candado de su riesgo diario.
         Dos alertas simultaneas de simbolos distintos ya no pueden pasar las dos el limite.
         """
-        async with self.risk_lock:
-            check = self.check_daily_risk_limit(risk_amount)
-            if not check["allowed"]:
-                return check
-            self.daily_risk_used = round(self.daily_risk_used + float(risk_amount), 6)
-            self.daily_risk_trades += 1
-            self.save_bot_settings()
-            limit_str = f"${self.daily_risk_limit:.2f}" if self.daily_risk_limit > 0 else "sin limite"
-            self.log("info", f"[RISK] Daily risk: ${self.daily_risk_used:.2f} / {limit_str} ({self.daily_risk_trades} trades)")
-            return {"allowed": True, "reserved": float(risk_amount)}
+        return await self.brokers[BYBIT].risk.reserve(risk_amount)
 
     async def release_daily_risk(self, risk_amount: float):
         """Devuelve una reserva cuando la orden no llego a enviarse o Bybit la rechazo."""
-        async with self.risk_lock:
-            self.daily_risk_used = round(max(0.0, self.daily_risk_used - float(risk_amount)), 6)
-            self.daily_risk_trades = max(0, self.daily_risk_trades - 1)
-            self.save_bot_settings()
+        await self.brokers[BYBIT].risk.release(risk_amount)
 
     def log(self, level: str, message: str, data: Optional[Dict] = None):
         """Add log entry and broadcast to WebSocket clients"""
@@ -1093,12 +1220,35 @@ async def startup():
     asyncio.create_task(journal_loop())
     if state.bybit_client:
         asyncio.create_task(startup_sync())
+    asyncio.create_task(start_alpaca())
+    state.alpaca.start_loops()
     state.log("success", "Backend ready")
+
+
+async def start_alpaca() -> None:
+    """Al arrancar: la cuenta activa de Alpaca, si hay una. Sin ella el broker de acciones queda quieto."""
+    try:
+        data = state.accounts.load()
+    except Exception as e:
+        state.log("error", f"[ALPACA] No se pudo leer accounts.json: {e}")
+        return
+    acc = AccountStore.find(data, (data.get("active_by_broker") or {}).get(ALPACA) or "")
+    if not acc or AccountStore.broker_of(acc) != ALPACA:
+        return
+    if AccountStore.mode_of(acc) == "live" and not state.alpaca.settings.get("live_allowed"):
+        state.log("warning", f"[ALPACA] La cuenta activa ({acc.get('name')}) es Live y live_allowed esta apagado: Alpaca queda quieto")
+        return
+    try:
+        await state.alpaca.apply_account(acc)
+    except Exception as e:
+        state.log("error", f"[ALPACA] No se pudo arrancar la cuenta {acc.get('name')}: {e}")
 
 
 @app.on_event("shutdown")
 async def shutdown():
     state.log("info", "Trading Bot Backend shutting down...")
+    await state.alpaca.stop_loops()
+    await state.alpaca.stop()
     if state.stream:
         await state.stream.stop()
 
@@ -1144,7 +1294,13 @@ async def get_status():
         "symbols_configured": len(state.trading_config),
         "active_connections": len(state.ws_connections),
         "bybit_client": bybit_stats,
-        "order_manager": order_manager_stats
+        "order_manager": order_manager_stats,
+        # Capa de broker (30/11/2026): lo de arriba es Bybit, como siempre; aqui cada broker
+        "brokers": {
+            BYBIT: {"configured": state.bybit_client is not None, "account": state.active_account,
+                    "mode": state.bybit_client.mode if state.bybit_client else None},
+            ALPACA: state.alpaca.status(),
+        },
     }
 
 
@@ -1162,12 +1318,16 @@ async def check_credentials():
 
 
 def refresh_active_account() -> None:
-    """Nombre y modo de la cuenta activa para /api/status. Nunca lanza: sin cuentas queda en None."""
+    """Nombre y modo de la cuenta activa de Bybit para /api/status (y el nombre de la de Alpaca). Nunca lanza."""
     try:
         data = state.accounts.load()
         acc = AccountStore.find(data, data.get("active") or "")
         state.active_account = ({"id": acc["id"], "name": acc.get("name"), "mode": "demo" if acc.get("demo") else "live"}
-                                if acc else None)
+                                if acc and AccountStore.broker_of(acc) == BYBIT else None)
+        alp = AccountStore.find(data, (data.get("active_by_broker") or {}).get(ALPACA) or "")
+        current = state.alpaca.account
+        if alp and current and current.get("id") == alp["id"]:
+            current["name"] = alp.get("name")
     except Exception as e:
         state.active_account = None
         state.log("error", f"[CUENTAS] No se pudo leer accounts.json: {e}")
@@ -1177,8 +1337,10 @@ def sync_active_account(api_key: str, api_secret: str, demo: bool, validated: Op
     """Claves puestas por /api/credentials (App 10): actualizan la cuenta activa, o crean la "Cuenta principal"."""
     data = state.accounts.load()
     acc = AccountStore.find(data, data.get("active") or "")
+    if acc is not None and AccountStore.broker_of(acc) != BYBIT:
+        acc = None
     if acc is None:
-        acc = next((a for a in data["accounts"] if a.get("api_key") == api_key.strip()), None)
+        acc = next((a for a in data["accounts"] if AccountStore.broker_of(a) == BYBIT and a.get("api_key") == api_key.strip()), None)
         if acc is None:
             acc = AccountStore.new_account("Cuenta principal", api_key, api_secret, demo)
             data["accounts"].append(acc)
@@ -1197,7 +1359,8 @@ def _begin_account_switch() -> None:
     """
     if state.account_switching:
         raise HTTPException(status_code=409, detail="ya se esta cambiando la cuenta del bot")
-    if any(lock.locked() for lock in state.symbol_locks.values()) or state.risk_lock.locked():
+    # Solo las ordenes de Bybit: una orden de acciones en curso no frena el cambio de la cuenta de Bybit
+    if any(lock.locked() for sym, lock in state.symbol_locks.items() if broker_for(sym) == BYBIT) or state.risk_lock.locked():
         raise HTTPException(status_code=409, detail="hay una orden ejecutandose: intenta de nuevo en unos segundos")
     state.account_switching = True
 
@@ -1315,47 +1478,139 @@ async def _check_keys(api_key: str, api_secret: str, demo: bool) -> Dict[str, An
             pass
 
 
+async def _check_alpaca_keys(api_key: str, api_secret: str, mode: str) -> Dict[str, Any]:
+    """Valida unas claves de Alpaca con /v2/account (solo lectura), con un cliente aparte. No toca el activo."""
+    client = AlpacaClient(api_key, api_secret, mode)
+    try:
+        return await client.check_keys()
+    finally:
+        try:
+            await client.close()
+        except Exception:
+            pass
+
+
+def _account_label(acc: Dict[str, Any]) -> str:
+    if AccountStore.broker_of(acc) == ALPACA:
+        return f"Alpaca {AccountStore.mode_of(acc).upper()}"
+    return "demo" if acc.get("demo") else "REAL"
+
+
 @app.get("/api/accounts")
-async def list_accounts():
+async def list_accounts(broker: str = BYBIT):
+    """
+    Las cuentas de un broker. De fabrica las de Bybit, como siempre (la lista de la suite es la de Bybit);
+    ?broker=alpaca da las de Alpaca y ?broker=all, todas. Cada una con su broker y su modo.
+    """
+    which = (broker or BYBIT).strip().lower()
+    if which not in BROKERS and which != "all":
+        raise HTTPException(status_code=400, detail="broker debe ser bybit, alpaca o all")
     data = _load_accounts()
-    active = data.get("active")
-    return {"success": True, "active": active, "accounts": [AccountStore.public(a, active) for a in data["accounts"]]}
+    accounts = [AccountStore.public(a, AccountStore.active_for(data, a)) for a in data["accounts"]
+                if which == "all" or AccountStore.broker_of(a) == which]
+    return {"success": True, "active": data.get("active"), "active_by_broker": data.get("active_by_broker"),
+            "accounts": accounts}
 
 
 @app.post("/api/accounts")
 async def add_account(req: AccountAddRequest):
-    """Guarda una cuenta nueva (no pasa a ser la activa). Se valida en Bybit y se guarda aunque falle, con el motivo."""
+    """
+    Guarda una cuenta nueva (no pasa a ser la activa). Se valida (en Bybit, o en Alpaca con /v2/account) y se guarda
+    aunque falle, con el motivo. Alpaca pide su modo: paper o live.
+    """
+    broker = (req.broker or BYBIT).strip().lower()
+    if broker not in BROKERS:
+        raise HTTPException(status_code=400, detail="broker debe ser bybit o alpaca")
+    mode = None
+    if broker == ALPACA:
+        mode = (req.mode or "").strip().lower()
+        if mode not in MODES[ALPACA]:
+            raise HTTPException(status_code=400, detail="una cuenta de Alpaca necesita su modo: paper o live")
     async with state.accounts_lock:
         data = _load_accounts()
         if any(a.get("api_key") == req.api_key.strip() for a in data["accounts"]):
             raise HTTPException(status_code=409, detail="esa API key ya esta guardada")
         if any((a.get("name") or "").lower() == req.name.strip().lower() for a in data["accounts"]):
             raise HTTPException(status_code=409, detail="ya hay una cuenta con ese nombre")
-        acc = AccountStore.new_account(req.name, req.api_key, req.api_secret, req.demo)
+        acc = AccountStore.new_account(req.name, req.api_key, req.api_secret, req.demo, broker, mode)
         try:
-            check = await _check_keys(acc["api_key"], acc["api_secret"], acc["demo"])
-            acc["validated"] = bool(check.get("valid"))
-            if check.get("valid") and check.get("readOnly"):
-                acc["validation_message"] = "Clave valida pero de SOLO LECTURA: el bot no podria operar con ella"
-            elif check.get("valid"):
-                acc["validation_message"] = "Clave valida"
+            if broker == ALPACA:
+                check = await _check_alpaca_keys(acc["api_key"], acc["api_secret"], acc["mode"])
+                acc["validated"] = bool(check.get("valid"))
+                if check.get("valid") and check.get("trading_blocked"):
+                    acc["validation_message"] = f"Clave valida pero la cuenta tiene el trading bloqueado ({check.get('status')})"
+                elif check.get("valid"):
+                    acc["validation_message"] = f"Clave valida (cuenta {check.get('status')})"
+                else:
+                    acc["validation_message"] = f"Alpaca rechazo la clave: {check.get('retMsg')} (HTTP {check.get('retCode')})"
             else:
-                acc["validation_message"] = f"Bybit rechazo la clave: {check.get('retMsg')} (retCode={check.get('retCode')})"
+                check = await _check_keys(acc["api_key"], acc["api_secret"], acc["demo"])
+                acc["validated"] = bool(check.get("valid"))
+                if check.get("valid") and check.get("readOnly"):
+                    acc["validation_message"] = "Clave valida pero de SOLO LECTURA: el bot no podria operar con ella"
+                elif check.get("valid"):
+                    acc["validation_message"] = "Clave valida"
+                else:
+                    acc["validation_message"] = f"Bybit rechazo la clave: {check.get('retMsg')} (retCode={check.get('retCode')})"
         except Exception as e:
             acc["validated"] = None
             acc["validation_message"] = f"No se pudo validar: {e}"
         data["accounts"].append(acc)
         state.accounts.save(data)
-    state.log("info", f"[CUENTAS] Cuenta agregada: {acc['name']} ({'demo' if acc['demo'] else 'REAL'}) - {acc['validation_message']}")
-    return {"success": True, "account": AccountStore.public(acc, data.get("active"))}
+    state.log("info", f"[CUENTAS] Cuenta agregada: {acc['name']} ({_account_label(acc)}) - {acc['validation_message']}")
+    return {"success": True, "account": AccountStore.public(acc, AccountStore.active_for(data, acc))}
+
+
+def _begin_alpaca_switch() -> None:
+    """Como el cambio de Bybit: con una orden de acciones en curso, 409; mientras cambia, ninguna empieza."""
+    alpaca = state.alpaca
+    if alpaca.switching:
+        raise HTTPException(status_code=409, detail="ya se esta cambiando la cuenta de Alpaca")
+    if any(lock.locked() for sym, lock in state.symbol_locks.items() if broker_for(sym) == ALPACA) or alpaca.risk.lock.locked():
+        raise HTTPException(status_code=409, detail="hay una orden de acciones ejecutandose: intenta de nuevo en unos segundos")
+    alpaca.switching = True
+
+
+async def _activate_alpaca(data: Dict[str, Any], acc: Dict[str, Any]) -> Dict[str, Any]:
+    """Con accounts_lock tomado: Alpaca pasa a operar con esta cuenta. La de Bybit no cambia."""
+    alpaca = state.alpaca
+    if (data.get("active_by_broker") or {}).get(ALPACA) == acc["id"] and alpaca.client is not None:
+        return {"success": True, "message": "ya es la cuenta activa de Alpaca", "account": AccountStore.public(acc, acc["id"])}
+    if AccountStore.mode_of(acc) == "live" and not alpaca.settings.get("live_allowed"):
+        raise HTTPException(status_code=409, detail=(
+            "Una cuenta Live de Alpaca mueve dinero real: el bot la activa solo con live_allowed encendido "
+            "(/api/stocks/settings)"))
+    _begin_alpaca_switch()
+    try:
+        try:
+            check = await _check_alpaca_keys(acc["api_key"], acc["api_secret"], AccountStore.mode_of(acc))
+        except Exception as e:
+            raise HTTPException(status_code=503, detail=f"no se pudo validar la cuenta en Alpaca: {e}")
+        if not check.get("valid"):
+            raise HTTPException(status_code=400, detail=f"Alpaca rechazo las claves de {acc['name']}: {check.get('retMsg')}")
+        if check.get("trading_blocked"):
+            raise HTTPException(status_code=400, detail=f"La cuenta {acc['name']} de Alpaca tiene el trading bloqueado")
+        await alpaca.apply_account(acc)
+        acc["validated"] = True
+        acc["validation_message"] = f"Clave valida (cuenta {check.get('status')})"
+        data["active_by_broker"][ALPACA] = acc["id"]
+        state.accounts.save(data)
+    finally:
+        alpaca.switching = False
+    state.log("success", f"[CUENTAS] Cuenta activa de Alpaca: {acc['name']} ({_account_label(acc)})")
+    await state.broadcast_event("stock_account_changed", alpaca.account)
+    return {"success": True, "account": AccountStore.public(acc, acc["id"]), "validated": True,
+            "validation_message": acc["validation_message"]}
 
 
 @app.post("/api/accounts/{account_id}/activate")
 async def activate_account(account_id: str):
-    """El bot pasa a operar con esta cuenta (alertas y ordenes manuales). Antes se validan sus claves."""
+    """El bot pasa a operar con esta cuenta en su broker (alertas y ordenes manuales). Antes se validan sus claves."""
     async with state.accounts_lock:
         data = _load_accounts()
         acc = _account_or_404(data, account_id)
+        if AccountStore.broker_of(acc) == ALPACA:
+            return await _activate_alpaca(data, acc)
         if data.get("active") == acc["id"] and state.bybit_client is not None:
             return {"success": True, "message": "ya es la cuenta activa", "account": AccountStore.public(acc, acc["id"])}
         _begin_account_switch()
@@ -1392,7 +1647,7 @@ async def rename_account(account_id: str, req: AccountRenameRequest):
         acc["name"] = req.name.strip()
         state.accounts.save(data)
         refresh_active_account()
-    return {"success": True, "account": AccountStore.public(acc, data.get("active"))}
+    return {"success": True, "account": AccountStore.public(acc, AccountStore.active_for(data, acc))}
 
 
 @app.delete("/api/accounts/{account_id}")
@@ -1400,7 +1655,7 @@ async def delete_account(account_id: str):
     async with state.accounts_lock:
         data = _load_accounts()
         acc = _account_or_404(data, account_id)
-        if data.get("active") == acc["id"]:
+        if AccountStore.active_for(data, acc) == acc["id"]:
             raise HTTPException(status_code=409, detail="no se puede borrar la cuenta activa: activa otra primero")
         data["accounts"] = [a for a in data["accounts"] if a["id"] != acc["id"]]
         state.accounts.save(data)
@@ -1415,11 +1670,46 @@ def _num(value) -> Optional[float]:
         return None
 
 
+async def _alpaca_summary(data: Dict[str, Any], acc: Dict[str, Any]) -> Dict[str, Any]:
+    """Patrimonio, efectivo y poder de compra de una cuenta de Alpaca, y sus posiciones (solo lectura)."""
+    alpaca = state.alpaca
+    active = AccountStore.active_for(data, acc) == acc["id"] and alpaca.client is not None
+    client = alpaca.client if active else AlpacaClient(acc["api_key"], acc["api_secret"], AccountStore.mode_of(acc))
+    try:
+        account = await client.get_account()
+        pos = await client.get_positions()
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Alpaca no respondio: {e}")
+    finally:
+        if not active:
+            try:
+                await client.close()
+            except Exception:
+                pass
+    if not account.get("ok"):
+        return {"success": False, "error": f"Alpaca: {account.get('error')} (HTTP {account.get('status')})"}
+    a = account.get("data") or {}
+    stream = alpaca.stream if active else None
+    if stream is not None and stream.fresh():
+        positions = stream.position_list()  # con su stop y su objetivo
+    else:
+        positions = [alpaca_position_record(p) for p in (pos.get("data") or []) if isinstance(p, dict)] if pos.get("ok") else []
+    rows = [{"symbol": p["symbol"], "side": p["side"], "size": p["size"], "entryPrice": p["entryPrice"],
+             "markPrice": p["markPrice"], "unrealisedPnl": p["unrealizedPnl"], "leverage": None,
+             "stopLoss": p.get("stopLoss"), "takeProfit": p.get("takeProfit")} for p in positions]
+    return {"success": True, "account": AccountStore.public(acc, AccountStore.active_for(data, acc)),
+            "balance": {"equity": _num(a.get("equity")), "wallet": _num(a.get("cash")),
+                        "available": _num(a.get("buying_power"))},
+            "positions": rows, "status": a.get("status"), "shorting_enabled": a.get("shorting_enabled")}
+
+
 @app.get("/api/accounts/{account_id}/summary")
 async def account_summary(account_id: str):
     """Saldo y posiciones de una cuenta (solo lectura). La activa usa el cliente del bot; las demas, uno aparte."""
     data = _load_accounts()
     acc = _account_or_404(data, account_id)
+    if AccountStore.broker_of(acc) == ALPACA:
+        return await _alpaca_summary(data, acc)
     active = data.get("active") == acc["id"] and state.bybit_client is not None
     client = state.bybit_client if active else BybitClient(api_key=acc["api_key"], api_secret=acc["api_secret"],
                                                            testnet=False, demo=acc["demo"])
@@ -1498,7 +1788,7 @@ async def update_leverage(req: LeverageRequest):
     Con una posicion abierta Bybit cambia su margen y su precio de liquidacion, o lo rechaza: entonces no cambia nada.
     Toma el candado de la moneda: no corre a la vez que una orden de ella.
     """
-    symbol = _symbol_or_400(req.symbol)
+    symbol = _bybit_symbol_or_400(req.symbol)
     if symbol not in state.trading_config:
         raise HTTPException(status_code=404, detail=f"Symbol {symbol} not found")
     client = state.bybit_client
@@ -1523,6 +1813,8 @@ async def add_coin(req: AddCoinRequest):
     """Add new coin configuration with auto-fetched precision from Bybit"""
     try:
         symbol = req.symbol.upper()
+        if is_stock(symbol):  # capa de broker: la configuracion por moneda es de Bybit
+            raise HTTPException(status_code=400, detail=f"{symbol} es una accion: no va a la configuracion de Bybit")
 
         # Check if already exists
         if symbol in state.trading_config:
@@ -1695,21 +1987,37 @@ async def get_bot_settings():
         "daily_risk_remaining": max(0, state.daily_risk_limit - state.daily_risk_used) if state.daily_risk_limit > 0 else None,
         "allowed_origins": state.allowed_origins,
         "trading_paused": state.trading_paused,
-        "taker_fee_rate": float(state.taker_fee_rate)
+        "taker_fee_rate": float(state.taker_fee_rate),
+        # Por broker (30/11/2026): lo de arriba es Bybit; la pausa vale para los dos
+        "daily_risk_by_broker": {b: state.brokers[b].risk.public() for b in BROKERS},
+        "allowed_origins_by_broker": {BYBIT: state.allowed_origins, ALPACA: dict(state.alpaca.allowed_origins)},
     }
+
+
+def _broker_param(value: Any) -> str:
+    broker = str(value or BYBIT).strip().lower()
+    if broker not in BROKERS:
+        raise HTTPException(status_code=400, detail="broker debe ser bybit o alpaca")
+    return broker
 
 
 @app.post("/api/settings/allowed-origins")
 async def set_allowed_origin(request: Request):
-    """Enable or disable automatic alerts from one application."""
+    """Enable or disable automatic alerts from one application. Con "broker": "alpaca", los de las acciones."""
     body = await request.json()
     origin = str(body.get("origin") or "").strip().upper()
     enabled = body.get("enabled")
+    broker = _broker_param(body.get("broker"))
 
     if origin not in DEFAULT_ALLOWED_ORIGINS:
         raise HTTPException(status_code=400, detail=f"Unknown alert origin: {origin}")
     if not isinstance(enabled, bool):
         raise HTTPException(status_code=400, detail="enabled must be true or false")
+
+    if broker == ALPACA:
+        origins = state.alpaca.update_settings({"allowed_origins": {origin: enabled}})["allowed_origins"]
+        state.log("success", f"Alpaca: origen {origin} {'PERMITIDO' if enabled else 'BLOQUEADO'} para acciones")
+        return {"success": True, "broker": ALPACA, "allowed_origins": origins}
 
     state.allowed_origins[origin] = enabled
     state.save_bot_settings()
@@ -1771,9 +2079,28 @@ async def set_execution_method(use_integrated: bool):
 
 @app.post("/api/settings/daily-risk-limit")
 async def set_daily_risk_limit(request: Request):
-    """Set the maximum daily risk amount in USDT. 0 = no limit."""
+    """Set the maximum daily risk amount in USDT. 0 = no limit. Con "broker": "alpaca", el de las acciones (USD)."""
     try:
         body = await request.json()
+        broker = _broker_param(body.get("broker"))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    if broker == ALPACA:
+        try:
+            limit = float(body.get("daily_risk_limit", 0))
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="daily_risk_limit debe ser un numero")
+        if limit != limit or limit < 0:
+            raise HTTPException(status_code=400, detail="daily_risk_limit no puede ser negativo")
+        risk = state.alpaca.risk
+        async with risk.lock:
+            risk.limit = limit
+            state.save_bot_settings()
+        state.log("success", f"[RISK alpaca] Daily risk limit: ${limit:.2f}" if limit > 0 else "[RISK alpaca] Daily risk limit disabled")
+        return {"success": True, "broker": ALPACA, **risk.public()}
+    try:
         limit = float(body.get("daily_risk_limit", 0))
         old_limit = state.daily_risk_limit
         state.daily_risk_limit = max(0.0, limit)
@@ -1793,8 +2120,18 @@ async def set_daily_risk_limit(request: Request):
 
 
 @app.post("/api/settings/daily-risk-reset")
-async def reset_daily_risk():
-    """Manually reset daily risk counters"""
+async def reset_daily_risk(broker: str = BYBIT):
+    """Manually reset daily risk counters (?broker=alpaca: los de las acciones)"""
+    if _broker_param(broker) == ALPACA:
+        risk = state.alpaca.risk
+        async with risk.lock:
+            old_used, old_trades = risk.used, risk.trades
+            risk.used, risk.trades, risk.auto_orders = 0.0, 0, 0
+            risk.date = date.today().isoformat()
+            state.save_bot_settings()
+        state.log("info", f"[RISK alpaca] Daily risk counters reset manually (was ${old_used:.2f}, {old_trades} trades)")
+        return {"success": True, "broker": ALPACA, "daily_risk_used": 0.0, "daily_risk_trades": 0,
+                "message": "Daily risk counters reset (Alpaca)"}
     async with state.risk_lock:
         old_used = state.daily_risk_used
         old_trades = state.daily_risk_trades
@@ -1949,6 +2286,10 @@ async def execute_trade(*, symbol: str, side: str, price: Decimal, source: str, 
         log_received_alert(symbol, side, pattern, float(price), confidence, code, source, origin)
         state.log(level, f"[{code}] [{origin}] {symbol} {side}: {message}")
         return {"success": False, "message": message, "symbol": symbol, "side": side, "reason": code, **extra}
+
+    # Capa de broker: una accion nunca va al cliente de Bybit
+    if is_stock(symbol):
+        return reject("REJECTED_STOCK", f"{symbol} es una accion: va a Alpaca, nunca a Bybit")
 
     if state.trading_paused:
         return reject("REJECTED_PAUSED", "Bot en pausa: no se abren operaciones", skipped=True)
@@ -2477,6 +2818,8 @@ async def manual_trade(req: ManualTradeRequest):
             raise HTTPException(status_code=423, detail="Bot en pausa: reanudalo para abrir operaciones")
 
         symbol = req.symbol.upper()
+        if is_stock(symbol):  # capa de broker: una accion nunca va al cliente de Bybit
+            raise HTTPException(status_code=400, detail=f"{symbol} es una accion: va a Alpaca (/api/stocks/order), nunca a Bybit")
         side_map = {"buy": "Buy", "long": "Buy", "sell": "Sell", "short": "Sell"}
         side = side_map.get(str(req.side).strip().lower())
         if not side:
@@ -2673,6 +3016,8 @@ async def get_position(symbol: str, side: str = None):
     try:
         if not state.bybit_client:
             raise HTTPException(status_code=400, detail="Credentials not configured")
+        if is_stock(symbol):  # capa de broker: una accion nunca se le pide a Bybit
+            raise HTTPException(status_code=400, detail=f"{symbol.upper()} es una accion: ver /api/stocks/positions")
 
         position = await state.bybit_client.get_position(symbol.upper(), side_filter=side)
         return position
@@ -2789,6 +3134,14 @@ def _symbol_or_400(value: Optional[str]) -> str:
     return symbol
 
 
+def _bybit_symbol_or_400(value: Optional[str]) -> str:
+    """Un simbolo para una ruta que llama a Bybit. Capa de broker: una accion nunca va al cliente de Bybit."""
+    symbol = _symbol_or_400(value)
+    if is_stock(symbol):
+        raise HTTPException(status_code=400, detail=f"{symbol} es una accion: va a Alpaca (/api/stocks/...), nunca a Bybit")
+    return symbol
+
+
 def _position_side(value: str) -> str:
     side = {"buy": "Buy", "long": "Buy", "sell": "Sell", "short": "Sell"}.get(str(value or "").strip().lower())
     if not side:
@@ -2835,7 +3188,7 @@ async def stream_status():
 @app.post("/api/position/close")
 async def close_position_route(req: PositionCloseRequest):
     """Cierra a mercado (reduce-only) la posicion de ese lado. Funciona tambien con el bot en pausa: reduce riesgo."""
-    symbol, side = _symbol_or_400(req.symbol), _position_side(req.side)
+    symbol, side = _bybit_symbol_or_400(req.symbol), _position_side(req.side)
     client = state.bybit_client
     if not client or not state.order_manager:
         raise HTTPException(status_code=400, detail="Credentials not configured")
@@ -2863,7 +3216,7 @@ async def position_trading_stop(req: TradingStopRequest):
     El SL de un long va bajo el precio actual y el TP encima (al reves en un short). El SL se lleva al tick hacia
     el precio, para no aumentar el riesgo.
     """
-    symbol, side = _symbol_or_400(req.symbol), _position_side(req.side)
+    symbol, side = _bybit_symbol_or_400(req.symbol), _position_side(req.side)
     if req.stop_loss is None and req.take_profit is None:
         raise HTTPException(status_code=400, detail="falta stop_loss o take_profit")
     if req.stop_loss is not None and req.stop_loss <= 0:
@@ -2920,7 +3273,7 @@ async def position_trading_stop(req: TradingStopRequest):
 @app.post("/api/orders/cancel")
 async def cancel_order_route(req: CancelOrderRequest):
     """Cancela una orden de ENTRADA pendiente. Las de TP o SL de una posicion no: esas se mueven desde la posicion."""
-    symbol = _symbol_or_400(req.symbol)
+    symbol = _bybit_symbol_or_400(req.symbol)
     client = state.bybit_client
     if not client:
         raise HTTPException(status_code=400, detail="Credentials not configured")
@@ -2955,8 +3308,13 @@ class JournalNoteRequest(BaseModel):
 
 
 @app.get("/api/journal/trades")
-async def journal_trades(days: int = 30, symbol: Optional[str] = None, account: Optional[str] = None):
-    """Trades reales: abiertos primero, despues cerrados de los ultimos `days` dias. Neto de comisiones (Bybit)."""
+async def journal_trades(days: int = 30, symbol: Optional[str] = None, account: Optional[str] = None, broker: str = BYBIT):
+    """Trades reales: abiertos primero, despues cerrados de los ultimos `days` dias. Neto de comisiones (Bybit).
+    ?broker=alpaca: los de acciones (journal aparte, FIFO, neto de las tasas de las ventas)."""
+    if _broker_param(broker) == ALPACA:
+        sym = _stock_symbol_or_400(symbol) if symbol else None
+        trades = state.alpaca.journal.trades(days=max(1, min(days, 3650)), symbol=sym, account=account)
+        return {"success": True, "trades": trades, "count": len(trades), "account": state.alpaca.account, "broker": ALPACA}
     sym = _symbol_or_400(symbol) if symbol else None
     trades = state.journal.trades(days=max(1, min(days, 3650)), symbol=sym, account=account)
     return {"success": True, "trades": trades, "count": len(trades), "account": state.active_account}
@@ -2964,6 +3322,11 @@ async def journal_trades(days: int = 30, symbol: Optional[str] = None, account: 
 
 @app.post("/api/journal/trades/{trade_id}/note")
 async def journal_note(trade_id: str, req: JournalNoteRequest):
+    if trade_id.startswith("alpaca:"):  # un trade de acciones: su journal
+        if not TRADE_ID_RE.match(trade_id) or not state.alpaca.journal.exists(trade_id):
+            raise HTTPException(status_code=404, detail="trade no encontrado")
+        state.alpaca.journal.add_note(trade_id, req.text.strip())
+        return {"success": True}
     if not TRADE_ID_RE.match(trade_id) or not state.journal.exists(trade_id):
         raise HTTPException(status_code=404, detail="trade no encontrado")
     state.journal.add_note(trade_id, req.text.strip())
@@ -3043,6 +3406,8 @@ async def get_position_history(symbol: str, limit: int = 10):
     try:
         if not state.bybit_client:
             raise HTTPException(status_code=400, detail="Credentials not configured")
+        if is_stock(symbol):  # capa de broker: una accion nunca se le pide a Bybit
+            raise HTTPException(status_code=400, detail=f"{symbol.upper()} es una accion: ver /api/stocks/journal/trades")
 
         result = await state.bybit_client._make_request(
             "GET",
@@ -3091,6 +3456,230 @@ async def get_position_history(symbol: str, limit: int = 10):
     except Exception as e:
         state.log("error", f"Error getting position history: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ==========================
+# Acciones de EE. UU. con Alpaca (fase 8 del plan de acciones de la suite, 30/11/2026)
+# ==========================
+# La suite las manda con la forma de orden de su simulador (entrada, stop, objetivo, tamano, origen y client_key). A
+# diferencia de las rutas de Bybit, aqui el bot tambien exige las palabras de siempre de la suite en el cuerpo:
+#   ENVIAR_ORDEN_REAL  orden de una accion          CERRAR_POSICION  cerrar una posicion a mercado
+#   MOVER_STOP         mover el stop o el objetivo   CANCELAR_ORDEN   cancelar una entrada pendiente
+#   CAMBIAR_CONFIG     ajustes de las acciones       CAMBIAR_CUENTA   apagar la cuenta de Alpaca
+# Apagado para las estrategias de fabrica: los origenes automaticos de acciones vienen bloqueados.
+
+def _stock_error(e: StockOrderError) -> JSONResponse:
+    return JSONResponse(status_code=e.status, content={"success": False, "detail": e.message, "reason": e.reason})
+
+
+def _stock_symbol_or_400(value: Optional[str]) -> str:
+    symbol = (value or "").strip().upper()
+    if broker_for(symbol) != ALPACA:
+        raise HTTPException(status_code=400, detail=f"{symbol} es un perpetuo de Bybit: no va a las rutas de acciones")
+    if not STOCK_SYMBOL_RE.match(symbol):
+        raise HTTPException(status_code=400, detail="simbolo de accion invalido")
+    return symbol
+
+
+async def _stock_body(request: Request, word: str) -> Dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="cuerpo JSON invalido")
+    if not isinstance(body, dict) or body.get("confirm") != word:
+        raise HTTPException(status_code=400, detail=f'se necesita "confirm": "{word}"')
+    return body
+
+
+def _stock_side(value: Any) -> Optional[str]:
+    if value in (None, ""):
+        return None
+    side = {"buy": "Buy", "long": "Buy", "sell": "Sell", "short": "Sell"}.get(str(value).strip().lower())
+    if not side:
+        raise HTTPException(status_code=400, detail="side debe ser Buy (long) o Sell (short)")
+    return side
+
+
+def _stock_price(body: Dict[str, Any], key: str, zero_ok: bool = False) -> Optional[Any]:
+    value = body.get(key)
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool):
+        raise HTTPException(status_code=400, detail=f"{key} invalido")
+    d = _dec(value)
+    if d is None or d < 0 or (d == 0 and not zero_ok):
+        raise HTTPException(status_code=400, detail=f"{key} invalido")
+    return d
+
+
+@app.get("/api/stocks/status")
+async def stocks_status():
+    """Alpaca: cuenta activa, modo, cuenta en vivo, reloj, origenes y riesgo diario (sin claves)."""
+    if state.alpaca.client is not None and not state.alpaca.switching:
+        try:
+            await state.alpaca.clock(max_age=60)  # sin pedirlo, el reloj solo estaba despues de la primera orden
+        except Exception:
+            pass
+    return {"success": True, **state.alpaca.status(), "trading_paused": state.trading_paused,
+            "settings": state.alpaca.settings_to_dict()}
+
+
+@app.get("/api/stocks/positions")
+async def stocks_positions():
+    """Posiciones de acciones de la cuenta activa de Alpaca, con su stop y su objetivo (de sus ordenes)."""
+    if state.alpaca.client is None:
+        return {"success": False, "error": "Alpaca no esta configurado", "positions": []}
+    try:
+        book, source = await state.alpaca.book()
+    except StockOrderError as e:
+        return {"success": False, "error": e.message, "positions": []}
+    positions = book.position_list()
+    return {"success": True, "positions": positions, "count": len(positions), "source": source,
+            "account": state.alpaca.account, "timestamp": datetime.now().isoformat()}
+
+
+@app.get("/api/stocks/orders/open")
+async def stocks_open_orders(symbol: Optional[str] = None):
+    """Ordenes abiertas de acciones, cada pata aparte, con su papel (entry, stop_loss, take_profit)."""
+    if state.alpaca.client is None:
+        return {"success": False, "error": "Alpaca no esta configurado", "orders": []}
+    sym = _stock_symbol_or_400(symbol) if symbol else None
+    try:
+        book, source = await state.alpaca.book()
+    except StockOrderError as e:
+        return {"success": False, "error": e.message, "orders": []}
+    orders = book.order_list(sym)
+    return {"success": True, "orders": orders, "count": len(orders), "source": source}
+
+
+@app.get("/api/stocks/executions/recent")
+async def stocks_executions(limit: int = 100, symbol: Optional[str] = None):
+    stream = state.alpaca.stream
+    rows = list(stream.executions) if stream else []
+    if symbol:
+        sym = _stock_symbol_or_400(symbol)
+        rows = [r for r in rows if r.get("symbol") == sym]
+    return {"success": True, "executions": rows[-max(1, min(limit, 500)):], "streaming": bool(stream and stream.connected)}
+
+
+@app.get("/api/stocks/stream/status")
+async def stocks_stream_status():
+    stream = state.alpaca.stream
+    if not stream:
+        return {"success": True, "enabled": state.alpaca.stream_enabled, "running": False}
+    return {"success": True, "enabled": True, "running": True, **stream.status()}
+
+
+@app.post("/api/stocks/order")
+async def stocks_order(request: Request):
+    """
+    Orden de una accion: bracket (Market o Limit) con stop y objetivo, en acciones enteras por riesgo, con sus frenos.
+    Cuerpo: symbol, side (Buy/Sell), order_type, limit_price, current_price (precio de la senal), stop_loss,
+    take_profit, quantity o risk_amount, time_in_force (day/gtc), timeframe, close_before_close, close_minutes_before,
+    origin, pattern, client_key, signal_at y "confirm": "ENVIAR_ORDEN_REAL".
+    """
+    body = await _stock_body(request, "ENVIAR_ORDEN_REAL")
+    try:
+        return await state.alpaca.place_order(body)
+    except StockOrderError as e:
+        state.log("warning", f"[ALPACA] {str(body.get('symbol') or '?')[:12]} {str(body.get('side') or '?')[:5]}: "
+                             f"{e.reason} - {e.message}")
+        return _stock_error(e)
+
+
+@app.post("/api/stocks/position/close")
+async def stocks_position_close(request: Request):
+    """Cierra a mercado la posicion de una accion (cancela antes su stop y su objetivo). Tambien con el bot en pausa."""
+    body = await _stock_body(request, "CERRAR_POSICION")
+    symbol = _stock_symbol_or_400(body.get("symbol"))
+    try:
+        result = await state.alpaca.close_position(symbol, side=_stock_side(body.get("side")))
+    except StockOrderError as e:
+        return _stock_error(e)
+    if not result.get("closed"):
+        return JSONResponse(status_code=409 if result.get("market_closed") else 502, content={
+            "success": False, "detail": f"{result.get('error')}. Revisa la posicion en Alpaca antes de reintentar",
+            "reason": "MARKET_CLOSED" if result.get("market_closed") else "CLOSE_FAILED"})
+    return {"success": True, "symbol": symbol, **result}
+
+
+@app.post("/api/stocks/position/protection")
+async def stocks_position_protection(request: Request):
+    """Mueve el stop (nunca se quita) o el objetivo (0 lo quita) de la posicion de una accion."""
+    body = await _stock_body(request, "MOVER_STOP")
+    symbol = _stock_symbol_or_400(body.get("symbol"))
+    stop = _stock_price(body, "stop_loss", zero_ok=True)
+    target = _stock_price(body, "take_profit", zero_ok=True)
+    try:
+        return await state.alpaca.move_protection(symbol, stop=stop, target=target, side=_stock_side(body.get("side")))
+    except StockOrderError as e:
+        return _stock_error(e)
+
+
+@app.post("/api/stocks/orders/cancel")
+async def stocks_order_cancel(request: Request):
+    """Cancela una orden de ENTRADA pendiente (con su bracket). El stop y el objetivo de una posicion se mueven."""
+    body = await _stock_body(request, "CANCELAR_ORDEN")
+    symbol = _stock_symbol_or_400(body.get("symbol"))
+    order_id = str(body.get("order_id") or "")
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", order_id):
+        raise HTTPException(status_code=400, detail="order_id invalido")
+    try:
+        return await state.alpaca.cancel_entry(symbol, order_id)
+    except StockOrderError as e:
+        return _stock_error(e)
+
+
+@app.get("/api/stocks/settings")
+async def stocks_settings():
+    return {"success": True, "settings": state.alpaca.settings_to_dict(), "daily_risk": state.alpaca.risk.public()}
+
+
+@app.post("/api/stocks/settings")
+async def stocks_settings_update(request: Request):
+    """Cambia los ajustes de las acciones (frenos, tasas, origenes, live_allowed). Valida todo antes de cambiar nada."""
+    body = await _stock_body(request, "CAMBIAR_CONFIG")
+    changes = {k: v for k, v in body.items() if k != "confirm"}
+    if not changes:
+        raise HTTPException(status_code=400, detail="nada que cambiar")
+    try:
+        settings = state.alpaca.update_settings(changes)
+    except StockOrderError as e:
+        return _stock_error(e)
+    state.log("success", f"[ALPACA] Ajustes cambiados: {', '.join(sorted(changes))}")
+    return {"success": True, "settings": settings}
+
+
+@app.post("/api/stocks/account/deactivate")
+async def stocks_account_deactivate(request: Request):
+    """Apaga Alpaca: sin cuenta activa, el bot no opera acciones (las posiciones siguen en Alpaca con sus ordenes)."""
+    await _stock_body(request, "CAMBIAR_CUENTA")
+    async with state.accounts_lock:
+        _begin_alpaca_switch()
+        try:
+            data = _load_accounts()
+            await state.alpaca.stop()
+            state.alpaca.account = None
+            data["active_by_broker"][ALPACA] = None
+            state.accounts.save(data)
+        finally:
+            state.alpaca.switching = False
+    state.log("warning", "[ALPACA] Alpaca apagado: sin cuenta activa de acciones")
+    await state.broadcast_event("stock_account_changed", None)
+    return {"success": True}
+
+
+@app.get("/api/stocks/journal/trades")
+async def stocks_journal_trades(days: int = 30, symbol: Optional[str] = None, account: Optional[str] = None):
+    return await journal_trades(days=days, symbol=symbol, account=account, broker=ALPACA)
+
+
+@app.post("/api/stocks/journal/sync")
+async def stocks_journal_sync():
+    """Pide ya a Alpaca las ejecuciones de la cuenta (actividades FILL) desde la ultima anotada."""
+    if state.alpaca.client is None:
+        raise HTTPException(status_code=400, detail="Alpaca no esta configurado")
+    return {"success": True, "added": await state.alpaca.sync_fills()}
 
 
 # ==========================
