@@ -131,7 +131,7 @@ def unsupported(symbol, rule):
     if fixed:
         out.append(f"tiene {'una zona fija' if len(fixed) == 1 else f'{len(fixed)} zonas fijas'} (un dibujo, un nivel elegido con "
                    "un clic o una franja «Solo esta»), que solo valen en la simulación: cámbiala por «todas las de su tipo» o quítala")
-    if kitchen.uses_flow(doc) and rt._on_candles(symbol, tf):
+    if kitchen.uses_flow(doc) and rt._on_candles(symbol, tf, rule):
         out.append(f"{symbol} no tiene almacén de trades en {TF_NAMES.get(tf, tf)}: la estrategia tiene bloques de order flow"
                    if tf != rt.DAILY else "en 1 día la regla corre sobre velas: la estrategia tiene bloques de order flow")
     wanted = kitchen_page.needs(doc)
@@ -152,15 +152,15 @@ def _own_params(doc):
     return sorted(found - {kitchen.OF_FACTORY}, key=repr)
 
 
-def span_flow(symbol, tf, span):
+def span_flow(symbol, tf, span, doc=None):
     """El order flow de las velas de una corrida, en la forma de FlowBook.get: los Elementos OF de la detección de la
     fase del probador (sus valores de fábrica) y, por vela, el delta y el volumen reales y el delta acumulado del día.
     El máximo y el mínimo exactos del delta no están en esa detección: los pide aparte _detect_flow.
 
     Es el mismo objeto para el mismo tramo: _set_flow toma uno nuevo como otro order flow y descarta lo calculado de
     los bloques, y en BTC 15m cada conteo lo volvía a hacer."""
-    if rt._on_candles(symbol, tf):
-        return NO_FLOW
+    if rt._on_candles(symbol, tf, {"kitchen": {"doc": doc}} if doc else None):
+        return NO_FLOW  # Una acción va sobre su almacén de Alpaca solo con bloques de order flow (rt.stock_flow)
     found = span["events"]
     ends = (found[0]["t"], found[0]["code"], found[-1]["t"], found[-1]["code"]) if found else None
     key = (symbol, int(tf), rt._bars_key(span["bars"]), len(found), ends)
@@ -306,7 +306,7 @@ def _set_flow(facts, source, extra):
 def flow_for(symbol, tf, phase, span, doc, wait=False):
     """El order flow que necesita la estrategia en esa fase: (fuente, extras, trabajos pendientes). Con wait (dentro de
     una corrida, que ya corre en un hilo) se detecta lo que falte; si no, se lanza en segundo plano."""
-    base = span_flow(symbol, tf, span)
+    base = span_flow(symbol, tf, span, doc)
     if base["state"] != "ready" or not kitchen.uses_flow(doc):
         return base, {}, []
     pending = []
@@ -448,13 +448,16 @@ def costs(facts, doc, exit_raw, signals, start):
             "minWin": round(100 * (1 + fee) / (exit_["rr"] + 1), 1), "capped": sum(1 for f in fees if f > rt.MAX_FEE_R)}
 
 
-def _span_ready(symbol, tf, phase):
-    """El tramo de la fase con su calentamiento, o el trabajo que lo está detectando (la primera vez tarda minutos)."""
+def _span_ready(symbol, tf, phase, doc=None):
+    """El tramo de la fase con su calentamiento, o el trabajo que lo está detectando (la primera vez tarda minutos).
+    Con la estrategia (doc), una acción con bloques de order flow va sobre su almacén de Alpaca (rt.stock_flow)."""
     rule = {"target": oe.DEFAULT_TARGET, "volFilter": oe.DEFAULT_VOL_FILTER}
+    if doc:
+        rule["kitchen"] = {"doc": doc}
     path = rt._span_path(symbol, tf, phase, rule)
-    if rt._on_candles(symbol, tf) or path.exists():
+    if rt._on_candles(symbol, tf, rule) or path.exists():
         return rt._warmed(symbol, tf, phase, rule, rt.detect_span(symbol, tf, phase, rule)), None
-    key = ("span", symbol, tf, phase["phase"], phase["from"], phase["to"])
+    key = ("span", symbol, tf, phase["phase"], phase["from"], phase["to"], rt.stock_flow(symbol, rule))
     job = _job(key, "elementos de la fase", lambda progress: rt.detect_span(symbol, tf, phase, rule, progress))
     if job["state"] == "done":
         return rt._warmed(symbol, tf, phase, rule, job["result"]), None
@@ -474,13 +477,15 @@ def evaluate_phase(symbol, tf, doc_raw, settings_raw=None, pick=None, pick_price
         return {"success": False, "message": "El backtesting global no tiene 1 minuto: elige 5m o más."}
     if tf not in TFS:
         return {"success": False, "message": "La cocina no tiene ese marco en el backtesting global (5m, 15m, 30m, 1h, 4h o 1D)."}
-    phase = next((p for p in rt.phases(symbol) if p["phase"] == phase_number), None)
-    if phase is None or not phase["available"]:
-        return {"success": False, "message": f"{symbol} no tiene datos de la fase {phase_number}."}
-    if rt._on_candles(symbol, tf) and not rt.has_candles(symbol, tf):
-        return {"success": False, "message": f"{symbol} no tiene velas de {TF_NAMES.get(tf, tf)} guardadas."}
     doc = kitchen.clean_doc(doc_raw)
-    span, job = _span_ready(symbol, tf, phase)
+    frule = {"kitchen": {"doc": doc}}
+    phase = next((p for p in rt.phases(symbol, frule) if p["phase"] == phase_number), None)
+    if phase is None or not phase["available"]:
+        return {"success": False, "message": f"{symbol} no tiene datos de la fase {phase_number}"
+                + (" en los días de su almacén de Alpaca." if rt.stock_flow(symbol, frule) else ".")}
+    if rt._on_candles(symbol, tf, frule) and not rt.has_candles(symbol, tf):
+        return {"success": False, "message": f"{symbol} no tiene velas de {TF_NAMES.get(tf, tf)} guardadas."}
+    span, job = _span_ready(symbol, tf, phase, doc)
     if span is None:
         if job["state"] == "error":
             return {"success": False, "message": f"No se pudieron leer las velas de la fase: {job['error']}"}

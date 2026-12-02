@@ -93,7 +93,7 @@ def test_todas_las_monedas_un_trabajo_y_un_informe_conjunto(tmp_path, monkeypatc
     monkeypatch.setattr(rt, "has_store", lambda s: s == "AAAUSDT")
     monkeypatch.setattr(rt.measures, "table_for", lambda s: None)
     phase = {"phase": 1, "name": "Exploración", "from": "2020-01-01", "to": "2020-01-31", "available": True}
-    monkeypatch.setattr(rt, "phases", lambda s: [{**phase, "phase": n, "available": not (s == "CCCUSDT" and n == 1)} for n in (1, 2, 3)])
+    monkeypatch.setattr(rt, "phases", lambda s, rule=None: [{**phase, "phase": n, "available": not (s == "CCCUSDT" and n == 1)} for n in (1, 2, 3)])
     monkeypatch.setattr(rt, "detect_span", lambda symbol, tf, ph, rule, progress=None: {"bars": marked(), "events": []})
     raw = {"name": "F", "tf": TF, "recipe": {"slots": [{"codes": ["RF"]}]}, "stop": {"type": "atr", "atr": 2.0},
            "exit": {"targetR": 2.0, "horizon": 5}, "cooldown": 0}
@@ -131,7 +131,7 @@ def test_control_de_seguir_el_tramo_y_corridas_guardadas_antes(tmp_path, monkeyp
     monkeypatch.setattr(rt.observer, "OBSERVER_DIR", tmp_path)
     monkeypatch.setattr(rt.fs, "minutes", lambda *a: None)
     monkeypatch.setattr(rt, "has_store", lambda s: False)
-    monkeypatch.setattr(rt, "phases", lambda s: [{"phase": 1, "from": "2020-01-01", "to": "2020-01-31", "available": True}])
+    monkeypatch.setattr(rt, "phases", lambda s, rule=None: [{"phase": 1, "from": "2020-01-01", "to": "2020-01-31", "available": True}])
     bars = noisy()
     monkeypatch.setattr(rt, "detect_span", lambda symbol, tf, ph, rule, progress=None: {"bars": bars, "events": []})
     rule = rt.clean_rule({"name": "F", "tf": TF, "recipe": {"slots": [{"codes": ["RF"]}]}, "stop": {"type": "atr", "atr": 2.0},

@@ -120,9 +120,39 @@ def has_store(symbol):
     return fs.coverage(symbol).get("days", 0) >= MIN_STORE_DAYS
 
 
-def _on_candles(symbol, tf):
-    """Si la regla corre sobre las velas guardadas y no sobre el almacén de trades: monedas sin almacén, y el marco de 1 día."""
-    return tf == DAILY or not has_store(symbol)
+def stock_store(symbol):
+    """Si una acción tiene su almacén de Alpaca (días oficiales con su cinta) para el order flow del probador: al menos
+    MIN_STORE_DAYS días (02/12/2026, docs/PLAN_ACCIONES_SUITE.md, fase 6)."""
+    return is_stock(symbol) and fs.coverage(symbol).get("days", 0) >= MIN_STORE_DAYS
+
+
+def _rule_codes(rule):
+    return {c for slot in ((rule or {}).get("recipe") or {}).get("slots") or [] for c in slot.get("codes") or []}
+
+
+def stock_flow(symbol, rule):
+    """Una regla que pide el almacén en una acción (02/12/2026): con un elemento de order flow, o una estrategia de la
+    cocina con bloques de order flow. Corre sobre el almacén de Alpaca, solo en sus días (las fases salen de ellos);
+    una regla de solo velas en una acción sigue sobre sus velas desde 2016, como siempre."""
+    if not rule or not stock_store(symbol):
+        return False
+    if rule.get("kitchen"):
+        import kitchen
+        try:
+            return bool(kitchen.uses_flow(rule["kitchen"].get("doc") or {}))
+        except (KeyError, TypeError, AttributeError):
+            return False
+    return bool(_rule_codes(rule) & set(oe.CATALOG))
+
+
+def _on_candles(symbol, tf, rule=None):
+    """Si la regla corre sobre las velas guardadas y no sobre el almacén de trades: monedas sin almacén, y el marco de 1 día.
+    Las acciones, sobre sus velas, salvo una regla con order flow en una acción con almacén (stock_flow)."""
+    if tf == DAILY:
+        return True
+    if is_stock(symbol):
+        return not stock_flow(symbol, rule)
+    return not has_store(symbol)
 
 
 # Monedas nuevas: velas de 1h y 4h de Bybit que baja candles_update.py, fuera del repositorio. Nunca se usaron para
@@ -265,7 +295,11 @@ def codes_for(symbol, tf):
     """Elementos que puede usar una regla en ese símbolo y marco: None si todos (almacén de trades). Las acciones, los
     de velas menos el barrido de liquidaciones (no hay liquidaciones de acciones)."""
     if is_stock(symbol):
-        return set(CANDLE_CODES) - {"LIQ"} - set(byko.OI_CODES)  # Ni liquidaciones ni OI de acciones
+        base = set(CANDLE_CODES) - {"LIQ"} - set(byko.OI_CODES)  # Ni liquidaciones ni OI de acciones
+        if tf != DAILY and stock_store(symbol):
+            # Con su almacén de Alpaca, también los Elementos OF (02/12): corren solo en los días del almacén
+            base |= set(oe.CATALOG) - set(getattr(oe, "RETIRED", ()))
+        return base
     return set(CANDLE_CODES) if _on_candles(symbol, tf) else None
 
 
@@ -306,9 +340,11 @@ def _candle_cover(symbol):
 
 # ==================== FASES ====================
 
-def phases(symbol):
-    """Tramo de cada fase para el símbolo, según lo que hay en el almacén (o en el caché de velas si no tiene almacén)."""
-    cov = fs.coverage(symbol) if has_store(symbol) else (_candle_cover(symbol) or {})
+def phases(symbol, rule=None):
+    """Tramo de cada fase para el símbolo, según lo que hay en el almacén (o en el caché de velas si no tiene almacén).
+    Una acción con una regla de order flow (stock_flow), según su almacén de Alpaca."""
+    store = has_store(symbol) or stock_flow(symbol, rule)
+    cov = fs.coverage(symbol) if store else (_candle_cover(symbol) or {})
     if not cov.get("first"):
         return []
     first = _ms(cov["first"]) + WARM_DAYS * oe.DAY_MS
@@ -1060,7 +1096,7 @@ def _span_first(events):
 
 def _span_path(symbol, tf, phase, rule):
     key = (f"{symbol}_{tf}_f{phase['phase']}_{phase['from']}_{phase['to']}_t{rule['target']}_v{rule['volFilter']}"
-           f"_a{rule.get('absorbBars', oe.ABSORB_BARS)}_e{SPAN_VERSION}")
+           f"_a{rule.get('absorbBars', oe.ABSORB_BARS)}_e{SPAN_VERSION}" + ("_of" if stock_flow(symbol, rule) else ""))
     return tester_dir() / "cache" / (key.replace(".", "p") + ".npz")
 
 
@@ -1095,7 +1131,7 @@ def detect_span(symbol, tf, phase, rule, progress=None):
         cached = _spans.get(str(path))
     if cached is not None:
         return cached
-    if _on_candles(symbol, tf):
+    if _on_candles(symbol, tf, rule):
         # Sin almacén, o en 1 día: las velas guardadas y ningún elemento de order flow
         source = daily_bars(symbol) if tf == DAILY else candle_bars(symbol, tf)
         span = {"bars": [b for b in source if phase["start"] <= b["t"] < phase["end"]], "events": []}
@@ -1178,13 +1214,13 @@ def _warm_bars(symbol, tf, phase, rule):
     if start is None or tf == DAILY:
         return []
     need = max(LEAD_BARS * tf * 60000, LEAD_DAYS * oe.DAY_MS)
-    key = (symbol, tf, start, rule.get("target"), rule.get("volFilter"))
+    key = (symbol, tf, start, rule.get("target"), rule.get("volFilter"), stock_flow(symbol, rule))
     with _lock:
         if key in _warms:
             _warms.move_to_end(key)
             return _warms[key]
     try:
-        if _on_candles(symbol, tf):
+        if _on_candles(symbol, tf, rule):
             found = [b for b in candle_bars(symbol, tf) if start - need <= b["t"] < start]
         else:
             part = oe.detect(symbol, tf, start - need, start - 1, start, rule["target"], 0, rule["volFilter"])
@@ -3388,8 +3424,8 @@ def with_leg_baseline(result):
     if result is None or "legBaseline" in result or not result.get("trades"):
         return result
     symbol, rule = result["symbol"], result["rule"]
-    phase = next((p for p in phases(symbol) if p["phase"] == result["phase"]), None)
-    if phase is None or (not _on_candles(symbol, rule["tf"]) and not _span_path(symbol, rule["tf"], phase, rule).exists()):
+    phase = next((p for p in phases(symbol, rule) if p["phase"] == result["phase"]), None)
+    if phase is None or (not _on_candles(symbol, rule["tf"], rule) and not _span_path(symbol, rule["tf"], phase, rule).exists()):
         return result  # Sin los elementos de la fase en disco habría que detectarlos de nuevo: no se hace solo por esto
     try:
         span = detect_span(symbol, rule["tf"], phase, rule)
@@ -3431,8 +3467,8 @@ def with_quarter_baseline(result):
     if result is None or not result.get("trades") or not base or "quarters" in base:
         return result
     symbol, rule = result["symbol"], result["rule"]
-    phase = next((p for p in phases(symbol) if p["phase"] == result["phase"]), None)
-    if phase is None or (not _on_candles(symbol, rule["tf"]) and not _span_path(symbol, rule["tf"], phase, rule).exists()):
+    phase = next((p for p in phases(symbol, rule) if p["phase"] == result["phase"]), None)
+    if phase is None or (not _on_candles(symbol, rule["tf"], rule) and not _span_path(symbol, rule["tf"], phase, rule).exists()):
         return result
     try:
         span = detect_span(symbol, rule["tf"], phase, rule)
@@ -4106,7 +4142,7 @@ def trade_context(run_id, number, before=CONTEXT_BEFORE, after=CONTEXT_AFTER):
     codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
     # Con elementos de order flow, el step de análisis del día de la señal: el gráfico dibuja el footprint con esas celdas,
     # las de los elementos, y no con su step automático (O-39 del protocolo de pruebas, 25/11/2026)
-    if codes & set(oe.CATALOG) and has_store(symbol):
+    if codes & set(oe.CATALOG) and (has_store(symbol) or stock_flow(symbol, rule)):
         out["ofStep"] = oe.day_step(symbol, rule["tf"], trade["signal"])
     t0, t1 = out["from"], out["to"]
     out["elements"] = [{"code": ev["code"], "dir": ev["dir"], "t": ev["t"], "known": ev["known"], "lo": clean(ev["lo"]), "hi": clean(ev["hi"])}
@@ -4181,7 +4217,7 @@ def same_data(record, symbol=None):
     if not mark or not symbol or not rule.get("tf"):
         return True
     start, end = _ms(record["from"]), _ms(record["to"]) + oe.DAY_MS
-    key = (symbol, rule["tf"], record.get("phase"), start, end, rule.get("target"), rule.get("volFilter"))
+    key = (symbol, rule["tf"], record.get("phase"), start, end, rule.get("target"), rule.get("volFilter"), stock_flow(symbol, rule))
     now = time.time()
     with _lock:
         cached = _marks.get(key)
@@ -4226,9 +4262,10 @@ def start(symbol, raw_rule, phase_number, confirm=False):
     rule = clean_rule(raw_rule)
     if rule is None:
         return {"success": False, "message": "La regla no tiene elementos conocidos"}
-    phase = next((p for p in phases(symbol) if p["phase"] == phase_number), None)
+    phase = next((p for p in phases(symbol, rule) if p["phase"] == phase_number), None)
     if phase is None or not phase["available"]:
-        return {"success": False, "message": "No hay datos de esa fase para este símbolo"}
+        return {"success": False, "message": "No hay datos de esa fase para este símbolo"
+                + (" en los días de su almacén de Alpaca" if stock_flow(symbol, rule) else "")}
     allowed = codes_for(symbol, rule["tf"])
     if allowed is not None:
         codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
@@ -4292,14 +4329,14 @@ def _plan(rule, phase_number, group="base"):
     rows = []
     for symbol in candle_symbols(group if group in GROUPS else "base"):
         row = {"symbol": symbol, "action": "skip", "run": None, "reason": None}
-        phase = next((p for p in phases(symbol) if p["phase"] == phase_number), None)
+        phase = next((p for p in phases(symbol, rule) if p["phase"] == phase_number), None)
         info = gate(symbol, rule, phase_number)
         same = [r for r in history(symbol) if r["hash"] == info["hash"] and r["phase"] == phase_number]
         if same and same_data(same[-1], symbol):
             row.update(action="stored", run=same[-1]["id"])  # La corrida es determinista: no se repite
         elif phase is None or not phase["available"]:
             row["reason"] = "sin datos de esa fase"
-        elif _on_candles(symbol, rule["tf"]) and not has_candles(symbol, rule["tf"]):
+        elif _on_candles(symbol, rule["tf"], rule) and not has_candles(symbol, rule["tf"]):
             row["reason"] = "sin velas de ese marco (candles_update.py --tf 15,5)"
         elif codes_for(symbol, rule["tf"]) is not None and codes - codes_for(symbol, rule["tf"]):
             row["reason"] = f"corre sobre velas: no puede usar {_labels(sorted(codes - codes_for(symbol, rule['tf'])))}"
@@ -4343,7 +4380,7 @@ def start_all(raw_rule, phase_number, confirm=False, group="base"):
             symbol = row["symbol"]
             try:
                 job.update(stage=f"{symbol} ({number + 1} de {len(todo)}): elementos", done=0, total=1)
-                phase = next(p for p in phases(symbol) if p["phase"] == phase_number)
+                phase = next(p for p in phases(symbol, rule) if p["phase"] == phase_number)
                 info = gate(symbol, rule, phase_number)
                 span = detect_span(symbol, rule["tf"], phase, rule, lambda d, t: job.update(done=d, total=t))
                 job["stage"] = f"{symbol} ({number + 1} de {len(todo)}): trades"
@@ -4480,10 +4517,10 @@ def job_status(job_id):
 def sensitivity(symbol, raw_rule):
     """Solo en la fase 1: la regla con valores vecinos de objetivo y ventana, para ver si el resultado es frágil."""
     rule = clean_rule(raw_rule)
-    phase = next((p for p in phases(symbol) if p["phase"] == 1), None)
+    phase = next((p for p in phases(symbol, rule) if p["phase"] == 1), None) if rule else None
     if rule is None or phase is None or not phase["available"]:
         return {"success": False, "message": "Regla o fase no válidas"}
-    if not _on_candles(symbol, rule["tf"]) and not _span_path(symbol, rule["tf"], phase, rule).exists():
+    if not _on_candles(symbol, rule["tf"], rule) and not _span_path(symbol, rule["tf"], phase, rule).exists():
         return {"success": False, "message": "Corre primero la regla en la fase 1"}
     span = detect_span(symbol, rule["tf"], phase, rule)
     table = measures.table_for(symbol) if rule["filters"] else None

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteJson, getJson, postJson } from './api.js';
 import { TAB, symbolsChanged } from './tabs.js';
 import TabsMenu from './TabsMenu.jsx';
+import StockAssets from './StockAssets.jsx';
 import { dayShort, mbText, perDayTotal, progressText, recordNote, short, storeText, swingNext } from './coinsView.js';
 
 /**
@@ -13,6 +14,8 @@ import { dayShort, mbText, perDayTotal, progressText, recordNote, short, storeTe
  *   día. Al terminar una descarga se arma solo.
  * - El Swing, con su propia ruta. La nube, App 1, DX y el bot se muestran como están.
  * Nada de lo guardado se borra desde aquí. focus: {symbol, at} para agregar una moneda (desde el scanner).
+ * Desde el 02/12 se llama «Activos» (docs/PLAN_ACCIONES_SUITE.md): «Cripto» es lo de siempre y «Acciones», las acciones
+ * del registro (StockAssets.jsx). Lo elegido se guarda por pestaña (suite_activos_<n>).
  */
 const RECORD = [['trades', 'Trades'], ['book', 'Libro'], ['hl', 'Hyperliquid']];
 const LOWER = { trades: 'trades', book: 'libro', hl: 'Hyperliquid' };   // dentro de una frase
@@ -24,6 +27,8 @@ export default function CoinsView({ active = true, focus = null, onFocusDone, on
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [market, setMarket] = useState(() => (localStorage.getItem(`suite_activos_${TAB}`) === 'acciones' ? 'acciones' : 'cripto'));
+  const chooseMarket = (m) => { setMarket(m); try { localStorage.setItem(`suite_activos_${TAB}`, m); } catch { /* sin espacio */ } };
   const formRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -37,11 +42,11 @@ export default function CoinsView({ active = true, focus = null, onFocusDone, on
   }, []);
 
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active || market !== 'cripto') return undefined;
     read();
     const timer = setInterval(read, 10000);
     return () => clearInterval(timer);
-  }, [active, read]);
+  }, [active, read, market]);
 
   // El formulario con la moneda; con opts (las de su fila), lo que se había elegido para ella
   const prefill = useCallback((symbol, opts = null) => {
@@ -55,6 +60,7 @@ export default function CoinsView({ active = true, focus = null, onFocusDone, on
 
   useEffect(() => {
     if (!focus?.symbol) return;
+    chooseMarket('cripto');
     prefill(focus.symbol);
     onFocusDone?.();
   }, [focus, prefill, onFocusDone]);
@@ -159,13 +165,19 @@ export default function CoinsView({ active = true, focus = null, onFocusDone, on
       <div className="suite-bar">
         <button type="button" className="suite-btn" onClick={onBack}>← Gráfico</button>
         <button type="button" className="suite-btn" onClick={onWatchlist}>Watchlist</button>
-        <span className="suite-title">Monedas{TAB > 1 ? ` · pestaña ${TAB}` : ''}</span>
+        <span className="suite-title">Activos{TAB > 1 ? ` · pestaña ${TAB}` : ''}</span>
+        <select className="suite-input" style={{ width: 'auto' }} value={market} onChange={(e) => chooseMarket(e.target.value)} aria-label="Mercado"
+          title="Cripto: las monedas de Bybit. Acciones: las acciones de EE. UU. del registro (Alpaca)">
+          <option value="cripto">Cripto</option>
+          <option value="acciones">Acciones</option>
+        </select>
         <div className="suite-spacer" />
         <TabsMenu onModule={onModule} />
         <button type="button" className="suite-btn" onClick={onOpenTheme}>Estilo</button>
       </div>
       <div className="suite-main">
         <div className="bot-view">
+          {market === 'acciones' ? <StockAssets active={active} /> : (<>
           {error && <div className="bot-warning">{error}</div>}
           {errors.symbols && <div className="bot-warning">{errors.symbols}</div>}
           {errors.registry && <div className="bot-warning">{errors.registry}</div>}
@@ -332,6 +344,7 @@ export default function CoinsView({ active = true, focus = null, onFocusDone, on
               </div>
             </div>
           )}
+          </>)}
         </div>
       </div>
     </div>

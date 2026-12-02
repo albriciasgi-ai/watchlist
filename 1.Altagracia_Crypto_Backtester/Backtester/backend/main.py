@@ -3921,6 +3921,8 @@ async def tester_info(request: Request, symbol: str):
             "storeless": not rule_tester.has_store(safe),
             "candleCodes": sorted(rule_tester.codes_for(safe, 240) or rule_tester.CANDLE_CODES),
             "stock": rule_tester.is_stock(safe),
+            # Una acción con su almacén de Alpaca (02/12): una regla con order flow corre solo en sus días
+            "stockStore": (await run_in_threadpool(rule_tester.fs.coverage, safe)) if rule_tester.stock_store(safe) else None,
             "symbols": rule_tester.candle_symbols("all") + rule_tester.stock_symbols(),
             "baseSymbols": rule_tester.base_symbols(), "newSymbols": rule_tester.new_symbols(), "stockSymbols": rule_tester.stock_symbols(),
             "liqFrom": await run_in_threadpool(liq_sweeps.first_day, safe),

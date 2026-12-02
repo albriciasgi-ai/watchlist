@@ -1150,7 +1150,9 @@ const RuleTesterApp = () => {
         </div>
         {candleOnly && (
           <div className="rt-note" style={{ marginTop: 4 }}>
-            {info.storeless ? `${symbol} no tiene almacén de trades` : 'En 1 día'}: la regla corre sobre las velas guardadas y solo valen {elementLabels(info.candleCodes, ', ')}.
+            {info.storeless && info.stockStore && rule.tf !== DAILY_TF
+              ? `${symbol} es una acción: una regla de solo velas corre sobre sus velas desde 2016; con order flow corre sobre su almacén de Alpaca, solo en sus ${info.stockStore.days} días (del ${info.stockStore.first} al ${info.stockStore.last}), y sus fases salen de esos días. Los elementos que no valen en acciones (liquidaciones, interés abierto) están apagados.`
+              : <>{info.storeless ? `${symbol} no tiene almacén de trades` : 'En 1 día'}: la regla corre sobre las velas guardadas y solo valen {elementLabels(info.candleCodes, ', ')}.</>}
             {rule.codes.some(code => !info.candleCodes.includes(code)) && ' Quita de la regla los demás elementos para poder correrla.'}
           </div>
         )}

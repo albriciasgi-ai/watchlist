@@ -167,6 +167,13 @@ class MarketCalendar:
         self.range = ("", "")
         self.fetched_at = 0
         self.error = ""
+        # Los años viejos que se piden aparte (02/12, la historia del probador): calendar_extra.json, con sus tramos
+        self.extra_path = self.path.with_name("calendar_extra.json")
+        self._extra, self.extra_ranges = {}, []
+        extra = _read_json(self.extra_path)
+        if isinstance(extra, dict):
+            self._extra = {d["date"]: d for d in extra.get("days") or [] if isinstance(d, dict) and d.get("date")}
+            self.extra_ranges = [tuple(r) for r in extra.get("ranges") or [] if isinstance(r, list) and len(r) == 2]
         data = _read_json(self.path)
         if isinstance(data, dict):
             self._days = {d["date"]: d for d in data.get("days") or [] if isinstance(d, dict) and d.get("date")}
@@ -206,6 +213,38 @@ class MarketCalendar:
         _write_json(self.path, {"fetched_at": self.fetched_at, "range": [start, end], "days": list(days.values())})
         return True
 
+    def covers(self, start: str, end: str) -> bool:
+        """Si el calendario de Alpaca (el de siempre o el de años viejos) cubre de start a end."""
+        spans = ([self.range] if self._days and self.range[0] else []) + list(self.extra_ranges)
+        return any(a <= start and end <= b for a, b in spans)
+
+    async def extend(self, start: str, end: str) -> bool:
+        """Pide a Alpaca el calendario de start a end (años viejos, para la historia del probador) y lo guarda aparte:
+        el de siempre se pide otra vez cada 12 horas y no lo pisa. Sin red, esos días quedan como días hábiles."""
+        if self.covers(start, end):
+            return True
+        if self._fetch is None:
+            return False
+        try:
+            rows = await self._fetch(start, end)
+        except Exception as e:
+            self.error = f"sin calendario de Alpaca de {start} a {end}: {e}"
+            return False
+        got = 0
+        for r in rows or []:
+            try:
+                self._extra[r["date"]] = {"date": r["date"], "open": _hhmm(r["open"]), "close": _hhmm(r["close"]),
+                                          "pre": _hhmm(r.get("session_open") or "0400"),
+                                          "post": _hhmm(r.get("session_close") or "2000")}
+                got += 1
+            except Exception:
+                continue
+        if not got:
+            return False
+        self.extra_ranges.append((start, end))
+        _write_json(self.extra_path, {"ranges": [list(r) for r in self.extra_ranges], "days": list(self._extra.values())})
+        return True
+
     def known(self) -> bool:
         return bool(self._days)
 
@@ -214,6 +253,8 @@ class MarketCalendar:
         (más de 400 días atrás), los días hábiles de 09:30 a 16:00."""
         if self._days and (not self.range[0] or self.range[0] <= day <= self.range[1]):
             return self._days.get(day)
+        if any(a <= day <= b for a, b in self.extra_ranges):
+            return self._extra.get(day)
         d = date.fromisoformat(day)
         if d.weekday() >= 5:
             return None

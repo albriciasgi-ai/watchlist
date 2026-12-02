@@ -23,7 +23,7 @@ const NAV = [
 ];
 const MORE = [
   ['mapa', 'Mapa de liquidez', 'El libro grabado: la liquidez por precio, los niveles sostenidos y el ladder'],
-  ['monedas', 'Monedas', 'Qué se graba de cada moneda, su almacén y las descargas'],
+  ['monedas', 'Activos', 'Cripto y acciones: qué se graba de cada una, su historia y lo que ocupa'],
   ['seguimiento', 'Seguimiento del scanner', 'Qué pasó después de cada hallazgo del scanner'],
 ];
 
