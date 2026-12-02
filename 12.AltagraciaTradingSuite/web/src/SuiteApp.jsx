@@ -80,6 +80,9 @@ export default function SuiteApp() {
   const [watchlistOn, setWatchlistOn] = useState(START.module === 'watchlist');
   // El mapa de liquidez (13/11), igual: se arma la primera vez y queda armado
   const [mapOn, setMapOn] = useState(START.module === 'mapa');
+  // El Bot, el Journal y los Semáforos (01/12/2026), igual: antes se armaban de cero cada vez que se entraba y pedían
+  // todo otra vez. Ocultos no piden nada (active), y al volver se ponen al día enseguida
+  const [kept, setKept] = useState(() => new Set(['bot', 'journal', 'central'].filter(m => m === START.module)));
   // Cada pestaña anota que está abierta y con qué módulo: el botón "Mapa" busca así una libre (tabs.js)
   const moduleRef = useRef(module);
   moduleRef.current = module;
@@ -88,6 +91,9 @@ export default function SuiteApp() {
   const choose = (id) => {
     if (id === 'watchlist') setWatchlistOn(true);
     if (id === 'mapa') setMapOn(true);
+    if (id === 'bot' || id === 'journal' || id === 'central') {
+      setKept(prev => (prev.has(id) ? prev : new Set([...prev, id])));
+    }
     setModule(id);
     saveModule(id);
   };
@@ -171,24 +177,30 @@ export default function SuiteApp() {
         />
       )}
       {/* El Bot, el Journal y los Semáforos (29/11/2026) van con la barra común: módulos, cuenta, P&L, salud y pausa */}
-      {module === 'central' && (
-        <CentralView active onOpenChart={openChart} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
-          onNewInKitchen={() => openChart(null, null, null, { kitchen: true })} />
+      {kept.has('central') && (
+        <div style={{ display: module === 'central' ? 'block' : 'none' }}>
+          <CentralView active={module === 'central'} onOpenChart={openChart} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
+            onNewInKitchen={() => openChart(null, null, null, { kitchen: true })} />
+        </div>
       )}
-      {module === 'journal' && (
-        <JournalView active focus={journalFocus} onFocusDone={() => setJournalFocus(null)} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
-          onShowTrade={(t) => { setFocusTrade({ ...t, requestedAt: Date.now() }); choose('chart'); }} />
+      {kept.has('journal') && (
+        <div style={{ display: module === 'journal' ? 'block' : 'none' }}>
+          <JournalView active={module === 'journal'} focus={journalFocus} onFocusDone={() => setJournalFocus(null)} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
+            onShowTrade={(t) => { setFocusTrade({ ...t, requestedAt: Date.now() }); choose('chart'); }} />
+        </div>
       )}
-      {module === 'bot' && (
-        <SuiteShell module="bot" onNavigate={openModule} onOpenTheme={() => setShowTheme(true)} tabs={BOT_TABS} tab={botTab} onTab={chooseBotTab}
-          info={BOT_INFO[botTab]}>
-          {botTab === 'cabina' && (
-            <BotCabin active onOpenChart={(symbol) => openChart(symbol, null)}
-              onGoConfig={(section) => { setBotSection(section); chooseBotTab('config'); }} />
-          )}
-          {botTab === 'actividad' && <BotActivity active />}
-          {botTab === 'config' && <BotConfig active section={botSection} onSection={setBotSection} />}
-        </SuiteShell>
+      {kept.has('bot') && (
+        <div style={{ display: module === 'bot' ? 'block' : 'none' }}>
+          <SuiteShell module="bot" active={module === 'bot'} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)} tabs={BOT_TABS} tab={botTab} onTab={chooseBotTab}
+            info={BOT_INFO[botTab]}>
+            {botTab === 'cabina' && (
+              <BotCabin active={module === 'bot'} onOpenChart={(symbol) => openChart(symbol, null)}
+                onGoConfig={(section) => { setBotSection(section); chooseBotTab('config'); }} />
+            )}
+            {botTab === 'actividad' && <BotActivity active={module === 'bot'} />}
+            {botTab === 'config' && <BotConfig active={module === 'bot'} section={botSection} onSection={setBotSection} />}
+          </SuiteShell>
+        </div>
       )}
       {showTheme && <ThemeSettings onClose={() => setShowTheme(false)} />}
       <UxLayer />

@@ -471,6 +471,57 @@ test('vwap en vivo: al destruir el administrador deja de repetir el pedido de la
   }
 });
 
+test('vwap en vivo: el aviso de oculto que llega antes de armar los indicadores vale igual', async () => {
+  detectorServer(() => ({ success: false }));
+  const manager = new IndicatorManager('BTCUSDT', '1h', 30);
+  manager.setLiveActive(false);      // MiniChart avisa al crear el administrador; initialize() arma los indicadores después
+  await manager.initialize(false, null);
+  const vwap = manager.indicators.find(indicator => indicator.name === 'VWAP');
+  assert.equal(vwap._liveActive, false);
+  manager.destroy();
+});
+
+test('vwap en vivo: oculto no repide cada 30 s, y al volver a verse se pone al día', async () => {
+  detectorServer(() => ({ success: false }));
+  const manager = new IndicatorManager('BTCUSDT', '1h', 30);
+  await manager.initialize(false, null);
+  const vwap = manager.indicators.find(indicator => indicator.name === 'VWAP');
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return { ok: true, json: async () => ({ success: true, data: [{ timestamp: START, vwap: 100 }] }) };
+  };
+  const realSetInterval = globalThis.setInterval;
+  const realClearInterval = globalThis.clearInterval;
+  let tick = null;
+  globalThis.setInterval = (fn) => { tick = fn; return 1; };
+  globalThis.clearInterval = () => { tick = null; };
+  try {
+    vwap.enabled = true;
+    await vwap.fetchData();
+    assert.equal(calls, 1);
+    assert.ok(tick, 'repide cada 30 s');
+    manager.setLiveActive(false);
+    tick();
+    tick();
+    assert.equal(calls, 1, 'oculto no pide');
+    manager.setLiveActive(true);
+    assert.equal(calls, 1, 'lo último es reciente: no pide al volver');
+    manager.setLiveActive(false);
+    vwap._lastFetchAt = Date.now() - 31_000;
+    manager.setLiveActive(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(calls, 2, 'lo último tiene más de 30 s: pide en el acto');
+    tick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(calls, 3, 'a la vista repide como siempre');
+  } finally {
+    globalThis.setInterval = realSetInterval;
+    globalThis.clearInterval = realClearInterval;
+    manager.destroy();
+  }
+});
+
 test('doble techo: calcula al marcar su casilla, con las velas del gráfico', async () => {
   const { manager, dtb } = await newManager();
   const candles = swingCandles(HOUR);

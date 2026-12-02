@@ -838,7 +838,7 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
   ) : null;
 
   return (
-    <SuiteShell module="watchlist" onNavigate={onModule} onOpenTheme={onOpenTheme} tabs={VIEWS} tab={view} onTab={chooseView}
+    <SuiteShell module="watchlist" active={active} onNavigate={onModule} onOpenTheme={onOpenTheme} tabs={VIEWS} tab={view} onTab={chooseView}
                 tools={tools} aside={aside} clock={false}>
       <div className="wl2-body">
         <div className="wl2-left">

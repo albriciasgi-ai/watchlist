@@ -22,7 +22,8 @@ import json
 import os
 import sys
 import time
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -70,6 +71,51 @@ _oi_cache = {}           # (simbolo, minutos) -> {"points": {ts: oi}, "from": ms
 
 # Double Top/Bottom: patrones por tramo trimestral, para /chunk (como DTB_PATTERNS_CACHE de App 1)
 _dtb_chunks = {}
+
+# VWAP de sesion (01/12/2026): cada grafico lo repide cada 30 s en sus 5 marcos, y entre un pedido y otro solo cambia la
+# vela en curso. Las bandas de un punto dependen solo de las velas de su sesion hasta el: se guardan por sesion y se
+# calcula solo desde la primera vela que cambio. Da lo mismo, al bit, que calcularlo todo (run_checks.py lo compara).
+_VWAP_SESSIONS = OrderedDict()   # (moneda, marco, reglas, comienzo de la sesion) -> (velas, puntos con sus bandas)
+_VWAP_SESSIONS_MAX = 600
+_vwap_lock = threading.Lock()
+
+
+def _session_vwap(rows, config, key_base):
+    """Los puntos del VWAP de sesion con sus bandas, como calculate_vwap_with_bands(rows, "session", config)."""
+    raw = vwap_calculator.calculate_session_vwap(rows, config["reset_hour"], config.get("session_of"))
+    multipliers, adjust = config["band_multipliers"], config["apply_crypto_adjustment"]
+    out, n, i = [], len(raw), 0
+    while i < n:
+        start = raw[i]["session_start"]
+        j = i
+        while j < n and raw[j]["session_start"] == start:
+            j += 1
+        seen = tuple((r["timestamp"], r["high"], r["low"], r["close"], r["volume"]) for r in rows[i:j])
+        key = key_base + (start,)
+        with _vwap_lock:
+            hit = _VWAP_SESSIONS.get(key)
+            if hit is not None:
+                _VWAP_SESSIONS.move_to_end(key)
+        points, same = raw[i:j], 0
+        if hit is not None:
+            old_seen, old_points = hit
+            limit = min(len(old_seen), len(seen))
+            while same < limit and old_seen[same] == seen[same]:
+                same += 1
+            for k in range(same):
+                points[k]["bands"] = old_points[k]["bands"]
+                if "std_dev" in old_points[k]:
+                    points[k]["std_dev"] = old_points[k]["std_dev"]
+        if same < len(points):
+            vwap_calculator.calculate_std_bands(rows[i:j], points, multipliers, adjust, bands_from=same)
+        with _vwap_lock:
+            _VWAP_SESSIONS[key] = (seen, points)
+            _VWAP_SESSIONS.move_to_end(key)
+            while len(_VWAP_SESSIONS) > _VWAP_SESSIONS_MAX:
+                _VWAP_SESSIONS.popitem(last=False)
+        out.extend(points)
+        i = j
+    return out
 
 
 def _json(body) -> Response:
@@ -227,7 +273,11 @@ async def vwap(symbol: str, interval: str = "60", days: int = 7, vwap_type: str 
         config["session_of"] = lambda t: int(t) // DAY_MS
 
     def body():
-        points = vwap_calculator.calculate_vwap_with_bands(rows, vwap_type, config)
+        if vwap_type == "session":
+            points = _session_vwap(rows, config, (symbol, code, config["reset_hour"], stock, tuple(multipliers),
+                                                  bool(apply_crypto_adjustment)))
+        else:
+            points = vwap_calculator.calculate_vwap_with_bands(rows, vwap_type, config)
         data = []
         for p in points:
             item = {"timestamp": p["timestamp"], "vwap": p["vwap"], "typical_price": p.get("typical_price"),

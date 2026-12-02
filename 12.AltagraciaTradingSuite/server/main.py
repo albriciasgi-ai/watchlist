@@ -89,6 +89,7 @@ import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos p
 import mobile_gate  # noqa: E402  puerta movil: otro puerto, apagada de fabrica
 import quiet_log  # noqa: E402  el registro sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11)
 import coins  # noqa: E402  registro de monedas (23/11): que se graba de cada una y la historia de su almacen
+import cpu_sampler  # noqa: E402  en que gasta el servidor su tiempo (01/12), solo cuando se pide
 from symbols import SYMBOL_RE as COIN_RE, SymbolList  # noqa: E402
 
 COLOMBIA_TZ = timezone(timedelta(hours=-5))
@@ -753,6 +754,12 @@ async def suite_status():
             "hyperliquid": hl_recorder.brief(), "hyperliquid_cloud": hl_cloud.brief(),
             "official": official.status(), "swing": SWING.brief(), "wsmc": WSMC.brief(), "dx": DX.brief(), "rules": RULES.brief(), "central": CENTRAL.brief(),
             "scanner": SCANNER.brief(), "follow": FOLLOW.brief()}
+
+
+@app.get("/api/suite/cpu")
+async def suite_cpu(seconds: float = 20.0):
+    """En que gasta el servidor su tiempo (01/12/2026): mira sus hilos unos segundos (1 a 60) y cuenta. Solo lee."""
+    return await run_in_threadpool(cpu_sampler.sample, seconds)
 
 
 # Frontend ya armado (web/dist), servido desde aqui: una sola direccion para todo

@@ -291,7 +291,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   };
 
   return (
-    <SuiteShell module="journal" onNavigate={onNavigate} onOpenTheme={onOpenTheme} tabs={TABS} tab={tab} onTab={chooseTab} aside={aside}
+    <SuiteShell module="journal" active={active} onNavigate={onNavigate} onOpenTheme={onOpenTheme} tabs={TABS} tab={tab} onTab={chooseTab} aside={aside}
       info={error && data ? <span className="ux-down">{error}</span>
         : sim ? <span className="ux-muted">Entrenamiento: órdenes simuladas de acciones en diferido, con los trades reales que siguieron · sin dinero</span> : null}>
       {body()}
