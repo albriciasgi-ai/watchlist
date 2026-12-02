@@ -1074,7 +1074,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
       y el 592 de la aceptación y del 55 y el 377 del extremo entra como caso nuevo. El 1157 y el 821 tienen su señal nueva
       donde se midió, pero no dan trade con la regla de la galería (el POC a menos de 0.3 R y la comisión).
 
-19. **Motor 12, la segunda revisión de la galería 3 decidida por el usuario (29/11), sin commit:** «sí, aplícalas», con
+19. **Motor 12, la segunda revisión de la galería 3 decidida por el usuario (29/11), en main (PR #96):** «sí, aplícalas», con
     tres precisiones: el 1.er sabio, «es mejor medirlo por distancia, más que por ángulo»; el sabio breakout, con el
     Alligator entrecruzado «durante varias velas», configurables; y «otra galería sólo con los cambios»
     (`revision_visual/G3_RESPUESTAS.md`, secciones 9 y 10; `Backtester/CLAUDE.md`, «Motor 12»).
@@ -1110,7 +1110,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
     - **Cuatro propuestas, que el usuario aprobó el mismo día** (motor 13, punto 21): el 1.er sabio a 1.3 ATR y con la boca abierta (143 → 88), el 2.º con
       el AO del otro lado del cero (con la anterior, 120 → 64), el breakout con las líneas en una franja de 1 ATR en 12
       velas (62 → 38) y, en el order block, la opción apagada de esperar a la mitad de la zona.
-21. **Motor 13, la tercera revisión de la galería 3 decidida por el usuario (30/11), sin commit:** «sí, aplícalas»
+21. **Motor 13, la tercera revisión de la galería 3 decidida por el usuario (30/11), en main (PR #96):** «sí, aplícalas»
     (`revision_visual/G3_RESPUESTAS.md`, secciones 13 y 14; `Backtester/CLAUDE.md`, «Motor 13»).
     - **Los sabios** (`williams.py` y `williams.js`, con paridad): la barra divergente a 1.3 ATR y con la boca del
       Alligator abierta (`openMouth`); el 2.º con el AO del otro lado del cero (`secondAoSide`), también en la cadena del
@@ -1136,7 +1136,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
       con la mitad de la zona, +0.97 en 14).
     - **El caso 9 del order block, con 50 velas:** capturado en `evidencia/pantalla/G13_OB50/`.
     - **Dos propuestas por decidir** (motor 14): la barra divergente como fractal y la opción del breakout alineado.
-23. **Motor 14, la cuarta revisión de la galería 3 decidida por el usuario (30/11), sin commit:** «sí, que sea un swing»,
+23. **Motor 14, la cuarta revisión de la galería 3 decidida por el usuario (30/11), en main (PR #96):** «sí, que sea un swing»,
     los labios por fuera en el breakout y, sobre el 22, la tendencia como filtro (`revision_visual/G3_RESPUESTAS.md`,
     secciones 17 y 18; `Backtester/CLAUDE.md`, «Motor 14»).
     - **Los sabios** (`williams.py` y `williams.js`, con paridad): la barra divergente es un fractal de su lado, que se
@@ -1157,7 +1157,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
     breakout con el motor 14, el order block con los motores 12 y 13, y la ruptura de estructura, el breaker y el
     barrido de iguales con el 10).
 
-25. **Tercera revisión de la galería 4 (01/12) y motor 15, sin commit:** Sí 116, No 3 y No sé 1 de 120
+25. **Tercera revisión de la galería 4 (01/12) y motor 15, en main (PR #96):** Sí 116, No 3 y No sé 1 de 120
     (`evidencia/etapa7/galeria_marcas_4c.txt`; `revision_visual/G4_RESPUESTAS.md`, sección 7). El barrido real pasa a
     pedir 4 celdas seguidas del step de análisis (lo eligió el usuario: con 5 salía la 315, que marcó Sí). En BTC 15m,
     fase 1, 3,782 → 3,344 señales. Las demás marcas tenían el texto de la revisión anterior.
@@ -1176,7 +1176,7 @@ elementos de la galería funcionen bien". Todo en la copia aislada (backend 9300
     - **Otra lectura posible:** la caja. En los tres No el stop, detrás del mínimo de la sesión anterior, está al doble
       que el objetivo (1:0.47 a 1:0.58); en el 64 % de los trades de la galería el objetivo está más cerca que el stop.
 
-27. **Motor 16, la propuesta 7 decidida por el usuario (02/12), sin commit:** «Sí, las dos». En el extremo del valor tras
+27. **Motor 16, la propuesta 7 decidida por el usuario (02/12), en main (PR #104):** «Sí, las dos». En el extremo del valor tras
     tocar el borde, la vela que toca cierra dentro del valor (antes, a 0.5 ATR) y hacia el POC (`vp_sessions.EDGE_TURN`;
     en la regla, `edgeClose` 0 y `edgeTurn`). En BTC 15m f1, 953 → 853 señales, igual a lo medido (`medir_galeria5b.py`
     lo comprueba). Galería 5b solo con el extremo (`GALERIA_5b_cambios_motor16.html`, `G16_VE`, `galeria_corridas_m16.py`):

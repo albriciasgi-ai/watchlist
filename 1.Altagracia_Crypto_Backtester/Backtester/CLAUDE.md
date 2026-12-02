@@ -2778,7 +2778,7 @@ este caso son sólo 2». Con 5 celdas salía también la 315, que marcó Sí (su
 - **Pruebas:** `test_motor15.py` (4); `test_motor9.py`, `test_motor10.py` y `test_of_elements.py`, al día (las velas de
   fondo de la del motor 9 llevan barridos de 4 celdas). Todas las del backend: 1,100 pasan y fallan las 13 de siempre; en la suite, `run_checks.py`
   48 de 48.
-- **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas.
+- **En main desde el 01/12** (PR #96, con los motores 12 a 14).
 
 ### Motor 16: la segunda revisión de la galería del perfil y las liquidaciones (01 y 02/12)
 
@@ -2811,7 +2811,7 @@ fuera del VAL; en su Sí (358), roja en un corto y dentro del VAH. Se midieron v
 - **La suite no cambia:** no usa el perfil por sesión.
 - **Pruebas:** `test_motor16.py` (7) y `test_motor11.py` al día (prueba las cifras del motor 11). Todas las del backend:
   1,172 pasan y fallan las 13 de siempre; en la página, 53 de 54 (falla `liquidations.test.mjs`, como desde el 13/11).
-- **Sin commit,** en la rama del protocolo de pruebas.
+- **En main desde el 02/12** (PR #104).
 
 ### Acciones de Alpaca en el probador (20/11)
 
