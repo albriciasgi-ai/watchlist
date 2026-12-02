@@ -249,3 +249,23 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 | T36 | 28 | 32 % | −47.96 | 38 (10) |
 
 **De la referencia, no de la app:** la primera referencia de T36 daba una señal más (09/04 12:00). La daba solo con 300 velas de 4h hacia atrás, que no bastan para asentar la EMA 200 del contexto; con 1,000 o más, no. El corredor manda las 1,000 velas recorridas más su calentamiento, así que su última vela tiene historia de sobra. Desde aquí las referencias de 1h y 4h van con 1,300 velas hacia atrás.
+
+## Tanda 10: 15 minutos, del 01 al 21/03/2026; cómo se combinan los pasos
+
+| | Estrategia | Lo que prueba | Salida |
+|---|---|---|---|
+| T37 | Solo cortos, cuatro pasos | el paso 1 con «al menos 2 de 3» (volumen alto, envolvente, esfuerzo sin resultado); luego cruce de la EMA 20, impulso y volumen alto, cada uno después del anterior | stop detrás de la vela, 2R |
+| T38 | Solo largos, tres pasos | los pasos «en cualquier orden»: FVG nuevo, volumen alto y rebote en la EMA 50 | stop 1.5 ATR, 2R |
+| T39 | Sale de un order block a favor | «sale de» una zona de order blocks, a favor; volumen alto o impulso | stop en el swing, 2R |
+| T40 | Rechazo en un FVG | el stop en la zona sin tope (0) y 4R; rechazo → en la misma vela o hasta 4 después, envolvente, martillo o volumen alto | stop en la zona, 4R |
+
+**Referencia (desde las 05:00 UTC del 01/03):** T37 2 señales, T38 42, T39 91 y T40 69.
+
+**Reproducción, las cuatro armadas a la vez:** exactamente las señales del motor. Las 77 órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T37 | 1 | 100 % | +17.40 | 2 (1 con la posición ocupada) |
+| T38 | 22 + 1 abierta | 32 % | −47.02 | 42 (19) |
+| T39 | 38 + 1 abierta | 39 % | +5.38 | 91 (52) |
+| T40 | 13 + 1 abierta | 23 % | −0.74 | 69 (55) |
