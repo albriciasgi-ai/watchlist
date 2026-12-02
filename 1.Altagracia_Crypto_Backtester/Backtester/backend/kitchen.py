@@ -486,6 +486,17 @@ def live_days(symbol):
         return 0
 
 
+def stock_days(symbol):
+    """Una acción del núcleo de la suite (01/12/2026, fase 5 de las acciones): los días de su almacén de Alpaca, los
+    oficiales y los del día en curso. 0 si no es una acción con almacén."""
+    try:
+        if not rt.fs.is_stock(symbol):
+            return 0
+        return sum(1 for root in (rt.fs.ALPACA_STORE_DIR, rt.fs.ALPACA_LIVE_DIR) for _ in (root / symbol).glob("*/*.npz"))
+    except OSError:
+        return 0
+
+
 def has_store(symbol):
     """Si la moneda tiene almacén de trades: la condición del probador (60 días oficiales) o, con LIVE (la suite), al
     menos LIVE_MIN_DAYS días grabados en vivo. Se mira a lo sumo cada STORE_CHECK_S."""
@@ -507,7 +518,9 @@ def store_info(symbol):
         official = False
     answer = (True, None) if official else (False, None)
     if not official and LIVE:
-        days = live_days(symbol)
+        # En la suite, una acción del núcleo cuenta con su almacén de Alpaca (oficial más el día en curso), calibrado con
+        # los días que tenga, como una moneda con solo días en vivo. En App 1 (sin LIVE) las acciones siguen sin almacén
+        days = stock_days(symbol) or live_days(symbol)
         answer = (days >= LIVE_MIN_DAYS, days)
     with _lock:
         _stores[symbol] = (now, answer)

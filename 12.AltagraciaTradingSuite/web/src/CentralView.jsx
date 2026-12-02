@@ -110,7 +110,7 @@ function BoardRow({ row, ticket, onView, onChart, onTicket, onTicketOn, onTicket
 }
 
 function Board({ loaded, rows, visible, status, round, log, auto, armed, settings, filters, now, onView, onChart, ticketActions, onAuto, onAutoOff, onMaxPerDay, onSeeSignals, onGoStrategies,
-  view, coins, by, onBy, selected, onSelect, planFor, mapSignals }) {
+  view, coins, by, onBy, selected, onSelect, planFor, mapSignals, stockLag = 0 }) {
   const [waitingChoice, setWaitingOpen] = useState(null);
   // El mapa (29/11): los cuadros de lo que se ve, y el elegido (de fábrica el más listo; «none»: el usuario lo quitó)
   const tiles = useMemo(() => (view === 'mapa' ? semTiles(visible, mapSignals, { by, now }) : []), [view, visible, mapSignals, by, now]);
@@ -209,7 +209,10 @@ function Board({ loaded, rows, visible, status, round, log, auto, armed, setting
             {pickItem && (
               <SemDetail key={pickItem.key} tile={pickTile} item={pickItem} coin={coins[pickItem.row.symbol] || null}
                 ticket={ticketOf(auto?.tickets, pickItem.row.arm, pickItem.row.symbol)} autoOn={!!cfg?.enabled} plan={planFor(pickItem.row)}
-                closeIn={nextCloses([pickItem.row.tf], now)[0]?.inMin ?? '—'} onSelect={onSelect} onClose={() => onSelect('none')}
+                closeIn={(pickItem.row.market === 'stocks'
+                  // Una acción (fase 5): con su reloj en diferido; sus velas de 1 h van desde las 09:30 (en la media hora)
+                  ? nextCloses([pickItem.row.tf], now - stockLag - (pickItem.row.tf === '1h' ? 30 * 60_000 : 0))
+                  : nextCloses([pickItem.row.tf], now))[0]?.inMin ?? '—'} onSelect={onSelect} onClose={() => onSelect('none')}
                 actions={ticketActions(pickItem.row)} />
             )}
             {todaySection}
@@ -578,6 +581,7 @@ export default function CentralView({ active = true, onOpenChart, onNavigate, on
       {error && <div className="ux-banner ux-banner-warn" role="alert" style={{ position: 'absolute', top: 0, left: 16, right: 16, zIndex: 2 }}>{error}</div>}
       {tab === 'tablero' && (
         <Board loaded={state !== null} rows={rows} visible={visible} status={state?.status} round={full?.round} log={log} auto={auto} armed={armed} settings={settings}
+          stockLag={state?.stock_clock && state?.now ? state.now - state.stock_clock : 0}
           filters={shown} now={now} onView={view} onChart={(symbol, tf) => onOpenChart?.(symbol, tf)} ticketActions={ticketActions}
           onAuto={toggleAuto} onAutoOff={autoOff} onMaxPerDay={maxPerDay} onSeeSignals={() => chooseTab('senales')} onGoStrategies={() => chooseTab('estrategias')}
           view={boardView} coins={coins} by={by} onBy={chooseBy} selected={semSelected} onSelect={setSemSelected} planFor={planFor} mapSignals={mapSignals} />

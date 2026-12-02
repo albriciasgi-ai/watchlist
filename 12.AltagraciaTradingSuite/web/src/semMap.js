@@ -303,9 +303,13 @@ export function quantityText(q) {
 export function planText(plan, exit, symbol) {
   if (!plan?.ok) return plan?.why || '';
   const coin = String(symbol || '').replace(/USDT$/, '');
-  const size = exit?.sizeMode === 'fixed' ? `${exit.amount} USDT de posición` : `con ${exit?.amount ?? 10} USDT de riesgo`;
+  // Una acción (fase 5, 01/12/2026): va al simulador en acciones enteras y en USD
+  const stock = !/USDT$/.test(String(symbol || ''));
+  const unit = stock ? 'USD' : 'USDT';
+  const size = exit?.sizeMode === 'fixed' ? `${exit.amount} ${unit} de posición` : `con ${exit?.amount ?? 10} ${unit} de riesgo`;
+  const qty = stock ? `${Math.floor((plan.quantity || 0) + 1e-9)} acciones de` : quantityText(plan.quantity);
   return [`${plan.side === 'long' ? 'largo' : 'corto'} en ≈ ${priceShort(plan.entry)}`, `stop ${priceShort(plan.stop)} (${STOP_FROM[plan.from] || 'en ATR'})`,
-    `objetivo ${priceShort(plan.target)} (${plan.rr} R)`, `${quantityText(plan.quantity)} ${coin} ${size}`].join(' · ');
+    `objetivo ${priceShort(plan.target)} (${plan.rr} R)`, `${qty} ${coin} ${size}${stock ? ' (simulada)' : ''}`].join(' · ');
 }
 
 /** El título de un cuadro (al pasar el mouse) */

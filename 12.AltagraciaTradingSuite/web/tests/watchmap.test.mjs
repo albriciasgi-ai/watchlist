@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   LIMITS, bestInk, changePct, changeText, commonRange, contrast, curvePoints, fundingText, mapPalette, mapSummary, mix,
-  orderSymbols, priceShort, rangePos, scaleOf, tileCurve, tileLayout, toneOf, usdShort,
+  orderSymbols, priceShort, rangePos, scaleOf, stockCoin, tileCurve, tileLayout, toneOf, usdShort,
 } from '../src/watchMap.js';
 
 const tests = [];
@@ -144,6 +144,27 @@ test('los textos: montos, cambios, funding y precios', () => {
   assert.equal(priceShort(60033), '60,033.0');
   assert.equal(priceShort(0.003516), '0.003516');
   assert.equal(priceShort(71.39), '71.390');
+});
+
+test('una acción en el mapa (30/11): cambio contra el cierre anterior, la sesión desde el cierre y el hueco', () => {
+  const row = { symbol: 'AAPL', price: 102, prev_close: 100, change_pct: 2, gap_pct: 1.5, open: 101.5, volume: 1000,
+    high: 103, low: 101, line: [101.6, 101.9, 102], t0: 1, last_t: 2, step_ms: 300000, day: '2026-11-24', live: true, nucleo: true };
+  const coin = stockCoin(row);
+  assert.equal(changePct(coin), 2);
+  assert.equal(coin.turnover24h, 102000);
+  assert.deepEqual(coin.closes, [101.6, 101.9]);           // el último punto es el precio de ahora
+  const pts = curvePoints(coin);
+  assert.equal(pts[0], 0);                                // la raya: el cierre anterior
+  assert.ok(Math.abs(pts[1] - 1.6) < 1e-9 && Math.abs(pts.at(-1) - 2) < 1e-9);
+  assert.equal(coin.gap, 1.5);
+  assert.equal(rangePos(coin), 0.5);
+  assert.ok(coin.stock && coin.nucleo && coin.live);
+  assert.equal(coin.funding, undefined);
+  assert.deepEqual(stockCoin({ symbol: 'KO', error: 'sin datos' }), { error: 'sin datos', stock: true });
+  // Sin cierre anterior no hay línea ni cambio
+  const bare = stockCoin({ symbol: 'X', price: 5, prev_close: null, change_pct: null, line: [5] });
+  assert.equal(curvePoints(bare), null);
+  assert.equal(changePct(bare), null);
 });
 
 let failed = 0;

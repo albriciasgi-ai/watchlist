@@ -229,8 +229,9 @@ const LogRow = ({ time, symbol, children, title, onClick }) => (
   </button>
 );
 
-function SwingCard({ swing, symbols, gridTf, onChange, onOpenChart }) {
+function SwingCard({ swing, symbols, gridTf, onChange, onOpenChart, stocks = false }) {
   const status = swing.status;
+  const unit = stocks ? 'acciones' : 'monedas';
   const watched = new Set(status?.symbols || []);
   const liveTf = status ? frameName(status.interval) : null;
   const toggleCoin = (sym) => {
@@ -245,7 +246,8 @@ function SwingCard({ swing, symbols, gridTf, onChange, onOpenChart }) {
     </LogRow>
   );
   return (
-    <DetectorCard color="var(--ux-block)" title="Swing del servidor" state={detectorState(status, 'VIGILANDO', 'SUITE_SWING')}
+    <DetectorCard color="var(--ux-block)" title="Swing del servidor"
+      state={detectorState(status, 'VIGILANDO', stocks ? 'SUITE_STOCKS' : 'SUITE_SWING')}
       on={status?.enabled} saving={swing.saving} onToggle={status ? () => onChange({ enabled: !status.enabled }) : null}
       chips={status ? (
         <>
@@ -254,7 +256,7 @@ function SwingCard({ swing, symbols, gridTf, onChange, onOpenChart }) {
               {SWING_TFS.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
-          <span className="ux-pill ux-pill-flat">{watched.size} monedas</span>
+          <span className="ux-pill ux-pill-flat">{watched.size} {unit}</span>
           <span className="ux-pill ux-pill-flat">hoy {status.today ?? 0} señales</span>
           {liveTf !== gridTf && SWING_TFS.includes(gridTf) && (
             <button type="button" className="ux-chip-btn" disabled={swing.saving} onClick={() => onChange({ interval: INTERVAL_CODE[gridTf] })}
@@ -264,7 +266,7 @@ function SwingCard({ swing, symbols, gridTf, onChange, onOpenChart }) {
       ) : null}
       more={status ? (
         <>
-          <div className="ux-label">Monedas que vigila</div>
+          <div className="ux-label">{stocks ? 'Acciones que vigila (las del núcleo)' : 'Monedas que vigila'}</div>
           <div className="wl2-checks">
             {symbols.map(sym => (
               <label key={sym} className="wl2-check">
@@ -287,8 +289,9 @@ function SwingCard({ swing, symbols, gridTf, onChange, onOpenChart }) {
   );
 }
 
-function WiseSmcCard({ wsmc, onChange, onOpenChart }) {
+function WiseSmcCard({ wsmc, onChange, onOpenChart, stocks = false }) {
   const status = wsmc.status;
+  const tfs = stocks ? WSMC_TFS.filter(([code]) => code !== 'D') : WSMC_TFS;   // en acciones, sin el día
   const row = (e) => (
     <LogRow key={`${e.symbol}-${e.code}-${e.dir}-${e.t}-${e.info?.scope || ''}`} time={colombiaTime(e.known_at)} symbol={e.symbol}
             onClick={() => onOpenChart(e.symbol, WSMC_NAME[e.interval] || '4h')}
@@ -297,16 +300,17 @@ function WiseSmcCard({ wsmc, onChange, onOpenChart }) {
     </LogRow>
   );
   return (
-    <DetectorCard color="var(--ux-accent)" title="Sabios de Williams y SMC" state={detectorState(status, 'VIGILANDO', 'SUITE_WSMC')}
+    <DetectorCard color="var(--ux-accent)" title="Sabios de Williams y SMC"
+      state={detectorState(status, 'VIGILANDO', stocks ? 'SUITE_STOCKS' : 'SUITE_WSMC')}
       on={status?.enabled} saving={wsmc.saving} onToggle={status ? () => onChange({ enabled: !status.enabled }) : null}
       chips={status ? (
         <>
           <label className="wl2-chipsel" title="El marco que vigila">Marco
             <select value={status.interval} disabled={wsmc.saving} onChange={(e) => onChange({ interval: e.target.value })}>
-              {WSMC_TFS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              {tfs.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
           </label>
-          <span className="ux-pill ux-pill-flat">{status.allSymbols ? `todas (${status.symbols.length})` : `${status.symbols.length} monedas`}</span>
+          <span className="ux-pill ux-pill-flat">{stocks ? `${status.symbols.length} acciones` : status.allSymbols ? `todas (${status.symbols.length})` : `${status.symbols.length} monedas`}</span>
           <span className="ux-pill ux-pill-flat">hoy {status.today ?? 0}</span>
         </>
       ) : null}
@@ -385,8 +389,9 @@ function DxCard({ dx, onChange, onOpenChart }) {
 const RULE_EVENT = { senal: 'Señal', entrada: 'Entrada', salida: 'Salida', 'no entra': 'No entra (ocupada)', 'no se opera': 'No se opera',
   revision: 'Revisión', anulada: 'Anulada' };
 
-function RulesCard({ rules, onChange, onOpenChart }) {
+function RulesCard({ rules, onChange, onOpenChart, stocks = false }) {
   const status = rules.status;
+  const unit = stocks ? 'acciones' : 'monedas';
   const records = rules.report?.records || {};
   const ids = Object.keys(status?.records || {});
   const open = ids.flatMap(id => (status.records[id].open || []).map(o => ({ ...o, name: status.records[id].name })));
@@ -394,18 +399,19 @@ function RulesCard({ rules, onChange, onOpenChart }) {
   const waiting = Object.keys(status?.waiting || {});
   const next = ids.length ? (records[ids[0]]?.checkpoints || []).find(m => !m.due && m.at) : null;
   return (
-    <DetectorCard color="var(--ux-zone)" title="Reglas en vivo" sub="Impulso, FVG nuevo, B1" state={detectorState(status, 'REGISTRANDO', 'SUITE_RULES')}
+    <DetectorCard color="var(--ux-zone)" title="Reglas en vivo" sub={stocks ? 'Impulso, FVG nuevo' : 'Impulso, FVG nuevo, B1'}
+      state={detectorState(status, 'REGISTRANDO', stocks ? 'SUITE_STOCKS' : 'SUITE_RULES')}
       on={status?.enabled} saving={rules.saving} onToggle={status ? () => onChange({ enabled: !status.enabled }) : null}
       chips={status ? (
         <>
-          <span className="ux-pill ux-pill-flat">4h · {status.symbols} monedas</span>
+          <span className="ux-pill ux-pill-flat">4h · {status.symbols} {unit}</span>
           <span className="ux-pill ux-pill-flat">{open.length} abiertas</span>
           {next ? <span className="ux-pill ux-pill-flat">lectura el {colombiaDay(next.at)}</span> : null}
         </>
       ) : null}
       more={status ? (
         <>
-          <div className="ux-small ux-muted ux-note">Las reglas exactas del probador, a mercado en la apertura siguiente a la señal, una posición a la vez por moneda y regla. {status.since ? `Desde el ${colombiaDay(status.since)}` : ''} · {status.checked || 0} de {status.symbols} monedas revisadas.</div>
+          <div className="ux-small ux-muted ux-note">Las reglas exactas del probador, a mercado en la apertura siguiente a la señal, una posición a la vez por moneda y regla. {status.since ? `Desde el ${colombiaDay(status.since)}` : ''} · {status.checked || 0} de {status.symbols} {unit} revisadas.{stocks ? ' Las velas de 4 horas empiezan a las 09:30 de Nueva York, como en el probador; GE no entra: App 1 no tiene sus velas.' : ''}</div>
           {waiting.length > 0 && <div className="ux-small ux-muted" title={waiting.join(', ')}>B1 espera el OI o el funding de {waiting.length} monedas.</div>}
           <div className="ux-label">Posiciones abiertas</div>
           <div className="wl2-log wl2-log-long">
@@ -442,7 +448,7 @@ function RulesCard({ rules, onChange, onOpenChart }) {
           })}
         </div>
       )}
-      {errors.length > 0 && <div className="ux-small ux-down" title={errors.map(([s, e]) => `${s}: ${e}`).join(' · ')}>{errors.length} monedas con error</div>}
+      {errors.length > 0 && <div className="ux-small ux-down" title={errors.map(([s, e]) => `${s}: ${e}`).join(' · ')}>{errors.length} {unit} con error</div>}
       {rules.error && status && <div className="ux-small ux-down">{rules.error}</div>}
     </DetectorCard>
   );
@@ -465,6 +471,95 @@ function DetectorsTab({ swing, wsmc, dx, rules, symbols, gridTf, onSwing, onWsmc
  * El panel: sus tres pestañas, la moneda elegida arriba (pinned) y lo de cada una.
  * scanner: el ScannerPanel ya armado; detectors: lo que necesita la pestaña Detectores.
  */
+/**
+ * La acción elegida en el mapa (30/11/2026, fase 2): su sesión desde el cierre anterior (en diferido), sus cifras y
+ * abrirla en el gráfico. Sin funding ni interés abierto: son de los futuros
+ */
+export function PinnedStock({ symbol, coin, onOpen, onClose }) {
+  const p = changePct(coin);
+  const curve = tileCurve(coin, 300, 52);
+  const pos = rangePos(coin);
+  const nucleo = !!coin?.nucleo;
+  return (
+    <section className="wl2-pin" aria-label={`${symbol}, elegida en el mapa`}>
+      <div className="wl2-pin-head">
+        <b className="wl2-pin-sym">{symbol}</b>
+        <span className="wl2-origin"><span className="wl2-odot" style={{ background: nucleo ? 'var(--ux-accent)' : 'var(--ux-zone)' }} />
+          {nucleo ? 'Núcleo (con order flow)' : coin?.fromScanner ? 'Del scanner (no está en la suite)' : 'Solo velas'}</span>
+        <span className="ux-grow" />
+        <b className="wl2-pin-price">{priceShort(coin?.price)}</b>
+        <Pill tone={p > 0 ? 'up' : p < 0 ? 'down' : 'muted'}>{changeText(p)}</Pill>
+        <button type="button" className="wl2-x" onClick={onClose} aria-label="Quitar la elegida" title="Quitar la elegida"><IconX size={12} /></button>
+      </div>
+      {curve ? (
+        <svg width="300" height="52" viewBox="0 0 300 52" role="img" aria-label={`${symbol} en la sesión`} className="wl2-pin-curve">
+          <rect x="0" y={curve.bandY} width="300" height={curve.bandH} fill="var(--ux-text)" fillOpacity="0.05" />
+          <path d={`M0 ${curve.zeroY}H300`} stroke="var(--ux-control)" strokeWidth="1" strokeDasharray="3 3" fill="none" />
+          <polyline points={curve.line} fill="none" stroke={p >= 0 ? 'var(--ux-up)' : 'var(--ux-down)'} strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx={curve.lastX} cy={curve.lastY} r="2.6" fill={p >= 0 ? 'var(--ux-up)' : 'var(--ux-down)'} />
+        </svg>
+      ) : <div className="wl2-pin-wait ux-muted ux-small">{coin?.error ? `Sin sus velas: ${coin.error}` : 'Leyendo la sesión…'}</div>}
+      <div className="wl2-pin-stats">
+        <span><span className="ux-label">Cierre anterior</span><b>{priceShort(coin?.open24)}</b></span>
+        <span><span className="ux-label">Hueco de apertura</span><b>{changeText(coin?.gap)}</b></span>
+        <span><span className="ux-label">Volumen</span><b>{usdShort(coin?.turnover24h)}</b></span>
+      </div>
+      {pos != null && (
+        <div className="wl2-pin-range" title={`Rango de la sesión: ${priceShort(coin.low24)} a ${priceShort(coin.high24)}`}>
+          <span className="ux-label">{coin?.live ? 'Rango de hoy' : `Rango de la última sesión (${coin?.day || '—'})`} · {priceShort(coin.low24)} a {priceShort(coin.high24)}</span>
+          <span className="wl2-range"><span style={{ left: `${(pos * 100).toFixed(1)}%` }} /></span>
+        </div>
+      )}
+      <div className="wl2-pin-actions">
+        <button type="button" className="ux-btn ux-btn-sm ux-btn-primary" onClick={onOpen}
+                title="En el gráfico principal, en diferido (17.5 minutos atrás)">Abrir en el gráfico</button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * La pestaña Detectores del panel de acciones (01/12/2026, fase 6): el Swing, los sabios y SMC y las reglas en vivo en las
+ * acciones del núcleo, en diferido (las mismas tarjetas que en cripto, con sus rutas de /api/stocks)
+ */
+export function StockDetectorsTab({ swing, wsmc, rules, symbols, gridTf, onSwing, onWsmc, onRules, onOpenChart }) {
+  return (
+    <>
+      <div className="ux-small ux-muted ux-note">Lo que el servidor detecta solo en las acciones del núcleo, al cierre de cada vela del reloj en diferido (17.5 minutos atrás). Ninguno envía órdenes: anotan para la central de confluencia.</div>
+      <SwingCard swing={swing} symbols={symbols} gridTf={gridTf} onChange={onSwing} onOpenChart={onOpenChart} stocks />
+      <WiseSmcCard wsmc={wsmc} onChange={onWsmc} onOpenChart={onOpenChart} stocks />
+      <RulesCard rules={rules} onChange={onRules} onOpenChart={onOpenChart} stocks />
+    </>
+  );
+}
+
+/**
+ * El panel de la Watchlist con acciones (30/11, fase 2; desde el 01/12, fase 4, con la pestaña «Scanner»): la elegida,
+ * lo que todavía no tienen las acciones y el scanner de acciones en diferido (StockScannerPanel ya armado)
+ */
+export function StockSide({ pinned = null, onHide, tab = 'acciones', onTab = () => {}, scanner = null, enJuego = null, detectors = null }) {
+  return (
+    <aside className="wl2-side" aria-label="Panel de la Watchlist">
+      <div className="wl2-side-tabs">
+        <SideTabs items={[['acciones', 'Acciones', null], ['scanner', 'Scanner', enJuego], ['detectores', 'Detectores', null]]} value={tab} onChange={onTab} />
+        <button type="button" className="ux-icon-btn" onClick={onHide} title="Ocultar el panel" aria-label="Ocultar el panel">›</button>
+      </div>
+      <div className="wl2-side-body">
+        {pinned}
+        {tab === 'detectores' && detectors ? detectors : tab === 'scanner' && scanner ? scanner : (
+          <>
+            {!pinned && <p className="ux-small ux-muted">Un clic en una acción del mapa la abre en el gráfico de otra pestaña y la muestra aquí.</p>}
+            <p className="ux-small ux-muted">
+              Las acciones van en diferido: el plan gratis de Alpaca da el SIP completo con 15 minutos de atraso. Todo llega
+              hasta 17.5 minutos atrás. El scanner y los detectores de las acciones están en sus pestañas.
+            </p>
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 export default function WatchSide({ tab, onTab, onHide, pinned = null, market, scanStatus, btc = null, scanner, detectors, onModule = null }) {
   const enJuego = scanStatus?.lists?.enjuego;
   const items = SIDE_TABS.map(([id, text]) => [id, text, id === 'scanner' && enJuego != null ? enJuego : null]);

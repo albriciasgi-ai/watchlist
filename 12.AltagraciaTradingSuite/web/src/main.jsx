@@ -1,4 +1,7 @@
 import { installTabSettings } from './tabs.js';
+import wsManager from '@app1/components/WebSocketManager';
+import { installStockSource } from './stockStream.js';
+import { getJson } from './api.js';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import SuiteApp from './SuiteApp.jsx';
@@ -13,6 +16,8 @@ import './ux.css';
 
 // Antes que cualquier indicador lea sus ajustes: la pestana 2 tiene los suyos
 installTabSettings();
+// Las acciones (30/11/2026, fase 2) no están en el WebSocket de Bybit: su vivo en diferido lo pide esta fuente al servidor
+installStockSource(wsManager, getJson);
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

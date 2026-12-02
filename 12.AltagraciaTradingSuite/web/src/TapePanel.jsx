@@ -6,7 +6,7 @@ import { fmtUsd } from '@app1/components/sustainedLevels.js';
 import { getJson, postJson } from './api.js';
 import { onAnyDrawings, sendDrawings } from './tabs.js';
 import { tapeLine, tapeLineId, withPendingLine, firmLine, removeLine, lineState, restyle, firmLines, cleanStyle, shortLabel,
-  TAPE_STYLE_KEY } from './tapeLines.js';
+  sideMark, TAPE_STYLE_KEY } from './tapeLines.js';
 
 /**
  * Cinta de operaciones grandes (14/11/2026), a la derecha del ladder en la pestaña "Mapa". Pedido del usuario, como el
@@ -22,6 +22,9 @@ import { tapeLine, tapeLineId, withPendingLine, firmLine, removeLine, lineState,
  * - "En firme (N)": todas las líneas en firme de la moneda, aunque su orden ya salió de la cinta (guarda 30 minutos);
  *   solo se borran a mano. En el gráfico principal una línea en firme también se elige para el análisis del trade.
  * - ⚙: estilo de las líneas de la cinta (grosor, trazo, opacidad y texto), para todas; de fábrica, discretas.
+ * - Acciones (30/11/2026, source="stocks"): la cinta del núcleo en diferido (/api/stocks/tape), con la misma forma. Una
+ *   orden son los trades del mismo lado a 1 ms o menos (un barrido ISO toca varias bolsas a la vez). Cada orden dice sus
+ *   bolsas (D: fuera de bolsa), si fue ISO, de subasta o de lote impar; una sin lado (·) va en gris.
  */
 
 export const TAPE_WIDTH = 236;
@@ -31,12 +34,17 @@ const MINIMUMS = [0, 50000, 100000, 250000, 500000, 1000000];
 
 const timeText = (t) => new Date(t).toLocaleTimeString('es-CO', { hour12: false });
 const priceText = (p) => Number(p.toPrecision(8)).toLocaleString('en-US');
+// Lo que dice una orden de acciones además de su precio: bolsas, ISO, subasta, lote impar y sin agresión
+const stockTags = (o) => (o.x === undefined ? '' : [o.x, o.iso && 'ISO', o.auction && 'subasta', o.odd && 'impar', o.nodelta && 'sin delta']
+  .filter(Boolean).join(' '));
+const stockTitle = (o) => (o.x === undefined ? '' : ` · bolsas ${o.x.split('').join(', ')}${o.x.includes('D') ? ' (D: fuera de bolsa)' : ''}`
+  + `${o.iso ? ' · ISO (barrido entre bolsas)' : ''}${o.auction ? ' · subasta' : ''}${o.odd ? ' · lote impar' : ''}`
+  + `${o.nodelta ? ' · no cuenta como agresión' : ''}${o.side === 'none' ? ' · sin lado' : ''}`);
 
-export default function TapePanel({ symbol, active = true, minUsd = 0, onMinUsd }) {
+export default function TapePanel({ symbol, active = true, minUsd = 0, onMinUsd, source = 'book' }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [limits, setLimits] = useState([]);
-  const stopRef = useRef(false);
   const [lineStates, setLineStates] = useState({});   // id de la línea -> 'pending' | 'firm'
   const [selected, setSelected] = useState(null);
   const [lineError, setLineError] = useState(null);
@@ -92,7 +100,7 @@ export default function TapePanel({ symbol, active = true, minUsd = 0, onMinUsd 
     const id = tapeLineId(symbol, o);
     setSelected(id);
     if (lineStates[id]) return;   // ya está en el gráfico: solo se elige
-    const color = o.side === 'buy' ? (THEME.up || '#089981') : (THEME.down || '#F23645');
+    const color = o.side === 'buy' ? (THEME.up || '#089981') : o.side === 'sell' ? (THEME.down || '#F23645') : (THEME.textMuted || '#787B86');
     changeLines(list => withPendingLine(list, tapeLine(symbol, o, color, true, fmtQty, styleRef.current)));
   };
 
@@ -104,24 +112,27 @@ export default function TapePanel({ symbol, active = true, minUsd = 0, onMinUsd 
   }, [symbol]);
 
   useEffect(() => {
-    stopRef.current = false;
+    // Una marca por vuelta del efecto (30/11): con una sola compartida, un pedido en camino al rearmarse el efecto (React
+    // lo arma dos veces en desarrollo, o al cambiar de moneda) seguía con su bucle y la cinta se pedía dos veces
+    const run = { stopped: false };
     setData(null);
     let timer = null;
     const tick = async () => {
       try {
-        const r = await fetch(`/api/book/tape/${encodeURIComponent(symbol)}?min_usd=${minUsd}&limit=80`);
+        const base = source === 'stocks' ? '/api/stocks/tape' : '/api/book/tape';
+        const r = await fetch(`${base}/${encodeURIComponent(symbol)}?min_usd=${minUsd}&limit=80`);
         const d = await r.json().catch(() => ({}));
-        if (stopRef.current) return;
+        if (run.stopped) return;
         if (!r.ok || !d.success) setError(d.detail || `error ${r.status}`);
         else { setError(null); setData(d); }
       } catch {
-        if (!stopRef.current) setError('sin respuesta del servidor');
+        if (!run.stopped) setError('sin respuesta del servidor');
       }
-      if (!stopRef.current) timer = setTimeout(tick, active && !document.hidden ? POLL_MS : HIDDEN_POLL_MS);
+      if (!run.stopped) timer = setTimeout(tick, active && !document.hidden ? POLL_MS : HIDDEN_POLL_MS);
     };
     tick();
-    return () => { stopRef.current = true; clearTimeout(timer); };
-  }, [symbol, minUsd, active]);
+    return () => { run.stopped = true; clearTimeout(timer); };
+  }, [symbol, minUsd, active, source]);
 
   const up = THEME.up || '#089981';
   const down = THEME.down || '#F23645';
@@ -204,7 +215,8 @@ export default function TapePanel({ symbol, active = true, minUsd = 0, onMinUsd 
         {!error && data?.note && <div className="wl-muted" style={{ padding: 6 }}>{data.note}</div>}
         {!error && data && !data.note && !data.orders.length && <div className="wl-muted" style={{ padding: 6 }}>Ninguna orden de ese tamaño en 30 minutos</div>}
         {(data?.orders || []).map((o) => {
-          const color = o.side === 'buy' ? up : down;
+          const color = o.side === 'buy' ? up : o.side === 'sell' ? down : (THEME.textMuted || '#787B86');
+          const tags = stockTags(o);
           const strong = thr > 0 && o.usd >= 3 * thr;
           const mine = limits.some(p => p >= o.lo - 1e-9 && p <= o.hi + 1e-9);
           const range = o.levels > 1 ? `${priceText(o.p0)}→${priceText(o.p1)}` : priceText(o.p0);
@@ -212,15 +224,15 @@ export default function TapePanel({ symbol, active = true, minUsd = 0, onMinUsd 
           const state = lineStates[id];
           return (
             <div key={`${o.t}-${o.side}-${o.p0}-${o.qty}`} onClick={() => showOnChart(o)}
-              title={`${o.trades} trades${o.levels > 1 ? ` · cruzó ${priceText(o.hi - o.lo)} (${o.levels} ticks)` : ''}${mine ? ' · tocó el precio de tu Limit' : ''} · clic: verla en el gráfico`}
+              title={`${o.trades} trades${o.levels > 1 ? ` · cruzó ${priceText(o.hi - o.lo)} (${o.levels} ticks)` : ''}${stockTitle(o)}${mine ? ' · tocó el precio de tu Limit' : ''} · clic: verla en el gráfico`}
               style={{ padding: '2px 6px', cursor: 'pointer', fontWeight: strong ? 700 : 400,
                 background: mine || selected === id ? 'var(--t-accent-soft, rgba(41,98,255,0.12))' : undefined,
                 borderBottom: '1px solid var(--t-line, #eee)' }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
               <span className="wl-muted" style={{ width: 50, flexShrink: 0 }}>{timeText(o.t)}</span>
-              <span style={{ color, width: 10, flexShrink: 0 }}>{o.side === 'buy' ? '▲' : '▼'}</span>
+              <span style={{ color, width: 10, flexShrink: 0 }}>{sideMark(o.side)}</span>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {range}
+                {range}{tags && <span className="wl-muted"> {tags}</span>}
               </span>
               <span style={{ color, width: 38, textAlign: 'right', flexShrink: 0 }}>{fmtQty(o.qty)}</span>
               <span style={{ color, width: 38, textAlign: 'right', flexShrink: 0 }}>{fmtUsd(o.usd)}</span>
