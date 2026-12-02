@@ -227,3 +227,25 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 | T30 | 18 | 22 % | −42.00 | 23 (5) |
 | T31 | 14 | 43 % | +22.66 | 83 (69) |
 | T32 | 52 | 27 % | −282.55 | 60 (8) |
+
+## Tanda 9: 4 horas, abril a julio de 2026
+
+| | Estrategia | Lo que prueba | Gatillo | Salida |
+|---|---|---|---|---|
+| T33 | Martillo o doji | parámetros de los patrones: sin tendencia previa, tamaño 0.3 ATR | martillo o doji (cualquiera, en 2 velas) | stop detrás de la vela, 2.5R |
+| T34 | Canal gaussiano | otros valores: 100 velas, 3 polos, 2 de ancho | el canal | stop en el swing **sin tope** (0), 2R |
+| T35 | Open POC o VA abandonada | Open POC sin filtro de volumen; objetivo a 1R | cualquiera, en 2 velas | stop 1.5 ATR, 1R |
+| T36 | Valor y POC | contexto: EMA 20, 50 y 200 ordenadas | POC alineado, slingshot o delta breakout | stop detrás de la vela, 2R |
+
+**Referencia (01/04 al 01/08/2026, desde las 05:00 UTC):** T33 8 señales, T34 38, T35 80 y T36 38.
+
+**Reproducción, las cuatro armadas a la vez:** exactamente las señales del motor. Las 106 órdenes, a mercado y ninguna tarde. Sin arreglos. El stop del swing sin tope llegó a 9.05 % del precio en T34, como se pidió con 0.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T33 | 6 + 1 abierta | 43 % | +29.46 | 8 (1 con la posición ocupada) |
+| T34 | 6 + 1 abierta | 29 % | −1.16 | 38 (31) |
+| T35 | 63 + 1 abierta | 52 % | −11.29 | 80 (16) |
+| T36 | 28 | 32 % | −47.96 | 38 (10) |
+
+**De la referencia, no de la app:** la primera referencia de T36 daba una señal más (09/04 12:00). La daba solo con 300 velas de 4h hacia atrás, que no bastan para asentar la EMA 200 del contexto; con 1,000 o más, no. El corredor manda las 1,000 velas recorridas más su calentamiento, así que su última vela tiene historia de sobra. Desde aquí las referencias de 1h y 4h van con 1,300 velas hacia atrás.
