@@ -38,8 +38,8 @@ export function durationText(minutes) {
 
 /**
  * Las cifras de un grupo de trades, con las reglas de los widgets de App 1: ganadora si su P&L es mayor que 0 (Win
- * Rate), y el Profit Factor del medidor es la ganancia promedio sobre la pérdida promedio (las de P&L ≤ 0). Además la
- * ganancia total sobre la pérdida total, que es el Profit Factor de costumbre. Sin pérdidas, los dos quedan en null
+ * Rate), y el Profit Factor del medidor es la ganancia total sobre la pérdida total (las de P&L ≤ 0; desde el 02/12, antes
+ * era la ganancia promedio sobre la pérdida promedio, que queda como «Ratio» del medidor). Sin pérdidas, los dos quedan en null
  * (el medidor muestra 5, su tope)
  */
 export function groupStats(trades) {
@@ -148,8 +148,8 @@ function summarySheet(workbook, trades, { filters = {}, days, total, exportedAt 
     ['R promedio', s.avgR, RATIO, true],
     ['Ganancia promedio ($)', s.avgWin, MONEY],
     ['Pérdida promedio ($)', s.avgLoss, MONEY],
-    ['Profit Factor del dashboard (ganancia promedio ÷ pérdida promedio)', s.ratio ?? 'sin pérdidas', RATIO],
-    ['Ganancia total ÷ pérdida total', s.grossRatio ?? 'sin pérdidas', RATIO],
+    ['Profit Factor del dashboard (ganancia total ÷ pérdida total)', s.grossRatio ?? 'sin pérdidas', RATIO],
+    ['Ratio del dashboard (ganancia promedio ÷ pérdida promedio)', s.ratio ?? 'sin pérdidas', RATIO],
     ['Mayor caída del P&L acumulado ($)', risk.maxDrawdown, MONEY],
     ['Mayor caída (R de esa caída)', risk.maxDrawdownR, RATIO],
     ['Mejor racha ganadora ($)', risk.maxGrowth, MONEY],
@@ -178,7 +178,7 @@ const GROUP_COLUMNS = [
   { header: 'R promedio', width: 11, numFmt: RATIO, tone: s => s.avgR, value: s => s.avgR },
   { header: 'Ganancia promedio ($)', width: 20, numFmt: MONEY, value: s => s.avgWin },
   { header: 'Pérdida promedio ($)', width: 19, numFmt: MONEY, value: s => s.avgLoss },
-  { header: 'Profit Factor del dashboard', width: 24, numFmt: RATIO, value: s => s.ratio ?? 'sin pérdidas' },
+  { header: 'Profit Factor del dashboard', width: 24, numFmt: RATIO, value: s => s.grossRatio ?? 'sin pérdidas' },
 ];
 
 /** Una fila por origen o por moneda, de más trades a menos */

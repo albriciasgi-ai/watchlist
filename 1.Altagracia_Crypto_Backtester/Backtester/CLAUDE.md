@@ -1378,6 +1378,19 @@ Pedido del usuario al probar el paso 1.3, el foco y la tira: el 2.º gráfico de
 
 **Sin ver:** el 2.º gráfico en otra ventana del navegador del usuario (en las pruebas, otra pestaña), los estilos oscuros y una estrategia que lee el interés abierto o el Swing. El navegador de las pruebas no le daba cuadros a la pestaña del 2.º gráfico (la ventana estaba detrás de otra): se simularon desde la página, cambiando `requestAnimationFrame` por un temporizador.
 
+### Pruebas a fondo: lo que corrigió la tanda 1 (02/12)
+
+Pedido del usuario: 50 estrategias de la cocina, de a 4 armadas a la vez en la reproducción, para encontrar fallos (`docs/PRUEBAS_COCINA.md`). Tanda 1: T01 a T04, las cuatro mejores del backtesting global, en BTC 4h del 01/01 al 29/03/2026. Los corredores vieron las mismas señales que un solo pedido al motor sobre todo el periodo.
+
+- **La orden de una señal, a mercado** (`kitchenOrder` en `BacktestingApp.jsx`): en la parada del reloj, el precio de la pantalla (`currentPrice`) es de la última actualización, hasta una hora simulada antes a 50000x. Con él, la orden salía limit o stop si el precio se había movido más de 0.1 % (48 de 57). Ahora toma el de la hora del reloj (`priceAt(timeframes, timeController.currentTime)`): 58 de 58 a mercado en el cierre de su vela. Vale para los corredores y para la pestaña en «Automática».
+- **Profit Factor** (`OrderManager.getMetrics`, `AvgProfitLossGauge.jsx`): la ganancia total entre la pérdida total (las de P&L ≤ 0), y en el medidor 5 si no hay pérdidas. La razón de promedios queda como «Ratio» del pie del medidor. El Excel del journal de la suite (`journalExcel.js`) hace lo mismo.
+- **«Comparar»** (`CompareAccounts.jsx`): «sin abrir» es `busy` más `missed` (las tarde y las con error de `runner.counts`); al pasar el mouse dice cuántas de cada una.
+- **La barra de cuentas** recibe solo las estrategias armadas como `extra`: la abierta en la Cocina sin armar ya no sale. El foco sigue usando su cuenta.
+- **`quantityText`** (`blindClock.js`): sin fecha oculta, la cantidad con 6 cifras significativas (`Number(q.toPrecision(6))`).
+- Pruebas: `blind.test.mjs` suma un caso y `journalExcel.test.mjs` de la suite sigue en 12.
+
+**Visto en pantalla** el 02/12 (copia aislada, T03 y T04 armadas en automático, BTC 4h del 01/01 al 06/02/2026): la barra con «Manual», T04 y T03; T03 con Profit Factor 2.84 (95.89 ÷ 33.77) y «Ratio» 1.70x; «9 (1 sin abrir)» en «Comparar»; cantidades como 0.00566492.
+
 ### En el backtesting global (etapa 1, 29/11)
 
 Pedido del usuario (29/11): armar las estrategias del backtesting global con la cocina y no con el formulario de la regla. El concepto, aprobado en general, pone la cocina en las dos ventanas: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Esta es su etapa 1. Dos decisiones del usuario: el CVD y el OI acumulado sin ventana, en todos (abajo), y una versión guardada sin ajustes se prueba con los del gráfico, en una versión nueva.

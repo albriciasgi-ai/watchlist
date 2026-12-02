@@ -55,6 +55,27 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 2 Diciembre 2026: Pruebas a Fondo de la Cocina, Tanda 1, y lo que Corrigió
+
+**Pedido:** «crea 50 estrategias diferentes para utilizar los diferentes elementos de la cocina [...] y corre la reproducción», de a 4, armadas a la vez, empezando por las que dieron buenos resultados en el backtesting global; dejarlas en el registro de App 1 para abrirlas y simularlas él. Tras la tanda 1: «sí, arregla todos y une a main para seguir con la siguiente tanda».
+
+**Cambios:**
+1. **La orden automática de una señal entra a mercado:** en la parada del reloj se decidía con el precio de la pantalla, hasta una hora simulada atrás a 50000x, y 48 de 57 quedaban limit o stop. Ahora con el precio de la hora del reloj (`priceAt` en `kitchenOrder`): 58 de 58 a mercado en el cierre de su vela.
+2. **El Profit Factor es la ganancia total entre la pérdida total** en Métricas, en el medidor del dashboard (que deja la razón de promedios como «Ratio») y en el Excel del journal de la suite. Antes era la razón de promedios: una estrategia que perdía decía 2.79.
+3. **«Comparar»:** «sin abrir» suma las señales tarde y con error, no solo las de la posición ocupada.
+4. **La barra de cuentas** ya no muestra la estrategia abierta en la Cocina si no está armada ni tiene órdenes.
+5. **La cantidad** sale con 6 cifras significativas (Historial, Rendimiento, Órdenes pendientes, confirmación y dashboard).
+6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
+
+**IMPORTANTE:**
+- Basta recargar App 1: no cambió el backend. La suite arma su página al abrirla (el Excel).
+- **Visto en pantalla** en una copia aislada con T03 y T04 armadas: los cuatro arreglos.
+- Las tandas siguientes, en `docs/PRUEBAS_COCINA.md`.
+
+**Ver:** `docs/PRUEBAS_COCINA.md` y `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Pruebas a fondo: lo que corrigió la tanda 1 (02/12)"
+
+---
+
 ### App 1 - 2 Diciembre 2026: Las Filas de la Estrategia en el 2.º Gráfico
 
 **Pedido:** al probar el paso 1.3, el foco y la tira, el 2.º gráfico de una estrategia no tenía los recuadros de seguimiento que la pestaña Cocina pinta bajo las velas: «no sé cómo está evolucionando y no puedo comparar entre las 2 estrategias al tiempo». Preguntó además qué diferencia hay entre el panel de la cocina de App 1 y el de la suite.
