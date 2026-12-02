@@ -269,3 +269,23 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
 | T38 | 22 + 1 abierta | 32 % | −47.02 | 42 (19) |
 | T39 | 38 + 1 abierta | 39 % | +5.38 | 91 (52) |
 | T40 | 13 + 1 abierta | 23 % | −0.74 | 69 (55) |
+
+## Tanda 11: 1 hora, septiembre y octubre de 2026; los elementos de VPA y order flow que faltaban
+
+| | Estrategia | Contexto | Gatillo (cualquiera, en 2 velas) | Salida |
+|---|---|---|---|---|
+| T41 | VPA | — | ruptura sin volumen, retroceso sin volumen, frenado o estrella | stop detrás de la vela, 2R |
+| T42 | Order flow | del lado de la EMA 50 | sequencing o vertical liquidity | stop 1.5 ATR, 2R |
+| T43 | Order flow | — | inverse imbalance, thin print sin filtro de volumen o zero print | stop en el swing, 2R |
+| T44 | Order flow | viene de un tramo de 3 ATR en contra | delta tail, retail suck o acumulación/distribución | stop detrás de la vela, 2R |
+
+**Referencia (desde las 05:00 UTC del 01/09):** T41 16 señales, T42 67, T43 56 y T44 37.
+
+**Reproducción, las cuatro armadas a la vez:** las mismas señales del motor (en número, primera y última). Las 111 órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T41 | 12 | 25 % | −84.27 | 16 (4 con la posición ocupada) |
+| T42 | 43 + 1 abierta | 30 % | −105.13 | 67 (23) |
+| T43 | 24 + 1 abierta | 36 % | +4.25 | 56 (31) |
+| T44 | 30 | 20 % | −223.10 | 37 (7) |
