@@ -142,11 +142,12 @@ revísalo»).
 1. **El horario de Nueva York** se calcula una vez por año y por día (`alpaca_data.ny_offset_ms`, `stocks.et_to_utc_ms`, `stock_feed.utc_day`). Armar un año de velas de 1 hora de una acción: de 10.3 s a 0.4 s, igual al bit.
 2. **Fuera del hilo de la página:** armar las velas de acciones, leer las páginas grandes de Alpaca y pasar sus trades a columnas.
 3. **El estado del almacén** se guarda 2 minutos.
-4. **Pruebas:** `stocks_checks.py` suma 4 (89). Pasan las de acciones, la central, la cocina, las reglas y `run_checks.py` (55).
+4. **Después, medido en su suite:** sin picos, 0.28 núcleos. Quedaba una ráfaga cada 10 minutos: la bajada del libro de la nube releía 7 días de libro de cada moneda (63 s por vuelta). Ahora guarda lo leído de cada archivo (`book_store.minute_cov`): con sus archivos, de 2.1 s a 5 ms. «Sí, corrígela». `book_cloud_checks.py` suma 3 (19).
+5. **Pruebas:** `stocks_checks.py` suma 4 (89). Pasan las de acciones, la central, la cocina, las reglas y `run_checks.py` (55).
 
 **IMPORTANTE:**
 - Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla.
-- **Sin medir en su suite:** las cifras son de una medición aparte; con la suite abierta, `/api/suite/cpu` lo dice.
+- **Medido en su suite tras unirlo (PR #106):** de 0.54 a 0.28 núcleos sin picos. La corrección de la nube del libro, sin medir todavía en su suite.
 
 **Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Servidor más liviano (01/12)", "Las acciones (02/12)"
 
