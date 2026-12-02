@@ -2117,10 +2117,14 @@ def clean_exit(raw):
     return out
 
 
-def signal_plan(exit_raw, signal, candle, entry):
+def signal_plan(exit_raw, signal, candle, entry, fee=0.0):
     """Entrada, stop, objetivo y cantidad de una señal. signal: {side, atr, zone: [bajo, alto] o None}; candle: la vela
     de la señal ({low, high}); entry: el precio al que se entraría. El stop pedido en la zona o en la vela vuelve al de
-    ATR si no hay zona o si queda del lado equivocado de la entrada, y nunca queda a menos de MIN_STOP_ATR de ella."""
+    ATR si no hay zona o si queda del lado equivocado de la entrada, y nunca queda a menos de MIN_STOP_ATR de ella.
+
+    fee: la comisión por lado (0.00055 = taker de Bybit). Con el tamaño por riesgo, lo que se arriesga incluye la de
+    entrada y la de salida en el stop, como en las alertas del bot (02/12/2026, pedido del usuario para la
+    semiautomática de la suite). De fábrica 0: la cocina y el backtesting global no cambian."""
     exit_ = clean_exit(exit_raw)
     direction = 1 if (signal or {}).get("side", 0) > 0 else -1
     atr = (signal or {}).get("atr")
@@ -2162,11 +2166,13 @@ def signal_plan(exit_raw, signal, candle, entry):
     target = entry + direction * exit_["rr"] * risk
     if not target > 0:
         return {"ok": False, "why": "El objetivo queda por debajo de cero: baja el objetivo en R."}
-    quantity = exit_["amount"] / risk if exit_["sizeMode"] == "risk" else exit_["amount"] / entry
+    fee = float(fee) if isinstance(fee, (int, float)) and not isinstance(fee, bool) and 0 <= fee < 0.01 else 0.0
+    per_unit = risk + fee * (entry + stop)   # Lo que cuesta una unidad si sale en el stop: el precio y las dos comisiones
+    quantity = exit_["amount"] / per_unit if exit_["sizeMode"] == "risk" else exit_["amount"] / entry
     if not quantity > 0:
         return {"ok": False, "why": "El tamaño no da una cantidad válida."}
     return {"ok": True, "side": "long" if direction > 0 else "short", "entry": entry, "stop": stop, "target": target, "risk": risk,
-            "riskAtr": risk / atr, "rr": exit_["rr"], "quantity": quantity, "from": origin, "note": note}
+            "riskAtr": risk / atr, "rr": exit_["rr"], "quantity": quantity, "fee": fee, "from": origin, "note": note}
 
 
 def catalog():

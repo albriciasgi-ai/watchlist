@@ -12,6 +12,7 @@
 #   - el precio se alejo mas de `max_move_atr` ATR del cierre de la vela de la senal;
 #   - ya hay una posicion o una orden en esa moneda (una posicion por moneda), o el bot esta en pausa o no responde;
 #   - se llego al tope de ordenes por dia (UTC).
+# Con el tamano por riesgo, lo que se arriesga incluye la comision de entrada y la de salida en el stop (monedas).
 # Siempre con stop y objetivo. La clave de la senal viaja al bot (`client_key`): el no ejecuta dos veces la misma.
 #
 #   GET  /api/central/auto            configuracion, tickets y ordenes de hoy
@@ -51,6 +52,9 @@ DEFAULTS = {"enabled": False, "max_per_day": 5, "late_s": 90, "max_move_atr": 0.
 LIMITS = {"max_per_day": (1, 50), "late_s": (10, 600), "max_move_atr": (0.05, 3.0)}
 SIDES = ("both", "long", "short")
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,20}USDT$")
+# En las monedas, el riesgo del ticket incluye la comision taker de entrada y de salida (02/12/2026, pedido del usuario:
+# dos stops en Demo costaron 13 y 15 USDT con 10 de riesgo). Las acciones van al simulador sin comision
+TAKER_FEE = kitchen.rt.TAKER_FEE
 SENT = ("sent", "unknown")       # lo que cuenta para el tope del dia: una orden que salio o que pudo salir
 
 
@@ -206,7 +210,7 @@ class KitchenAuto:
         if abs(price - signal["close"]) > self.config["max_move_atr"] * atr:
             return self._skip(f"el precio se alejo mas de {self.config['max_move_atr']} ATR del cierre de la senal", price=price)
         plan = kitchen.signal_plan(ticket, {"side": signal["side"], "atr": atr, "zone": signal.get("zone"), "swing": signal.get("swing")},
-                                   {"low": signal.get("low"), "high": signal.get("high")}, price)
+                                   {"low": signal.get("low"), "high": signal.get("high")}, price, fee=TAKER_FEE)
         if not plan["ok"]:
             return self._skip(plan["why"], price=price)
         # Una posicion por moneda: ni posicion abierta ni orden esperando, en cualquier lado

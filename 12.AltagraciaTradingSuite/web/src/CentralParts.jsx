@@ -175,7 +175,7 @@ export function TicketForm({ form, onChange }) {
             <option value="fixed">Monto fijo</option>
           </select>
         </label>
-        <label className="ux-field">{form.sizeMode === 'risk' ? 'Arriesga (se pierde en el stop)' : 'Posición de'}{number('amount', 'USDT', 1)}</label>
+        <label className="ux-field">{form.sizeMode === 'risk' ? 'Arriesga (en el stop, con comisiones)' : 'Posición de'}{number('amount', 'USDT', 1)}</label>
         <label className="ux-field">Stop
           <select className="ux-input" value={form.stop} onChange={e => set('stop', e.target.value)}>
             {STOPS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
@@ -187,7 +187,8 @@ export function TicketForm({ form, onChange }) {
       </div>
       <span className="ux-small ux-muted ux-note">
         El stop en la zona, en el swing o detrás de la vela vuelve al de ATR si no hay zona o swing, o si queda del lado equivocado, y nunca queda a
-        menos de 0.25 ATR de la entrada. La entrada es a mercado, al precio del momento.
+        menos de 0.25 ATR de la entrada. La entrada es a mercado, al precio del momento. En las monedas, lo que se arriesga incluye
+        la comisión de entrada y la de salida (0.055% cada una); el deslizamiento no se puede saber antes.
       </span>
     </div>
   );
