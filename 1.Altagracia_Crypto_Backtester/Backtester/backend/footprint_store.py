@@ -27,6 +27,8 @@ STORE_DIR = Path(os.environ.get("ORDERFLOW_STORE", r"C:\Users\inven\OrderFlowDat
 LIVE_DIR = Path(os.environ.get("ORDERFLOW_LIVE_STORE", str(STORE_DIR.parent / "live" / "store")))
 USE_LIVE = os.environ.get("ORDERFLOW_USE_LIVE", "0") == "1"
 ALPACA_STORE_DIR = Path(os.environ.get("ALPACA_STORE", str(STORE_DIR.parent / "alpaca" / "store")))
+# El día en curso de las acciones (30/11/2026): la suite lo arma minuto a minuto con el SIP, 16 minutos tarde
+ALPACA_LIVE_DIR = Path(os.environ.get("ALPACA_LIVE_STORE", str(ALPACA_STORE_DIR.parent / "live" / "store")))
 MAX_DAYS_IN_MEMORY = 96
 IMBALANCE_RATIO = 3.0
 STACKED_MIN_LEVELS = 3
@@ -45,8 +47,10 @@ _days_lock = threading.Lock()  # El observador lee en otro hilo
 
 
 def is_stock(symbol):
-    """Accion de Alpaca: sin USDT y con su carpeta en el almacen de acciones."""
-    return not symbol.upper().endswith("USDT") and (ALPACA_STORE_DIR / symbol).is_dir()
+    """Accion de Alpaca: sin USDT y con su carpeta en el almacen de acciones (o, todavia sin dias cerrados, en el del
+    dia en curso)."""
+    return not symbol.upper().endswith("USDT") and (
+        (ALPACA_STORE_DIR / symbol).is_dir() or (ALPACA_LIVE_DIR / symbol).is_dir())
 
 
 def store_root(symbol):
@@ -54,17 +58,89 @@ def store_root(symbol):
     return ALPACA_STORE_DIR if is_stock(symbol) else STORE_DIR
 
 
+def live_root(symbol):
+    """Carpeta de los dias en vivo: la de las acciones (la arma la suite) o la de las monedas (nube y PC)."""
+    return ALPACA_LIVE_DIR if is_stock(symbol) else LIVE_DIR
+
+
+# Velas de las acciones (30/11/2026, el grafico en diferido de la suite): 1 hora y 4 horas desde la apertura de cada
+# sesion (09:30 de Nueva York) y el dia desde la medianoche de Nueva York, como sus velas de Alpaca (alpaca_candles.py) y
+# las del grafico de la suite (stock_candles.py). Asi cada footprint cae en su vela. Las monedas, y los marcos de 1, 5,
+# 15 y 30 minutos (las 09:30 ya caen en su borde), siguen alineados en UTC como siempre
+NY_OPEN_MIN = 570       # 09:30
+NY_SESSION_MIN = 390    # de 09:30 a 16:00
+
+
+def _nth_sunday(year, month, n):
+    first = dt.date(year, month, 1)
+    return first + dt.timedelta(days=(6 - first.weekday()) % 7 + 7 * (n - 1))
+
+
+def ny_offset_min(minutes):
+    """Diferencia de Nueva York con UTC, en minutos (-240 en verano, -300 en invierno), de cada minuto UTC. El verano va
+    del 2.o domingo de marzo a las 07:00 UTC al 1.er domingo de noviembre a las 06:00 UTC (Windows no trae tzdata)."""
+    m = np.asarray(minutes, dtype=np.int64)
+    out = np.full(m.shape, -300, dtype=np.int64)
+    if m.size == 0:
+        return out
+    first = dt.datetime.fromtimestamp(int(m.min()) * 60, dt.timezone.utc).year
+    last = dt.datetime.fromtimestamp(int(m.max()) * 60, dt.timezone.utc).year
+    for year in range(first, last + 1):
+        a = int(dt.datetime.combine(_nth_sunday(year, 3, 2), dt.time(7), dt.timezone.utc).timestamp()) // 60
+        b = int(dt.datetime.combine(_nth_sunday(year, 11, 1), dt.time(6), dt.timezone.utc).timestamp()) // 60
+        out[(m >= a) & (m < b)] = -240
+    return out
+
+
+def session_aligned(symbol, tf):
+    """Si las velas de este marco van desde la apertura de la sesion (acciones, de 1 hora al dia)."""
+    return 60 <= int(tf) <= 1440 and is_stock(symbol)
+
+
+def _bucket_start(minutes, tf, aligned):
+    m = np.asarray(minutes, dtype=np.int64)
+    if not aligned:
+        return m // tf * tf
+    off = ny_offset_min(m)
+    midnight = (m + off) // 1440 * 1440 - off
+    if tf >= 1440:
+        return midnight
+    opening = midnight + NY_OPEN_MIN
+    return opening + (m - opening) // tf * tf
+
+
+def _bucket_end(start, tf, aligned):
+    start = int(start)
+    if not aligned:
+        return start + tf
+    off = int(ny_offset_min([start])[0])
+    midnight = (start + off) // 1440 * 1440 - off
+    return min(start + tf, midnight + NY_OPEN_MIN + NY_SESSION_MIN)
+
+
+def bucket_start(symbol, minutes, tf):
+    """Minuto (UTC) en que empieza la vela de cada minuto."""
+    return _bucket_start(minutes, int(tf), session_aligned(symbol, tf))
+
+
+def bucket_end(symbol, start, tf):
+    """Minuto en que termina la vela que empieza en start: la de una accion, a lo sumo al cierre (16:00 de Nueva York;
+    los dias de cierre temprano, a esa hora, aunque no haya minutos despues de las 13:00)."""
+    return _bucket_end(start, int(tf), session_aligned(symbol, tf))
+
+
 def _day_path(symbol, day):
     return store_root(symbol) / symbol / day[:4] / f"{symbol}_{day}.npz"
 
 
 def _live_path(symbol, day):
-    return LIVE_DIR / symbol / day[:4] / f"{symbol}_{day}.npz"
+    return live_root(symbol) / symbol / day[:4] / f"{symbol}_{day}.npz"
 
 
 def _live_gaps(symbol, day):
-    """Huecos [inicio_ms, fin_ms] de un dia de la nube, del estado que guarda sync_nube.py junto al .tape."""
-    state = LIVE_DIR.parent / "tape" / symbol / day[:4] / f"{symbol}_{day}.json"
+    """Huecos [inicio_ms, fin_ms] de un dia de la nube, del estado que guarda sync_nube.py junto al .tape (o, en las
+    acciones, el que guarda la suite junto a su cinta del dia)."""
+    state = live_root(symbol).parent / "tape" / symbol / day[:4] / f"{symbol}_{day}.json"
     try:
         info = json.loads(state.read_text(encoding="utf-8"))
     except Exception:
@@ -249,14 +325,14 @@ def _parts(symbol, start_min, end_min, live=False):
     return parts
 
 
-def _candles(parts, tf):
-    """Une los minutos en velas del marco pedido."""
+def _candles(parts, tf, aligned=False):
+    """Une los minutos en velas del marco pedido (aligned: desde la apertura de cada sesion, las acciones)."""
     def join(name, scale=None):
         if scale is None:
             return np.concatenate([d[name][a:b] for d, a, b, _, _ in parts])
         return np.concatenate([d[name][a:b] / d["info"][scale] for d, a, b, _, _ in parts])
 
-    start = join("m") // tf * tf
+    start = _bucket_start(join("m"), tf, aligned)
     first = np.r_[0, np.nonzero(np.diff(start))[0] + 1]
     last = np.r_[first[1:], len(start)] - 1
     return {
@@ -267,9 +343,9 @@ def _candles(parts, tf):
     }
 
 
-def _cell_sums(parts, tf, step_ticks):
+def _cell_sums(parts, tf, step_ticks, aligned=False):
     """Suma compra, venta y trades por vela y por nivel del step pedido."""
-    start = np.concatenate([d["m"][d["cr"][a:b]] for d, _, _, a, b in parts]) // tf * tf
+    start = _bucket_start(np.concatenate([d["m"][d["cr"][a:b]] for d, _, _, a, b in parts]), tf, aligned)
     level = np.concatenate([d["cl"][a:b] * int(d["info"][2]) // step_ticks for d, _, _, a, b in parts])
     buy = np.concatenate([d["cb"][a:b] / d["info"][1] for d, _, _, a, b in parts])
     sell = np.concatenate([d["cs"][a:b] / d["info"][1] for d, _, _, a, b in parts])
@@ -277,11 +353,19 @@ def _cell_sums(parts, tf, step_ticks):
 
     low = int(level.min())
     span = int(level.max()) - low + 1
-    base = int(start.min())
-    key = (start - base) // tf * span + (level - low)
-    uniq, inverse = np.unique(key, return_inverse=True)
+    if aligned:
+        # Velas desde la apertura de cada sesion: no estan a un multiplo del marco entre si (cambio de horario, cierre)
+        buckets, which = np.unique(start, return_inverse=True)
+        key = which.astype(np.int64) * span + (level - low)
+        uniq, inverse = np.unique(key, return_inverse=True)
+        starts = buckets[uniq // span]
+    else:
+        base = int(start.min())
+        key = (start - base) // tf * span + (level - low)
+        uniq, inverse = np.unique(key, return_inverse=True)
+        starts = uniq // span * tf + base
     return {
-        "start": uniq // span * tf + base, "level": uniq % span + low,
+        "start": starts, "level": uniq % span + low,
         "buy": np.bincount(inverse, weights=buy), "sell": np.bincount(inverse, weights=sell),
         "count": np.bincount(inverse, weights=count),
     }
@@ -402,7 +486,8 @@ def footprints(symbol, interval_minutes, start_ms, end_ms, known_until_ms=None, 
     live = _live(live)
     imbalance = imbalance or {}
     tf = int(interval_minutes)
-    start_min = (start_ms // 60000) // tf * tf
+    aligned = session_aligned(symbol, tf)
+    start_min = int(_bucket_start([start_ms // 60000], tf, aligned)[0])
     end_min = -(-end_ms // 60000)
     if known_until_ms is not None:
         end_min = min(end_min, known_until_ms // 60000)
@@ -425,7 +510,12 @@ def footprints(symbol, interval_minutes, start_ms, end_ms, known_until_ms=None, 
     used_step = float(step) if step else auto_step(price_ref, tf, cell)
 
     # Las velas anteriores solo sirven para medir el volumen relativo de la primera vela pedida
-    candles = _candles(_parts(symbol, start_min - tf * max(ZSCORE_LOOKBACK, look), end_min, live), tf)
+    back = tf * max(ZSCORE_LOOKBACK, look)
+    if aligned:
+        # Una accion tiene velas solo en su sesion: las anteriores estan mas lejos (noches y fines de semana)
+        per_day = 1 if tf >= 1440 else -(-NY_SESSION_MIN // tf)
+        back = (-(-max(ZSCORE_LOOKBACK, look) // per_day) * 7 // 5 + 3) * 1440
+    candles = _candles(_parts(symbol, start_min - back, end_min, live), tf, aligned)
     # Dias de la nube: rango de minutos de cada uno y sus huecos, en minutos
     live_days = [(d["_day"], int(d["m"][0]) // 1440 * 1440, [(a // 60000, -(-b // 60000)) for a, b in d["_gaps"]],
                   d["_complete"], None if d["_until"] is None else d["_until"] // 60000)
@@ -439,7 +529,7 @@ def footprints(symbol, interval_minutes, start_ms, end_ms, known_until_ms=None, 
     step_ticks = max(ticks, int(round(used_step * ps / ticks)) * ticks, least)
     group_cap = MAX_LEVELS_PER_CANDLE if per_candle else max_levels
 
-    cells = _cell_sums(wanted, tf, step_ticks)
+    cells = _cell_sums(wanted, tf, step_ticks, aligned)
     volumes = candles["buy"] + candles["sell"]
 
     result = []
@@ -476,7 +566,7 @@ def footprints(symbol, interval_minutes, start_ms, end_ms, known_until_ms=None, 
             "imbalances": found,
             "stacked_imbalances": stacked,
             "volume_zscore": round((buy + sell - mean) / std, 2) if std > 0 else 0.0,
-            "complete": t + tf <= end_min, "estimated": False,
+            "complete": _bucket_end(t, tf, aligned) <= end_min, "estimated": False,
         })
         if relative is not None:
             result[-1]["candle_volume_ratio"] = round(relative, 4)  # volumen de la vela / promedio de las anteriores
@@ -484,8 +574,9 @@ def footprints(symbol, interval_minutes, start_ms, end_ms, known_until_ms=None, 
             for _, day_min, gaps, _, until in live_days:
                 if day_min <= t < day_min + 1440:
                     result[-1]["source"] = "live"
-                    result[-1]["gap"] = any(a < t + tf and b > t for a, b in gaps)
-                    if until is not None and t + tf > until:
+                    t_end = _bucket_end(t, tf, aligned)
+                    result[-1]["gap"] = any(a < t_end and b > t for a, b in gaps)
+                    if until is not None and t_end > until:
                         result[-1]["complete"] = False  # la nube aun no guarda el final de esta vela
     out = {"footprints": result, "step_size": step_ticks / ps, "cell_size": cell, "known_until": end_min * 60000}
     if live_days:

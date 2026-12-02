@@ -69,8 +69,28 @@ def _sides(q, side):
     return buy, q - buy
 
 
-def build_store_day(t_us, p, s, side):
-    """Arrays del almacén de un día (los de build_store.py), o None sin trades."""
+def _ohlc(P, st, en, price_ok):
+    """Apertura, máximo, mínimo y cierre de cada minuto. Con price_ok, solo con los trades que la vela de Alpaca usa
+    para el precio (sin lotes impares ni condiciones especiales); un minuto sin ninguno usa todos."""
+    if price_ok is None:
+        return P[st], np.maximum.reduceat(P, st), np.minimum.reduceat(P, st), P[en - 1]
+    ok = np.asarray(price_ok, dtype=bool)
+    idx = np.arange(len(P))
+    big = np.iinfo(np.int64).max
+    first = np.minimum.reduceat(np.where(ok, idx, big), st)
+    last = np.maximum.reduceat(np.where(ok, idx, -1), st)
+    none = last < 0
+    first = np.where(none, st, first)
+    last = np.where(none, en - 1, last)
+    hi = np.maximum.reduceat(np.where(ok, P, np.iinfo(np.int64).min), st)
+    lo = np.minimum.reduceat(np.where(ok, P, big), st)
+    hi = np.where(none, np.maximum.reduceat(P, st), hi)
+    lo = np.where(none, np.minimum.reduceat(P, st), lo)
+    return P[first], hi, lo, P[last]
+
+
+def build_store_day(t_us, p, s, side, price_ok=None):
+    """Arrays del almacén de un día (los de build_store.py), o None sin trades. price_ok: ver _ohlc."""
     if len(t_us) == 0:
         return None
     t_us = np.asarray(t_us, dtype=np.int64)
@@ -87,9 +107,10 @@ def build_store_day(t_us, p, s, side):
     row = np.repeat(np.arange(len(st)), en - st)
     key = row.astype(np.int64) * span + (level - lo)
     uniq, inv = np.unique(key, return_inverse=True)
+    o, h, l, c = _ohlc(P, st, en, price_ok)
     return dict(
         m=minute[st].astype(np.int64),
-        o=P[st], h=np.maximum.reduceat(P, st), l=np.minimum.reduceat(P, st), c=P[en - 1],
+        o=o, h=h, l=l, c=c,
         buy=np.add.reduceat(buy_q, st), sell=np.add.reduceat(sell_q, st), n=(en - st).astype(np.int32),
         cr=(uniq // span).astype(np.int32),
         cl=((uniq % span) + lo).astype(np.int64),
@@ -143,6 +164,34 @@ def build_flow_day(t_us, p, s, side):
         ot=ot, os=osd, oq=oq, op0=op0, op1=op1, on=on,
         info=np.array([PRICE_SCALE, QTY_SCALE, 1, TS_DECIMALS], dtype=np.int64),
     )
+
+
+STORE_KEYS = ("m", "o", "h", "l", "c", "buy", "sell", "n", "cl", "cb", "cs", "cn")
+FLOW_KEYS = ("m", "dmx", "dmn", "ot", "os", "oq", "op0", "op1", "on")
+
+
+def merge_store(a, b):
+    """Une dos tramos del almacén de un mismo día, b después de a y sin minutos repetidos (el día en curso, que la
+    suite arma minuto a minuto)."""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    out = {k: np.concatenate([a[k], b[k]]) for k in STORE_KEYS}
+    out["cr"] = np.concatenate([a["cr"], b["cr"] + len(a["m"])]).astype(np.int32)
+    out["info"] = a["info"]
+    return out
+
+
+def merge_flow(a, b):
+    """Une dos tramos del flujo de un mismo día, b después de a."""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    out = {k: np.concatenate([a[k], b[k]]) for k in FLOW_KEYS}
+    out["info"] = a["info"]
+    return out
 
 
 def _path(root, symbol, day):

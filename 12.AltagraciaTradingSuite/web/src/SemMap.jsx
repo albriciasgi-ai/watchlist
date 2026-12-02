@@ -298,6 +298,7 @@ export function SemDetail({ tile, item, ticket, autoOn, plan, closeIn, onSelect,
     <section className="ux-card sem-detail" aria-label="La estrategia elegida">
       <div className={`sem-detail-head ${item.stage}`}>
         <b className="sem-detail-sym">{short(r.symbol)}</b>
+        {r.market === 'stocks' && <span className="ux-small ux-muted" title="Una acción: en diferido, 17.5 minutos atrás; su semiautomática va al simulador">acción · diferido</span>}
         <span className="sem-badge">{semLabel(item)}</span>
         <span className="ux-grow" />
         <span className="ux-small" title="Ahí se vuelve a evaluar">{closeIn < 1 ? 'cierra en menos de 1 min' : `cierra en ${closeIn} min`}</span>

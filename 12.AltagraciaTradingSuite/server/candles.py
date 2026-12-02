@@ -29,8 +29,18 @@ CANDLE_CACHE_SECONDS = 5
 BYBIT_PER_SECOND = 10
 TOO_MANY_VISITS = 10006
 
+# Acciones de EE. UU. (30/11/2026, fase 2): las velas de un símbolo sin USDT salen de esta fuente (stock_candles.py, en
+# diferido) en lugar de Bybit. La pone main.py; sin ella, nada cambia
+STOCK_SOURCE = None          # async (símbolo, marco, días) -> velas con la forma de klines()
+STOCK_RE = re.compile(r"^[A-Z]{1,5}([.][A-Z]{1,2})?$")
+
 _client: Optional[httpx.AsyncClient] = None
 _cache = {}
+
+
+def is_stock(symbol: str) -> bool:
+    s = (symbol or "").upper()
+    return STOCK_SOURCE is not None and not s.endswith("USDT") and bool(STOCK_RE.match(s))
 _bybit_slots = deque()   # horas reservadas para los pedidos a Bybit, en orden (pueden estar en el futuro)
 
 
@@ -66,7 +76,7 @@ def client() -> httpx.AsyncClient:
 
 def symbol_code(symbol: str) -> str:
     symbol = (symbol or "").upper()
-    if not SYMBOL_RE.match(symbol):
+    if not SYMBOL_RE.match(symbol) and not is_stock(symbol):
         raise HTTPException(status_code=400, detail="simbolo invalido")
     return symbol
 
@@ -112,7 +122,10 @@ def is_candle_start(ts: int, interval: str) -> bool:
 
 
 async def klines(symbol: str, interval: str, days: int):
-    """Velas de Bybit de los ultimos `days` dias, en orden y con la forma del backend de App 1."""
+    """Velas de Bybit de los ultimos `days` dias, en orden y con la forma del backend de App 1. Una accion: las de
+    STOCK_SOURCE, en diferido."""
+    if is_stock(symbol):
+        return await STOCK_SOURCE(symbol.upper(), interval, days)
     minutes = INTERVALS[interval]
     end_ms = int(time.time() * 1000)
     start_ms = end_ms - days * 86_400_000

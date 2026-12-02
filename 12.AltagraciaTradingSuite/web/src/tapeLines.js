@@ -12,6 +12,9 @@ const fmtPrice = (p) => Number(Number(p).toPrecision(8)).toLocaleString('en-US')
 const fmtTime = (t) => new Date(t).toLocaleTimeString('es-CO', { hour12: false });
 
 export const tapeLineId = (symbol, order) => `tape_${symbol}_${order.t}_${order.side}`;
+// Una orden de acciones puede no tener lado (30/11/2026: Lee-Ready sin quote ni cambio de precio)
+export const sideMark = (side) => (side === 'buy' ? '▲' : side === 'sell' ? '▼' : '·');
+const sideWord = (side) => (side === 'buy' ? '▲ compra' : side === 'sell' ? '▼ venta' : '· sin lado');
 
 export const TAPE_STYLE_KEY = 'suite_tape_line_style';
 export const TAPE_STYLE_DEFAULT = { width: 1, dashed: false, opacity: 0.55, label: 'short', size: 10 };
@@ -37,13 +40,13 @@ export function orderPrice(order) {
 /** Texto de la línea: "Cinta ▲ compra 15.2 · 1.0M · 14:33:10 · 65,612→65,620" */
 export function tapeLabel(order, qtyText = (q) => String(q)) {
   const range = order.levels > 1 ? ` · ${fmtPrice(order.p0)}→${fmtPrice(order.p1)}` : '';
-  return `Cinta ${order.side === 'buy' ? '▲ compra' : '▼ venta'} ${qtyText(order.qty)} · ${fmtUsd(order.usd)} · ${fmtTime(order.t)}${range}`;
+  return `Cinta ${sideWord(order.side)} ${qtyText(order.qty)} · ${fmtUsd(order.usd)} · ${fmtTime(order.t)}${range}`;
 }
 
 /** Texto corto: "▼ 76k · 14:47" */
 export function shortLabel(order) {
   const t = new Date(order.t).toLocaleTimeString('es-CO', { hour12: false, hour: '2-digit', minute: '2-digit' });
-  return `${order.side === 'buy' ? '▲' : '▼'} ${fmtUsd(order.usd)} · ${t}`;
+  return `${sideMark(order.side)} ${fmtUsd(order.usd)} · ${t}`;
 }
 
 /** Estilo y texto de una línea de la cinta según el estilo elegido; la provisional va punteada y algo más visible */

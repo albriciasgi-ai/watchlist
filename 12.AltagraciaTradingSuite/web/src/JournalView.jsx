@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteJson, getJson, postJson } from './api.js';
 import { subscribeBook } from './botBook.js';
+import { simLiveMap, subscribeSim } from './simBook.js';
 import JournalDashboard from './JournalDashboard.jsx';
 import JournalSummary, { JournalDays } from './JournalSummary.jsx';
 import JournalTrades from './JournalTrades.jsx';
@@ -23,6 +24,12 @@ import { IconRefresh, IconWarn } from './uxIcons.jsx';
 const TABS = [['resumen', 'Resumen'], ['trades', 'Trades'], ['dias', 'Días'], ['informes', 'Informes']];
 const TAB_KEY = `suite_journal_tab_${TAB}`;
 const PERIOD_KEY = `suite_journal_period_${TAB}`;
+// La fuente (01/12/2026, fase 3 de las acciones): los trades del bot en Bybit, o el entrenamiento de acciones (las órdenes
+// simuladas en diferido, server/stock_sim.py). Las mismas pestañas; el entrenamiento no tiene la regla del laboratorio
+// (usa el interés abierto) ni el informe de ganadoras de Bybit
+const SOURCES = [['bot', 'Bybit'], ['sim', 'Entrenamiento (acciones)']];
+const SOURCE_KEY = `suite_journal_source_${TAB}`;
+const SIM_READING = { available: false, reason: 'la regla del laboratorio usa el interés abierto de cripto: no aplica al entrenamiento de acciones.' };
 const load = (key, list, fallback) => {
   try {
     const saved = localStorage.getItem(key);
@@ -43,6 +50,11 @@ const save = (key, value) => {
 export default function JournalView({ active = true, onShowTrade, focus = null, onFocusDone = null, onNavigate, onOpenTheme }) {
   const [tab, setTab] = useState(() => (focus ? 'trades' : load(TAB_KEY, TABS, 'resumen')));
   const [periodId, setPeriodId] = useState(() => (focus ? periodFor(focus.trade) : load(PERIOD_KEY, PERIODS, 'm0')));
+  const [source, setSource] = useState(() => (focus ? (String(focus.trade?.trade_id || '').startsWith('sim-') ? 'sim' : 'bot')
+    : load(SOURCE_KEY, SOURCES, 'bot')));
+  const sim = source === 'sim';
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
   const [filters, setFilters] = useState({ symbol: '', origin: '', account: '' });
   const [dayFilter, setDayFilter] = useState(null);
   const [selectedId, setSelectedId] = useState(focus?.trade?.trade_id || null);
@@ -72,13 +84,16 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const period = useMemo(() => periodRange(periodId, now), [periodId, now]);
   const read = useCallback(async () => {
     try {
-      const d = await getJson(`/api/bot/journal?days=${period.days}`);
+      const asked = sim ? 'sim' : 'bot';
+      const d = await getJson(sim ? `/api/stocks/sim/journal?days=${period.days}` : `/api/bot/journal?days=${period.days}`);
+      if (sourceRef.current !== asked) return;   // la respuesta de la otra fuente, pedida antes del cambio
       setData(d);
       setError(null);
     } catch (e) {
+      if (sourceRef.current !== (sim ? 'sim' : 'bot')) return;
       setError(/not found/i.test(e.message) ? 'El bot que está corriendo es de antes del journal: reinícialo (puerto 5000).' : `No se pudo leer el journal: ${e.message}`);
     }
-  }, [period.days]);
+  }, [period.days, sim]);
   useEffect(() => {
     if (!active) return undefined;
     read();
@@ -88,12 +103,23 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   // P&L sin realizar de los abiertos: el de Bybit, del libro de posiciones (cada 2 s)
   useEffect(() => {
     if (!active) return undefined;
+    if (sim) return subscribeSim(() => setLive(simLiveMap()));
     return subscribeBook((book) => {
       const map = {};
       for (const p of book.positions || []) map[`${p.symbol}:${p.side}`] = p;
       setLive(map);
     });
-  }, [active]);
+  }, [active, sim]);
+  const chooseSource = (id) => {
+    setSource(id);
+    save(SOURCE_KEY, id);
+    setData(null);
+    setError(null);
+    setLive({});
+    setSelectedId(null);
+    setReport(null);
+    setFilters({ symbol: '', origin: '', account: '' });
+  };
 
   const all = useMemo(() => data?.trades || [], [data]);
   const choices = useMemo(() => filterChoices(all), [all]);
@@ -107,7 +133,8 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     if (!selectedId || requested.current.has(selectedId)) return;
     requested.current.add(selectedId);
     if (!catalog) getJson('/api/journal/catalog').then(d => setCatalog(d.measures || [])).catch(() => setCatalog([]));
-    getJson(`/api/journal/measures/${encodeURIComponent(selectedId)}`)
+    getJson(selectedId.startsWith('sim-') ? `/api/stocks/sim/measures/${encodeURIComponent(selectedId)}`
+      : `/api/journal/measures/${encodeURIComponent(selectedId)}`)
       .then(d => setMeasures(m => ({ ...m, [selectedId]: d })))
       .catch(e => setMeasures(m => ({ ...m, [selectedId]: { available: false, error: e.message } })));
   }, [selectedId, catalog]);
@@ -115,6 +142,10 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const selectedStatus = all.find(t => t.trade_id === selectedId)?.status;
   useEffect(() => {
     if (!selectedId || selectedStatus !== 'closed') return;
+    if (selectedId.startsWith('sim-')) {
+      if (!readings[selectedId]) setReadings(r => ({ ...r, [selectedId]: SIM_READING }));
+      return;
+    }
     const have = readings[selectedId];
     if (have && (have.final || have.cached)) return;
     const last = readingAsked.current.get(selectedId);
@@ -149,7 +180,11 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     if (!ok) return;
     setBusy(true);
     try {
-      await deleteJson(`/api/journal/analysis/${encodeURIComponent(trade.trade_id)}/image?image=${encodeURIComponent(img.image)}`);
+      if (String(trade.trade_id).startsWith('sim-')) {
+        await postJson(`/api/stocks/sim/${encodeURIComponent(trade.trade_id)}/unimage`, { image: img.image });
+      } else {
+        await deleteJson(`/api/journal/analysis/${encodeURIComponent(trade.trade_id)}/image?image=${encodeURIComponent(img.image)}`);
+      }
       notify({ tone: 'ok', title: 'Imagen del análisis borrada.' });
       await read();
     } catch (e) {
@@ -161,7 +196,8 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const saveNote = async (trade, text) => {
     setBusy(true);
     try {
-      await postJson(`/api/bot/journal/${encodeURIComponent(trade.trade_id)}/note`, { text });
+      await postJson(String(trade.trade_id).startsWith('sim-') ? `/api/stocks/sim/${encodeURIComponent(trade.trade_id)}/note`
+        : `/api/bot/journal/${encodeURIComponent(trade.trade_id)}/note`, { text });
       await read();
       notify({ tone: 'ok', title: 'Nota guardada.' });
       return true;
@@ -192,22 +228,26 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   );
   const aside = (
     <span className="ux-row ux-gap-6">
+      <select className="ux-input ux-select-sm ux-strong" value={source} onChange={(e) => chooseSource(e.target.value)} aria-label="Fuente"
+        title="Bybit: los trades del bot. Entrenamiento: las órdenes simuladas de acciones en diferido, sin dinero">
+        {SOURCES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+      </select>
       <select className="ux-input ux-select-sm ux-strong" value={periodId} onChange={(e) => choosePeriod(e.target.value)} aria-label="Periodo">
         {PERIODS.map(([id]) => <option key={id} value={id}>{periodRange(id, now).label}</option>)}
       </select>
       {choices.accounts.length > 1 && select('account', 'Cuenta', choices.accounts, 'Cuenta: todas')}
       {select('symbol', 'Moneda', choices.symbols, 'Moneda: todas')}
       {select('origin', 'Origen', choices.origins, 'Origen: todos')}
-      <span className="ux-sep ux-sep-sm" />
-      <button type="button" className="ux-btn ux-btn-sm ux-btn-ghost" disabled={busy} onClick={sync} title="Pedir ya a Bybit los cierres de los últimos 7 días (el bot los pide cada minuto)">
+      {!sim && <span className="ux-sep ux-sep-sm" />}
+      {!sim && <button type="button" className="ux-btn ux-btn-sm ux-btn-ghost" disabled={busy} onClick={sync} title="Pedir ya a Bybit los cierres de los últimos 7 días (el bot los pide cada minuto)">
         <IconRefresh size={12} />{syncedAt ? `Cierres de Bybit: ${timeAgo(syncedAt, now)}` : 'Pedir cierres a Bybit'}
-      </button>
+      </button>}
     </span>
   );
 
   const body = () => {
     if (error && !data) return <div className="ux-scroll"><EmptyState icon={IconWarn} title="El journal no responde" text={error} action={{ label: 'Intentar otra vez', onClick: read }} /></div>;
-    if (!data) return <div className="ux-scroll"><div className="ux-muted">Leyendo el journal del bot…</div></div>;
+    if (!data) return <div className="ux-scroll"><div className="ux-muted">{sim ? 'Leyendo el journal de entrenamiento…' : 'Leyendo el journal del bot…'}</div></div>;
     if (tab === 'trades') {
       return (
         <JournalTrades trades={inList} live={live} now={now} selectedId={selectedId} onSelect={(id) => { focusScroll.current = false; setSelectedId(id); }}
@@ -219,6 +259,14 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     if (tab === 'informes') {
       return (
         <div className="ux-scroll ux-col ux-gap-12">
+          {sim ? (
+            <section className="ux-card ux-section">
+              <span className="ux-small ux-muted">
+                Entrenamiento de acciones: las medidas al decidir de cada trade están en su ficha (Trades › Medidas). El informe de
+                ganadoras contra perdedoras y la regla del laboratorio son de los trades del bot en Bybit.
+              </span>
+            </section>
+          ) : (
           <section className="ux-card ux-section">
             <div className="ux-row ux-gap-10">
               <h2 className="ux-h2">Qué distingue a las ganadoras de las perdedoras</h2>
@@ -232,6 +280,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
               <span className="ux-small ux-muted">Compara, en cada una de las 58 medidas de App 1 al decidir, tus ganadoras con tus perdedoras, y lo que leía la regla del laboratorio. Calcula hasta 8 medidas y 8 lecturas que falten cada vez.</span>
             )}
           </section>
+          )}
           <section className="ux-card ux-section">
             <JournalDashboard trades={closed} days={period.days} />
           </section>
@@ -243,7 +292,8 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
 
   return (
     <SuiteShell module="journal" onNavigate={onNavigate} onOpenTheme={onOpenTheme} tabs={TABS} tab={tab} onTab={chooseTab} aside={aside}
-      info={error && data ? <span className="ux-down">{error}</span> : null}>
+      info={error && data ? <span className="ux-down">{error}</span>
+        : sim ? <span className="ux-muted">Entrenamiento: órdenes simuladas de acciones en diferido, con los trades reales que siguieron · sin dinero</span> : null}>
       {body()}
     </SuiteShell>
   );

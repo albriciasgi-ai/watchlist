@@ -28,6 +28,11 @@
 #     misma cuenta (kitchen_page.py) y con los ajustes del grafico al armar. Si una serie no se pudo armar, el estado
 #     lo dice y ese bloque no se cumple, asi que no hay senales falsas;
 #   - con bloques de order flow se espera a que el almacen en vivo tenga la vela (va 1 a 2 minutos atras).
+#
+# Acciones (01/12/2026, docs/PLAN_ACCIONES_SUITE.md, fase 5): una estrategia se arma tambien en acciones del registro
+# (`stocks`). Van en diferido: su reloj (17.5 minutos atras), sus velas (stock_candles: 1h y 4h desde las 09:30) y, en el
+# nucleo, su order flow hasta donde llego el minuto a minuto. Una noche o un fin de semana no son un hueco. La demora
+# de una senal se mide contra ese reloj, y su `known_at` es la hora del mercado. «Todas» son las monedas de la suite.
 import asyncio
 import json
 import logging
@@ -90,13 +95,16 @@ def has_gap(rows: list, step: int, last: int = GAP_BARS) -> bool:
 
 class KitchenWatch:
     def __init__(self, folder: Path, symbols_source=None, fetch_full=None, fetch_recent=None, now=None, flow_until=None,
-                 store=kitchen_store, page_source=None):
+                 store=kitchen_store, page_source=None, stocks=None):
         self.folder = Path(folder)
         self._symbols_source = symbols_source or (lambda: [])
         self._fetch_full = fetch_full or candles.klines
         self._fetch_recent = fetch_recent or swing_watch.bybit_recent
         self._flow_until = flow_until          # (moneda) -> hasta que hora tiene trades el almacen en vivo, o None
         self._page = page_source               # kitchen_page.PageSeries: lo que en la cocina calcula el grafico
+        # Las acciones (fase 5): {"ok": (simbolo) -> bool, "clock": () -> ms, "rows": async (simbolo, marco) -> velas
+        # cerradas al reloj, "flow_until": (simbolo) -> ms o None}. Sin esto, solo monedas
+        self._stocks = stocks
         self._now = now or _now_ms
         self.store = store
         self.started_ms = self._now()
@@ -167,8 +175,10 @@ class KitchenWatch:
                 raise ValueError(f'symbols es "all" o una lista de 1 a {MAX_SYMBOLS} monedas')
             clean = []
             for s in symbols:
-                if not isinstance(s, str) or not SYMBOL_RE.match(s):
+                if not isinstance(s, str):
                     raise ValueError(f"moneda invalida: {s!r}")
+                if not (SYMBOL_RE.match(s) or self.is_stock(s)):
+                    raise ValueError(f"moneda invalida: {s} (ni moneda de Bybit ni accion del registro de la suite)")
                 if s not in clean:
                     clean.append(s)
             symbols = clean
@@ -224,13 +234,23 @@ class KitchenWatch:
         self._state = {k: s for k, s in self._state.items() if k[0] in alive}
         return before - len(self.armed)
 
+    def is_stock(self, symbol) -> bool:
+        try:
+            return bool(self._stocks) and isinstance(symbol, str) and not SYMBOL_RE.match(symbol) and bool(self._stocks["ok"](symbol))
+        except Exception:
+            return False
+
+    def _lag(self) -> int:
+        """Cuanto va atras el reloj de las acciones (lo armado se anota con la hora de ahora)."""
+        return max(0, self._now() - int(self._stocks["clock"]())) if self._stocks else 0
+
     def symbols_of(self, entry: dict) -> list:
         if entry["symbols"] == "all":
             try:
                 return [s for s in self._symbols_source() if SYMBOL_RE.match(s)][:MAX_SYMBOLS]
             except Exception:
                 return []
-        return list(entry["symbols"])
+        return [s for s in entry["symbols"] if SYMBOL_RE.match(s) or self.is_stock(s)]
 
     def _since(self, entry: dict, symbol: str) -> int:
         """Desde cuando cuenta esa moneda: desde que se armo y nunca antes de que arrancara este proceso."""
@@ -290,7 +310,13 @@ class KitchenWatch:
 
     def _next_wake(self, now: int) -> int:
         steps = {TFS[a["tf"]][1] * 60_000 for a in self.armed} or {60_000}
-        return min((now - CHECK_DELAY_MS) // step * step + step + CHECK_DELAY_MS for step in steps)
+        wake = min((now - CHECK_DELAY_MS) // step * step + step + CHECK_DELAY_MS for step in steps)
+        # Con acciones armadas, cada minuto de su reloj (sus velas de 1h y 4h van desde las 09:30, y el reloj va atras)
+        if self._stocks and any(self.is_stock(s) for a in self.armed for s in self.symbols_of(a)):
+            lag = self._lag()
+            clock = now - lag
+            wake = min(wake, (clock - CHECK_DELAY_MS) // 60_000 * 60_000 + 60_000 + CHECK_DELAY_MS + lag)
+        return wake
 
     async def _run(self):
         retry = False
@@ -353,6 +379,8 @@ class KitchenWatch:
     async def check(self, entry: dict, symbol: str) -> bool:
         """Evalua una estrategia armada en una moneda si cerro una vela desde la ultima vez. Devuelve True si quedo
         esperando y hay que volver a mirar."""
+        if self.is_stock(symbol):
+            return await self.check_stock(entry, symbol)
         tf = entry["tf"]
         step = TFS[tf][1] * 60_000
         now = self._now()
@@ -422,6 +450,67 @@ class KitchenWatch:
             logger.warning(f"[CENTRAL] {entry['id']} {symbol}: {st['error']}")
             return False
 
+    async def check_stock(self, entry: dict, symbol: str) -> bool:
+        """Una accion (fase 5): con su reloj en diferido y sus velas. Lo demas, como una moneda."""
+        tf = entry["tf"]
+        step = TFS[tf][1] * 60_000
+        clock = int(self._stocks["clock"]())
+        key = (entry["id"], symbol)
+        st = self._state.get(key)
+        since = self._since(entry, symbol) - self._lag()     # desde que se armo, en la hora del mercado
+        if st is None:
+            st = {"cut": max(since, clock), "checks": 0, "signals": 0, "errors": 0, "error": None, "last_check": None,
+                  "now": None, "waiting": None, "wait_from": None, "gap": False, "flow_late": False, "page_errors": {},
+                  "market": "stocks"}
+            self._state[key] = st
+        try:
+            strategy, version = self.store.version(entry["strategy"], entry["v"])
+            if version is None:
+                raise RuntimeError("la version armada ya no esta guardada")
+            doc = kitchen.clean_doc(version["doc"])
+            rows = await self._stocks["rows"](symbol, tf)
+            if not rows:
+                raise RuntimeError("sin velas cerradas de la accion")
+            closed = rows[-1]["timestamp"] + step
+            if closed <= st["cut"] and st["now"] is not None:
+                return False
+            flow_late = False
+            if kitchen.uses_flow(doc) and self._stocks.get("flow_until"):
+                until = self._stocks["flow_until"](symbol)
+                if until is not None and until < min(closed, clock):
+                    flow_late = True             # el minuto a minuto va atras: los bloques de order flow lo dicen
+            page, page_errors = None, {}
+            wanted = kitchen_page.needs(doc)
+            if wanted and self._page is not None:
+                page, page_errors = await self._page.build(symbol, TFS[tf][1], rows, wanted, entry.get("page"))
+            # La tira de los Semaforos (01/12), como en una moneda: con las noches y los fines de semana sin velas, cada
+            # columna lleva su hora (`times`)
+            out = await run_in_threadpool(kitchen.status, symbol, TFS[tf][1],
+                                          [[r["timestamp"], r["open"], r["high"], r["low"], r["close"], r["volume"]] for r in rows],
+                                          version["doc"], page, entry.get("settings") or None, BACK, trail=TRAIL)
+            if not out.get("success"):
+                raise RuntimeError(out.get("message") or "el motor no pudo evaluar")
+            if out["pending"] and clock - closed < FLOW_WAIT_MS:
+                st["waiting"] = "el order flow (leyendo los trades)"
+                return True
+            if closed > st["cut"]:
+                for sig in out["signals"]:
+                    known = sig["t"] + step
+                    if st["cut"] < known <= closed and known > since:
+                        await self._record(entry, symbol, sig, known, closed, step, False, flow_late, out, st, now=clock)
+                st["cut"] = closed
+            st.update(now=out, waiting=None, wait_from=None, gap=False, flow_late=flow_late, last_check=self._now(), error=None,
+                      page_errors=page_errors)
+            st["checks"] += 1
+            return False
+        except Exception as e:
+            st["errors"] += 1
+            st["waiting"], st["wait_from"] = None, None
+            st["error"] = f"{type(e).__name__}: {e}"[:200]
+            st["last_check"] = self._now()
+            logger.warning(f"[CENTRAL] {entry['id']} {symbol}: {st['error']}")
+            return False
+
     # --- registro ---
     def _day_file(self, ms: int, kind="signals") -> Path:
         return self.folder / kind / (datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%d") + ".jsonl")
@@ -438,17 +527,18 @@ class KitchenWatch:
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, separators=(",", ":"), ensure_ascii=False) + "\n")
 
-    async def _record(self, entry, symbol, sig, known, closed, step, gap, flow_late, out, st):
+    async def _record(self, entry, symbol, sig, known, closed, step, gap, flow_late, out, st, now=None):
         key = signal_key(entry["strategy"], entry["v"], symbol, entry["tf"], sig["t"], sig["side"])
         if key in self._keys:
             return
-        now = self._now()
+        stock = now is not None              # una accion: la demora, contra su reloj en diferido
+        now = self._now() if now is None else now
         late = int((closed - known) // step)
         signal = {"key": key, "arm": entry["id"], "strategy": entry["strategy"], "name": entry["name"], "v": entry["v"],
                   "symbol": symbol, "tf": entry["tf"], "side": sig["side"], "t": sig["t"], "known_at": known,
                   "detected_at": now, "delay_ms": now - known, "late": late, "gap": bool(gap), "flow_late": bool(flow_late),
                   "close": sig["close"], "high": sig["high"], "low": sig["low"], "atr": sig["atr"], "zone": sig["zone"],
-                  "swing": sig.get("swing"),
+                  "swing": sig.get("swing"), "market": "stocks" if stock else "crypto",
                   "unavailable": len(out["unavailable"]),
                   "text": f"Señal de {SIDE_NAME[sig['side']]} · {entry['name']} v{entry['v']} · {symbol} {entry['tf']}"}
         path = self._day_file(known)
@@ -532,8 +622,9 @@ class KitchenWatch:
         for entry in self.armed:
             for symbol in self.symbols_of(entry):
                 st = self._state.get((entry["id"], symbol))
+                stock = self.is_stock(symbol)
                 base = {"arm": entry["id"], "strategy": entry["strategy"], "name": entry["name"], "v": entry["v"], "tf": entry["tf"],
-                        "symbol": symbol, "since": self._since(entry, symbol)}
+                        "symbol": symbol, "since": self._since(entry, symbol), "market": "stocks" if stock else "crypto"}
                 if st is None or st["now"] is None:
                     out.append({**base, "side": None, "rank": -1, "ready": False, "error": (st or {}).get("error"),
                                 "waiting": (st or {}).get("waiting") or "la primera revision"})
@@ -606,16 +697,31 @@ def make_router(watch: KitchenWatch) -> APIRouter:
 
     @router.get("/api/central/state")
     async def central_state():
-        return {"success": True, "rows": watch.state(), "status": watch.brief(), "now": watch._now()}
+        stock_clock = None
+        if watch._stocks:
+            try:
+                stock_clock = int(watch._stocks["clock"]())
+            except Exception:
+                stock_clock = None
+        return {"success": True, "rows": watch.state(), "status": watch.brief(), "now": watch._now(), "stock_clock": stock_clock}
 
     @router.get("/api/central/candles/{symbol}")
     async def central_candles(symbol: str, tf: str = "15m", n: int = 40):
         """Las ultimas `n` velas cerradas de una moneda y marco, [hora, apertura, maximo, minimo, cierre]: el detalle de
         los Semaforos (01/12). Salen de las que ya guarda el vigilante, sin pedirle nada a Bybit; solo si no las tiene
-        (una moneda y un marco que no vigila) las pide una vez, y desde ahi quedan con las demas."""
-        if not SYMBOL_RE.match(symbol) or tf not in TFS:
+        (una moneda y un marco que no vigila) las pide una vez, y desde ahi quedan con las demas. Una accion, las de su
+        reloj en diferido, las mismas que evalua el vigilante."""
+        stock = watch.is_stock(symbol)
+        if not (SYMBOL_RE.match(symbol) or stock) or tf not in TFS:
             raise HTTPException(400, "moneda o marco invalidos")
         n = max(5, min(int(n), CANDLES_MAX))
+        if stock:
+            try:
+                rows = await watch._stocks["rows"](symbol, tf)
+            except Exception as e:
+                raise HTTPException(503, f"no llegaron las velas de la accion: {type(e).__name__}"[:200])
+            return {"success": True, "symbol": symbol, "tf": tf, "market": "stocks",
+                    "candles": [[r["timestamp"], r["open"], r["high"], r["low"], r["close"]] for r in (rows or [])[-n:]]}
         kept = watch._candles.get((symbol, tf))
         rows = kept["rows"] if kept else None
         if not rows:
@@ -628,7 +734,7 @@ def make_router(watch: KitchenWatch) -> APIRouter:
 
     @router.get("/api/central/log")
     async def central_log(symbol: str = None, limit: int = 200, day: str = None):
-        if symbol is not None and not SYMBOL_RE.match(symbol):
+        if symbol is not None and not (SYMBOL_RE.match(symbol) or watch.is_stock(symbol)):
             raise HTTPException(400, "moneda invalida")
         try:
             return {"success": True, "signals": watch.log(symbol, limit, day)}

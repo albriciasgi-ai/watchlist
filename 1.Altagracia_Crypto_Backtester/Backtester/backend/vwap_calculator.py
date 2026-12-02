@@ -29,7 +29,8 @@ class VWAPCalculator:
     def calculate_session_vwap(
         self,
         candles: List[Dict],
-        reset_hour: int = 0
+        reset_hour: int = 0,
+        session_of=None
     ) -> List[Dict]:
         """
         Calculate VWAP with daily reset at specified hour (UTC)
@@ -37,6 +38,9 @@ class VWAPCalculator:
         Args:
             candles: List of candles with format {timestamp, high, low, close, volume}
             reset_hour: Hour (0-23) when VWAP resets, in UTC (default: 0 = midnight)
+            session_of: opcional (30/11/2026, las acciones de la suite): de la hora de una vela, su sesion; la VWAP
+                vuelve a empezar cuando cambia. Una accion solo tiene velas en su sesion regular, que nunca pasa por
+                reset_hour. Sin ella, todo como antes
 
         Returns:
             List of VWAP data points with cumulative calculations
@@ -48,6 +52,7 @@ class VWAPCalculator:
         cumulative_pv = 0.0
         cumulative_volume = 0.0
         last_session_start = None
+        last_session = None
 
         for candle in candles:
             timestamp_ms = candle['timestamp']
@@ -56,8 +61,15 @@ class VWAPCalculator:
             dt_utc = datetime.fromtimestamp(timestamp_ms / 1000, tz=timezone.utc)
             current_hour = dt_utc.hour
 
+            if session_of is not None:
+                session = session_of(timestamp_ms)
+                if last_session_start is None or session != last_session:
+                    cumulative_pv = 0.0
+                    cumulative_volume = 0.0
+                    last_session_start = timestamp_ms
+                    last_session = session
             # Reset on new session (when hour matches reset_hour)
-            if last_session_start is None or current_hour == reset_hour:
+            elif last_session_start is None or current_hour == reset_hour:
                 # Check if we're actually at a new day (not just same hour different candle)
                 if last_session_start is None:
                     cumulative_pv = 0.0
@@ -348,7 +360,7 @@ class VWAPCalculator:
         # Calculate VWAP based on type
         if vwap_type == 'session':
             reset_hour = config.get('reset_hour', 0)
-            vwap_data = self.calculate_session_vwap(candles, reset_hour)
+            vwap_data = self.calculate_session_vwap(candles, reset_hour, config.get('session_of'))
 
         elif vwap_type == 'anchored':
             anchor_timestamp = config.get('anchor_timestamp')

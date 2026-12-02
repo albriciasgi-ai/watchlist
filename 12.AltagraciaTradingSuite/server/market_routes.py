@@ -154,6 +154,9 @@ async def open_interest(symbol: str, interval: str = "15", days: int = 30, start
     lo que falta hasta ahora, Bybit REST. local_only se acepta y se ignora: en vivo lo reciente esta en Bybit.
     """
     symbol, code = candles.symbol_code(symbol), candles.interval_code(interval)
+    if candles.is_stock(symbol):
+        # Acciones (30/11): no hay interes abierto (es de los futuros); el indicador se oculta con ellas
+        return {"success": False, "error": "las acciones no tienen interes abierto", "data": [], "symbol": symbol}
     calendar = code in candles.CALENDAR
     minutes = 1440 if calendar else max(candles.INTERVALS[code], 5)
     step = minutes * 60_000
@@ -212,9 +215,16 @@ async def vwap(symbol: str, interval: str = "60", days: int = 7, vwap_type: str 
     if not rows:
         return {"symbol": symbol, "interval": code, "indicator": "vwap", "data": [], "success": False,
                 "error": "sin velas"}
+    stock = candles.is_stock(symbol)
+    if stock:
+        apply_crypto_adjustment = False    # el +15% de las bandas es por la volatilidad de cripto
     config = {"reset_hour": max(0, min(int(reset_hour), 23)), "anchor_timestamp": anchor_timestamp,
               "rolling_period": max(2, min(int(rolling_period), 5000)), "band_multipliers": multipliers,
               "apply_crypto_adjustment": apply_crypto_adjustment}
+    if stock:
+        # Acciones (30/11): la VWAP de cada sesion regular. Sus velas nunca pasan por la hora 0 UTC (la sesion va de las
+        # 14:30 a las 21:00 UTC, o de 13:30 a 20:00 en verano): cada dia UTC es una sesion
+        config["session_of"] = lambda t: int(t) // DAY_MS
 
     def body():
         points = vwap_calculator.calculate_vwap_with_bands(rows, vwap_type, config)
@@ -230,7 +240,7 @@ async def vwap(symbol: str, interval: str = "60", days: int = 7, vwap_type: str 
         return {"symbol": symbol, "interval": code, "indicator": "vwap", "vwap_type": vwap_type, "data": data,
                 "config": {"reset_hour": config["reset_hour"], "anchor_timestamp": anchor_timestamp,
                            "rolling_period": config["rolling_period"], "band_multipliers": multipliers,
-                           "crypto_adjustment": apply_crypto_adjustment},
+                           "crypto_adjustment": apply_crypto_adjustment, **({"session": "regular"} if stock else {})},
                 "success": True, "from_cache": False, "total_points": len(data)}
 
     return _json(await run_in_threadpool(body))
@@ -412,10 +422,16 @@ def _store_until(symbol: str, now: int) -> Optional[int]:
     return None
 
 
+STOCK_CLOCK = None   # acciones (30/11, fase 2): el reloj en diferido (stock_candles.StockCandles.clock); lo pone main.py
+
+
 def _live_cut(symbol: str, known_until: Optional[int]) -> int:
-    """Hasta donde se conoce: nunca despues de ahora ni del ultimo minuto guardado en el almacen."""
+    """Hasta donde se conoce: nunca despues de ahora ni del ultimo minuto guardado en el almacen. En las acciones,
+    tampoco despues del reloj en diferido."""
     now = _now_ms()
     cut = min(known_until if known_until is not None else now, now)
+    if STOCK_CLOCK is not None and candles.is_stock(symbol):
+        cut = min(cut, STOCK_CLOCK())
     stored = _store_until(symbol, now)
     return min(cut, stored) if stored is not None else cut
 
@@ -444,8 +460,9 @@ async def orderflow_elements(symbol: str, interval: str, start_timestamp: int, e
     import book_events
     import book_levels
     now = _now_ms()
+    stock = candles.is_stock(symbol)          # las acciones no tienen libro: sin AB, BL ni LD
     bars = await book_levels._bars(symbol, max(start_timestamp, now - 3 * 86400000) - 4 * 3600000) \
-        if end_timestamp > now - 3 * 86400000 else None
+        if end_timestamp > now - 3 * 86400000 and not stock else None
 
     def body():
         cut = _live_cut(symbol, known_until)
@@ -453,6 +470,8 @@ async def orderflow_elements(symbol: str, interval: str, start_timestamp: int, e
                                     max(0, min(band_days, 14)), vol_filter, live=True,
                                     absorb_bars=max(1, min(absorb_bars, of_elements.ABSORB_MAX_BARS)))
         catalog = {k: v[:2] for k, v in of_elements.CATALOG.items()}
+        if stock:
+            return {"success": True, "catalog": catalog, **result}
         catalog.update(book_events.CATALOG)
         try:
             book_cut = min(cut, now) if cut else now
