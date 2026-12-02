@@ -4,7 +4,8 @@ liquidaciones. Uso: python -m pytest tests/test_motor11.py
 
 - el fallo fuera del valor es un segundo intento que no pasa el extremo del primero y llega a la mitad de él;
 - la aceptación fuera del valor pide 8 horas de cierres fuera (con los de antes de la sesión) en una caja de 6 ATR;
-- el extremo del valor tras tocar el borde pide un cierre dentro o a 0.5 ATR, sin un impulso de más de 2 ATR;
+- el extremo del valor tras tocar el borde pide un cierre dentro o a 0.5 ATR, sin un impulso de más de 2 ATR (desde el
+  motor 16, dentro del valor y hacia el POC: test_motor16.py);
 - una zona de liquidaciones barrida no vuelve a contar en 2,880 velas;
 - el barrido pide el rechazo: la vela del barrido en su mitad a favor y un cierre de vuelta, en ella o en la siguiente.
 """
@@ -20,7 +21,7 @@ DAY = vp.DAY_MS
 PHASE = {"phase": 1, "from": "2020-01-01", "to": "2020-01-31"}
 LEVELS = {0: {"poc": 100.0, "vah": 102.0, "val": 98.0, "high": 104.0, "low": 96.0, "shape": "D"}}  # La sesión del día 0
 FAIL = {"window": vp.FAIL_WINDOW, "reach": vp.FAIL_REACH}
-EDGE = {"close": vp.EDGE_CLOSE, "push": vp.EDGE_PUSH}
+EDGE = {"close": 0.5, "push": 2.0}  # Las cifras del motor 11 (el 16 pide cerrar dentro y hacia el POC: test_motor16.py)
 
 
 def day(prices, start=DAY):
@@ -128,7 +129,8 @@ def test_lo_del_motor_11_entra_a_la_regla_solo_si_no_es_de_fabrica():
     base = {"name": "V", "tf": TF, "recipe": {"slots": [{"codes": ["VF"]}, {"codes": ["VX"]}, {"codes": ["VE"]}], "mode": "threshold", "min": 1}}
     plain = rt.clean_rule({**base, "vp": {"hours": 24}})["vp"]
     assert not {"failSecond", "failWindow", "failReach", "outsideMin", "outsidePre", "outsideBox", "edgeCalm", "edgeClose", "edgePush"} & set(plain)
-    same = rt.clean_rule({**base, "vp": {"hours": 24, "failWindow": 24, "failReach": 50, "outsideMin": 480, "outsideBox": 6, "edgeClose": 0.5, "edgePush": 2}})
+    same = rt.clean_rule({**base, "vp": {"hours": 24, "failWindow": 24, "failReach": 50, "outsideMin": 480, "outsideBox": 6,
+                                         "edgeClose": vp.EDGE_CLOSE, "edgePush": 2}})
     assert rt.rule_hash("X", same) == rt.rule_hash("X", rt.clean_rule({**base, "vp": {"hours": 24}}))
     custom = rt.clean_rule({**base, "vp": {"hours": 24, "failWindow": 30, "outsideMin": 360, "outsidePre": False, "outsideBox": 0, "edgePush": 3}})["vp"]
     assert (custom["failWindow"], custom["outsideMin"], custom["outsidePre"], custom["outsideBox"], custom["edgePush"]) == (30, 360, False, 0, 3)
@@ -138,7 +140,8 @@ def test_lo_del_motor_11_entra_a_la_regla_solo_si_no_es_de_fabrica():
     resting = rt.clean_rule({"name": "V", "tf": TF, "recipe": {"slots": [{"codes": ["VE"]}]}, "vp": {"veEntry": "resting", "edgePush": 3}})["vp"]
     assert "edgePush" not in resting
     fail, outside, edge = rt._vp11_rules(plain, TF)
-    assert fail == {"window": 24, "reach": 0.5} and outside == {"bars": 32, "pre": True, "box": 6.0} and edge == {"close": 0.5, "push": 2.0}
+    assert fail == {"window": 24, "reach": 0.5} and outside == {"bars": 32, "pre": True, "box": 6.0}
+    assert edge == {"close": vp.EDGE_CLOSE, "push": 2.0, "turn": True}, "desde el motor 16, dentro del valor y hacia el POC"
     assert rt._vp11_rules(plain, 60)[1]["bars"] == 8 and rt._vp11_rules(plain, 240)[1]["bars"] == 2
 
 

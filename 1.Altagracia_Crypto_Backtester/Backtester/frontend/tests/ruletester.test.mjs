@@ -362,7 +362,8 @@ test('motor 11 (galería 5): el perfil y el barrido de liquidaciones, de ida y v
   const rule = toBackendRule(form);
   assert.deepEqual([rule.liq.variant, rule.liq.forget], ['reject', 2880]);
   assert.deepEqual([rule.vp.failSecond, rule.vp.failWindow, rule.vp.failReach, rule.vp.outsideMin, rule.vp.outsidePre, rule.vp.outsideBox,
-    rule.vp.edgeCalm, rule.vp.edgeClose, rule.vp.edgePush], [true, 24, 50, 480, true, 6, true, 0.5, 2]);
+    rule.vp.edgeCalm, rule.vp.edgeClose, rule.vp.edgePush, rule.vp.edgeTurn], [true, 24, 50, 480, true, 6, true, 0, 2, true],
+    'desde el motor 16, el extremo cierra dentro del valor y hacia el POC');
   assert.equal(toBackendRule({ ...form, liqWhat: 'swing' }).liq.forget, undefined, 'el plazo es solo del barrido de la zona');
   // Una regla guardada no trae lo de fábrica (el backend no lo guarda) y sí su variante
   const saved = { ...rule, liq: { what: 'zone', variant: 'pierce', swingBars: 5, reclaimBars: 3 }, vp: { hours: 24, accept: 30, failBars: 3, shapes: [], veEntry: 'touch' } };
@@ -370,6 +371,11 @@ test('motor 11 (galería 5): el perfil y el barrido de liquidaciones, de ida y v
   assert.deepEqual([back.liqVariant, back.liqForget, back.vpFailSecond, back.vpOutsideMin, back.vpOutsidePre, back.vpEdgeCalm], ['pierce', 2880, true, 480, true, true]);
   const custom = fromBackendRule({ ...saved, vp: { ...saved.vp, failSecond: false, outsideMin: 360, outsideBox: 0, edgePush: 3 } });
   assert.deepEqual([custom.vpFailSecond, custom.vpOutsideMin, custom.vpOutsideBox, custom.vpEdgePush], [false, 360, 0, 3]);
+  // Motor 16: la regla guardada sin lo del extremo es lo de fábrica; con lo del motor 11, vuelve igual
+  assert.deepEqual([back.vpEdgeClose, back.vpEdgeTurn], [0, true]);
+  const eleven = fromBackendRule({ ...saved, vp: { ...saved.vp, edgeClose: 0.5, edgeTurn: false } });
+  assert.deepEqual([eleven.vpEdgeClose, eleven.vpEdgeTurn], [0.5, false]);
+  assert.deepEqual([toBackendRule(eleven).vp.edgeClose, toBackendRule(eleven).vp.edgeTurn], [0.5, false]);
   assert.match(describeRule(rule), /zona, con rechazo/);
   assert.match(describeRule(saved), /zona, perfora/);
   // Cada zona desde la vela en que empieza a verse (el contexto trae liqSince), y la ya barrida con su barrido

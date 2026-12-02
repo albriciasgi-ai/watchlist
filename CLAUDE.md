@@ -55,6 +55,42 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 2 Diciembre 2026: Motor 16, la Segunda Revisión de la Galería del Perfil y las Liquidaciones
+
+**Pedido:** el usuario revisó la galería 5 con el motor 11: Sí 21 y No 3 de 24. Los tres No eran del extremo del valor
+(56, 261 y 290): «debería apuntar al poc anterior, acá va para el otro lado». Se revisaron con sus velas y se midieron
+variantes (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, sección 8); eligió «Sí, las dos».
+
+**Cambios:**
+1. **El extremo del valor tras tocar el borde** (`vp_sessions.py`): la vela que toca cierra dentro del valor (antes, a
+   0.5 ATR del borde) y hacia el POC: verde en un largo, roja en un corto. Una vela que toca sin cumplirlo no gasta el
+   borde: la señal pasa a la siguiente.
+2. **Motor 16** en el probador: quedan fuera las corridas con el extremo tras tocar el borde. En la regla, la casilla «y
+   hacia el POC» y el cierre de fábrica en 0 ATR; lo del motor 11 queda como opción.
+3. **Galería de los cambios** (`GALERIA_5b_cambios_motor16.html`): los tres No en su vela nueva y un corto que no vio. La
+   página 5 queda como estaba, con sus marcas; el 358, su Sí, no cambia.
+4. **La guía** `GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf`, al día: la ficha del extremo con su esquema nuevo y sus casos,
+   y las marcas de la segunda revisión.
+5. **Pruebas:** `test_motor16.py` (7) y `test_motor11.py`, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** en la rama del protocolo de pruebas. Después de unirla a main, reiniciar el backend de App 1 (9000) y
+  recargar su página. La suite no cambia: no usa el perfil por sesión.
+- **Medido en BTC 15m, fase 1:** 953 → 853 señales; la app da exactamente lo medido. Los tres No pasan a la primera vela
+  verde que toca el VAL y cierra dentro, 1 o 2 velas después. La corrida de la galería: 553 → 461 trades, −0.07 R por
+  trade, sin margen sobre el azar.
+- **Otra lectura que se le dio:** la caja (el stop detrás del mínimo anterior es el doble del objetivo en los tres No).
+  Eso no es del elemento sino del stop de la regla.
+- **Pruebas:** todas las del backend, 1,172 pasan y fallan las 13 de siempre; en la página, 53 de 54 (falla
+  `liquidations.test.mjs`, como desde el 13/11).
+- **La página 5b, revisada el mismo día:** Sí 4 de 4. La galería 5 queda sin pendientes: lo último de cada elemento quedó
+  en Sí (`G5_RESPUESTAS.md`, sección 10).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 16", y
+`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, secciones 8 a 10
+
+---
+
 ### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: la Suite ya no Tarda al Cambiar de Pestaña
 
 **Pedido:** cada vez que el usuario elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión. Medido con su suite: no era la red ni el bot. El servidor de la suite usaba 0.93 núcleos sin parar, sobre todo en el VWAP, y cada pedido esperaba turno. Después pidió corregirlo («Sí, corrígelo»).

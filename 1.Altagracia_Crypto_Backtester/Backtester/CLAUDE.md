@@ -2437,7 +2437,8 @@ ellas, la función hace lo de antes):
 - **Extremo del valor (VE), tras tocar el borde** (`edgeCalm`; `edgeClose` 0.5 ATR, `edgePush` 2 ATR): la primera
   vela que toca el borde, cierra dentro del valor o a 0.5 ATR o menos de él, y desde la apertura de 3 velas antes no
   avanzó más de 2 ATR hacia él. Una vela que toca sin cumplirlo no gasta el borde. Con la orden esperando
-  (`veEntry` "resting") no cambia. El evento lleva `closeAtr` y `pushAtr`.
+  (`veEntry` "resting") no cambia. El evento lleva `closeAtr` y `pushAtr`. Desde el motor 16, la vela cierra dentro del
+  valor y hacia el POC (sección "Motor 16").
 - Todos los eventos del perfil llevan `openPrice`, la apertura de la sesión.
 
 **Las liquidaciones** (`liq_sweeps.events`, `zone_sweeps`):
@@ -2778,6 +2779,39 @@ este caso son sólo 2». Con 5 celdas salía también la 315, que marcó Sí (su
   fondo de la del motor 9 llevan barridos de 4 celdas). Todas las del backend: 1,100 pasan y fallan las 13 de siempre; en la suite, `run_checks.py`
   48 de 48.
 - **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas.
+
+### Motor 16: la segunda revisión de la galería del perfil y las liquidaciones (01 y 02/12)
+
+El usuario revisó la página 5 con el motor 11: Sí 21 · No 3 de 24 (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`,
+secciones 8 y 9). Los tres No eran del extremo del valor (56, 261 y 290): «debería apuntar al poc anterior, acá va para el
+otro lado». En los tres la vela de la señal era roja en un largo (el precio seguía bajando, lejos del POC) y cerraba apenas
+fuera del VAL; en su Sí (358), roja en un corto y dentro del VAH. Se midieron variantes de la vela y eligió «Sí, las dos».
+
+- **El extremo del valor tras tocar el borde** (`vp_sessions.events`, `edge`): la vela que toca el borde cierra dentro
+  del valor (`EDGE_CLOSE` pasa de 0.5 ATR a 0) y hacia el POC (`EDGE_TURN`, `edge["turn"]`): verde en un largo (en el VAL),
+  roja en un corto (en el VAH). Sin impulso, como en el motor 11. Una vela que toca sin cumplirlo no gasta el borde: la
+  señal pasa a la siguiente que lo toca y cumple. Una vela sin cuerpo no va hacia ningún lado: no es la señal.
+- **En la regla** (`_vp11`, `_vp11_rules`): `edgeClose` de fábrica 0 y `edgeTurn` (verdadero de fábrica; se guarda solo
+  si es falso). Lo del motor 11 es `edgeClose` 0.5 con `edgeTurn` falso. Con `edgeCalm` falso (la primera vela que toca) o
+  con la orden esperando, nada cambia.
+- **Motor 16** (`rule_tester.ENGINE`): quedan fuera las corridas con el extremo tras tocar el borde y sus condiciones
+  encendidas (`_touched_by_engine16`).
+- **En la ventana** (`RuleTesterApp.jsx`): la casilla «y hacia el POC» junto al cierre y al impulso del borde;
+  `ruleTester.js` lleva `vpEdgeTurn` de ida y vuelta, y `ruleFacets.js` dice lo que no es de fábrica («cierra a ≤ 0.5 ATR,
+  sin pedir la vela hacia el POC»). `Check` acepta `disabled`.
+- **Medido en BTC 15m, fase 1** (`tests/audit/medir_galeria5b.py`): 953 → 853 señales; la app da exactamente lo medido.
+  Solo hacia el POC, 890; solo dentro del valor, 919. La mitad de la vela no separaba (dejaba el 56, un martillo rojo) y la
+  mecha movía el 358. Los tres No pasan a la primera vela verde que toca el VAL y cierra dentro, 1 o 2 velas después.
+- **Galería de los cambios** (`GALERIA_5b_cambios_motor16.html`, `tests/audit/galeria_corridas_m16.py`, `G16_VE`): sus
+  tres No en su vela nueva (trades 48, 215 y 240) y un corto que no vio (209). La página 5 queda como estaba; el 358 no
+  cambia. La corrida de la galería: 553 → 461 trades, −0.07 R por trade, sin margen sobre el azar. **Revisada el 02/12:
+  Sí 4 de 4.** La galería 5 queda sin pendientes.
+- **La guía** `GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf` (22 páginas), puesta al día el 02/12: la ficha del extremo con su
+  esquema nuevo y los casos de la página 5b, y tus marcas de la segunda revisión en las demás.
+- **La suite no cambia:** no usa el perfil por sesión.
+- **Pruebas:** `test_motor16.py` (7) y `test_motor11.py` al día (prueba las cifras del motor 11). Todas las del backend:
+  1,172 pasan y fallan las 13 de siempre; en la página, 53 de 54 (falla `liquidations.test.mjs`, como desde el 13/11).
+- **Sin commit,** en la rama del protocolo de pruebas.
 
 ### Acciones de Alpaca en el probador (20/11)
 

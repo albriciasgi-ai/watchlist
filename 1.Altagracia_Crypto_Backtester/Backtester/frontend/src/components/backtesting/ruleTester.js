@@ -79,7 +79,8 @@ export function defaultRule() {
     // Motor 11: el fallo como segundo intento (en N velas y llegando al N% del primero), la aceptación de N minutos fuera
     // (con los de antes de la sesión, en N ATR; 0 sin caja) y el extremo del valor sin cierre lejos ni impulso
     vpFailSecond: true, vpFailWindow: 24, vpFailReach: 50, vpOutsideMin: 480, vpOutsidePre: true, vpOutsideBox: 6,
-    vpEdgeCalm: true, vpEdgeClose: 0.5, vpEdgePush: 2,
+    // Motor 16: el extremo con la vela que cierra dentro del valor (antes, a 0.5 ATR) y hacia el POC
+    vpEdgeCalm: true, vpEdgeClose: 0, vpEdgePush: 2, vpEdgeTurn: true,
     // Cambio de carácter: marco de la estructura (0 = el de la regla), desde qué hora UTC se cuentan sus velas, velas del swing y tramos
     ccTf: 0, ccOffset: 0, ccSwing: 3, ccLegs: 2,
     // Horario: solo señales que se conocen entre esas horas UTC
@@ -345,7 +346,8 @@ export function toBackendRule(rule) {
       // Motor 11 (como en los sabios, el backend deja solo lo que no es de fábrica, y solo de los elementos que usa)
       failSecond: rule.vpFailSecond !== false, failWindow: number(rule.vpFailWindow, 24), failReach: number(rule.vpFailReach, 50),
       outsideMin: number(rule.vpOutsideMin, 480), outsidePre: rule.vpOutsidePre !== false, outsideBox: number(rule.vpOutsideBox, 6),
-      edgeCalm: rule.vpEdgeCalm !== false, edgeClose: number(rule.vpEdgeClose, 0.5), edgePush: number(rule.vpEdgePush, 2) } } : {}),
+      edgeCalm: rule.vpEdgeCalm !== false, edgeClose: number(rule.vpEdgeClose, 0), edgePush: number(rule.vpEdgePush, 2),
+      edgeTurn: rule.vpEdgeTurn !== false } } : {}),
     recipe: {
       // En secuencia: todo el contexto primero y, en la misma vela o después, al menos `min` del gatillo
       slots: sequence
@@ -511,7 +513,8 @@ export function fromBackendRule(saved) {
     // Motor 11: lo que no viene en la regla guardada es lo de fábrica
     vpFailSecond: saved.vp?.failSecond !== false, vpFailWindow: saved.vp?.failWindow ?? 24, vpFailReach: saved.vp?.failReach ?? 50,
     vpOutsideMin: saved.vp?.outsideMin ?? 480, vpOutsidePre: saved.vp?.outsidePre !== false, vpOutsideBox: saved.vp?.outsideBox ?? 6,
-    vpEdgeCalm: saved.vp?.edgeCalm !== false, vpEdgeClose: saved.vp?.edgeClose ?? 0.5, vpEdgePush: saved.vp?.edgePush ?? 2,
+    vpEdgeCalm: saved.vp?.edgeCalm !== false, vpEdgeClose: saved.vp?.edgeClose ?? 0, vpEdgePush: saved.vp?.edgePush ?? 2,
+    vpEdgeTurn: saved.vp?.edgeTurn !== false,
     trail: saved.exit?.trail === 'swing', trailBars: saved.exit?.trailBars ?? 5,
     useHorizon: saved.exit?.horizon != null, horizon: saved.exit?.horizon ?? 200, opposite: !!saved.exit?.opposite,
     oneAtATime: saved.oneAtATime !== false, cooldown: saved.cooldown ?? 0, vaGap: saved.vaGap ?? 0, filters: saved.filters || [],

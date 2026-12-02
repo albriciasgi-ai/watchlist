@@ -30,6 +30,10 @@ corrida toma menos: una posición a la vez y sin las de comisión muy alta).
 
 **29/11: el usuario decidió** (sección 6) y quedó hecho en el motor 11, con la galería capturada otra vez (sección 7).
 
+**01/12: segunda revisión** (sección 8): Sí 21 · No 3. Los tres No son del extremo del valor: la vela de la señal se
+aleja del POC. **02/12:** el usuario eligió las dos condiciones y quedó hecho en el motor 16, con la galería 5b
+(sección 9), que revisó el mismo día: Sí 4 de 4. La galería 5 queda sin pendientes (sección 10).
+
 ## 1. Perfil por sesión
 
 Las corridas de la galería van con sesiones de un día (UTC, desde las 19:00 de Colombia), el valor de la sesión
@@ -353,3 +357,118 @@ cambió):
 - **Las imágenes** ya marcan dónde abre la sesión, el primer intento del fallo y desde dónde cierra fuera la aceptación
   (O-48), y dibujan cada zona desde que se ve, con las ya barridas como «Ya barrida» y su barrido anterior (O-47).
 - Al pie de cada caso, lo que midió el motor 11; los casos que vienen de uno tuyo dicen «era el caso del usuario».
+
+## 8. Segunda revisión (01/12): el extremo del valor
+
+Revisaste la galería del motor 11: **Sí 21 · No 3** de 24 (`evidencia/etapa7/galeria_marcas_5b.txt`). Los tres No son
+del extremo del valor, con la misma nota: «debería apuntar al poc anterior, acá va para el otro lado». Lo demás queda sin
+pendientes: lo último de cada elemento está en Sí (el regreso al valor desde la primera revisión; el fallo, la aceptación
+y los dos barridos con el motor 11).
+
+Medido con `backend/tests/audit/medir_galeria5b.py`, que repite exactamente las señales de la app antes de medir (BTC
+15m, fase 1; la salida, en `evidencia/etapa7/medir_galeria5b.txt`). **Sin fallos del motor.**
+
+### Los cuatro casos, con sus velas
+
+| Caso | Marca | La sesión | La vela de la señal | La caja | Cómo terminó |
+|---|---|---|---|---|---|
+| 56 · largo, 01/11/20 22:15 | No | abrió en 13750.5, sobre el POC (13724.6), y bajó al VAL (13682.4) | roja: abrió en 13690, bajó a 13655 y cerró en 13681.5, 0.02 ATR bajo el VAL | stop a 74 y objetivo a 43 (1:0.58) | +0.38 R a la 01:15, fuera de la imagen; antes bajó a 13640.5 |
+| 261 · largo, 05/12/21 19:15 | No | abrió en 49358, sobre el POC (49181.7), y en dos velas bajó al VAL (48706.4) | roja: abrió en 48836.5, bajó a 48588 y cerró en 48679, 0.08 ATR bajo el VAL | stop a 979 y objetivo a 503 (1:0.51) | +0.46 R a las 23:15; antes bajó a 48294 |
+| 290 · largo, 02/02/22 01:30 | No | abrió en 38680, sobre el POC (38392.3), y en seis horas y media bajó al VAL (38264.3) | roja grande: abrió en 38419.5, bajó a 38233 y cerró cerca de su mínimo, en 38253, 0.11 ATR bajo el VAL | stop a 294 y objetivo a 139 (1:0.47) | +0.33 R a las 03:15, en la imagen; antes bajó a 38205.5 |
+| 358 · corto, 14/08/22 22:30 | Sí | abrió en 24290.5, en el VAL y bajo el POC (24505.6); subió por todo el valor y pasó el máximo anterior | roja: abrió en 25009.5 y volvió a entrar al valor: cerró en 24814, 0.03 ATR bajo el VAH (24819) | stop a 279 y objetivo a 308 (1:1.11) | +1.01 R |
+
+### Lo que tienen en común los tres No
+
+- **No es la forma del trade ni cómo terminó.** En los cuatro la sesión abrió del otro lado del POC, el precio cruzó el
+  valor hasta el borde y el trade vuelve al POC. Los cuatro llegaron al objetivo; el 290, dentro de la imagen.
+- **Es la vela de la señal.** En los tres No es roja en un largo: el precio sigue bajando, alejándose del POC («va para el
+  otro lado»). En el Sí es roja en un corto: ya va hacia el POC. El 56 tiene una mecha de abajo del 69 %, pero cerró
+  más abajo de donde abrió.
+- **Y su cierre.** Los tres No cierran apenas fuera del valor (0.02, 0.08 y 0.11 ATR bajo el VAL; el motor 11 deja hasta
+  0.5 ATR), y el Sí, dentro. Es lo que pediste en la primera revisión para el 538: «debe entrar cuando está en la VA».
+- **El 261 es la señal que en la primera revisión fue el 270,** que marcaste Sí. Su vela no cambió.
+- **En la fase,** la vela de la señal del motor 11 va hacia el POC en el 55 % de las señales y cierra dentro del valor en
+  el 69 %; las dos cosas, en el 40 %.
+
+### Propuesta 7, medida: la vela de la señal ya va hacia el POC
+
+Además de lo del motor 11. Como hoy, una vela que toca el borde sin cumplirlo no lo gasta: la señal pasa a la siguiente
+que lo toca y cumple.
+
+| Variante | Señales (de 953) | 56 · 261 · 290 · 358 |
+|---|---|---|
+| **cierra hacia el POC (verde en un largo, roja en un corto) y dentro del valor** | **853** | 22:45 · 19:45 · 01:45 · igual |
+| cierra hacia el POC | 890 | 22:45 · 19:45 · 01:45 · igual |
+| cierra dentro del valor (sin los 0.5 ATR de tolerancia) | 919 | 22:45 · 19:45 · 01:45 · igual |
+| cierra hacia el POC y en su mitad de ese lado | 884 | 22:45 · 19:45 · 01:45 · igual |
+| cierra en su mitad del lado del POC | 920 | igual · 19:45 · 01:45 · igual |
+| su mecha del lado del borde, un tercio de su rango o más | 847 | igual · 19:30 · 01:45 · 23:15 |
+
+- **Con las cuatro primeras, tus tres No pasan a la primera vela verde que toca el VAL y cierra dentro,** 1 o 2 velas
+  después. El 358 queda.
+  - 56, a las 22:45: abrió en 13680.5, bajó a 13670.5 y cerró en 13689.5, 0.21 ATR dentro;
+  - 261, a las 19:45: bajó a 48385.5 y cerró en 48721.5, en el 91 % de su rango, 0.04 ATR dentro;
+  - 290, a las 01:45: bajó a 38205.5 y cerró en 38264.5, justo en el VAL.
+- **No sirven:** la mitad de la vela deja el 56 (su mecha lo pone en la mitad alta), y la mecha mueve el 358, tu Sí.
+- **De la primera revisión:** el 55 pasa también a las 22:45 (es el 56), el 270 a las 19:45 (es el 261), el 377 sigue a
+  las 22:30 (es el 358) y el 538 sigue sin señal.
+- **Recomendada, la primera:** pide las dos cosas de tus notas, «apuntar al POC» (esta) y «entrar cuando está en la VA»
+  (la del 538). En tus casos da lo mismo que cada una sola; en la fase, juntas dejan 853 señales, y cada una sola, 890 y
+  919.
+- **La caja no mejora:** la entrada sube un poco hacia el objetivo y el stop sigue donde estaba (abajo).
+
+### La otra lectura posible: la caja
+
+Si «va para el otro lado» es la caja y no la vela: en los tres No el stop está al doble de distancia que el objetivo
+(1:0.47 a 1:0.58), y en el Sí, un poco más cerca (1:1.11). Es lo común en el extremo: en los 553 trades de la galería el
+objetivo está más cerca que el stop en el 64 % (la mediana, 1:0.79). No viene del elemento sino del stop de la regla de la
+galería: el borde lejano de su zona, que en el extremo va del borde al mínimo de la sesión anterior (al máximo, en un
+corto). Se cambiaría en la regla, con otro stop; por ejemplo, detrás de la vela de la señal.
+
+### Si se aplica
+
+- **Un motor 16 del probador** (el 15 es el barrido real de 4 celdas, de la galería 4): quedan fuera solo las corridas que
+  usan el extremo del valor con la vela que toca el borde. Con la orden esperando en el borde, no cambia.
+- **Las dos condiciones quedan como parámetros**, con su valor de fábrica: la tolerancia del cierre (`vp.edgeClose`) pasa
+  de 0.5 ATR a 0, y «hacia el POC» es una casilla nueva, encendida.
+- **Una galería solo con los cambios** (como la 3b a la 3e): el extremo, con tus tres casos en su vela nueva, el 358 y
+  casos nuevos. Las demás páginas quedan como están, con tus marcas.
+- **La guía de perfil y liquidaciones** (rehecha el 01/12) describe el extremo del motor 11: habría que ponerla al día.
+
+## 9. El motor 16 y la galería 5b (02/12)
+
+Elegiste la propuesta 7 con las dos condiciones («Sí, las dos»).
+
+**Lo que hace ahora la app** (`vp_sessions.py`, `rule_tester.py`; cada cifra es un parámetro del probador con ese valor
+de fábrica): en el extremo del valor tras tocar el borde, la vela que toca cierra **dentro del valor** (antes bastaba a 0.5
+ATR del borde) y **hacia el POC**, verde en un largo y roja en un corto. Lo del motor 11 sigue: sin impulso, y una vela
+que toca sin cumplirlo no gasta el borde. En la regla, `edgeClose` 0 y la casilla «y hacia el POC»; con 0.5 y sin la
+casilla, es el motor 11. Con la orden esperando en el borde, o con la primera vela que toca, nada cambia.
+
+**Medido:** en BTC 15m, fase 1, 953 → 853 señales, señal por señal lo medido en la sección 8.
+
+**La galería 5b** (solo el extremo, corrido otra vez en la copia aislada y capturado en `G16_VE`):
+
+| Caso | Viene de | La vela de la señal | Cómo terminó |
+|---|---|---|---|
+| 48 · largo, 01/11/20 22:45 | tu 56 (No) | verde: toca el VAL y cierra en 13,689.5, dentro | +0.25 R |
+| 215 · largo, 05/12/21 19:45 | tu 261 (No) | verde: baja a 48,385.5 y vuelve, cierra en 48,721.5 | +0.40 R |
+| 240 · largo, 02/02/22 01:45 | tu 290 (No) | verde: cierra en 38,264.5, justo en el VAL | +0.28 R |
+| 209 · corto, 29/11/21 19:15 | nuevo | roja: toca el VAH y cierra en 57,838.5, dentro | +0.43 R |
+
+- **La corrida de la galería:** 553 → 461 trades, 60 % de acierto y −0.07 R por trade, sin margen sobre el azar (como
+  antes: sirve para ver que la regla hace lo que decidiste, no para saber si gana).
+- **Tu Sí, el 358, no cambia:** queda en la página 5 con su marca.
+- **La página 5 queda como estaba**, con tus marcas. Las capturas de la 5b van sin el footprint ni los Elementos OF, como
+  las de la página 5.
+- **La guía** `GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf` quedó al día: la ficha del extremo con su esquema nuevo (la roja
+  que toca y no cuenta, y la verde que es la señal) y estos casos, y tus marcas de la segunda revisión en las demás.
+
+## 10. La galería 5b, revisada (02/12)
+
+Revisaste la página 5b: **Sí 4 de 4** (`evidencia/etapa7/galeria_marcas_5c.txt`). Tus tres No en su vela nueva (48, 215 y
+240) y el corto nuevo (209) quedaron como los entiendes.
+
+**La galería 5 queda sin pendientes:** lo último de cada elemento está en Sí. El regreso al valor, desde la primera
+revisión; el fallo, la aceptación y los dos barridos, con el motor 11; el extremo del valor, con el motor 16. La guía lleva
+ya estas marcas.
