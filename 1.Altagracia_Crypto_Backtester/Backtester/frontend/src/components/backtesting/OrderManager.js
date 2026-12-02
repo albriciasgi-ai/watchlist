@@ -555,7 +555,11 @@ class OrderManager {
       ? Math.abs(losingTrades.reduce((sum, o) => sum + o.pnl, 0) / losingTrades.length)
       : 0;
 
-    const profitFactor = avgLoss > 0 ? avgWin / avgLoss : 0;
+    // Profit factor: ganancia total entre pérdida total (02/12). Antes era ganancia promedio entre pérdida promedio, que
+    // con pocos aciertos daba más de 1 aunque la cuenta perdiera (2.79 con −31.67 en las pruebas de la cocina)
+    const grossWin = winningTrades.reduce((sum, o) => sum + o.pnl, 0);
+    const grossLoss = Math.abs(losingTrades.reduce((sum, o) => sum + o.pnl, 0));
+    const profitFactor = grossLoss > 0 ? grossWin / grossLoss : 0;
 
     // Calcular máximo drawdown (en % y $)
     let maxDrawdown = 0;

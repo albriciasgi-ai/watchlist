@@ -75,6 +75,47 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 - 2 Diciembre 2026: Pruebas a Fondo de la Cocina, Tanda 1, y lo que Corrigió
+
+**Pedido:** «crea 50 estrategias diferentes para utilizar los diferentes elementos de la cocina [...] y corre la reproducción», de a 4, armadas a la vez, empezando por las que dieron buenos resultados en el backtesting global; dejarlas en el registro de App 1 para abrirlas y simularlas él. Tras la tanda 1: «sí, arregla todos y une a main para seguir con la siguiente tanda».
+
+**Cambios:**
+1. **La orden automática de una señal entra a mercado:** en la parada del reloj se decidía con el precio de la pantalla, hasta una hora simulada atrás a 50000x, y 48 de 57 quedaban limit o stop. Ahora con el precio de la hora del reloj (`priceAt` en `kitchenOrder`): 58 de 58 a mercado en el cierre de su vela.
+2. **El Profit Factor es la ganancia total entre la pérdida total** en Métricas, en el medidor del dashboard (que deja la razón de promedios como «Ratio») y en el Excel del journal de la suite. Antes era la razón de promedios: una estrategia que perdía decía 2.79.
+3. **«Comparar»:** «sin abrir» suma las señales tarde y con error, no solo las de la posición ocupada.
+4. **La barra de cuentas** ya no muestra la estrategia abierta en la Cocina si no está armada ni tiene órdenes.
+5. **La cantidad** sale con 6 cifras significativas (Historial, Rendimiento, Órdenes pendientes, confirmación y dashboard).
+6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
+
+**IMPORTANTE:**
+- Basta recargar App 1: no cambió el backend. La suite arma su página al abrirla (el Excel).
+- **Visto en pantalla** en una copia aislada con T03 y T04 armadas: los cuatro arreglos.
+- Las tandas siguientes, en `docs/PRUEBAS_COCINA.md`.
+
+**Ver:** `docs/PRUEBAS_COCINA.md` y `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Pruebas a fondo: lo que corrigió la tanda 1 (02/12)"
+
+---
+
+### App 1 - 2 Diciembre 2026: Las Filas de la Estrategia en el 2.º Gráfico
+
+**Pedido:** al probar el paso 1.3, el foco y la tira, el 2.º gráfico de una estrategia no tenía los recuadros de seguimiento que la pestaña Cocina pinta bajo las velas: «no sé cómo está evolucionando y no puedo comparar entre las 2 estrategias al tiempo». Preguntó además qué diferencia hay entre el panel de la cocina de App 1 y el de la suite.
+
+**Cambios:**
+1. **Las filas en el 2.º gráfico:** contexto, zona, cada paso y la señal, con sus triángulos, en el marco de ese gráfico, como la pestaña Cocina en la principal. Las calcula un corredor solo para mirar (`kitchenRunner.js`, `watch`): no avisa ni abre órdenes, y nada pasa de la última vela cerrada en la hora que se dibuja.
+2. **El encabezado** dice cuántas señales da la estrategia, «leyendo el order flow…», «⚠ enciende VWAP» si falta un indicador del que lee una serie, o que el backend no respondió.
+3. **Solo los trades de su cuenta,** con más de una cuenta, como el foco de la principal. «Soltar» vuelve a mostrar todo.
+4. **Pruebas:** `runner.test.mjs` suma 4 (11), `focus.test.mjs` 2 (6) y `kitchen.test.mjs` una comprobación.
+
+**IMPORTANTE:**
+- **En main desde el 02/12.** Basta recargar las dos pestañas de App 1: no cambió el backend.
+- **Visto en pantalla** en una copia aislada con las dos estrategias del usuario (BTC 15m, 28/11 a 01/12): cada gráfico con sus filas a la misma hora, el aviso del VWAP apagado y los trades por cuenta.
+- **Sin ver:** el 2.º gráfico en una ventana aparte de su navegador, los estilos oscuros y una estrategia que lee el interés abierto o el Swing.
+- La pregunta del panel se contestó en el chat: es la misma pieza; App 1 suma el aviso y la orden de la señal en la pestaña, el armado en la simulación y los botones del gráfico de cada estrategia.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Las filas de una estrategia en el 2.º gráfico (02/12)"
+
+---
+
 ### Altagracia Trading Suite + App 1 - 2 Diciembre 2026: Order Flow de Acciones en el Probador y Práctica en Vivo con Alpaca Paper
 
 **Pedido:** para el probador, «sólo 3 acciones [...] Apple, nvidia y google», con los días completos de 2023 a 2025 y la
@@ -162,11 +203,12 @@ revísalo»).
 1. **El horario de Nueva York** se calcula una vez por año y por día (`alpaca_data.ny_offset_ms`, `stocks.et_to_utc_ms`, `stock_feed.utc_day`). Armar un año de velas de 1 hora de una acción: de 10.3 s a 0.4 s, igual al bit.
 2. **Fuera del hilo de la página:** armar las velas de acciones, leer las páginas grandes de Alpaca y pasar sus trades a columnas.
 3. **El estado del almacén** se guarda 2 minutos.
-4. **Pruebas:** `stocks_checks.py` suma 4 (89). Pasan las de acciones, la central, la cocina, las reglas y `run_checks.py` (55).
+4. **Después, medido en su suite:** sin picos, 0.28 núcleos. Quedaba una ráfaga cada 10 minutos: la bajada del libro de la nube releía 7 días de libro de cada moneda (63 s por vuelta). Ahora guarda lo leído de cada archivo (`book_store.minute_cov`): con sus archivos, de 2.1 s a 5 ms. «Sí, corrígela». `book_cloud_checks.py` suma 3 (19).
+5. **Pruebas:** `stocks_checks.py` suma 4 (89). Pasan las de acciones, la central, la cocina, las reglas y `run_checks.py` (55).
 
 **IMPORTANTE:**
 - Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla.
-- **Sin medir en su suite:** las cifras son de una medición aparte; con la suite abierta, `/api/suite/cpu` lo dice.
+- **Medido en su suite tras unirlo (PR #106):** de 0.54 a 0.28 núcleos sin picos. La corrección de la nube del libro, sin medir todavía en su suite.
 
 **Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Servidor más liviano (01/12)", "Las acciones (02/12)"
 

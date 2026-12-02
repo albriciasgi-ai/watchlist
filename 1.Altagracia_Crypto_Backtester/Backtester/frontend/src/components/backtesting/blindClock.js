@@ -100,10 +100,11 @@ export function priceLabel(price, digits = 2) {
   return pricesHidden() ? priceText(price) : '$' + price.toFixed(digits);
 }
 
-/** Cantidad en monedas para leer: en la escala oculta, con 3 decimales */
+/** Cantidad en monedas para leer: en la escala oculta, con 3 decimales; si no, con 6 cifras significativas
+ *  (02/12: una orden por riesgo salía con todos sus decimales, 0.005348431190522558) */
 export function quantityText(quantity) {
   if (!Number.isFinite(quantity)) return quantity ?? '–';
-  return pricesHidden() ? maskVolume(quantity).toFixed(3) : quantity;
+  return pricesHidden() ? maskVolume(quantity).toFixed(3) : Number(quantity.toPrecision(6));
 }
 
 /** Volumen, delta u OI para leer, corto (12.3K, 1.2M) y en la escala oculta si corresponde */

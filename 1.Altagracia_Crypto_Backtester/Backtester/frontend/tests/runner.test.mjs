@@ -119,6 +119,88 @@ test('detenido, no pide ni abre', async () => {
   assert.equal(orders.length, 0);
 });
 
+// El 2.º gráfico de una estrategia (02/12): el mismo corredor, solo para mirar
+function watcher({ at = [], page = () => null, doc = { ...blankDoc(), side: 'short' } } = {}) {
+  const fake = engine(at);
+  const orders = [];
+  const r = new KitchenRunner(
+    { id: 'k_b', name: 'Prueba B', version: 1, doc, tf: '15m', mode: 'auto', watch: true },
+    { symbol: 'BTCUSDT', candles: () => candles, page, evaluate: fake.evaluate, busy: () => false, order: (plan) => { orders.push(plan); return { ok: true }; } }
+  );
+  return { r, orders, fake };
+}
+
+test('solo para mirar: pinta sus señales hasta la hora, pero no avisa ni abre órdenes', async () => {
+  const { r, orders } = watcher({ at: [1305, 1320] });
+  r.update({ now: closeOf(1300), price: 100, speed: 3000, playing: true });
+  await settle();
+  r.update({ now: closeOf(1306), price: 100 });
+  r.update({ now: closeOf(1310), price: 100 });
+  assert.equal(orders.length, 0);
+  assert.equal(r.log.length, 0);
+  assert.equal(r.signals, 0);
+  assert.deepEqual(r.signalTimes(closeOf(1310)), [candles[1305].timestamp], 'la señal de la vela 1320 todavía no cerró');
+  assert.equal(r.fresh(closeOf(1310)).times.at(-1), candles[1310].timestamp, 'nada después de la última vela cerrada');
+});
+
+test('solo para mirar: invalidate() vuelve a pedir aunque lo calculado alcance', async () => {
+  const { r, fake } = watcher({ at: [1305] });
+  r.update({ now: closeOf(1300), price: 100 });
+  await settle();
+  r.update({ now: closeOf(1301), price: 100 });
+  assert.equal(fake.calls.length, 1, 'lo adelantado alcanza');
+  r.invalidate();
+  r.update({ now: closeOf(1301), price: 100 });
+  await settle();
+  assert.equal(fake.calls.length, 2);
+  r.update({ now: closeOf(1302), price: 100 });
+  assert.equal(fake.calls.length, 2, 'y después alcanza otra vez');
+});
+
+test('solo para mirar: si faltó una serie del gráfico que lee, la vuelve a pedir un rato después, hasta un tope', async () => {
+  const doc = { ...blankDoc(), side: 'short', ctx: [{ uid: 'u1', id: 'side', p: { line: 'p:vwap', dir: 'favor' } }] };
+  let ready = false;
+  const page = (tf, rows) => (ready ? { lines: { vwap: rows.map(() => 100) }, nums: {}, marks: {} } : { lines: {}, nums: {}, marks: {} });
+  const fake = engine([]);
+  const now = closeOf(1300);
+  const r = new KitchenRunner(
+    { id: 'k_b', name: 'Prueba B', version: 1, doc, tf: '15m', mode: 'auto', watch: true },
+    { symbol: 'BTCUSDT', candles: () => candles, page, evaluate: fake.evaluate, lackGapMs: 0, poke: () => r.update({ now, price: 100 }) }
+  );
+  r.update({ now, price: 100 });
+  await settle();
+  assert.equal(r.result.lacking, true);
+  assert.equal(r.stale, false, 'no pide enseguida: le da tiempo al gráfico de calcularla');
+  for (let k = 0; k < 40; k += 1) await settle();
+  assert.equal(fake.calls.length, 1 + 10, 'sin la serie, a lo sumo 10 veces más');
+  ready = true;
+  r.invalidate();
+  r.update({ now, price: 100 });
+  await settle();
+  assert.equal(fake.calls.length, 12);
+  assert.equal(r.result.lacking, false);
+  assert.ok(fake.calls[11].page.lines.vwap, 'el último pedido ya lleva el VWAP');
+  for (let k = 0; k < 5; k += 1) await settle();
+  r.update({ now: closeOf(1301), price: 100 });
+  assert.equal(fake.calls.length, 12, 'con la serie, no vuelve a pedir');
+  r.stop();
+});
+
+test('una armada (no solo para mirar) no repite por una serie que faltó', async () => {
+  const doc = { ...blankDoc(), side: 'short', ctx: [{ uid: 'u1', id: 'side', p: { line: 'p:vwap', dir: 'favor' } }] };
+  const fake = engine([]);
+  const r = new KitchenRunner(
+    { id: 'k_c', name: 'Prueba C', version: 1, doc, tf: '15m', mode: 'auto', from: candles[1300].timestamp },
+    { symbol: 'BTCUSDT', candles: () => candles, page: () => null, evaluate: fake.evaluate, busy: () => false, order: () => ({ ok: true }) }
+  );
+  r.update({ now: closeOf(1300), price: 100 });
+  await settle();
+  r.update({ now: closeOf(1301), price: 100 });
+  await settle();
+  assert.equal(fake.calls.length, 1, 'como antes del 02/12');
+  r.stop();
+});
+
 let failed = 0;
 for (const [name, run] of tests) {
   try {

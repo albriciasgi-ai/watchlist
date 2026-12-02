@@ -137,6 +137,36 @@ try:
     deleted = book_store.cleanup_days(nube, 3, D0 + 3600_000)
     check("la limpieza borra solo los dias de mas de 3", deleted == 2 and book_store.day_path(nube, "BTCUSDT", day, "bks").exists()
           and not book_store.day_path(nube, "BTCUSDT", book_store.day_of(old), "bks").exists(), str(deleted))
+    # la cobertura de cada archivo se guarda: solo se leen los bloques nuevos (02/12)
+    pc3 = book_store.root(TMP / "pc3")
+    write_minutes(pc3, "BTCUSDT", [D0 + i * MIN for i in range(20)])
+    path3 = book_store.day_path(pc3, "BTCUSDT", day, "bkm")
+    decoded = []
+    real_decode = book_store.decode_payload
+    book_store.decode_payload = lambda payload: decoded.append(1) or real_decode(payload)
+    try:
+        c1 = book_store.minute_cov(path3)
+        n1 = len(decoded)
+        c2 = book_store.minute_cov(path3)
+        n2 = len(decoded) - n1
+        extra = book_store.minute_block(D0 + 20 * MIN, {"v": 1, "s": "BTCUSDT", "t": D0 + 20 * MIN, "tick": 0.1, "step": 200,
+                                                        "kmid": 3450, "n": 5, "cov": 25_000, "gap": True, "samples": 25,
+                                                        "mid": 69000.0}, *[np.ones(5, np.float32)] * 4)
+        with open(path3, "ab") as fh:                       # se suma un minuto al final, como el grabador
+            fh.write(extra)
+        c3 = book_store.minute_cov(path3)
+        n3 = len(decoded) - n1 - n2
+        c3[D0] = 0                                           # lo que devuelve es una copia: no cambia lo guardado
+        c4 = book_store.minute_cov(path3)
+        path3.write_bytes(b"")                               # reemplazado por uno vacio
+        c5 = book_store.minute_cov(path3)
+    finally:
+        book_store.decode_payload = real_decode
+    check("la cobertura se lee una vez: la segunda pasada no descomprime nada",
+          n1 == 20 and n2 == 0 and c1 == c2 == {D0 + i * MIN: MIN for i in range(20)}, f"{n1} {n2}")
+    check("un minuto sumado al final se lee solo, con su cobertura", n3 == 1 and c3[D0 + 20 * MIN] == 25_000 and len(c3) == 21,
+          f"{n3}")
+    check("lo devuelto es una copia, y un archivo vaciado da nada", c4[D0] == MIN and c5 == {})
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

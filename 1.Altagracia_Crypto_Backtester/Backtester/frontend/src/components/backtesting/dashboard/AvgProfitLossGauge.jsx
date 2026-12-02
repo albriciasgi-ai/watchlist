@@ -24,8 +24,12 @@ const AvgProfitLossGauge = ({ trades, themed = false }) => {
     ? Math.abs(losingTrades.reduce((sum, t) => sum + t.pnl, 0) / losingTrades.length)
     : 0;
 
-  // Calcular profit factor (ratio)
-  const profitFactor = avgLoss > 0 ? avgWin / avgLoss : (avgWin > 0 ? 5 : 0);
+  // Profit factor: ganancia total entre pérdida total (02/12). Antes la aguja mostraba ganancia promedio entre pérdida
+  // promedio, que con pocos aciertos pasaba de 1 aunque se perdiera; esa razón sigue abajo, en «Ratio»
+  const grossWin = winningTrades.reduce((sum, t) => sum + t.pnl, 0);
+  const grossLoss = Math.abs(losingTrades.reduce((sum, t) => sum + t.pnl, 0));
+  const profitFactor = grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? 5 : 0);
+  const payoff = avgLoss > 0 ? avgWin / avgLoss : (avgWin > 0 ? 5 : 0);
 
   // Normalizar profit factor a 0-1 para el gauge (escala 0-5)
   const normalizedProfitFactor = Math.min(profitFactor / 5, 1);
@@ -88,7 +92,7 @@ const AvgProfitLossGauge = ({ trades, themed = false }) => {
                 {evaluation}
               </div>
               <div className="gauge-subtitle">
-                Ganancia Prom. / Pérdida Prom.
+                Ganancia total / Pérdida total
               </div>
             </div>
           </>
@@ -110,8 +114,8 @@ const AvgProfitLossGauge = ({ trades, themed = false }) => {
           </div>
           <div className="stat-item">
             <span className="stat-label">Ratio:</span>
-            <span className={`stat-value ${profitFactor >= 1 ? 'positive' : 'negative'}`}>
-              {profitFactor.toFixed(2)}x
+            <span className={`stat-value ${payoff >= 1 ? 'positive' : 'negative'}`}>
+              {payoff.toFixed(2)}x
             </span>
           </div>
         </div>

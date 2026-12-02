@@ -62,7 +62,7 @@ import ArmControls from '../kitchen/ArmControls.jsx';
 import { KitchenRunner, MAX_ARMED } from '../kitchen/kitchenRunner.js';
 import { kitchenBands, strategyIndicators } from '../kitchen/kitchenDoc.js';
 import { strategyLevelsKey } from '../indicators/analysisLevels.js';
-import { STRIP_TONES, hiddenBoxIds, positionSpans, stripRow, withStrip } from './focus.js';
+import { STRIP_TONES, hiddenBoxIds, positionSpans, stripRow, withAccounts, withStrip } from './focus.js';
 import { accountOf, listAccounts } from './accounts.js';
 import { evaluateKitchen } from '../kitchen/kitchenApi.js';
 import SessionLoadModal from './SessionLoadModal';
@@ -74,11 +74,14 @@ import '../drawing/DrawingSidebar.css'; // 🎯 OPTIMIZACIÓN UI
 const OBSERVER_NOTICE_MS = 8000;
 const SCREEN_UPDATE_MS = 100; // Cada cuánto llega la hora simulada a la pantalla mientras reproduce
 
-/** Líneas y cajas TP/SL de los trades para el 2.º gráfico: pendientes desde que se crean, las demás desde su ejecución */
+/**
+ * Líneas y cajas TP/SL de los trades para el 2.º gráfico: pendientes desde que se crean, las demás desde su ejecución.
+ * Cada una con su cuenta (02/12): el 2.º gráfico de una estrategia muestra solo las suyas, como el foco de aquí
+ */
 function tradesForSecondary(orders = []) {
   return {
-    trades: tradeBoundaries(orders),
-    boxes: orderBoxes(orders)
+    trades: withAccounts(orders, tradeBoundaries),
+    boxes: withAccounts(orders, orderBoxes)
   };
 }
 
@@ -1688,8 +1691,11 @@ const BacktestingApp = () => {
   const kitchenDropBox = useCallback((boxId) => { miniChartRefs.current[activeTimeframeRef.current]?.removeDrawing?.(boxId); }, []);
   latestRef.current.kitchenOrder = (plan) => {
     const manager = orderManagerRef.current;
-    const price = latestRef.current.currentPrice;
     const now = timeControllerRef.current?.currentTime ?? latestRef.current.currentTime;
+    // El precio de la hora del reloj, no el de la pantalla (02/12): en la parada de una señal la pantalla todavía muestra
+    // el de su última actualización, que a 50000x es de hasta una hora simulada antes. Con ese, 48 de 57 órdenes
+    // automáticas salían limit o stop esperando el cierre de la vela, en vez de entrar a mercado
+    const price = (Number.isFinite(now) ? priceAt(marketDataRef.current?.timeframes, now) : null) ?? latestRef.current.currentPrice;
     if (!manager || !(price > 0) || !Number.isFinite(now)) return { ok: false, why: 'La simulación todavía no tiene precio ni hora.' };
     if (kitchenBusy(plan.tag?.id || null)) return { ok: false, why: 'Esta estrategia ya tiene una posición abierta o una orden esperando: va una a la vez.' };
     // Como el panel en «Automática»: junto al precio entra a mercado; si la caja se movió lejos, espera su precio
@@ -1923,7 +1929,8 @@ const BacktestingApp = () => {
     return armedIndex >= 0 ? STRIP_TONES[armedIndex % STRIP_TONES.length] : ['96, 125, 139', '233, 30, 99', '121, 85, 72', '205, 220, 57'][index % 4];
   };
   const compareSignals = useCallback(() => Object.fromEntries([...runnersRef.current.values()].map(runner => (
-    [strategyAccount(runner.id), { signals: runner.signals, busy: runner.counts.busy }]
+    // Sin abrir (02/12): con la posición ocupada, y también las que se vieron tarde o no pudieron abrirse
+    [strategyAccount(runner.id), { signals: runner.signals, busy: runner.counts.busy, missed: (runner.counts.missed || 0) + (runner.counts.error || 0) }]
   ))), []);
 
   // ==================== El foco del gráfico (28/11, etapa 3) ====================
@@ -2866,7 +2873,9 @@ const BacktestingApp = () => {
 
       {['trading', 'performance', 'history', 'dashboard'].includes(activePanel) && (
         <AccountsBar orderManager={orderManagerRef.current} selected={viewAccount} onSelect={setViewAccount}
-          extra={[kitchenAccount, ...armed.map(arm => ({ id: strategyAccount(arm.id), name: arm.name }))]} />
+          // Las armadas aunque no tengan órdenes; la abierta en la Cocina sale solo si ya tiene órdenes (02/12: antes salía
+          // siempre, con 0 trades, aunque la pestaña estuviera cerrada y no estuviera armada)
+          extra={armed.map(arm => ({ id: strategyAccount(arm.id), name: arm.name }))} />
       )}
 
       {activePanel === 'performance' && (

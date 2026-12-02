@@ -149,8 +149,8 @@ test('el resumen da lo mismo que los widgets del dashboard', async () => {
   // El medidor de App 1: ganancia promedio (9.5 + 0.8) / 2 sobre pérdida promedio (4.1 + 20) / 2
   assert.equal(value('Ganancia promedio ($)').toFixed(2), '5.15');
   assert.equal(value('Pérdida promedio ($)').toFixed(2), '12.05');
-  assert.equal(value('Profit Factor del dashboard (ganancia promedio ÷ pérdida promedio)').toFixed(4), (5.15 / 12.05).toFixed(4));
-  assert.equal(value('Ganancia total ÷ pérdida total').toFixed(4), (10.3 / 24.1).toFixed(4));
+  assert.equal(value('Profit Factor del dashboard (ganancia total ÷ pérdida total)').toFixed(4), (10.3 / 24.1).toFixed(4));
+  assert.equal(value('Ratio del dashboard (ganancia promedio ÷ pérdida promedio)').toFixed(4), (5.15 / 12.05).toFixed(4));
   const risk = riskReward(trades);
   assert.equal(value('Mayor caída del P&L acumulado ($)'), risk.maxDrawdown);
   assert.equal(value('Mayor caída (R de esa caída)'), risk.maxDrawdownR);
@@ -177,8 +177,8 @@ test('los filtros y la selección quedan dichos en el resumen', async () => {
 test('sin pérdidas, el Profit Factor lo dice en vez de un número', async () => {
   const trades = toDashboardTrades([raw({ trade_id: 'x' }), raw({ trade_id: 'y', closed_at: T0 + 3 * HOUR })]);
   const sheet = (await roundTrip(trades)).getWorksheet('Resumen');
-  assert.equal(summaryValue(sheet, 'Profit Factor del dashboard (ganancia promedio ÷ pérdida promedio)').value, 'sin pérdidas');
-  assert.equal(summaryValue(sheet, 'Ganancia total ÷ pérdida total').value, 'sin pérdidas');
+  assert.equal(summaryValue(sheet, 'Profit Factor del dashboard (ganancia total ÷ pérdida total)').value, 'sin pérdidas');
+  assert.equal(summaryValue(sheet, 'Ratio del dashboard (ganancia promedio ÷ pérdida promedio)').value, 'sin pérdidas');
   assert.equal(groupStats(trades).ratio, null);
 });
 

@@ -2,7 +2,7 @@
 // motor, lo que se pinta en el gráfico y las versiones. Uso: node tests/kitchen.test.mjs
 import assert from 'node:assert/strict';
 import { volumeNodes } from '../src/components/volumeNodes.js';
-import { strategyIndicators, draftKey as draftKey_ } from '../src/components/kitchen/kitchenDoc.js';
+import { pageIndicators, strategyIndicators, draftKey as draftKey_ } from '../src/components/kitchen/kitchenDoc.js';
 import { docForEngine as engineDoc_, normalizeDoc as normalizeDoc_ } from '../src/components/kitchen/kitchenDoc.js';
 import {
   EVENT, FLOW_STATES, STATE, USER_ZONE_KINDS, VP_PARTS, ZONE_KINDS, ZONE_TYPES, allBlocks, blockDef, blockText, kindIn, lineName, pickText, protoOf,
@@ -899,6 +899,10 @@ test('los indicadores del gráfico que usa una estrategia, y su borrador aparte'
   assert.deepEqual(strategyIndicators(doc), ['Alligator', 'Elementos OF', 'FVG', 'Lector VPA', 'S&R v2', 'VWAP', 'Volume Delta']);
   assert.deepEqual(strategyIndicators(blankDoc()), []);
   assert.deepEqual(strategyIndicators(null), []);
+  // De esos, los que calculan una serie que la estrategia lee: sin ellos encendidos, sus bloques no cuentan (02/12)
+  assert.deepEqual(pageIndicators(doc), ['VWAP', 'Volume Delta']);
+  assert.deepEqual(pageIndicators(blankDoc()), []);
+  assert.deepEqual(pageIndicators(null), []);
   // Un gráfico abierto para una estrategia guarda su borrador aparte del de la moneda
   assert.equal(draftKey_('BTCUSDT'), 'kitchen_draft_v1_BTCUSDT');
   assert.equal(draftKey_('BTCUSDT', 'kabcv2'), 'kitchen_draft_v1_BTCUSDT|kabcv2');

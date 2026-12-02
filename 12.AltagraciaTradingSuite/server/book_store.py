@@ -313,21 +313,34 @@ def append_blocks(path: Path, items: List[Tuple[int, bytes]]) -> int:
     return len(new)
 
 
+_cov: Dict[str, dict] = {}
+
+
 def minute_cov(path: Path) -> Dict[int, int]:
-    """Cobertura (ms) de cada minuto de un archivo .bkm."""
-    out: Dict[int, int] = {}
+    """Cobertura (ms) de cada minuto de un archivo .bkm. Los archivos solo crecen al final: se guarda lo leido y solo
+    se leen los bloques nuevos (02/12; antes la bajada de la nube releia cada 10 minutos los 7 dias de cada moneda).
+    Si el archivo se reemplaza o se acorta, index() empieza otra lista y se vuelve a leer entero."""
+    key = str(path)
     items = index(path)
     if not items:
-        return out
-    with open(path, "rb") as fh:
-        for minute, start, length in items:
-            fh.seek(start)
-            try:
-                header, _ = decode_payload(fh.read(length))
-            except (zlib.error, ValueError, struct.error):
-                continue
-            out[minute] = max(out.get(minute, 0), int(header.get("cov") or 0))
-    return out
+        _cov.pop(key, None)
+        return {}
+    entry = _cov.get(key)
+    if entry is None or entry["items"] is not items or entry["n"] > len(items):
+        entry = {"items": items, "n": 0, "cov": {}}
+    if entry["n"] < len(items):
+        out = entry["cov"]
+        with open(path, "rb") as fh:
+            for minute, start, length in items[entry["n"]:]:
+                fh.seek(start)
+                try:
+                    header, _ = decode_payload(fh.read(length))
+                except (zlib.error, ValueError, struct.error):
+                    continue
+                out[minute] = max(out.get(minute, 0), int(header.get("cov") or 0))
+        entry["n"] = len(items)
+        _cov[key] = entry
+    return dict(entry["cov"])
 
 
 def cleanup_days(base: Path, keep_days: int, now_ms: int) -> int:

@@ -18,6 +18,7 @@ test('sin modo oculto todo queda como siempre', () => {
   assert.equal(priceLabel(81234.5), '$81234.50');
   assert.equal(maskVolume(12.5), 12.5);
   assert.equal(quantityText(0.123), 0.123);
+  assert.equal(quantityText(0.005348431190522558), 0.00534843);
 });
 
 test('la base sale al azar entre 80 y 120, con 3 decimales', () => {

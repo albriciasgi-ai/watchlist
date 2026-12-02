@@ -6,6 +6,14 @@ Sistema profesional de backtesting para criptomonedas con análisis avanzado de 
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Diciembre 2026: Pruebas a Fondo de la Cocina (tanda 1) y sus Arreglos
+
+Cuatro estrategias armadas a la vez en la reproducción, contra la referencia del motor (`docs/PRUEBAS_COCINA.md`). Corrigió: la orden automática de una señal entra a mercado con el precio de la hora del reloj; el Profit Factor de Métricas y del dashboard es la ganancia total entre la pérdida total; «sin abrir» de «Comparar» suma las señales tarde; la barra de cuentas no muestra una estrategia sin armar; la cantidad sale con 6 cifras. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Pruebas a fondo: lo que corrigió la tanda 1 (02/12)".
+
+### Diciembre 2026: Las Filas de una Estrategia en el 2.º Gráfico
+
+El 2.º gráfico de una estrategia de la cocina («2.º gráfico ↗») pinta sus filas bajo las velas (contexto, zona, cada paso y la señal), en su propio marco, con un corredor solo para mirar que no avisa ni abre órdenes, y dice en su encabezado cuántas señales da o qué le falta. Con más de una cuenta muestra solo los trades de esa estrategia, como el foco de la principal. Así se siguen dos estrategias a la vez, una en cada gráfico. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "Las filas de una estrategia en el 2.º gráfico (02/12)".
+
 ### Noviembre 2026: La Cocina en el Backtesting Global (etapa 1)
 
 El backtesting global abre en la pestaña «Armar»: la cocina sobre la fase 1 entera, que cuenta sin gastar nada y, con «Probar», corre la estrategia como una regla del probador, con sus fases, sus controles y su registro (`kitchen_tester.py`). La pestaña «Regla» pasa a llamarse «Avanzado». La simulación manual y el backtesting global comparten la estrategia abierta y se la pasan. Cada versión guarda los ajustes de los indicadores que lee; el CVD y el OI acumulado de la cocina van sin ventana (decidido por el usuario), y `SIGNAL_GAP` pasa de 3 a 0 para que el Impulso de la cocina dé los mismos trades que el del probador. `kitchen_page.py` y `swing_rules.py` pasan de la suite a App 1. Detalle en `Backtester/CLAUDE.md`, "COCINA DE ESTRATEGIAS (26/11/2026)", "En el backtesting global (etapa 1, 29/11)".
