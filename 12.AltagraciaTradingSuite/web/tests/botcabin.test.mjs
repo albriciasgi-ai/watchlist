@@ -2,7 +2,7 @@
 // actividad. Uso: node tests/botcabin.test.mjs
 import assert from 'node:assert/strict';
 import {
-  activityFeed, dailyRisk, levelPreview, originsSummary, patternWords, pendingView, positionView, sortPositions, stopBar, tradeOf, urgency
+  ACTIVITY_WINDOWS, activityFeed, activityQuery, dailyRisk, levelPreview, originsSummary, patternWords, pendingView, positionView, sortPositions, stopBar, tradeOf, urgency
 } from '../src/botCabin.js';
 
 const tests = [];
@@ -130,6 +130,18 @@ test('el riesgo del día y lo que pasaría en un precio nuevo', () => {
   const v = positionView(BTC);
   assert.equal(levelPreview(v, 'stopLoss', 70180), 'Si el precio llega ahí: −3.07 USDT (sin comisiones) · a 1.81% del precio ahora');
   assert.equal(levelPreview(v, 'stopLoss', 'x'), null);
+});
+
+test('la actividad, de 4 horas a 6 meses y todo el historial: lo que se pide al servidor', () => {
+  assert.deepEqual(ACTIVITY_WINDOWS.map(([h]) => h), [4, 24, 168, 360, 720, 2160, 4320, 0]);
+  assert.deepEqual(activityQuery(4), { alerts: '/api/bot/alerts?minutes=240', orders: '/api/bot/orders/history?days=1', journal: '/api/bot/journal?days=1', every: 30000 });
+  assert.deepEqual(activityQuery(168), { alerts: '/api/bot/alerts?minutes=10080', orders: '/api/bot/orders/history?days=7', journal: '/api/bot/journal?days=7', every: 30000 });
+  assert.deepEqual(activityQuery(4320), { alerts: '/api/bot/alerts?minutes=259200', orders: '/api/bot/orders/history?days=180', journal: '/api/bot/journal?days=180', every: 120000 });
+  assert.deepEqual(activityQuery(0), { alerts: '/api/bot/alerts?minutes=0', orders: '/api/bot/orders/history?days=0', journal: '/api/bot/journal?days=3650', every: 120000 });
+  // Todo el historial: también lo de hace un año
+  const old = activityFeed({ orders: [{ timestamp: new Date(NOW - 400 * 86400000).toISOString(), symbol: 'BTCUSDT', side: 'Buy', status: 'success', order_type: 'Market' }], now: NOW, hours: 0 });
+  assert.equal(old.length, 1);
+  assert.equal(activityFeed({ orders: [{ timestamp: new Date(NOW - 400 * 86400000).toISOString(), symbol: 'BTCUSDT', side: 'Buy', status: 'success' }], now: NOW, hours: 4320 }).length, 0);
 });
 
 let failed = 0;

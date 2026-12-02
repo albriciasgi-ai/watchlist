@@ -16,7 +16,7 @@ const NAMES = {
   EN: 'Envolvente', DJ: 'Doji', RF: 'Flecha de Volumen de Respuesta', RB: 'Rombo de Volumen de Respuesta', GC: 'Gaussian Channel',
   BX: 'Ruptura de caja', BE: 'Borde de caja, hacia el centro', CP: 'Compresión (va con las dos órdenes stop)', FV: 'FVG nuevo',
   SP: 'Swing del detector', IM: 'Impulso',
-  WD: 'Barra divergente (1.er sabio de Williams)', WA: 'AO tres barras (2.º sabio)', WF: 'Ruptura de fractal (3.er sabio)',
+  WD: 'Barra divergente (1.er sabio de Williams)', WA: 'AO tres barras (2.º sabio)', WF: 'Ruptura de fractal (3.er sabio)', WB: 'Sabio breakout (con el Alligator dormido)',
   BS: 'Ruptura de estructura (SMC)', OB: 'Order block (SMC)', BK: 'Breaker (SMC)', EQ: 'Barrido de iguales (SMC)',
   QA: 'Esfuerzo sin resultado (VPA)', QB: 'Ruptura con volumen (VPA)', QF: 'Ruptura sin volumen (VPA)', QR: 'Retroceso sin volumen (VPA)',
   QT: 'Prueba de poco volumen (VPA)', QS: 'Volumen de frenado o de techo (VPA)', QC: 'Clímax de volumen (VPA)', QE: 'Medidor VPA cruza el umbral',
@@ -162,7 +162,7 @@ export default function RuleSearchTab({ onLoadRule }) {
   return (
     <>
       <div className="rt-note" style={{ marginBottom: 8 }}>
-        Un algoritmo genético arma reglas con las mismas casillas de la pestaña "Regla" (elementos, ventana, entrada, stop, salida y un filtro
+        Un algoritmo genético arma reglas con las mismas casillas de la pestaña «Avanzado» (elementos, ventana, entrada, stop, salida y un filtro
         de VWAP o EMA), las corre en todas las monedas y se queda con las mejores para cruzarlas y mutarlas. Usa solo la <b>fase 1</b>, partida
         en dos: elige con lo anterior a la fecha de corte y guarda lo posterior como <b>validación</b>, que no decide nada y solo se muestra al
         terminar. Corre en el backend, sin gastar tokens. Las fases 2 y 3 no se tocan.
@@ -215,7 +215,7 @@ export default function RuleSearchTab({ onLoadRule }) {
             <span>Puede usar</span>
             <Check checked={config.flow !== false} onChange={(flow) => patch({ flow })} title="Filtros de CVD de N velas a favor y de OI">filtros de CVD y OI</Check>
             <Check checked={config.regime !== false} onChange={(regime) => patch({ regime })} title="Solo dentro, solo fuera o solo tras romper un rango">régimen</Check>
-            <Check checked={config.market !== false} onChange={(market) => patch({ market })} title="El filtro de mercado de la pestaña Regla: sin subida con volatilidad alta, solo en rango, solo en tendencia, solo con volatilidad baja o solo con volatilidad alta, medido en velas de 4 horas">mercado</Check>
+            <Check checked={config.market !== false} onChange={(market) => patch({ market })} title="El filtro de mercado de la pestaña Avanzado: sin subida con volatilidad alta, solo en rango, solo en tendencia, solo con volatilidad baja o solo con volatilidad alta, medido en velas de 4 horas">mercado</Check>
             <Check checked={config.trailing !== false} onChange={(trailing) => patch({ trailing })} title="Trailing a 3 o 4 ATR o al 5% del mejor precio, con arranque y stop a la entrada">trailing</Check>
             <Check checked={config.straddle !== false} onChange={(straddle) => patch({ straddle })} title="Dos órdenes stop, una arriba y otra abajo: entra la primera">dos órdenes stop</Check>
             <Check checked={config.stopEntry !== false} onChange={(stopEntry) => patch({ stopEntry })} title="Una orden stop a favor en el borde de la zona del elemento, como los sabios de Williams, y la salida bajo el mínimo de las últimas 3 o 5 velas (con el trailing)">orden stop a favor</Check>
@@ -455,13 +455,13 @@ export default function RuleSearchTab({ onLoadRule }) {
                 {' '}Por moneda en la {f.parts ? 'puerta' : 'validación'}: {f.coins.filter(c => c.hold?.n).map(c => `${c.symbol.replace('USDT', '')} ${fmtR(c.hold.edge, 2)} (${c.hold.n})`).join(' · ')}
               </div>
               <button type="button" className="rt-btn" style={{ marginTop: 4 }} onClick={() => onLoadRule(f.rule)}
-                title="Carga la regla en la pestaña Regla. Desde ahí se corre como cualquier otra, y la fase 2 pide confirmar como siempre">
-                Cargar en la pestaña Regla
+                title="Carga la regla en la pestaña Avanzado. Desde ahí se corre como cualquier otra, y la fase 2 pide confirmar como siempre">
+                Cargar en la pestaña Avanzado
               </button>
             </div>
           ))}
           <div className="rt-note">
-            Una candidata se corre en la pestaña "Regla" con "Correr en todas las monedas" en la fase 1 y, si te convence, en la fase 2. Lleva a la
+            Una candidata se corre en la pestaña «Avanzado» con "Correr en todas las monedas" en la fase 1 y, si te convence, en la fase 2. Lleva a la
             fase 2 solo dos o tres, elegidas ahora y sin ajustarlas después: cada regla que pasa por ahí la gasta un poco.
           </div>
         </div>
@@ -479,7 +479,7 @@ export default function RuleSearchTab({ onLoadRule }) {
                   <td style={{ maxWidth: 260, whiteSpace: "normal", textAlign: "left" }}>{describeRule(b.rule)}</td>
                   <td><R value={b.fitness} /></td><td>{b.train.n}</td><td><R value={b.train.edge} /></td>
                   {report && <td>{b.hold?.pending ? <span title="No fue finalista: nunca miró la puerta">sin mirar</span> : <><R value={b.hold?.edge} /> ({b.hold?.n ?? 0})</>}</td>}
-                  <td><button type="button" className="rt-btn" onClick={() => onLoadRule(b.rule)} title="Cargar en la pestaña Regla">Regla</button></td>
+                  <td><button type="button" className="rt-btn" onClick={() => onLoadRule(b.rule)} title="Cargar en la pestaña Avanzado">Regla</button></td>
                 </tr>
               ))}
             </tbody>

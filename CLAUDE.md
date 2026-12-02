@@ -334,6 +334,314 @@ Sin código todavía.
 
 ---
 
+### App 1 - 1 Diciembre 2026: Guía de Perfil y Liquidaciones Rehecha, con Esquemas Paso a Paso
+
+**Pedido:** rehacer también la guía de perfil y liquidaciones, «con dibujos claros explicativos y fáciles de entender».
+
+**Cambios:** ninguno en el código de las apps.
+1. **`1.Altagracia_Crypto_Backtester/Backtester/GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf`** (22 páginas), reemplaza la del
+   25/11, con las reglas del motor 11:
+   - las piezas: el perfil de la sesión anterior y las zonas de liquidaciones, cada una con su dibujo, y la sesión en el
+     probador;
+   - qué cambió en cada elemento con tu revisión y lo que decidiste el 29/11;
+   - una ficha por elemento (regreso al valor, fallo y aceptación fuera del valor, extremo del valor, barrido de la zona
+     y barrido de un swing), como la de Williams y SMC: en una frase, un esquema con marcas numeradas, en el probador,
+     de fábrica, lo decidido, lo medido (con el control del perfil desplazado o de los barridos sin liquidaciones) y 3
+     casos reales de la galería 5.
+2. **El generador:** el mismo de la guía de Williams y SMC (`guia5.py`, `contenido5.py`; `corridas5.py` para lo medido).
+
+**IMPORTANTE:**
+- **La galería 5 tiene casos nuevos sin tu marca:** cada caso dice si es tuyo (Sí), si viene de uno tuyo o si es nuevo.
+- **Lo medido es de la galería** (BTC 15m, fase 1): ninguna regla se distingue del azar con margen.
+- **Sin commit.**
+
+---
+
+### App 1 - 1 Diciembre 2026: Guía de Williams y SMC Rehecha, con Esquemas Paso a Paso
+
+**Pedido:** rehacer la guía de Williams y SMC con las reglas de hoy, «con imágenes para cada caso para que sea muy
+intuitivo y fácil de entender», en PDF.
+
+**Cambios:** ninguno en el código de las apps.
+1. **`1.Altagracia_Crypto_Backtester/Backtester/GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`** (36 páginas), reemplaza la del 25/11:
+   - las piezas (Alligator, fractal y AO, estructura SMC), la cadena de los tres sabios, los filtros y cómo cambió cada
+     elemento con tus revisiones (motores 10 a 14);
+   - una ficha por elemento: la barra divergente, el AO tres barras, la ruptura de fractal, el sabio breakout y su
+     opción de los labios, la ruptura de estructura, el order block y su opción de la mitad, el breaker y el barrido de
+     iguales;
+   - en cada ficha, el elemento en una frase, un **esquema dibujado** con marcas numeradas que se explican una por una,
+     cómo se opera en el probador, sus valores de fábrica, lo que decidiste en cada revisión, lo medido y 2 o 3 casos
+     reales de la galería 3, todos marcados Sí.
+2. **El generador:** `OrderFlowData/research/guias_elementos/2026-12-01/` (`guia.py`, `esquemas.py`, `contenido.py`;
+   `corridas.py` lee lo medido de la copia aislada).
+
+**IMPORTANTE:**
+- **Lo medido es de la galería:** BTC 4h, fase 1, a mercado, stop de 1.5 ATR y 3R, de 14 a 44 trades. Ninguna regla se
+  distingue del azar con margen; la guía lo dice.
+- **Los esquemas son dibujos** para entender la regla, no datos reales; los casos reales van debajo.
+- **Sin commit.**
+
+---
+
+### App 1 + Altagracia Trading Suite - 1 Diciembre 2026: Motor 15, el Barrido Real de 4 Celdas
+
+**Pedido:** el usuario revisó por tercera vez la galería 4 (order flow), con el motor 9: Sí 116, No 3 y No sé 1 de 120.
+El único No nuevo fue el barrido real 587: «deberían ser al menos 5 celdas seguidas, en este caso son sólo 2», sin
+galería nueva. Con 5 celdas salía también la 315, que marcó Sí, y eligió «4 celdas».
+
+**Cambios:**
+1. **El barrido real** (`of_elements.py`): la mayor orden de la vela que cruza 4 celdas seguidas del step de análisis o
+   más (antes bastaban 3 precios). El umbral, la dominancia del motor 9 y la orden grande no cambian.
+2. **Motor 15** en el probador: quedan fuera solo las corridas con el barrido real, y el caché de la fase se arma otra vez.
+3. **En el modal de Elementos OF:** «Barrido real (4 celdas o más)».
+4. **Pruebas:** `test_motor15.py` (4) y las del motor 9 y 10, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas. Después de unirla a main, reiniciar
+  el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **Medido en BTC 15m, fase 1:** 3,782 → 3,344 señales. La 138, la 315 y la 953 siguen; la 587 sale.
+- **Las demás marcas** (Thin Print 3823, orden grande 1705, Zero Print 2513 y las notas) tenían el texto de la revisión
+  anterior, palabra por palabra. La imagen del Thin Print 3823 ya enmarca sus tres celdas, de venta sin compra.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 15", y
+`pruebas_backtesting/revision_visual/G4_RESPUESTAS.md`, sección 7
+
+---
+
+### App 1 + Altagracia Trading Suite - 30 Noviembre 2026: Motor 14, la Cuarta Revisión de la Galería de Williams y SMC
+
+**Pedido:** el usuario revisó la galería de los cambios del motor 13: Sí 19 y No 1 de 20
+(`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 15 a 18). Decidió:
+- «Propuesta 19, sí, que sea un swing»;
+- «probemos con lo que dices de que los labios queden por fuera», en el sabio breakout;
+- sobre su No, el 22: «si ha bajado/subido poco tiempo, posiblemente va a seguir en su dirección», y pidió medir cuántas
+  velas lleva la tendencia para usarlo como filtro.
+
+Como con los motores 12 y 13, otra galería solo con los cambios.
+
+**Cambios:**
+1. **La barra divergente** (`williams.py` y `williams.js`, con paridad):
+   - es un swing: un fractal de su lado (dos velas a cada lado; un mínimo en un largo). Se sabe cuando se confirma, 2 velas
+     después, y esa vela es la señal. El 2.º y el 3.º la cuentan desde ahí;
+   - viene de una tendencia de 20 velas o más: las velas desde el máximo (en un largo) de las 100 anteriores. Se elige de
+     0 a 100.
+2. **El sabio breakout:** la opción, apagada de fábrica, de los labios por fuera de los dientes y de la mandíbula, a favor
+   de la ruptura.
+3. **En el probador y en el modal del indicador Tres sabios:** el motor 14 y los controles nuevos. La orden de la barra
+   divergente espera desde la vela que la confirma.
+4. **Galería de los cambios:** `GALERIA_3d_cambios_motor14.html`, con 16 casos:
+   - 4 barras divergentes, con la de la derecha del 66, que el usuario vio mejor;
+   - 4 del AO tres barras que no vio (no hay señales nuevas);
+   - en la ruptura de fractal, la señal nueva y 3 que no vio;
+   - 4 breakouts con la opción.
+
+   Las páginas 3, 3b y 3c quedan como estaban, con sus marcas.
+5. **Pruebas:** `test_motor14.py` (9) y las que ya había, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** encima de los motores 12 y 13, también sin commit, en la rama del protocolo de pruebas: llega a la app
+  del usuario al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia
+  sola.
+- **Corridas que quedan fuera:** las de la barra divergente, y las del 2.º o el 3.º que piden el 1.º. El breakout no
+  cambia de fábrica.
+- **Medido en BTC 4h, fase 1:**
+  - barra divergente 88 → 45 (solo con el swing, 50);
+  - AO tres barras 64 → 56;
+  - ruptura de fractal 55 → 56 (1 nueva);
+  - sabio breakout con la opción, 18 de 38.
+- **Los casos del usuario que salen:** el No 22 y el AO 34, cuyo 1.er sabio marcó mal; los Sí 24 y 81, que no son un
+  swing; el 66, al que reemplaza la barra de su derecha; y el AO 26 de la segunda revisión. En el breakout con la opción
+  salen el 27 y el 33.
+- **La tendencia, sin margen grande:** con 15 velas solo sale el 22. Con 20 salen también los 1.er sabios del AO 34 (No)
+  y del AO 26 (Sí), que empatan en 17 velas. El usuario confirmó las 20 velas («sí, 20 velas»).
+- **Los labios por fuera, por poco:** en tres de los cuatro casos de la galería quedan a menos de 0.1 ATR de la línea más
+  cercana.
+- **La galería de los cambios, revisada el mismo día:** Sí 16 de 16. La galería 3 queda sin pendientes: lo último de cada
+  elemento quedó en Sí (`G3_RESPUESTAS.md`, sección 19).
+- **Pruebas:**
+  - todas las del backend: 1,096 pasan y fallan las 13 de siempre;
+  - en la página, 47 de 48 (falla `liquidations.test.mjs`, como desde el 13/11);
+  - en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+- **La suite** detecta los sabios con las reglas de App 1: anota la barra divergente al confirmarse su swing.
+- **Falta:** la guía de Williams y SMC (`GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`) describe los elementos de antes del motor 10.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 14", y
+`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 15 a 19
+
+---
+
+### App 1 + Altagracia Trading Suite - 30 Noviembre 2026: Motor 13, la Tercera Revisión de la Galería de Williams y SMC
+
+**Pedido:** el usuario revisó la galería de los cambios del motor 12: Sí 13 y No 7 de 20. Cada No se revisó con sus velas
+(`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 11 y 12). Salieron cuatro propuestas medidas, y dijo
+«sí, aplícalas». Como con el motor 12, otra galería solo con los cambios.
+
+**Cambios:**
+1. **Los sabios** (`williams.py` y `williams.js`, con paridad):
+   - la barra divergente a 1.3 ATR o más de las líneas (antes 1) y con la boca del Alligator abierta hacia la tendencia:
+     los labios más allá de la mandíbula. El usuario la pidió «bien abierta»;
+   - el 2.º con el AO del otro lado del cero: bajo el cero en un largo, sobre él en un corto («si es para un long, el AO
+     sea negativo»). Vale también en la cadena del 3.º;
+   - el sabio breakout, además, con las líneas casi horizontales: en las 12 velas de antes caben en una franja de 1 ATR.
+     Las dos cifras se eligen.
+2. **El order block** (`smc.py`): la opción, apagada de fábrica, de esperar a que el precio llegue a la mitad de la zona
+   antes del rebote. Al encenderla, la ventana sube a 10 velas.
+3. **En el probador y en el modal del indicador Tres sabios:** el motor 13 y los controles nuevos.
+4. **Galería de los cambios:** `GALERIA_3c_cambios_motor13.html`, con 20 casos:
+   - 4 barras divergentes y 4 breakouts que quedan y el usuario no vio;
+   - 4 del AO tres barras que no vio (no hay señales nuevas);
+   - en la ruptura de fractal, las 2 señales nuevas y 2 que no vio;
+   - 4 order blocks con la opción, con el 7 y el 17 del usuario.
+
+   Las páginas 3 y 3b quedan como estaban, con sus marcas.
+5. **Pruebas:** `test_motor13.py` (11) y las que ya había, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** encima del motor 12, también sin commit, en la rama del protocolo de pruebas: llega a la app del usuario
+  al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **Corridas que quedan fuera:** las de la barra divergente, el 2.º, el 3.º que pide el 1.º y el 2.º, y el sabio breakout.
+  El order block no cambia de fábrica.
+- **«Bien abiertos» no es el Alligator despierto de la app:** pedir las tres líneas en orden sacaba 7 de los 10 Sí del
+  usuario. Lo que separaba sus casos era la distancia y la boca cruzada.
+- **Medido en BTC 4h, fase 1:**
+  - barra divergente 143 → 88;
+  - AO tres barras 120 → 64;
+  - ruptura de fractal 75 → 55 (2 nuevas);
+  - sabio breakout 62 → 38;
+  - order block con la opción, 14 señales (33 sin ella).
+- **Las cifras, sin margen grande:** con 1.5 ATR saldría un Sí del usuario (1.46), y la boca del 194, que marcó Sí dos
+  veces, es de 0.10 ATR. La galería trae barras con la boca apenas abierta, como la de 0.07 ATR.
+- **El order block con la opción** pierde más en la fase 1 (−0.75 R por trade contra −0.52). Para seguir la tendencia que
+  crea el order block, la regla ya tiene «al crearse» (+0.08 R).
+- **El filtro del AO del lado del cero a favor** es lo contrario del 2.º nuevo: juntos no dejan trades del AO tres barras.
+- **Pruebas:**
+  - todas las del backend: 1,087 pasan y fallan las 13 de siempre;
+  - en la página, 47 de 48 (falla `liquidations.test.mjs`, como desde el 13/11);
+  - en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+- **La suite** detecta los sabios con las reglas de App 1: su barra divergente, su 2.º y su 3.º cambian con ellas.
+- **Falta:**
+  - que el usuario mire la galería de los cambios;
+  - la guía de Williams y SMC (`GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`) describe los elementos de antes.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 13", y
+`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 11 a 14
+
+---
+
+### App 1 + Altagracia Trading Suite - 29 Noviembre 2026: Motor 12, la Segunda Revisión de la Galería de Williams y SMC
+
+**Pedido:** el usuario volvió a revisar la galería 3 con el motor 10: Sí 20 y No 8 de 28. Cada No se revisó con sus
+velas (`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, sección 8). Aprobó las propuestas («sí, aplícalas») con
+tres precisiones:
+- del 1.er sabio: «es mejor medirlo por distancia, más que por ángulo»;
+- del sabio breakout que había pedido, que el Alligator esté entrecruzado «durante varias velas, no sólo la última», con
+  las velas configurables;
+- «dame otra galería sólo con los cambios».
+
+**Cambios:**
+1. **Los tres sabios** (`williams.py` y `williams.js`, con paridad):
+   - la barra divergente con la cauchera: a 1 ATR o más de la línea más cercana del Alligator y con la mecha del giro de
+     0.33 del rango. El ángulo de 20° sigue: sin él volvía el 246 de la primera revisión;
+   - el 2.º y el 3.º piden este 1.er sabio;
+   - **sabio breakout (WB), nuevo:** con el Alligator dormido en las 5 velas anteriores (se eligen de 1 a 50), una vela
+     cierra más allá del último fractal de su lado con 2 veces o más la mediana del volumen de las 20 anteriores (0 no
+     lo pide).
+2. **El order block** (`smc.py`): un toque de impulso contra la zona (cuerpo de 1.5 ATR o más) no es el rebote; se
+   espera desde la vela siguiente.
+3. **En el probador:**
+   - el motor 12 y los controles en la regla;
+   - en el trade elegido de un breakout, los sabios con la «B», el Alligator y los fractales;
+   - en el indicador Tres sabios, la «B» (apagada de fábrica) y sus ajustes;
+   - el breakout va también en la cocina, el barrido y la búsqueda.
+4. **Galería de los cambios:** `GALERIA_3b_cambios_motor12.html`, con 20 casos:
+   - 4 barras divergentes que quedan;
+   - 4 señales nuevas del 2.º y 4 del 3.º;
+   - los 4 order blocks que se movieron, con el 4 y el 7 del usuario;
+   - 4 breakouts, con el 50 del usuario.
+
+   La página 3 queda como estaba, con sus marcas.
+5. **Pruebas:** `test_motor12.py` (10) y las que ya había, al día.
+
+**IMPORTANTE:**
+- **Sin commit,** en la rama del protocolo de pruebas: llega a la app del usuario al unirla a main. Después, reiniciar el
+  backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **Corridas que quedan fuera:** las de la barra divergente, las del 2.º o el 3.º que piden el 1.º y las del order block
+  en el rebote.
+- **Medido en BTC 4h, fase 1:**
+  - barra divergente 309 → 143;
+  - AO tres barras 169 → 120 (29 nuevas);
+  - ruptura de fractal 95 → 75 (24 nuevas);
+  - order block 33 → 33 (9 en una vela posterior);
+  - sabio breakout 62.
+- **El sabio breakout con más velas:** 8 velas dan 34 señales y 10, 28. Es «dormido» y no «cruzado»: en el caso 50 las
+  líneas se cruzaban solo en las 2 velas de antes, pero el Alligator dormía desde hacía 12.
+- **Salen el 16 y el 23 de la ruptura de fractal,** que el usuario marcó Sí: su 1.er sabio estaba pegado al Alligator.
+- **Pruebas:**
+  - todas las del backend: 1,076 pasan y fallan las 13 de siempre;
+  - en la página, 47 de 48 (falla `liquidations.test.mjs`, como desde el 13/11);
+  - en la suite, `wise_smc_checks.py` 40 de 40, `run_checks.py` 48 de 48 y `rule_checks.py` 53 de 53.
+- **La suite** detecta los sabios y SMC con las reglas de App 1: su barra divergente y su order block cambian con ellas.
+  El sabio breakout no lo detecta: tiene su propia lista.
+- **Falta:**
+  - que el usuario mire la galería de los cambios;
+  - la guía de Williams y SMC (`GUIA_ELEMENTOS_WILLIAMS_SMC.pdf`) describe los elementos de antes.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 12", y
+`pruebas_backtesting/revision_visual/G3_RESPUESTAS.md`, secciones 8 a 10
+
+---
+
+### Altagracia Trading Suite - 29 Noviembre 2026: La Actividad del Bot hasta Todo el Historial y el Clic del Mapa
+
+**Pedido:** tras probar el mapa, el usuario pidió dos cosas. En el Bot, la «Actividad» llegaba a lo sumo a 7 días, «muy poco»: varias opciones hasta 6 meses y otra con todo el historial. En la Watchlist, que un clic en una moneda del mapa abra su gráfico en una pestaña aparte.
+
+**Cambios** (la página y el servidor de la suite; el bot no cambia):
+1. **Bot › Actividad:** de 4 horas a 6 meses (4 h, 24 h, 7 días, 15 días, 1 mes, 3 meses y 6 meses) y «Todo el historial», recordado por pestaña.
+   - Las órdenes salen de todo el historial del bot (ruta nueva `/api/bot/orders/history?days=`), no de las últimas 50.
+   - Las alertas ya no se cortan en 7 días.
+   - La lista se muestra de a 300 («Mostrar 300 más»), y una ventana larga se vuelve a leer cada 2 minutos.
+2. **Watchlist, el mapa:** un clic abre la moneda en el gráfico de otra pestaña, siempre la misma, y el panel la muestra. Esa pestaña se llama ahora «Pestaña N · Watchlist».
+3. **Pruebas:** `bot_checks.py` suma 7 (66), `run_checks.py` 1 (49) y `botcabin.test.mjs` 1 (10). Pasan las 16 de la página y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva.
+- **Visto en pantalla** en la copia aislada, con una copia del historial real del bot servida por el bot falso: «Todo el historial» son 7,421 sucesos (desde noviembre de 2025) y carga en menos de un segundo. El clic del mapa pidió la pestaña 2 con la moneda, y esa pestaña se abrió bien con su dirección.
+- **Hallado al probar y corregido:** la pestaña «Actividad» salía en blanco (un nombre viejo en la lista de ventanas).
+- **Sin ver en pantalla:** las ventanas de Electron (el panel de pruebas no abre ventanas) y el bot real.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Actividad del Bot hasta todo el historial, y el clic del mapa (29/11)"
+
+---
+
+### App 1 + Altagracia Trading Suite - 29 Noviembre 2026: La Cocina en el Backtesting Global (etapa 1)
+
+**Pedido:** el usuario prefirió armar las estrategias del backtesting global con la cocina de la simulación manual, no con el formulario de la regla. Aprobó en general un concepto con la cocina en las dos ventanas de App 1 y pidió su etapa 1. Decidió además dos cosas que el encargo le dejaba: el CVD y el OI acumulado de la cocina «sin ventana, en todos», y que una versión guardada sin ajustes se pruebe con los del gráfico, en una versión nueva.
+
+**Cambios:**
+1. **Pestaña «Armar»** del backtesting global, la primera: la cocina sobre la fase 1 entera de la moneda.
+   - Cuenta sin gastar nada (no es una variante), con el embudo y ayudas en palabras: el stop en % del precio, la comisión en R, el acierto mínimo y «muy raro» con menos de 30;
+   - mientras se arma no hay R ni acierto, y las fases 2 y 3 no se ven;
+   - la pestaña «Regla» pasa a llamarse «Avanzado».
+2. **«Probar»** (`kitchen_tester.py`): guarda la versión y la corre como una regla del probador, en una moneda o en todas.
+   - Con sus fases y candados, los tres controles (la pared es el azar de toda la fase, y el azar entra solo donde dejan el contexto y la zona), el registro de variantes, «Resumen», «Todas», el tablero y el trade elegido con las filas de la estrategia;
+   - lo que no se puede probar lo dice: las zonas fijas, el order flow sin almacén de trades y el interés abierto donde no hay.
+3. **Las series del gráfico en el servidor:** `kitchen_page.py` y `swing_rules.py` pasan de la suite a App 1, que arma con ellos la fase entera (VWAP, interés abierto, CVD, delta y Swing). Cada versión guarda los ajustes de los indicadores que lee.
+4. **Las dos ventanas** comparten la estrategia abierta y se la pasan: «Probar en el backtesting global ↗» y «Verla en la simulación manual ↗». Lo cocinado en la simulación con fechas de las fases 2 y 3 queda anotado, y el global lo avisa.
+5. **Pruebas:** `test_kitchen_tester.py` (18) y `kitchensync.test.mjs` (11). Todas las del backend de App 1: pasan 1,129 y fallan las 13 de siempre; en la página, solo `liquidations.test.mjs`, como desde el 13/11. En la suite pasan las de la cocina, el Swing y `run_checks.py`, y su página se arma.
+
+**IMPORTANTE:**
+- Hay que reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia sola al abrirla.
+- **Paridad con el Impulso:** el Impulso de la cocina da los mismos 804 trades que la regla del Impulso (fase 1, 4h, las 7 de siempre). Para eso `SIGNAL_GAP` del motor de la cocina pasó de 3 a 0 (con 3 daba 801). **Cambia también la simulación manual y la suite:** dos señales del mismo lado ya pueden salir en velas seguidas.
+- **El CVD y el OI acumulado, sin ventana:** el CVD es la suma del delta de las últimas N velas (N, su reinicio, 100 de fábrica) y el OI acumulado, el cambio en las últimas 1,000 velas. Antes dependían de dónde empezaba la ventana de 1,000 velas. Vale en la página, el global y la suite.
+- **Costo** (BTC, fase 1): en 4h, contar tarda 0.3 s y después 0.1 s por cambio, y «Probar», 0.8 s. En 15m, contar tarda 5.4 s y después 0.8 s, «Probar» 6 s, y la primera vela elegida 65 s (una vez por moneda y marco mientras el backend siga abierto; las siguientes, menos de 1 s). Al medirlo se corrigió lo que en 15m tardaba 12 s por cambio y 104 s por vela.
+- **Visto en pantalla** en una copia aislada (BTC 4h, a 1366×768): armar, contar, la ventana de una vela, «Probar» en la fase 1 (216 trades, lo mismo que la regla del probador), «Probar en todas», el tablero, el trade elegido, «Abrir en «Armar»» y las dos ventanas en las dos direcciones, también con una versión guardada en la simulación en marzo de 2024.
+- **Sin ver en pantalla:** la confirmación de las fases 2 y 3, una estrategia que lee una serie del gráfico en el global, una moneda sin almacén, los estilos oscuros y la suite con este código.
+- Llega a la app del usuario al unir esta rama a main.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "En el backtesting global (etapa 1, 29/11)", y `docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «La cocina en el backtesting global»
+
+---
+
 ### Altagracia Trading Suite - 29 Noviembre 2026: La Watchlist y los Semáforos como Mapa de Calor
 
 **Pedido:** para la Watchlist, el menú del Bot, un panel lateral más amable y prototipos para que sea «más armoniosa y bonita». El usuario eligió un híbrido de las tarjetas y el mapa de calor (cada cuadro con su línea), el panel con Mercado, Scanner y Detectores, y el detalle de la moneda elegida. Propuso un mapa igual para los Semáforos, que muestre qué tan lista está cada estrategia (anticipar el movimiento, no verlo después). Aprobó los dos con un cambio: «tonos de verdes, amarillos y blancos... un semáforo real donde el rojo lo reemplaza el blanco». Pidió construirlos por fases.

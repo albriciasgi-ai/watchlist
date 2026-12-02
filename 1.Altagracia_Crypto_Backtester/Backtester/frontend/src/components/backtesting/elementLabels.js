@@ -20,7 +20,7 @@ export const ELEMENT_LABELS = {
   EN: 'Envolvente', DJ: 'Doji', RF: 'Flecha de volumen', RB: 'Rombo de volumen', GC: 'Canal gaussiano',
   BX: 'Ruptura de caja', BE: 'Borde de caja', CP: 'Compresión', FV: 'FVG nuevo', SP: 'Swing', IM: 'Impulso',
   // Bill Williams (los tres sabios) y estructura SMC (20/11)
-  WD: 'Barra divergente', WA: 'AO tres barras', WF: 'Ruptura de fractal',
+  WD: 'Barra divergente', WA: 'AO tres barras', WF: 'Ruptura de fractal', WB: 'Sabio breakout',
   BS: 'Ruptura de estructura', OB: 'Order block', BK: 'Breaker', EQ: 'Barrido de iguales',
   // Lector VPA de Coulling (21/11)
   QA: 'Esfuerzo sin resultado', QB: 'Ruptura con volumen', QF: 'Ruptura sin volumen', QR: 'Retroceso sin volumen',

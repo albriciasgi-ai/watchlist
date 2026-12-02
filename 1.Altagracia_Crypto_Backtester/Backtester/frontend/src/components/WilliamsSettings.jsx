@@ -198,11 +198,23 @@ const WilliamsSettings = ({ symbol, indicator, which, onApply, onClose }) => {
                 <Check label="Con el AO en contra (rojo en la alcista)" checked={w.requireAo} onChange={(v) => set('wise', 'requireAo', v)} />
                 <NumberRow label="Ángulo mínimo contra los labios (grados)" value={w.minAngle} min={0} max={80} step={1} onChange={(v) => set('wise', 'minAngle', v)}
                   hint="Desde la última vela que tocó el Alligator hasta la barra: el precio se aleja con fuerza. 1 ATR por vela son 45°. 0: no lo pide." />
+                <NumberRow label="Distancia mínima a las líneas (ATR)" value={w.minDistAtr} min={0} max={10} step={0.1} onChange={(v) => set('wise', 'minDistAtr', v)}
+                  hint="La «cauchera»: la barra entera, a esta distancia o más de la línea más cercana. 0: no la pide." />
+                <NumberRow label="Mecha del giro (parte del rango)" value={w.minWick} min={0} max={0.95} step={0.01} onChange={(v) => set('wise', 'minWick', v)}
+                  hint="La de abajo en la alcista, la de arriba en la bajista. 0.33: un tercio. 0: no la pide." />
+                <Check label="Con la boca del Alligator abierta hacia la tendencia" checked={w.openMouth} onChange={(v) => set('wise', 'openMouth', v)} />
+                <span className="hint">Los labios (verde) más allá de la mandíbula (azul): bajo ella en la alcista. Con las líneas cruzadas al revés no hay barra divergente.</span>
+                <Check label="Es un swing (un fractal de su lado)" checked={w.firstSwing} onChange={(v) => set('wise', 'firstSwing', v)} />
+                <span className="hint">Dos velas a cada lado: un mínimo en la alcista. Se sabe cuando se confirma, 2 velas después o más, y la entrada espera desde ahí.</span>
+                <NumberRow label="Tendencia mínima antes de la barra (velas)" value={w.minTrendBars} min={0} max={100} onChange={(v) => set('wise', 'minTrendBars', v)}
+                  hint="Las velas desde el máximo (en la alcista; el mínimo en la bajista) de las 100 anteriores. Con poca tendencia el precio suele seguir. 0: no lo pide." />
               </div>
               <Check label="2.º: tercera barra seguida del mismo color del AO" checked={w.second} onChange={(v) => set('wise', 'second', v)} />
               <div style={{ paddingLeft: '18px' }}>
                 <Check label="Solo tras un 1.er sabio del mismo lado que todavía vale" checked={w.secondAfterFirst} onChange={(v) => set('wise', 'secondAfterFirst', v)} />
                 <span className="hint">Vale mientras el precio no pase su otro extremo, no llegue uno del otro lado y tenga 50 velas o menos.</span>
+                <Check label="Con el AO del otro lado del cero" checked={w.secondAoSide} onChange={(v) => set('wise', 'secondAoSide', v)} />
+                <span className="hint">Bajo el cero en la alcista, sobre él en la bajista. Vale también para el 2.º que pide el 3.º.</span>
               </div>
               <NumberRow label="Velas que espera la entrada stop de los sabios 1 y 2" value={w.pendingBars} min={1} max={100} onChange={(v) => set('wise', 'pendingBars', v)}
                 hint="Se cancela antes si el precio toca su stop." />
@@ -211,6 +223,18 @@ const WilliamsSettings = ({ symbol, indicator, which, onApply, onClose }) => {
                 <Check label="Solo del lado correcto de los dientes al romperlo" checked={w.alligatorFilter} onChange={(v) => set('wise', 'alligatorFilter', v)} />
                 <Check label="La vela cierra más allá del fractal (no basta la mecha)" checked={w.thirdClose} onChange={(v) => set('wise', 'thirdClose', v)} />
                 <Check label="Solo tras el 1.º y el 2.º" checked={w.thirdAfterSecond} onChange={(v) => set('wise', 'thirdAfterSecond', v)} />
+              </div>
+              <Check label="Sabio breakout (B): rompe el fractal con el Alligator dormido y volumen" checked={w.breakout} onChange={(v) => set('wise', 'breakout', v)} />
+              <div style={{ paddingLeft: '18px' }}>
+                <NumberRow label="Velas con el Alligator dormido antes" value={w.breakoutBars} min={1} max={50} onChange={(v) => set('wise', 'breakoutBars', v)}
+                  hint="Dormido: las líneas cruzadas o casi juntas, en cada una de esas velas." />
+                <NumberRow label="Volumen de la ruptura (veces la mediana de 20)" value={w.breakoutVol} min={0} max={20} step={0.1} onChange={(v) => set('wise', 'breakoutVol', v)}
+                  hint="La vela cierra más allá del último fractal de su lado. 0: no pide volumen." />
+                <NumberRow label="Líneas casi horizontales: velas antes" value={w.breakoutFlatBars} min={1} max={50} onChange={(v) => set('wise', 'breakoutFlatBars', v)} />
+                <NumberRow label="Líneas casi horizontales: franja (ATR)" value={w.breakoutFlatAtr} min={0} max={10} step={0.1} onChange={(v) => set('wise', 'breakoutFlatAtr', v)}
+                  hint="En esas velas, las tres líneas caben en una franja de este alto. 0: no lo pide." />
+                <Check label="Con los labios por fuera, a favor de la ruptura" checked={w.breakoutLipsOut} onChange={(v) => set('wise', 'breakoutLipsOut', v)} />
+                <span className="hint">En la vela de la ruptura, los labios (verde) más allá de los dientes y de la mandíbula: sobre las dos en un largo.</span>
               </div>
               <Check label="Línea de la entrada stop" checked={w.showEntries} onChange={(v) => set('wise', 'showEntries', v)} />
               <Check label="Línea del stop inicial" checked={w.showStops} onChange={(v) => set('wise', 'showStops', v)} />

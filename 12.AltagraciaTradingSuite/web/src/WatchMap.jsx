@@ -1,9 +1,11 @@
 // El mapa de la Watchlist (29/11/2026, pedido del usuario: el mapa de calor con la línea de las tarjetas dentro de cada
 // cuadro). Un cuadro por moneda: el color dice cuánto se movió en 24 h (la misma escala para todas, con los colores del
-// estilo elegido) y la línea, cómo se movió. Un clic la elige (el panel la muestra arriba) y un doble clic la abre en el
-// gráfico. Los datos salen de /api/watch/map (server/watch_map.py), cada 20 s mientras se ve; las cuentas, de watchMap.js.
+// estilo elegido) y la línea, cómo se movió. Un clic la abre en el gráfico de otra pestaña, siempre la misma (29/11,
+// pedido del usuario), y el panel la muestra arriba. Los datos salen de /api/watch/map (server/watch_map.py), cada 20 s
+// mientras se ve; las cuentas, de watchMap.js.
 // Acciones (30/11/2026, market="stocks"): de /api/stocks/map, en diferido; el color dice el cambio contra el cierre
 // anterior y la línea, la sesión desde ese cierre (se ve el hueco de la apertura). Con la bolsa cerrada, la última sesión.
+// El clic, igual que en cripto.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useUiTheme from '@app1/components/useUiTheme.js';
 import { THEME } from '@app1/components/uiTheme.js';
@@ -19,7 +21,7 @@ const GAP = 6;
 const TILE_PAD_X = 8;
 const TILE_CHROME = 12 + 17 + 14 + 4;   // relleno, cabecera, pie y separaciones: lo que queda es la línea
 
-export default function WatchMap({ active, symbols, originOf, selected, onSelect, onOpen, order = 'cambio', lineMode = 'propia', onData,
+export default function WatchMap({ active, symbols, originOf, selected, onOpen, order = 'cambio', lineMode = 'propia', onData,
   market = 'crypto' }) {
   const stocks = market === 'stocks';
   const revision = useUiTheme();
@@ -108,10 +110,12 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
               return (
                 <button key={sym} type="button" className={`wl2-tile ${selected === sym ? 'on' : ''}`}
                         style={{ background: tone.bg, color: tone.fg }}
-                        onClick={() => onSelect(selected === sym ? null : sym)} onDoubleClick={() => onOpen(sym)}
+                        onClick={() => onOpen(sym)}
                         title={stocks
-                          ? `${name} · ${priceShort(coin?.price)} · ${changeText(pct)} contra el cierre anterior${coin?.gap != null ? ` · hueco de apertura ${changeText(coin.gap)}` : ''} · vol ${usdShort(coin?.turnover24h)}${coin?.day && !coin?.live ? ` · sesión del ${coin.day}` : ''}\n${mine ? 'Núcleo (con order flow)' : 'Solo velas'} · un clic la elige, doble clic la abre en el gráfico`
-                          : `${name} · ${priceShort(coin?.price)} · ${changeText(pct)} en 24 h · vol ${usdShort(coin?.turnover24h)}\n${mine ? 'Mis monedas' : 'Del scanner'} · un clic la elige, doble clic la abre`}>
+                          ? `${name} · ${priceShort(coin?.price)} · ${changeText(pct)} contra el cierre anterior${coin?.gap != null ? ` · hueco de apertura ${changeText(coin.gap)}` : ''} · vol ${usdShort(coin?.turnover24h)}${coin?.day && !coin?.live ? ` · sesión del ${coin.day}` : ''}
+${mine ? 'Núcleo (con order flow)' : 'Solo velas'} · un clic la abre en otra pestaña y la muestra al lado`
+                          : `${name} · ${priceShort(coin?.price)} · ${changeText(pct)} en 24 h · vol ${usdShort(coin?.turnover24h)}
+${mine ? 'Mis monedas' : 'Del scanner'} · un clic la abre en otra pestaña y la muestra al lado`}>
                   <span className="wl2-tile-head">
                     <span className="wl2-odot" style={{ background: mine ? 'var(--ux-accent)' : 'var(--ux-zone)' }} />
                     <b className="ux-ellipsis">{name}</b>
@@ -154,7 +158,7 @@ export default function WatchMap({ active, symbols, originOf, selected, onSelect
           {lineMode === 'comun' ? 'misma escala para todas' : 'escala de cada una'} · franja: ±1% · raya: {stocks ? 'el cierre anterior' : 'hace 24 h'}
         </span>
         <span className="ux-grow" />
-        <span className="ux-small ux-muted">Clic: verla al lado · doble clic: abrirla</span>
+        <span className="ux-small ux-muted">Clic: su gráfico en otra pestaña, y al lado su detalle</span>
       </div>
     </section>
   );

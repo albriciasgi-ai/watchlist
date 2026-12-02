@@ -41,6 +41,18 @@ M10 = ("WD", "WA", "WF", "BS", "OB", "BK", "EQ")
 # G11_<clave>, con las claves de galeria_corridas_m11.json (igual que el motor 10)
 RUNS_M11 = RUNS.with_name("galeria_corridas_m11.json")
 M11 = ("VF", "VX", "VE", "LIQz", "LIQs")
+# Motor 12 (29/11/2026, segunda revisión de la galería 3): una página aparte solo con los cambios (lo pidió el usuario), en
+# G12_<clave>, con las claves de galeria_corridas_m12.json. La página 3 queda como estaba, con sus marcas
+RUNS_M12 = RUNS.with_name("galeria_corridas_m12.json")
+M12 = ("WD", "WA", "WF", "OB", "WB")
+# Motor 13 (30/11/2026, tercera revisión de la galería 3): otra página aparte solo con los cambios, en G13_<clave>, con las
+# claves de galeria_corridas_m13.json. Las páginas 3 y 3b quedan como estaban
+RUNS_M13 = RUNS.with_name("galeria_corridas_m13.json")
+M13 = ("WD", "WA", "WF", "WB", "OB")
+# Motor 14 (30/11/2026, cuarta revisión de la galería 3): otra página aparte solo con los cambios, en G14_<clave>, con las
+# claves de galeria_corridas_m14.json. Las páginas 3, 3b y 3c quedan como estaban
+RUNS_M14 = RUNS.with_name("galeria_corridas_m14.json")
+M14 = ("WD", "WA", "WF", "WB")
 H4, M15 = "BTC · 4h", "BTC · 15m"
 PER_ELEMENT = 4
 
@@ -123,6 +135,38 @@ E = {
     "LIQs": ("Barrido de un swing en una zona de liquidaciones", M15, "El precio pasa un swing (5 velas a cada lado) que cae dentro de una zona de liquidaciones a la vista: barrer un mínimo es alcista y un máximo, bajista. Desde el motor 11, con el rechazo: la vela del barrido cierra en su mitad a favor y una vela cierra de vuelta del lado del swing, esa o la siguiente (si no, es una ruptura).", "el swing pasado, la zona donde cae y el cierre de vuelta rápido."),
 }
 
+# La página de los cambios del motor 12: lo que identifica ahora cada elemento que cambió y el sabio breakout
+E12 = {
+    "WD": ("Barra divergente (1.er sabio)", H4, "Lo de antes (un mínimo más bajo que la vela anterior, el cierre en su mitad de arriba, la vela entera bajo las tres líneas del Alligator, el AO en rojo y 20° o más contra los labios) y desde el 29/11 la cauchera que pediste: la vela entera a 1 ATR o más de la línea más cercana del Alligator, y su mecha del lado del giro (la de abajo en un largo) de un tercio del rango o más (0.33). El ángulo sigue: sin él volvía el 246 de tu primera revisión («descenso alineado con el Alligator»), a 1.80 ATR de las líneas. Corto, al revés. El motor 12 solo quita barras: estas son de las que quedan y no habías visto.", "lo lejos que queda la vela de las tres líneas y su mecha del lado del giro; la distancia, la mecha y el ángulo van al pie."),
+    "WA": ("AO tres barras (2.º sabio)", H4, "Tres barras seguidas del AO del mismo color después de una de color contrario, solo tras un 1.er sabio del mismo lado que todavía vale, y desde el 29/11 con el 1.er sabio de la cauchera. Con menos 1.er sabios aparecen señales nuevas: una barra del otro lado que ya no es 1.er sabio deja de cancelar al que vale. Estas son de esas nuevas.", "el 1.er sabio antes (va al pie, con su distancia y su mecha), las barras del AO en su panel y la vela resaltada; al pie, la barra que antes lo cancelaba."),
+    "WF": ("Ruptura de fractal (3.er sabio)", H4, "Una vela cierra más allá del último fractal, del lado correcto de los dientes, tras el 1.º y el 2.º del mismo lado; desde el 29/11, con el 1.er sabio de la cauchera. Como en el 2.º, aparecen señales nuevas: estas son de esas.", "el fractal, que la vela resaltada cierre más allá, y el 1.º y el 2.º antes (sus fechas van al pie)."),
+    "OB": ("Order block (SMC)", H4, "El rebote: el precio vuelve a la zona y una vela cierra fuera de ella, del lado del order block, hasta 3 velas después de tocarla. Desde el 29/11, si la vela del primer toque es un impulso contra la zona (su cuerpo de 1.5 ATR o más, del color contrario), no cuenta como rebote aunque cierre fuera: se espera desde la vela siguiente, cuando el precio ya se devolvió. Estos son los que cambiaron, con tus casos 4 y 7.", "la caja del order block, la vela grande del toque y que la vela resaltada sea la siguiente que cierra fuera; las velas de después dicen si aguanta."),
+    "WB": ("Sabio breakout (nuevo)", H4, "Tu idea: con el Alligator dormido (las líneas cruzadas o casi juntas, a menos de media ATR) en cada una de las 5 velas anteriores, una vela cierra más allá del último fractal de su lado con 2 veces o más la mediana del volumen de las 20 velas anteriores. Largo si rompe hacia arriba, corto hacia abajo; no pide el 1.º ni el 2.º. Las velas y el volumen se eligen en la regla: con 8 velas quedan 34 señales en la fase y con 10, 28; con 5, 62. A mercado, entra en la apertura de la vela siguiente.", "el Alligator enredado antes, el fractal que se rompe (la línea de la entrada) y la barra de volumen de la vela resaltada; al pie, cuántas velas durmió y cuánto volumen trajo."),
+}
+PAGE_M12 = ("3b_cambios_motor12", "Williams y SMC · los cambios del motor 12", list(M12),
+            "Lo que decidiste en tu segunda revisión de la página 3 (29/11): la barra divergente medida por la distancia a las líneas, el order block sin el toque de impulso y el sabio breakout, con el Alligator dormido durante varias velas. Solo van los cambios: lo nuevo que identifica cada elemento. La página 3 queda como estaba, con tus marcas. En la barra divergente, en el AO tres barras y en la ruptura de fractal, el motor 12 sacó tus No (57, 113 y 127; 67 y 83; 50 y 62) y también el 16 y el 23 de la ruptura, que marcaste Sí: su 1.er sabio estaba pegado al Alligator.")
+
+# La página de los cambios del motor 13: lo que identifica ahora cada elemento que cambió y la opción del order block
+E13 = {
+    "WD": ("Barra divergente (1.er sabio)", H4, "Lo del motor 12 (un mínimo más bajo que la vela anterior, el cierre en su mitad de arriba, la vela entera bajo las tres líneas del Alligator, el AO en rojo, 20° o más contra los labios y la mecha del giro de un tercio del rango) y desde el 30/11 lo que pediste en tu tercera revisión: la vela a 1.3 ATR o más de la línea más cercana del Alligator (antes 1: «el precio debe estar muy alejado de ellos») y la boca del Alligator abierta hacia la tendencia de la que viene la barra: los labios (verde) por fuera de la mandíbula (azul), bajo ella en un largo. Pediste las líneas «bien abiertas»: en tus casos, pedir las tres en orden sacaba 7 de tus 10 Sí, como el 194 (los labios fuera, los dientes y la mandíbula cruzados); lo que los separaba era la distancia y la boca cruzada. Corto, al revés. El motor 13 solo quita barras: estas son de las que quedan y no habías visto.", "lo lejos que queda la vela de las líneas y que la verde esté por fuera de la azul; al pie, la distancia, la boca y el ángulo."),
+    "WA": ("AO tres barras (2.º sabio)", H4, "Tres barras seguidas del AO del mismo color tras una de color contrario, después de un 1.er sabio que todavía vale, y desde el 30/11 con el AO del otro lado del cero, como pediste: bajo el cero en un largo, sobre él en un corto (en tu caso 12 eran justo las dos ocurrencias que diste por buenas). Con el 1.er sabio nuevo. Estas son de las señales del motor 13 que no habías visto: primero las nuevas (un 1.er sabio del otro lado que ya no vale deja de cancelar al que vale) y, si no llegan a cuatro, de las que quedan.", "las tres barras del AO en su panel, del otro lado del cero, y el 1.er sabio antes; al pie, el AO de la señal y la distancia y la boca del 1.er sabio."),
+    "WF": ("Ruptura de fractal (3.er sabio)", H4, "Una vela cierra más allá del último fractal, del lado correcto de los dientes, tras el 1.º y el 2.º del mismo lado; desde el 30/11, con el 1.er sabio y el 2.º nuevos (la boca abierta y el AO del otro lado del cero). Como en el 2.º, primero las señales nuevas y, si no llegan a cuatro, de las que quedan y no habías visto.", "el fractal y que la vela resaltada cierre más allá; el 1.º y el 2.º antes (al pie, sus fechas y el AO del 2.º)."),
+    "WB": ("Sabio breakout", H4, "Tu idea, con lo que pediste en la tercera revisión: además del Alligator dormido en las 5 velas anteriores y del cierre más allá del último fractal con 2 veces o más la mediana del volumen de las 20 velas anteriores, las tres líneas casi horizontales: en las 12 velas antes de la ruptura caben en una franja de 1 ATR. Las dos cifras se eligen en la regla y en el modal. Con eso salieron tu 10 y tu 47, y siguieron el 35 y el 45 (tu 50). Estos son de los que quedan y no habías visto.", "las tres líneas planas y juntas antes de la ruptura, el fractal que se rompe (la línea de la entrada) y la barra de volumen; al pie, la franja, las velas dormido y el volumen."),
+    "OB": ("Order block (SMC), con la opción nueva", H4, "La opción que pediste para no entrar antes de tiempo, apagada de fábrica: el rebote espera a que el precio llegue a la mitad de la zona y después es la primera vela que cierra fuera, del lado del order block, en una ventana de 10 velas (el toque de impulso sigue sin contar). En la fase 1 entra en 14 order blocks y pierde más que el rebote de fábrica (−0.75 R por trade contra −0.52, con el stop de 1.5 ATR y 3R): es para ver si identifica lo que querías. Van tu 7 y tu 17 de la página del motor 12 y otros dos que se movieron.", "la caja del order block, la vela que llega a su mitad y la vela resaltada, la primera que cierra fuera desde ahí; las velas de después dicen si aguanta."),
+}
+PAGE_M13 = ("3c_cambios_motor13", "Williams y SMC · los cambios del motor 13", list(M13),
+            "Lo que decidiste en tu tercera revisión (30/11, propuestas 15 a 18): la barra divergente a 1.3 ATR y con la boca del Alligator abierta, el AO tres barras con el AO del otro lado del cero, el sabio breakout con las líneas casi horizontales y, en el order block, la opción de esperar a la mitad de la zona. Solo van los cambios. Las páginas 3 y 3b quedan como estaban, con tus marcas. El motor 13 sacó tus No de la página anterior: el 38 y el 97 de la barra divergente, el 7, el 8, el 12 y el 54 del AO (el 7 por su 1.er sabio) y el 10 y el 47 del breakout.")
+
+# La página de los cambios del motor 14: la barra divergente como swing y tras una tendencia, y la opción del breakout
+E14 = {
+    "WD": ("Barra divergente (1.er sabio)", H4, "Lo del motor 13 (un mínimo más bajo que la vela anterior, el cierre en su mitad de arriba, la vela entera a 1.3 ATR o más de las líneas del Alligator con la boca abierta hacia la tendencia, el AO en rojo, 20° o más contra los labios y la mecha del giro de un tercio del rango) y desde el 30/11 lo que pediste en tu cuarta revisión. La barra es un swing: un fractal de su lado, con dos velas a cada lado que no llegan a su mínimo (en un largo). Se sabe cuando se confirma, 2 velas después, y esa vela es la señal. Y viene de una tendencia de 20 velas o más: las velas desde el máximo (en un largo) de las 100 anteriores («si ha bajado poco tiempo, posiblemente va a seguir en su dirección»). Corto, al revés. El motor 14 solo quita barras: van la que viste mejor en la imagen de tu 66 y 3 que no habías visto.", "que la barra del recuadro sea el mínimo de su zona, con dos velas más altas a cada lado, y la vela resaltada, la que lo confirma; hacia la izquierda, la tendencia desde su máximo. Al pie, la fecha de la barra y de la señal, las velas de la tendencia y cuánto se movió el precio mientras se confirmaba."),
+    "WA": ("AO tres barras (2.º sabio)", H4, "Tres barras seguidas del AO del mismo color tras una de color contrario, del otro lado del cero, después de un 1.er sabio que todavía vale; desde el 30/11, el 1.er sabio del motor 14 (un swing tras 20 velas de tendencia), que vale desde que se confirma. El motor 14 no trae señales nuevas del AO tres barras: estas son de las que quedan y no habías visto.", "las tres barras del AO en su panel y el 1.er sabio antes, con su swing; al pie, el AO de la señal y la fecha y la tendencia del 1.er sabio."),
+    "WF": ("Ruptura de fractal (3.er sabio)", H4, "Una vela cierra más allá del último fractal, del lado correcto de los dientes, tras el 1.º y el 2.º del mismo lado; desde el 30/11, con el 1.er sabio del motor 14. Hay una señal nueva: la barra del otro lado que la cancelaba ya no es un 1.er sabio (venía de 17 velas de tendencia). Va con 3 que no habías visto.", "el fractal y que la vela resaltada cierre más allá; el 1.º y el 2.º antes (al pie, sus fechas y la tendencia del 1.º)."),
+    "WB": ("Sabio breakout, con la opción nueva", H4, "La opción que pediste en el 33 (los Alligator «alineados para subir si es para un long»), apagada de fábrica: en la vela de la ruptura, los labios (verde) quedan por fuera de los dientes (rojo) y de la mandíbula (azul), del lado de la ruptura: sobre las dos en un largo, bajo las dos en un corto. Lo demás sigue: el Alligator dormido en las 5 velas anteriores, las líneas en una franja de 1 ATR en las 12 de antes y el volumen de 2 veces la mediana de las 20 anteriores. Con ella quedan 18 de 38: siguen tu 6, tu 11, el 35 y el 45 (tu 50), y salen el 27 y el 33. Estos son de los que quedan y no habías visto.", "que la línea verde quede por fuera de las otras dos en la vela resaltada, a favor de la ruptura; al pie, a cuánto queda de la más cercana."),
+}
+PAGE_M14 = ("3d_cambios_motor14", "Williams y SMC · los cambios del motor 14", list(M14),
+            "Lo que decidiste en tu cuarta revisión (30/11): la barra divergente es un swing (la propuesta 19) y viene de una tendencia de 20 velas o más (tu idea sobre el 22); el sabio breakout suma la opción de los labios por fuera. Solo van los cambios. Las páginas 3, 3b y 3c quedan como estaban, con tus marcas. Con el motor 14 salen tu No 22 (14 velas de tendencia) y el AO 34, cuyo 1.er sabio marcaste mal (17 velas). También salen tus Sí 24 y 81, que no son un swing (una vela de después bajó más); el 66, al que reemplaza la barra de su derecha que viste mejor (va aquí); y el AO 26 de la segunda revisión, cuyo 1.er sabio viene de 17 velas. Con 15 velas, en vez de 20, solo saldría el 22.")
+
 PAGES = [
     ("1_velas", "Velas, patrones y cajas", ["FV", "IM", "SP", "VH", "RF", "RBg", "RBs", "HM", "EN", "DJ", "GC", "BX", "BE", "CP", "CC"],
      ""),
@@ -178,20 +222,25 @@ def pick(items, k):
 
 
 def build_page(slug, title, codes, note, runs, nav_pages, per_element=PER_ELEMENT, runs_m7=None, runs_m8=None, runs_m9=None, runs_m10=None,
-               runs_m11=None):
+               runs_m11=None, runs_m12=None, runs_m13=None, runs_m14=None):
     runs_m7, runs_m8, runs_m9, runs_m10, runs_m11 = runs_m7 or {}, runs_m8 or {}, runs_m9 or {}, runs_m10 or {}, runs_m11 or {}
     parts, nav, total, missing = [], [], 0, []
+    # Las páginas de los cambios (motor 12 o 13) van con sus carpetas, sus claves y sus fichas
+    change = 14 if runs_m14 is not None else 13 if runs_m13 is not None else 12 if runs_m12 is not None else None
+    runs_change = runs_m14 if change == 14 else runs_m13 if change == 13 else runs_m12
     for code in codes:
-        name, market, definition, look = E[code]
-        m11 = code in M11 and any((SHOTS / f"G11_{code}").glob("trade_*.jpg"))
-        m10 = not m11 and code in M10 and any((SHOTS / f"G10_{code}").glob("trade_*.jpg"))
-        m9 = not m10 and code in M9 and (SHOTS / f"G9_{code}").exists()
-        m8 = not m10 and not m9 and code in M8 and (SHOTS / f"G8_{code}").exists()
-        m7 = not m10 and not m9 and not m8 and code in M7 and (SHOTS / f"G7_{code}").exists()
-        folder = SHOTS / (f"G11_{code}" if m11 else f"G10_{code}" if m10 else f"G9_{code}" if m9 else f"G8_{code}" if m8
-                          else f"G7_{code}" if m7 else f"G_{code}")
-        prefix = f"{code}11" if m11 else f"{code}10" if m10 else f"{code}9" if m9 else f"{code}8" if m8 else f"{code}7" if m7 else code
-        runs_new = runs_m11 if m11 else runs_m10 if m10 else runs_m9 if m9 else runs_m8 if m8 else runs_m7 if m7 else {}
+        name, market, definition, look = (E14 if change == 14 else E13 if change == 13 else E12)[code] if change else E[code]
+        m11 = change is None and code in M11 and any((SHOTS / f"G11_{code}").glob("trade_*.jpg"))
+        m10 = change is None and not m11 and code in M10 and any((SHOTS / f"G10_{code}").glob("trade_*.jpg"))
+        m9 = change is None and not m10 and code in M9 and (SHOTS / f"G9_{code}").exists()
+        m8 = change is None and not m10 and not m9 and code in M8 and (SHOTS / f"G8_{code}").exists()
+        m7 = change is None and not m10 and not m9 and not m8 and code in M7 and (SHOTS / f"G7_{code}").exists()
+        folder = SHOTS / (f"G{change}_{code}" if change else f"G11_{code}" if m11 else f"G10_{code}" if m10 else f"G9_{code}" if m9
+                          else f"G8_{code}" if m8 else f"G7_{code}" if m7 else f"G_{code}")
+        prefix = (f"{code}{change}" if change else f"{code}11" if m11 else f"{code}10" if m10 else f"{code}9" if m9 else f"{code}8" if m8
+                  else f"{code}7" if m7 else code)
+        runs_new = (runs_change if change else runs_m11 if m11 else runs_m10 if m10 else runs_m9 if m9 else runs_m8 if m8
+                    else runs_m7 if m7 else {})
         # Una captura con los paneles puede no tener la de solo el precio (los rombos del motor 7)
         files = sorted({folder / re.sub(r"_paneles(?=[.]jpg$)", "", f.name) for f in folder.glob("trade_[0-9][0-9][0-9][0-9]*.jpg")
                         if re.fullmatch(r"trade_[0-9]{4}(_paneles)?[.]jpg", f.name)}) if folder.exists() else []
@@ -381,5 +430,54 @@ paint();
 </body></html>
 """
 
+def main_m12(out_dir):
+    """Solo la página de los cambios del motor 12 (las demás no se tocan): con todos sus casos (4 por elemento)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    runs = json.loads(RUNS.read_text(encoding="utf-8"))
+    runs_m12 = json.loads(RUNS_M12.read_text(encoding="utf-8"))
+    nav_pages = [(s, t) for s, t, _, _ in PAGES] + [PAGE_M12[:2]]
+    slug, title, codes, note = PAGE_M12
+    page, total, missing = build_page(slug, title, codes, note, runs, nav_pages, 0, runs_m12=runs_m12)
+    path = out_dir / f"GALERIA_{slug}.html"
+    path.write_text(page, encoding="utf-8")
+    print(f"{path.name}: {total} casos" + (f" · sin capturas: {', '.join(missing)}" if missing else "") + f" ({path.stat().st_size / 1e6:.1f} MB)")
+
+
+def main_m13(out_dir):
+    """Solo la página de los cambios del motor 13 (las demás no se tocan): con todos sus casos (4 por elemento)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    runs = json.loads(RUNS.read_text(encoding="utf-8"))
+    runs_m13 = json.loads(RUNS_M13.read_text(encoding="utf-8"))
+    nav_pages = [(s, t) for s, t, _, _ in PAGES] + [PAGE_M12[:2], PAGE_M13[:2]]
+    slug, title, codes, note = PAGE_M13
+    page, total, missing = build_page(slug, title, codes, note, runs, nav_pages, 0, runs_m13=runs_m13)
+    path = out_dir / f"GALERIA_{slug}.html"
+    path.write_text(page, encoding="utf-8")
+    print(f"{path.name}: {total} casos" + (f" · sin capturas: {', '.join(missing)}" if missing else "") + f" ({path.stat().st_size / 1e6:.1f} MB)")
+
+
+def main_m14(out_dir):
+    """Solo la página de los cambios del motor 14 (las demás no se tocan): con todos sus casos (4 por elemento)."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    runs = json.loads(RUNS.read_text(encoding="utf-8"))
+    runs_m14 = json.loads(RUNS_M14.read_text(encoding="utf-8"))
+    nav_pages = [(s, t) for s, t, _, _ in PAGES] + [PAGE_M12[:2], PAGE_M13[:2], PAGE_M14[:2]]
+    slug, title, codes, note = PAGE_M14
+    page, total, missing = build_page(slug, title, codes, note, runs, nav_pages, 0, runs_m14=runs_m14)
+    path = out_dir / f"GALERIA_{slug}.html"
+    path.write_text(page, encoding="utf-8")
+    print(f"{path.name}: {total} casos" + (f" · sin capturas: {', '.join(missing)}" if missing else "") + f" ({path.stat().st_size / 1e6:.1f} MB)")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else PER_ELEMENT)
+    if len(sys.argv) > 2 and sys.argv[2] == "m14":
+        main_m14(sys.argv[1])
+    elif len(sys.argv) > 2 and sys.argv[2] == "m13":
+        main_m13(sys.argv[1])
+    elif len(sys.argv) > 2 and sys.argv[2] == "m12":
+        main_m12(sys.argv[1])
+    else:
+        main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else PER_ELEMENT)

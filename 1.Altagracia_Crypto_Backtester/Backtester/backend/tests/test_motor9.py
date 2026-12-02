@@ -58,8 +58,8 @@ def _background(rng, day, price):
         pull = -2 if price > 8080 else (2 if price < 7920 else 0)
         close = float(min(hi, max(lo, int(price) + pull + int(rng.integers(-3, 4)))))
         n = hi - lo + 1
-        first = int(rng.integers(lo, hi - 1))
-        order = (1 if rng.random() < 0.5 else -1, float(rng.integers(500, 3000)) / QS, first, first + 2, 3)
+        first = int(rng.integers(lo, hi - 2))  # De 4 celdas: el barrido real del motor 15
+        order = (1 if rng.random() < 0.5 else -1, float(rng.integers(500, 3000)) / QS, first, first + 3, 4)
         rows[start + 15 * k] = candle(start + 15 * k, float(int(price)), close, lo, hi,
                                       list(rng.integers(1000, 4000, n) / QS), list(rng.integers(1000, 4000, n) / QS), [order])
         price = close
@@ -282,7 +282,8 @@ def test_el_motor_9_deja_fuera_solo_las_corridas_que_usan_lo_que_cambio():
 
     assert rt.ENGINE >= 9  # Después vino el motor 10 (galería 3), que no toca estos elementos
     for code in ("BR", "RL", "EX"):
-        assert rt._stale(record(8, (code,))) and not rt._stale(record(9, (code,)))
+        assert rt._stale(record(8, (code,))) and not rt._stale(record(rt.ENGINE, (code,)))
+    assert not rt._stale(record(9, ("RL",))) and not rt._stale(record(9, ("EX",)))  # El BR cambió otra vez con el motor 15
     for code in ("GR", "VD", "DT", "SQ"):
         assert not rt._stale(record(8, (code,))), f"{code} no cambió con el motor 9"
     assert rt._stale(record(7, ("VD",))), "lo del motor 8 sigue fuera"
@@ -292,7 +293,7 @@ def test_el_motor_9_deja_fuera_solo_las_corridas_que_usan_lo_que_cambio():
 def test_el_cache_de_la_fase_se_arma_otra_vez_y_el_exhaustion_print_lleva_su_vela():
     phase = {"phase": 1, "from": "2021-01-01", "to": "2021-02-01"}
     rule = rt.clean_rule({"tf": 15, "recipe": {"slots": [{"codes": ["EX"]}]}})
-    assert rt.SPAN_VERSION == 4 and rt._span_path("BTCUSDT", 15, phase, rule).name.endswith("_a10_e4.npz")
+    assert rt.SPAN_VERSION >= 4 and rt._span_path("BTCUSDT", 15, phase, rule).name.endswith(f"_a10_e{rt.SPAN_VERSION}.npz")
     events = rt._span_first([{"code": "EX", "t": 1, "known": 4}, {"code": "VA", "t": 1, "known": 2}])
     assert events[0]["first"] == 1, "el stop por la vela del elemento cubre desde la del Exhaustion Print"
     assert "first" not in events[1]

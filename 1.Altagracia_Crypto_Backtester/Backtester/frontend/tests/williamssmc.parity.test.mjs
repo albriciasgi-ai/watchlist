@@ -52,10 +52,26 @@ def clean(x):
     return x
 w = williams.compute(h, l, c, v=v)
 wise = williams.wise_men(o, h, l, c, w)
-# Motor 10 apagado: las reglas de antes, que siguen como opciones
-before = williams.wise_men(o, h, l, c, w, {"minAngle": 0, "secondAfterFirst": False, "thirdClose": False, "thirdAfterSecond": False})
+# Motores 10 y 12 apagados: las reglas de antes, que siguen como opciones
+before = williams.wise_men(o, h, l, c, w, {"minAngle": 0, "secondAfterFirst": False, "thirdClose": False, "thirdAfterSecond": False, "minDistAtr": 0, "minWick": 0})
+# Motor 12 apagado (lo del 10 sigue)
+before12 = williams.wise_men(o, h, l, c, w, {"minDistAtr": 0, "minWick": 0})
+# El sabio breakout (motor 12): de fábrica, y con 2 velas y sin pedir volumen
+breaks = williams.breakouts(h, l, c, v, w)
+breaks2 = williams.breakouts(h, l, c, v, w, {"wbBars": 2, "wbVol": 0})
+# Motor 13 apagado (con la distancia de antes), y el breakout sin las líneas casi horizontales o con otra franja
+before13 = williams.wise_men(o, h, l, c, w, {"minDistAtr": 1.0, "openMouth": False, "secondAoSide": False})
+breaks13 = williams.breakouts(h, l, c, v, w, {"wbFlatAtr": 0})
+breaks3 = williams.breakouts(h, l, c, v, w, {"wbFlatBars": 8, "wbFlatAtr": 1.5, "wbVol": 0})
+# Motor 14 apagado (la barra divergente sin el swing ni la tendencia), solo el swing, otra tendencia, y el breakout con los
+# labios por fuera (sin las líneas casi horizontales ni volumen, para que haya más)
+before14 = williams.wise_men(o, h, l, c, w, {"firstSwing": False, "minTrendBars": 0})
+swing14 = williams.wise_men(o, h, l, c, w, {"minTrendBars": 0})
+trend5 = williams.wise_men(o, h, l, c, w, {"minTrendBars": 5, "minDistAtr": 0.5})
+breaksAll = williams.breakouts(h, l, c, v, w, {"wbFlatAtr": 0, "wbVol": 0})
+breaks14 = williams.breakouts(h, l, c, v, w, {"wbFlatAtr": 0, "wbVol": 0, "wbLipsOut": True})
 s = smc.compute(o, h, l, c)
-out = {"w": {k: w[k] for k in ("jaw", "teeth", "lips", "ao", "ac", "zone", "aoDir", "acDir", "state", "fractals", "gUp", "gDown", "gUpDir", "gDownDir", "mfi", "mfiType")}, "wise": wise, "before": before, "smc": s}
+out = {"w": {k: w[k] for k in ("jaw", "teeth", "lips", "ao", "ac", "zone", "aoDir", "acDir", "state", "fractals", "gUp", "gDown", "gUpDir", "gDownDir", "mfi", "mfiType")}, "wise": wise, "before": before, "before12": before12, "breaks": breaks, "breaks2": breaks2, "before13": before13, "breaks13": breaks13, "breaks3": breaks3, "before14": before14, "swing14": swing14, "trend5": trend5, "breaksAll": breaksAll, "breaks14": breaks14, "smc": s}
 print(json.dumps(clean(out)))
 `;
 
@@ -102,12 +118,61 @@ for (const [seed, n] of [[3, 1500], [17, 3000]]) {
     const pyAngles = py.wise.filter(s => s.wise === 1).map(s => s.angle);
     assert.equal(jsAngles.length, pyAngles.length, 'angulación: cuántas');
     jsAngles.forEach((a, i) => assert.ok(Math.abs(a - pyAngles[i]) < 1e-9, `angulación ${i}: ${a} contra ${pyAngles[i]}`));
-    const old = computeWilliams(bars, { wise: { minAngle: 0, secondAfterFirst: false, thirdClose: false, thirdAfterSecond: false } });
+    const old = computeWilliams(bars, { wise: { minAngle: 0, secondAfterFirst: false, thirdClose: false, thirdAfterSecond: false, minDistAtr: 0, minWick: 0 } });
     assert.deepEqual(old.signals.filter(s => s.wise < 3).map(core12), py.before.filter(s => s.wise < 3).map(core12), 'sabios 1 y 2, sin el motor 10');
     const sort3 = (list) => list.filter(s => s.wise === 3).map(core3).sort((a, b) => a[3] - b[3] || a[0] - b[0]);
     assert.deepEqual(sort3(old.signals), sort3(py.before), 'sabio 3, sin el motor 10');
+    // Motor 12: la cauchera de cada barra divergente (con tolerancia, como el ángulo), y el motor 12 apagado
+    const jsFirsts = js.signals.filter(s => s.wise === 1);
+    const pyFirsts = py.wise.filter(s => s.wise === 1);
+    jsFirsts.forEach((s, i) => {
+      assert.ok(Math.abs(s.dist - pyFirsts[i].dist) < 1e-9 && Math.abs(s.wick - pyFirsts[i].wick) < 1e-9, `cauchera ${i}`);
+      assert.ok(s.dist >= 1 && s.wick >= 0.33, `cauchera ${i}: de fábrica`);
+    });
+    const old12 = computeWilliams(bars, { wise: { minDistAtr: 0, minWick: 0 } });
+    assert.deepEqual(old12.signals.filter(s => s.wise < 3).map(core12), py.before12.filter(s => s.wise < 3).map(core12), 'sabios 1 y 2, sin el motor 12');
+    assert.deepEqual(sort3(old12.signals), sort3(py.before12), 'sabio 3, sin el motor 12');
+    // Motor 13: la boca de cada barra divergente (con tolerancia, como la cauchera), y el motor 13 apagado
+    jsFirsts.forEach((s, i) => assert.ok(Math.abs(s.mouth - pyFirsts[i].mouth) < 1e-9 && s.mouth > 0 && s.dist >= 1.3, `boca ${i}`));
+    const old13 = computeWilliams(bars, { wise: { minDistAtr: 1, openMouth: false, secondAoSide: false } });
+    assert.deepEqual(old13.signals.filter(s => s.wise < 3).map(core12), py.before13.filter(s => s.wise < 3).map(core12), 'sabios 1 y 2, sin el motor 13');
+    assert.deepEqual(sort3(old13.signals), sort3(py.before13), 'sabio 3, sin el motor 13');
+    // El sabio breakout: la vela de la ruptura, el fractal y su nivel, el volumen y (motor 13) la franja de las líneas
+    const coreB = (s) => [s.dir, s.index, s.entry, s.fractal, s.fractalKnown];
+    const same = (a, b) => a === b || Math.abs(a - b) < 1e-9;
+    for (const [cfg, key] of [[{ breakout: true }, 'breaks'], [{ breakout: true, breakoutBars: 2, breakoutVol: 0 }, 'breaks2'],
+      [{ breakout: true, breakoutFlatAtr: 0 }, 'breaks13'], [{ breakout: true, breakoutFlatBars: 8, breakoutFlatAtr: 1.5, breakoutVol: 0 }, 'breaks3']]) {
+      const jsB = computeWilliams(bars, { wise: cfg }).signals.filter(s => s.wise === 'B');
+      assert.deepEqual(jsB.map(coreB), py[key].map(coreB), `sabio breakout (${key})`);
+      jsB.forEach((s, i) => assert.ok(same(s.volume, py[key][i].volume) && same(s.flat, py[key][i].flat), `volumen y franja ${key} ${i}`));
+    }
+    assert.ok(py.breaks2.length > py.breaks.length, 'con menos velas y sin volumen, más breakouts');
+    assert.ok(py.breaks13.length >= py.breaks.length, 'sin las líneas casi horizontales, los mismos breakouts o más');
+    // Motor 14: la barra divergente como swing (la vela con que se sabe) y la tendencia de la que viene, con el motor 14 de
+    // fábrica, apagado, solo con el swing y con otra tendencia; y el breakout con los labios por fuera
+    const first14 = (s) => [s.dir, s.index, s.known, s.trend];
+    for (const [cfg, key, list] of [[{}, 'wise', js.signals], [{ firstSwing: false, minTrendBars: 0 }, 'before14'], [{ minTrendBars: 0 }, 'swing14'],
+      [{ minTrendBars: 5, minDistAtr: 0.5 }, 'trend5']]) {
+      const mine = (list || computeWilliams(bars, { wise: cfg }).signals).filter(s => s.wise === 1);
+      assert.deepEqual(mine.map(first14), py[key].filter(s => s.wise === 1).map(first14), `barra divergente del motor 14 (${key})`);
+      if (key !== 'before14') {
+        const all = computeWilliams(bars, { wise: { ...cfg, firstSwing: false, minTrendBars: 0 } }).signals.filter(s => s.wise === 1).map(s => s.index);
+        mine.forEach(s => assert.ok(s.known >= s.index + 2 && all.includes(s.index), `swing ${key} ${s.index}: se sabe ${s.known - s.index} velas después`));
+      }
+      const all2 = computeWilliams(bars, { wise: cfg });
+      assert.deepEqual(all2.signals.filter(s => s.wise < 3).map(core12), py[key].filter(s => s.wise < 3).map(core12), `sabios 1 y 2 (${key})`);
+      assert.deepEqual(sort3(all2.signals), sort3(py[key]), `sabio 3 (${key})`);
+    }
+    py.before14.filter(s => s.wise === 1).forEach(s => assert.equal(s.known, s.index, 'sin el swing se sabe en su vela'));
+    assert.ok(py.swing14.filter(s => s.wise === 1).length <= py.before14.filter(s => s.wise === 1).length, 'con el swing, menos barras o las mismas');
+    const jsAll = computeWilliams(bars, { wise: { breakout: true, breakoutFlatAtr: 0, breakoutVol: 0 } }).signals.filter(s => s.wise === 'B');
+    const js14 = computeWilliams(bars, { wise: { breakout: true, breakoutFlatAtr: 0, breakoutVol: 0, breakoutLipsOut: true } }).signals.filter(s => s.wise === 'B');
+    assert.deepEqual(jsAll.map(coreB), py.breaksAll.map(coreB), 'sabio breakout sin franja ni volumen');
+    assert.deepEqual(js14.map(coreB), py.breaks14.map(coreB), 'sabio breakout con los labios por fuera');
+    js14.forEach(s => assert.ok(s.dir > 0 ? js.lips[s.index] > Math.max(js.teeth[s.index], js.jaw[s.index]) : js.lips[s.index] < Math.min(js.teeth[s.index], js.jaw[s.index]), `labios por fuera ${s.index}`));
+    assert.ok(js14.length < jsAll.length && js14.length > 0, `con los labios por fuera, menos breakouts (${js14.length} de ${jsAll.length})`);
     const count = (list, wise) => list.filter(s => s.wise === wise).length;
-    console.log(`     sabios con el motor 10: ${count(js.signals, 1)}, ${count(js.signals, 2)} y ${count(js.signals, 3)}; sin él: ${count(old.signals, 1)}, ${count(old.signals, 2)} y ${count(old.signals, 3)}`);
+    console.log(`     sabios con el motor 14: ${count(js.signals, 1)}, ${count(js.signals, 2)} y ${count(js.signals, 3)}; solo el swing: ${count(py.swing14, 1)}; sin el 14: ${count(py.before14, 1)}, ${count(py.before14, 2)} y ${count(py.before14, 3)}; sin el 12: ${count(old12.signals, 1)}, ${count(old12.signals, 2)} y ${count(old12.signals, 3)}; sin el 10 ni el 12: ${count(old.signals, 1)}, ${count(old.signals, 2)} y ${count(old.signals, 3)}; breakouts ${py.breaks.length} y ${py.breaks2.length}; con los labios ${js14.length} de ${jsAll.length}`);
     const smc = computeSmc(bars);
     assert.deepEqual(smc.breaks, py.smc.breaks, 'rupturas');
     const ob = (x) => [x.scope, x.dir, x.index, x.top, x.bottom, x.known, x.touched, x.half, x.broken, x.breakerTouched, x.breakerEnd];

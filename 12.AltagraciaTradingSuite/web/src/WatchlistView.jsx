@@ -18,7 +18,8 @@ import { IconDown, IconPlus } from './uxIcons.jsx';
  * - Arriba, la barra común (módulos, cuenta, P&L, salud y pausa) y, debajo, las dos vistas y sus controles: «Monedas»
  *   (las tuyas y una lista del scanner), y los de cada vista.
  * - Mapa (de fábrica, 29/11): un cuadro por moneda, con el color del cambio de 24 h y la línea de sus 24 h (WatchMap.jsx).
- *   Un clic la elige y el panel la muestra arriba; un doble clic la abre.
+ *   Un clic la abre en el gráfico de otra pestaña, siempre la misma (29/11, pedido del usuario), y el panel la muestra
+ *   arriba.
  * - Gráficos: la cuadrícula de antes, cada moneda con el gráfico de App 1 en vivo. Marco y días comunes, de 1 a 5
  *   columnas, el orden se cambia arrastrando el nombre, y cada gráfico se arrastra y se acerca, solo para mirar
  *   (viewOnly de MiniChart). Un clic en el nombre abre la moneda en el gráfico principal, en el marco de la cuadrícula.
@@ -517,9 +518,15 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
   const fromScanner = (sym) => !stocksOn && (source === 'scanner' || !symbols.includes(sym));
   const [scanNote, setScanNote] = useState('');
   const openScanCoin = (sym, frame) => {
-    setScanNote(openScannerTab(sym, frame) ? '' : 'Las pestañas 2 a 5 están abiertas: cierra una para abrir la moneda del scanner');
+    setScanNote(openScannerTab(sym, frame) ? '' : 'Las pestañas 2 a 5 están abiertas: cierra una para abrir la moneda en otra pestaña');
   };
   const openCoin = (sym, frame = tf) => (fromScanner(sym) ? openScanCoin(sym, frame) : onOpenChart(sym, frame));
+  // Un clic en el mapa (29/11, pedido del usuario): la moneda, sea de la suite o del scanner, se abre en el gráfico de
+  // otra pestaña, siempre la misma (la de las monedas de la Watchlist), y el panel la muestra arriba
+  const openMapCoin = (sym) => {
+    setSelected(sym);
+    setScanNote(openScannerTab(sym, tf) ? '' : 'Las pestañas 2 a 5 están abiertas: cierra una para abrir la moneda en otra pestaña');
+  };
   useEffect(() => {
     if (!scanNote) return undefined;
     const timer = setTimeout(() => setScanNote(''), 6000);
@@ -836,8 +843,8 @@ export default function WatchlistView({ active = true, onOpenChart, onOpenTheme,
       <div className="wl2-body">
         <div className="wl2-left">
           {view === 'mapa' && (
-            <WatchMap key={wlMarket} active={active} symbols={gridSymbols} originOf={originOf} selected={selected} onSelect={setSelected}
-                      onOpen={(sym) => openCoin(sym)} order={mapOrder} lineMode={mapLine} onData={setMapData}
+            <WatchMap key={wlMarket} active={active} symbols={gridSymbols} originOf={originOf} selected={selected}
+                      onOpen={openMapCoin} order={mapOrder} lineMode={mapLine} onData={setMapData}
                       market={stocksOn ? 'stocks' : 'crypto'} />
           )}
           {gridOn && (

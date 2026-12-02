@@ -243,7 +243,7 @@ def test_las_corridas_que_quedan_fuera_con_el_motor_11():
     def rule(codes, **extra):
         return rt.clean_rule({"name": "R", "tf": TF, "recipe": {"slots": [{"codes": [c]} for c in codes], "mode": "threshold", "min": 1}, **extra})
 
-    assert rt.ENGINE == 11
+    assert rt.ENGINE >= 11  # Después vino el motor 12 (segunda revisión de la galería 3), que no toca estos elementos
     assert rt._touched_by_engine11(rule(["VF"])) and rt._touched_by_engine11(rule(["VX"])) and rt._touched_by_engine11(rule(["VE"]))
     assert not rt._touched_by_engine11(rule(["VE"], vp={"veEntry": "resting"})) and not rt._touched_by_engine11(rule(["VR"]))
     assert rt._touched_by_engine11(rule(["LIQ"], liq={"what": "zone", "variant": "pierce"}))

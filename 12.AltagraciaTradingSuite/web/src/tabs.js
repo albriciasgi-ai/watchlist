@@ -57,8 +57,10 @@ export const TAB_ROLE = (() => {
   }
 })();
 
-// En la barra de tareas (y en las pestañas del navegador) cada ventana dice cuál es
-if (TAB > 1 && typeof document !== 'undefined') document.title = `Pestaña ${TAB}${TAB_ROLE === 'scanner' ? ' · scanner' : ''} · ${document.title}`;
+// En la barra de tareas (y en las pestañas del navegador) cada ventana dice cuál es. Desde el 29/11 la pestaña del
+// scanner es la de todas las monedas que se abren desde la Watchlist (un clic en el mapa): su papel sigue siendo
+// 'scanner', pero se llama «Watchlist»
+if (TAB > 1 && typeof document !== 'undefined') document.title = `Pestaña ${TAB}${TAB_ROLE === 'scanner' ? ' · Watchlist' : ''} · ${document.title}`;
 
 /** Dirección de la pestaña n, abierta en `module` (extra: moneda y marco) */
 export function tabUrl(n, module = null, extra = null) {

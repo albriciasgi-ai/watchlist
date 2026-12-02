@@ -548,7 +548,7 @@ export function StockSide({ pinned = null, onHide, tab = 'acciones', onTab = () 
         {pinned}
         {tab === 'detectores' && detectors ? detectors : tab === 'scanner' && scanner ? scanner : (
           <>
-            {!pinned && <p className="ux-small ux-muted">Un clic en una acción del mapa la muestra aquí; un doble clic la abre en el gráfico.</p>}
+            {!pinned && <p className="ux-small ux-muted">Un clic en una acción del mapa la abre en el gráfico de otra pestaña y la muestra aquí.</p>}
             <p className="ux-small ux-muted">
               Las acciones van en diferido: el plan gratis de Alpaca da el SIP completo con 15 minutos de atraso. Todo llega
               hasta 17.5 minutos atrás. El scanner y los detectores de las acciones están en sus pestañas.

@@ -22,11 +22,42 @@ Motor 10 (28/11/2026, galería 3 del protocolo de pruebas, decidido por el usuar
   (`thirdAfterSecond`): un 1.er sabio que vale y un 2.º después de él. Con la orden stop (la del libro) se llena al
   pasarlo, y se cancela si el 1.º y el 2.º no estaban al cierre de la vela anterior.
 
+Motor 12 (29/11/2026, segunda revisión de la galería 3, decidido por el usuario: «es mejor medirlo por distancia»):
+- WD pide además la «cauchera»: la barra entera a `minDistAtr` ATR o más de la línea más cercana del Alligator (1.0) y
+  la mecha del lado del giro (la de abajo en una alcista) de `minWick` del rango o más (0.33). El ángulo del motor
+  10 sigue (sin él volvía una barra que el usuario descartó, alineada con el Alligator). El 2.º y el 3.º piden este
+  1.er sabio;
+- WB, el sabio breakout (idea del usuario): con el Alligator dormido (las líneas cruzadas o con una abertura de menos de
+  `sleepAtr` ATR) en cada una de las `wbBars` velas anteriores (5), una vela cierra más allá del último fractal de su lado
+  con `wbVol` veces o más la mediana del volumen de las WB_VOL_BARS anteriores (2; 0 no pide volumen). Largo si rompe
+  hacia arriba, corto hacia abajo; no pide el 1.º ni el 2.º. Se sabe al cerrar la vela; la zona va del fractal al cierre.
+
+Motor 13 (30/11/2026, tercera revisión de la galería 3, decidido por el usuario: «sí, aplícalas»):
+- WD a `minDistAtr` 1.3 ATR o más de las líneas (antes 1; «el precio debe estar muy alejado de ellos») y con la boca del
+  Alligator abierta hacia la tendencia de la que viene la barra (`openMouth`): los labios más allá de la mandíbula (bajo
+  ella en una alcista). El usuario la pidió «bien abierta»; el Alligator despierto de la app (las tres líneas en orden)
+  sacaba 7 de sus 10 casos buenos. El 2.º y el 3.º piden este 1.er sabio;
+- WA con el AO del otro lado del cero en la vela de la señal (`secondAoSide`): bajo el cero en un largo, sobre él en un
+  corto («si es para un long, el AO sea negativo»). Es el mismo 2.º sabio en la cadena del 3.º;
+- WB, además, con las tres líneas casi horizontales: en las `wbFlatBars` velas antes de la ruptura (12) caben en una
+  franja de `wbFlatAtr` ATR de la vela anterior a la ruptura (1; 0 no lo pide).
+
+Motor 14 (30/11/2026, cuarta revisión de la galería 3, decidido por el usuario):
+- WD es un swing (`firstSwing`): la barra es un fractal de su lado (dos velas a cada lado, como los fractales de Williams;
+  un mínimo en una alcista) y se sabe cuando se sabe el fractal, 2 velas después o más. El 2.º y el 3.º la cuentan desde
+  ahí (`known`);
+- WD tras una tendencia de `minTrendBars` velas o más (20; 0 no lo pide): las velas desde el máximo (en una alcista; el
+  mínimo en una bajista) de las TREND_BACK velas anteriores. «Si ha bajado/subido poco tiempo, posiblemente va a seguir en
+  su dirección»;
+- WB, la opción de los labios por fuera (`wbLipsOut`, apagada): en la vela de la ruptura, los labios más allá de los
+  dientes y de la mandíbula, en el sentido de la ruptura.
+
 Filtros (filter_ok), en la vela de la señal y a favor del trade: el Alligator (despierto, del lado de los dientes o
 dormido), la zona, y desde el 21/11 (pedido del usuario: faltaban el AO, el AC y los demás) el AO y el AC (su barra a
 favor, del lado del cero a favor, o las dos), el Gator (comiendo, despierto o dormido) y el tipo de vela del MFI.
 """
 import math
+import statistics
 
 NAN = float("nan")
 
@@ -34,6 +65,7 @@ CODES = {
     "WD": "Barra divergente (1.er sabio de Williams)",
     "WA": "AO, tres barras del mismo color (2.º sabio)",
     "WF": "Ruptura de fractal (3.er sabio)",
+    "WB": "Sabio breakout (ruptura de fractal con el Alligator dormido y volumen)",
 }
 
 DEFAULTS = {
@@ -42,10 +74,18 @@ DEFAULTS = {
     "lookback": 1, "angBars": 5, "minGapAtr": 0.0, "requireAo": True, "pendingBars": 5, "alligatorFilter": True,
     # Motor 10 (ver arriba)
     "minAngle": 20.0, "secondAfterFirst": True, "thirdClose": True, "thirdAfterSecond": True,
+    # Motor 12 (ver arriba; la distancia, 1.3 desde el motor 13)
+    "minDistAtr": 1.3, "minWick": 0.33, "wbBars": 5, "wbVol": 2.0,
+    # Motor 13 (ver arriba)
+    "openMouth": True, "secondAoSide": True, "wbFlatBars": 12, "wbFlatAtr": 1.0,
+    # Motor 14 (ver arriba)
+    "firstSwing": True, "minTrendBars": 20, "wbLipsOut": False,
 }
 
+TREND_BACK = 100    # Velas hacia atrás para buscar el extremo donde empezó la tendencia (motor 14)
 CONTACT_BACK = 150  # Velas hacia atrás para buscar el último contacto con el Alligator (la angulación del motor 10)
 FIRST_LIFE = 50     # Velas que vale un 1.er sabio para el 2.º y el 3.º (motor 10)
+WB_VOL_BARS = 20    # Velas anteriores con que se compara el volumen del sabio breakout (motor 12)
 
 # Filtros del AO y el AC: color, su barra va a favor (verde, sube, en un largo; roja en un corto); zero, del lado del
 # cero a favor (sobre el cero en un largo); both, las dos
@@ -237,36 +277,69 @@ def first_chains(firsts, seconds, h, l, n):
     mientras el precio no pase su otro extremo (su stop), no llegue uno del otro lado y tenga FIRST_LIFE velas o menos.
     valid[lado][j]: alguno vale en la vela j. chain[lado][j]: alguno vale y después de él (hasta j) hubo un 2.º sabio del
     mismo lado (seconds: las velas de todos los 2.º sabios, con o sin el 1.º).
+    Motor 14: un 1.er sabio que se sabe después de su vela (el swing, `known`) vale desde que se sabe, y uno del otro lado
+    lo corta desde que se sabe ese otro. Sin `known`, como antes.
     """
     valid = {1: [False] * n, -1: [False] * n}
     chain = {1: [False] * n, -1: [False] * n}
-    by_side = {1: [w["index"] for w in firsts if w["dir"] > 0], -1: [w["index"] for w in firsts if w["dir"] < 0]}
+    by_side = {side: [(w["index"], w.get("known", w["index"])) for w in firsts if w["dir"] == side] for side in (1, -1)}
     second_at = {1: sorted(x["index"] for x in seconds if x["dir"] > 0), -1: sorted(x["index"] for x in seconds if x["dir"] < 0)}
     for w in firsts:
         k, d = w["index"], w["dir"]
+        known = w.get("known", k)
         end = min(n - 1, k + FIRST_LIFE)
         for j in range(k + 1, end + 1):
             if (l[j] < l[k]) if d > 0 else (h[j] > h[k]):
                 end = j - 1
                 break
-        opposite = next((x for x in by_side[-d] if x > k), None)
-        if opposite is not None:
-            end = min(end, opposite - 1)
+        opposite = [kn for index, kn in by_side[-d] if index > k]
+        if opposite:
+            end = min(end, min(opposite) - 1)
         follow = next((x for x in second_at[d] if x > k), None)
-        for j in range(k + 1, end + 1):
+        for j in range(max(k + 1, known), end + 1):
             valid[d][j] = True
             if follow is not None and follow <= j:
                 chain[d][j] = True
     return valid, chain
 
 
-def first_second(h, l, c, series, cfg):
-    """Los 1.er y 2.º sabios con la forma del libro (el 1.º con su angulación), antes de mirar si el 2.º sigue a un 1.º.
-    cfg: DEFAULTS con lo que cambia. ([1.º], [2.º])"""
+def trend_bars(h, l, i, d):
+    """Motor 14: cuántas velas lleva la tendencia de la que viene una barra de dirección d en la vela i: las velas desde el
+    máximo (d > 0: viene de una bajada) o el mínimo (d < 0) de las TREND_BACK velas anteriores; con extremos iguales, el
+    más reciente."""
+    window = range(max(0, i - TREND_BACK), i + 1)
+    q = max(window, key=lambda k: (h[k], k)) if d > 0 else min(window, key=lambda k: (l[k], -k))
+    return i - q
+
+
+def stretch(o, h, l, c, i, d, lines, atr):
+    """
+    La «cauchera» de la barra divergente del motor 12 (segunda revisión de la galería 3, 29/11/2026): la distancia de la
+    barra a la línea más cercana del Alligator, en ATR de la barra (en una alcista, de su máximo a la línea más baja), y la
+    mecha del lado del giro (la de abajo en una alcista), en parte del rango. (distancia, mecha)
+    """
+    rng = h[i] - l[i]
+    wick = ((min(o[i], c[i]) - l[i]) if d > 0 else (h[i] - max(o[i], c[i]))) / rng if rng > 0 else 0.0
+    dist = ((min(lines) - h[i]) if d > 0 else (l[i] - max(lines))) / atr[i] if atr[i] > 0 else 0.0
+    return dist, wick
+
+
+def first_second(o, h, l, c, series, cfg):
+    """Los 1.er y 2.º sabios con la forma del libro (el 1.º con su angulación y, desde el motor 12, su distancia a las
+    líneas y su mecha; desde el 13, con la boca abierta, y el 2.º con el AO del otro lado del cero; desde el 14, el 1.º
+    como swing y tras una tendencia), antes de mirar si el 2.º sigue a un 1.º. cfg: DEFAULTS con lo que cambia.
+    Cada 1.º lleva `known`, la vela con cuyo cierre se sabe (con el swing, la que confirma su fractal), y `trend`, las
+    velas de la tendencia de la que viene (trend_bars). ([1.º], [2.º])"""
     jaw, teeth, lips, atr, ao_dir = series["jaw"], series["teeth"], series["lips"], series["atr"], series["aoDir"]
+    ao = series["ao"]
     n = len(h)
     k, back = max(1, int(cfg["angBars"])), max(1, int(cfg["lookback"]))
     min_angle = float(cfg["minAngle"] or 0)
+    min_dist, min_wick = float(cfg.get("minDistAtr") or 0), float(cfg.get("minWick") or 0)
+    mouth_open, ao_side = cfg.get("openMouth") is not False, cfg.get("secondAoSide") is not False
+    # Motor 14: la barra es un fractal de su lado (un mínimo en una alcista) y se sabe cuando se sabe el fractal
+    swing, min_trend = cfg.get("firstSwing") is not False, max(0, int(cfg.get("minTrendBars") or 0))
+    swing_known = {(f["index"], f["dir"]): f["known"] for f in series["fractals"]} if swing else None
     firsts, seconds = [], []
     for i in range(max(back, k), n):
         J, T, L = jaw[i], teeth[i], lips[i]
@@ -278,19 +351,32 @@ def first_second(h, l, c, series, cfg):
             if l[i] < lowest and c[i] > mid and h[i] < min(J, T, L):
                 gap, before = J - h[i], jaw[i - k] - h[i - k]
                 if gap > before and gap >= cfg["minGapAtr"] * atr[i] and (not cfg["requireAo"] or ao_dir[i] == -1):
-                    angle = angulation(h, l, series, i, 1)
-                    if min_angle <= 0 or (angle is not None and angle >= min_angle):
-                        firsts.append({"wise": 1, "dir": 1, "index": i, "entry": h[i], "stop": l[i], "angle": angle})
+                    dist, wick = stretch(o, h, l, c, i, 1, (J, T, L), atr)
+                    # Motor 13: la boca abierta hacia la bajada de la que viene, los labios bajo la mandíbula
+                    if dist >= min_dist and wick >= min_wick and (not mouth_open or J - L > 0):
+                        angle = angulation(h, l, series, i, 1)
+                        known = swing_known.get((i, -1)) if swing else i
+                        trend = trend_bars(h, l, i, 1)
+                        if (min_angle <= 0 or (angle is not None and angle >= min_angle)) and known is not None and trend >= min_trend:
+                            firsts.append({"wise": 1, "dir": 1, "index": i, "known": known, "entry": h[i], "stop": l[i], "angle": angle,
+                                           "dist": dist, "wick": wick, "mouth": (J - L) / atr[i] if atr[i] > 0 else 0.0, "trend": trend})
             elif h[i] > highest and c[i] < mid and l[i] > max(J, T, L):
                 gap, before = l[i] - J, l[i - k] - jaw[i - k]
                 if gap > before and gap >= cfg["minGapAtr"] * atr[i] and (not cfg["requireAo"] or ao_dir[i] == 1):
-                    angle = angulation(h, l, series, i, -1)
-                    if min_angle <= 0 or (angle is not None and angle >= min_angle):
-                        firsts.append({"wise": 1, "dir": -1, "index": i, "entry": l[i], "stop": h[i], "angle": angle})
+                    dist, wick = stretch(o, h, l, c, i, -1, (J, T, L), atr)
+                    if dist >= min_dist and wick >= min_wick and (not mouth_open or L - J > 0):
+                        angle = angulation(h, l, series, i, -1)
+                        known = swing_known.get((i, 1)) if swing else i
+                        trend = trend_bars(h, l, i, -1)
+                        if (min_angle <= 0 or (angle is not None and angle >= min_angle)) and known is not None and trend >= min_trend:
+                            firsts.append({"wise": 1, "dir": -1, "index": i, "known": known, "entry": l[i], "stop": h[i], "angle": angle,
+                                           "dist": dist, "wick": wick, "mouth": (L - J) / atr[i] if atr[i] > 0 else 0.0, "trend": trend})
         if i >= 3:
             s = ao_dir[i]
             if s != 0 and ao_dir[i - 1] == s and ao_dir[i - 2] == s and ao_dir[i - 3] == -s:
-                seconds.append({"wise": 2, "dir": s, "index": i, "entry": h[i] if s > 0 else l[i], "stop": l[i] if s > 0 else h[i]})
+                # Motor 13: el AO del otro lado del cero (bajo el cero en un largo); las tres barras lo están
+                if not ao_side or (_finite(ao[i]) and ao[i] * s < 0):
+                    seconds.append({"wise": 2, "dir": s, "index": i, "entry": h[i] if s > 0 else l[i], "stop": l[i] if s > 0 else h[i]})
     return firsts, seconds
 
 
@@ -302,7 +388,7 @@ def wise_men(o, h, l, c, series, cfg=None):
     cfg = {**DEFAULTS, **(cfg or {})}
     teeth = series["teeth"]
     n = len(h)
-    firsts, seconds = first_second(h, l, c, series, cfg)
+    firsts, seconds = first_second(o, h, l, c, series, cfg)
     valid, chain = first_chains(firsts, seconds, h, l, n)
     out = firsts + [x for x in seconds if not cfg["secondAfterFirst"] or valid[x["dir"]][x["index"]]]
 
@@ -327,6 +413,67 @@ def wise_men(o, h, l, c, series, cfg=None):
             pending[f_list[f]["dir"]] = f_list[f]
             f += 1
     out.sort(key=lambda s: (s["index"], s["wise"], -s["dir"]))
+    return out
+
+
+def breakouts(h, l, c, v, series, cfg=None):
+    """
+    El sabio breakout del motor 12 (pedido del usuario en la galería 3, 29/11/2026: «con los alligators entrecruzados,
+    romper el fractal con volumen para hacer un breakout», y entrecruzados «durante varias velas»): con el Alligator
+    dormido (su estado 0: las líneas cruzadas o con una abertura de menos de sleepAtr ATR) en cada una de las `wbBars`
+    velas anteriores, una vela cierra más allá del último fractal de su lado con `wbVol` veces o más la mediana del
+    volumen de las WB_VOL_BARS anteriores (0: no pide volumen). Largo si rompe hacia arriba, corto si rompe hacia abajo;
+    no pide el 1.º ni el 2.º sabio. Como en el 3.º, cada fractal espera hasta que un cierre lo pasa o llega otro del mismo
+    lado, y un cierre más allá sin lo demás también lo gasta. Se sabe al cerrar la vela; nada mira el futuro.
+    Motor 13 (tercera revisión: «que también lleven muchas velas casi horizontales»): además, en las `wbFlatBars` velas
+    anteriores las tres líneas caben en una franja de `wbFlatAtr` ATR de la vela anterior a la ruptura (0 no lo pide).
+    Motor 14 (cuarta revisión: los Alligator «alineados para subir si es para un long», como opción): con `wbLipsOut`, en
+    la vela de la ruptura los labios quedan más allá de los dientes y de la mandíbula, en el sentido de la ruptura.
+    [{wise: "B", dir, index (vela de la ruptura), entry (nivel del fractal), fractal, fractalKnown, volume (veces la
+    mediana, o None), flat (la franja de las líneas en esas velas, en ATR, o None)}]
+    """
+    cfg = {**DEFAULTS, **(cfg or {})}
+    jaw, teeth, lips, state, atr = series["jaw"], series["teeth"], series["lips"], series["state"], series["atr"]
+    asleep_bars = max(1, int(cfg["wbBars"]))
+    vol_x = float(cfg["wbVol"] or 0)
+    flat_bars, flat_atr = max(1, int(cfg["wbFlatBars"])), float(cfg["wbFlatAtr"] or 0)
+    lips_out = cfg.get("wbLipsOut") is True
+    n = len(h)
+    pending, f_list, f, out = {1: None, -1: None}, series["fractals"], 0, []
+    for j in range(n):
+        for side in (1, -1):
+            p = pending[side]
+            if p is None or not (c[j] > p["price"] if side > 0 else c[j] < p["price"]):
+                continue
+            pending[side] = None  # El cierre más allá lo gasta, valga o no
+            if j < asleep_bars or not all(_finite(jaw[q]) and _finite(teeth[q]) and _finite(lips[q]) and state[q] == 0
+                                          for q in range(j - asleep_bars, j)):
+                continue
+            flat = None
+            if j >= flat_bars and atr[j - 1] > 0:
+                window = [(jaw[q], teeth[q], lips[q]) for q in range(j - flat_bars, j)]
+                if all(_finite(x) for row in window for x in row):
+                    flat = (max(max(row) for row in window) - min(min(row) for row in window)) / atr[j - 1]
+            if flat_atr > 0 and (flat is None or flat > flat_atr):
+                continue
+            # Motor 14: los labios por fuera, del lado de la ruptura (sobre los dientes y la mandíbula en un largo)
+            if lips_out and not (_finite(jaw[j]) and _finite(teeth[j]) and _finite(lips[j])
+                                 and (lips[j] > max(teeth[j], jaw[j]) if side > 0 else lips[j] < min(teeth[j], jaw[j]))):
+                continue
+            ratio = None
+            if v is not None and j >= WB_VOL_BARS:
+                base = statistics.median(v[j - WB_VOL_BARS:j])
+                if base > 0:
+                    ratio = v[j] / base
+                if vol_x > 0 and not (base > 0 and v[j] >= vol_x * base):
+                    continue
+            elif vol_x > 0:
+                continue
+            out.append({"wise": "B", "dir": side, "index": j, "entry": p["price"], "fractal": p["index"],
+                        "fractalKnown": p["known"], "volume": ratio, "flat": flat})
+        while f < len(f_list) and f_list[f]["known"] == j:
+            pending[f_list[f]["dir"]] = f_list[f]
+            f += 1
     return out
 
 
@@ -379,24 +526,38 @@ def events(bars, tf, cfg=None, codes=("WD", "WA", "WF"), at_hit=False, orders=Fa
     vela no se sabe si el precio lo pasará (21/11: con entrada a mercado, la regla entraba sabiendo que lo rompería).
     Con orders (el probador, con la orden stop; F-06, 22/11/2026): una orden por fractal desde que se supo, se rompa o
     no (info["broken"]; info["expiry"]: las velas que espera). Sin orders, solo los fractales que el precio pasa, como
-    los lee la suite (wise_smc_watch.detect pasa cada uno a la vela que lo pasa con su expiry: así no mira el futuro)."""
+    los lee la suite (wise_smc_watch.detect pasa cada uno a la vela que lo pasa con su expiry: así no mira el futuro).
+    El sabio breakout (WB, motor 12) va siempre en la vela de la ruptura: el volumen y el cierre se saben al cerrarla."""
     tf_ms = int(tf) * 60000
     o, h, l, c = [b["o"] for b in bars], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars]
     series = compute(h, l, c, cfg)
     code_of = {1: "WD", 2: "WA", 3: "WF"}
     out = []
     pending = orders and not at_hit
+    if "WB" in codes:
+        v = [b.get("vol") or 0.0 for b in bars]
+        for s in breakouts(h, l, c, v, series, cfg):
+            t = bars[s["index"]]["t"]
+            full = {**DEFAULTS, **(cfg or {})}
+            info = {"wise": "B", "fractal": bars[s["fractal"]]["t"], "level": s["entry"], "asleep": int(full["wbBars"]),
+                    "volume": None if s["volume"] is None else round(s["volume"], 2),
+                    # Motor 13: la franja de las líneas en las velas de antes, en ATR
+                    "flat": None if s["flat"] is None else round(s["flat"], 2), "flatBars": int(full["wbFlatBars"])}
+            if full.get("wbLipsOut") is True:
+                info["lipsOut"] = True  # Motor 14: con los labios por fuera, del lado de la ruptura
+            out.append({"code": "WB", "dir": s["dir"], "t": t, "known": t + tf_ms, "lo": min(s["entry"], c[s["index"]]),
+                        "hi": max(s["entry"], c[s["index"]]), "info": info})
     if "WF" in codes and pending:
         # Con la orden stop: una por fractal, desde que se supo (F-06), y con el motor 10 solo tras el 1.º y el 2.º
         full = {**DEFAULTS, **(cfg or {})}
-        firsts, seconds = first_second(h, l, c, series, full)
+        firsts, seconds = first_second(o, h, l, c, series, full)
         chain = first_chains(firsts, seconds, h, l, len(h))[1]
         for order in fractal_orders(h, l, series, cfg, chain):
             t = bars[order["index"]]["t"]
             info = {"wise": 3, "fractal": bars[order["fractal"]]["t"], "level": order["entry"], "expiry": order["expiry"],
                     "broken": order["hit"] is not None}
             out.append({"code": "WF", "dir": order["dir"], "t": t, "known": t + tf_ms, "lo": order["entry"], "hi": order["entry"], "info": info})
-    for s in wise_men(o, h, l, c, series, cfg):
+    for s in (wise_men(o, h, l, c, series, cfg) if set(codes) & {"WD", "WA", "WF"} else []):
         code = code_of[s["wise"]]
         if code not in codes or (code == "WF" and pending):
             continue
@@ -411,7 +572,20 @@ def events(bars, tf, cfg=None, codes=("WD", "WA", "WF"), at_hit=False, orders=Fa
             info = {"wise": s["wise"], "entry": s["entry"], "stop": s["stop"]}
             if s.get("angle") is not None:
                 info["angle"] = round(s["angle"], 1)  # La angulación del motor 10, en grados
-            out.append({"code": code, "dir": s["dir"], "t": t, "known": t + tf_ms, "lo": l[i], "hi": h[i], "info": info})
+            if s.get("dist") is not None:
+                info["dist"], info["wick"] = round(s["dist"], 2), round(s["wick"], 2)  # La cauchera del motor 12
+            if s.get("mouth") is not None:
+                info["mouth"] = round(s["mouth"], 2)  # La boca del Alligator del motor 13, en ATR
+            if s.get("trend") is not None:
+                info["trend"] = s["trend"]  # Motor 14: las velas de la tendencia de la que viene
+            known = s.get("known", i)
+            event = {"code": code, "dir": s["dir"], "t": t, "known": bars[known]["t"] + tf_ms, "lo": l[i], "hi": h[i], "info": info}
+            if known != i:
+                # Motor 14: el swing se sabe velas después (la que confirma su fractal). El voto cae en esa vela, y el
+                # stop "extremo de la vela del elemento" cubre desde la barra, como los patrones del motor 7 (H16)
+                info["confirmed"] = bars[known]["t"]
+                event["first"] = t
+            out.append(event)
     return out
 
 

@@ -336,8 +336,12 @@ def _num(value, default, low, high):
 
 
 def clean_rule(raw):
-    """Regla válida con valores dentro de rango; None si no tiene elementos conocidos."""
+    """Regla válida con valores dentro de rango; None si no tiene elementos conocidos.
+    Una estrategia de la cocina (29/11, con `kitchen`) tiene su propia limpieza: kitchen_tester.clean_rule."""
     raw = raw or {}
+    if isinstance(raw, dict) and raw.get("kitchen"):
+        import kitchen_tester  # Aquí y no arriba: kitchen_tester importa este módulo
+        return kitchen_tester.clean_rule(raw)
     name = str(raw.get("name") or "Regla")[:60]
     recipe = os_.clean_recipe({**(raw.get("recipe") or {}), "id": name}, EXTRA_CODES, MAX_WINDOW)
     if recipe is None:
@@ -457,7 +461,8 @@ def clean_rule(raw):
         # requireAo: el AO en contra; teeth: el 3.º solo del lado correcto de los dientes
         extra["wise"] = {"lookback": int(_num(wise.get("lookback"), 1, 1, 20)), "angBars": int(_num(wise.get("angBars"), 5, 1, 50)),
                          "minGapAtr": _num(wise.get("minGapAtr"), 0.0, 0.0, 10.0), "requireAo": wise.get("requireAo") is not False,
-                         "teeth": wise.get("teeth") is not False, **_wise10(wise, codes_used)}
+                         "teeth": wise.get("teeth") is not False, **_wise10(wise, codes_used), **_wise12(wise, codes_used),
+                         **_wise13(wise, codes_used), **_wise14(wise, codes_used)}
     if codes_used & set(smc.CODES):
         sm = raw.get("smc") or {}
         extra["smc"] = {"internal": int(_num(sm.get("internal"), 5, 2, 50)), "swing": int(_num(sm.get("swing"), 50, 5, 300)),
@@ -466,7 +471,7 @@ def clean_rule(raw):
                         "pick": "opposite" if sm.get("pick") == "opposite" else "extreme", "area": "body" if sm.get("area") == "body" else "full",
                         "mitigation": "wick" if sm.get("mitigation") == "wick" else "close", "eqLength": int(_num(sm.get("eqLength"), 3, 2, 20)),
                         "eqThreshold": _num(sm.get("eqThreshold"), 0.1, 0.01, 2.0), "reclaim": sm.get("reclaim") is not False,
-                        **_smc10(sm, codes_used)}
+                        **_smc10(sm, codes_used), **_smc12(sm, codes_used), **_smc13(sm, codes_used)}
         if extra["smc"]["internal"] >= extra["smc"]["swing"]:
             extra["smc"]["internal"] = max(2, extra["smc"]["swing"] - 1)
     vpf = raw.get("vpaf") or {}
@@ -733,6 +738,86 @@ def _smc10(sm, codes):
     return out
 
 
+def _wise12(wise, codes):
+    """Lo del motor 12 de los sabios (segunda revisión de la galería 3, 29/11/2026): la cauchera de la barra divergente
+    (su distancia a la línea más cercana del Alligator, en ATR, y la mecha del giro, en parte del rango; 0 apaga cada
+    una), que cambia el 1.º y con él lo que piden el 2.º y el 3.º, y el sabio breakout (las velas con el Alligator dormido
+    antes de la ruptura y su volumen, en veces la mediana; 0 no pide volumen). Como en _wise10, cada cifra solo entra a la
+    regla si la regla usa ese sabio y no es lo de fábrica."""
+    d, out = williams.DEFAULTS, {}
+    if codes & {"WD", "WA", "WF"}:
+        dist = round(_num(wise.get("minDistAtr"), d["minDistAtr"], 0.0, 10.0), 2)
+        wick = round(_num(wise.get("minWick"), d["minWick"], 0.0, 0.95), 2)
+        if dist != d["minDistAtr"]:
+            out["minDistAtr"] = dist
+        if wick != d["minWick"]:
+            out["minWick"] = wick
+    if "WB" in codes:
+        bars = int(_num(wise.get("wbBars"), d["wbBars"], 1, 50))
+        vol = round(_num(wise.get("wbVol"), d["wbVol"], 0.0, 20.0), 2)
+        if bars != d["wbBars"]:
+            out["wbBars"] = bars
+        if vol != d["wbVol"]:
+            out["wbVol"] = vol
+    return out
+
+
+def _smc12(sm, codes):
+    """Lo del motor 12 de SMC: el impulso de la vela del primer toque que no cuenta como rebote del order block (en ATR;
+    0 lo apaga). Solo con el OB en el rebote y si no es lo de fábrica."""
+    if "OB" not in codes or sm.get("obAt") == "created":
+        return {}
+    value = round(_num(sm.get("obImpulse"), smc.DEFAULTS["obImpulse"], 0.0, 10.0), 2)
+    return {} if value == smc.DEFAULTS["obImpulse"] else {"obImpulse": value}
+
+
+def _wise13(wise, codes):
+    """Lo del motor 13 de los sabios (tercera revisión de la galería 3, 30/11/2026): la boca del Alligator abierta en la
+    barra divergente (y con ella el 2.º y el 3.º que la piden), el AO del otro lado del cero en el 2.º (también en la
+    cadena del 3.º) y las líneas casi horizontales del sabio breakout (sus velas y la franja en ATR; 0 no lo pide). La
+    distancia de 1.3 ATR es la de fábrica de _wise12. Como en _wise10, cada cifra solo entra a la regla si la regla usa ese
+    sabio y no es lo de fábrica."""
+    d, out = williams.DEFAULTS, {}
+    if codes & {"WD", "WA", "WF"} and wise.get("openMouth") is False:
+        out["openMouth"] = False
+    if codes & {"WA", "WF"} and wise.get("secondAoSide") is False:
+        out["secondAoSide"] = False
+    if "WB" in codes:
+        flat = round(_num(wise.get("wbFlatAtr"), d["wbFlatAtr"], 0.0, 10.0), 2)
+        # Sin la franja, sus velas no hacen nada: quedan en lo de fábrica (una sola regla)
+        bars = int(_num(wise.get("wbFlatBars"), d["wbFlatBars"], 1, 50)) if flat > 0 else d["wbFlatBars"]
+        if flat != d["wbFlatAtr"]:
+            out["wbFlatAtr"] = flat
+        if bars != d["wbFlatBars"]:
+            out["wbFlatBars"] = bars
+    return out
+
+
+def _smc13(sm, codes):
+    """Lo del motor 13 de SMC: la opción de esperar a que el precio llegue a la mitad de la zona del order block antes del
+    rebote (apagada de fábrica). Solo con el OB en el rebote y si se pide."""
+    if "OB" not in codes or sm.get("obAt") == "created" or sm.get("obHalf") is not True:
+        return {}
+    return {"obHalf": True}
+
+
+def _wise14(wise, codes):
+    """Lo del motor 14 de los sabios (cuarta revisión de la galería 3, 30/11/2026): la barra divergente como swing y las
+    velas de la tendencia de la que viene (0 no lo pide), que cambian el 1.º y con él lo que piden el 2.º y el 3.º, y la
+    opción de los labios por fuera del sabio breakout (apagada de fábrica). Como en _wise10, cada cifra solo entra a la
+    regla si la regla usa ese sabio y no es lo de fábrica."""
+    d, out = williams.DEFAULTS, {}
+    if codes & {"WD", "WA", "WF"}:
+        if wise.get("firstSwing") is False:
+            out["firstSwing"] = False
+        trend = int(_num(wise.get("minTrendBars"), d["minTrendBars"], 0, williams.TREND_BACK))
+        if trend != d["minTrendBars"]:
+            out["minTrendBars"] = trend
+    if "WB" in codes and wise.get("wbLipsOut") is True:
+        out["wbLipsOut"] = True
+    return out
+
+
 def _absorb(raw, recipe):
     """Las velas en que puede llegar el segundo intento de la absorción (RL, motor 8; el usuario las elige, hasta 50).
     Solo entran a la regla si la usa y no son las de fábrica: así las demás reglas conservan su identidad."""
@@ -945,8 +1030,9 @@ def _tp_trail(exit_, target_r):
 
 
 def rule_hash(symbol, rule):
-    """Identidad de la regla exacta: el nombre no cuenta, lo demás sí."""
-    body = {k: v for k, v in rule.items() if k != "name"}
+    """Identidad de la regla exacta: el nombre no cuenta, lo demás sí. De una estrategia de la cocina tampoco cuenta de
+    qué estrategia y versión viene (`kitchenRef`): cuentan su documento, su salida y sus ajustes."""
+    body = {k: v for k, v in rule.items() if k not in ("name", "kitchenRef")}
     body["recipe"] = {k: v for k, v in rule["recipe"].items() if k != "id"}
     text = json.dumps([symbol, body], sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
@@ -956,8 +1042,9 @@ def rule_hash(symbol, rule):
 
 # 2 (22/11/2026): los bordes del área de valor y del POC sin el ruido de coma flotante (F-14). 3 (26/11/2026): los
 # elementos de order flow del motor 8 (galería 4) y las velas de la absorción en la clave. 4 (27/11/2026): el barrido
-# real, la absorción y el Exhaustion Print del motor 9 (segunda revisión de la galería 4)
-SPAN_VERSION = 4
+# real, la absorción y el Exhaustion Print del motor 9 (segunda revisión de la galería 4). 5 (01/12/2026): el barrido real
+# del motor 15, de 4 celdas o más (tercera revisión de la galería 4)
+SPAN_VERSION = 5
 # Motor 9: el Exhaustion Print se conoce dos velas después de la suya (la que confirma el swing). Su voto cae en esa vela,
 # y el stop "extremo de la vela del elemento" cubre desde la del Exhaustion Print, como los patrones del motor 7 (H16)
 SPAN_FIRST_AT_T = {"EX"}
@@ -1190,6 +1277,9 @@ def _stop_price(rule, ctx, k, side, zone, entry_hint):
     buffer = stop["buffer"] * atr
     lows, highs = ctx["L"], ctx["H"]
     kind = stop["type"]
+    if kind == "kitchen":
+        # Una estrategia de la cocina (29/11): su capa «Salida», con la cuenta de la página (kitchen_tester.stop_function)
+        return ctx["kitchenStop"](k, side, entry_hint)
     if kind == "atr":
         return entry_hint - side * stop["atr"] * atr
     if kind == "zone" and zone is not None:
@@ -2264,8 +2354,12 @@ def _vpa_series(rule, ctx):
     return cache[key]
 
 
+WISE_ENGINE_KEYS = ("minAngle", "secondAfterFirst", "thirdClose", "thirdAfterSecond", "minDistAtr", "minWick", "wbBars", "wbVol",
+                    "openMouth", "secondAoSide", "wbFlatBars", "wbFlatAtr", "firstSwing", "minTrendBars", "wbLipsOut")
+
+
 def _williams_events(rule, span):
-    """Los tres sabios de Bill Williams (williams.py) sobre las velas de la fase."""
+    """Los tres sabios de Bill Williams y el sabio breakout (williams.py) sobre las velas de la fase."""
     wise = rule.get("wise")
     bars = span["bars"]
     if not wise or not bars:
@@ -2279,8 +2373,8 @@ def _williams_events(rule, span):
     if found is None:
         cfg = {"lookback": wise["lookback"], "angBars": wise["angBars"], "minGapAtr": wise["minGapAtr"], "requireAo": wise["requireAo"],
                "alligatorFilter": wise["teeth"],
-               # Motor 10: lo que no viene en la regla es lo de fábrica (williams.DEFAULTS)
-               **{key: wise[key] for key in ("minAngle", "secondAfterFirst", "thirdClose", "thirdAfterSecond") if key in wise}}
+               # Motores 10 y 12: lo que no viene en la regla es lo de fábrica (williams.DEFAULTS)
+               **{key: wise[key] for key in WISE_ENGINE_KEYS if key in wise}}
         # Con la orden stop, una orden por fractal, se rompa o no (F-06): la señal no depende de lo que viene después
         found = williams.events(bars, rule["tf"], cfg, codes, at_hit=at_hit, orders=not at_hit)
         with _lock:
@@ -2331,7 +2425,7 @@ def _smc_range(rule, ctx):
 
 
 # Nombres cortos para los mensajes: los mismos de frontend/src/components/backtesting/elementLabels.js
-LABELS = {"WD": "Barra divergente", "WA": "AO tres barras", "WF": "Ruptura de fractal", "BS": "Ruptura de estructura",
+LABELS = {"WD": "Barra divergente", "WA": "AO tres barras", "WF": "Ruptura de fractal", "WB": "Sabio breakout", "BS": "Ruptura de estructura",
           "OB": "Order block", "BK": "Breaker", "EQ": "Barrido de iguales", "CP": "Compresión", "IM": "Impulso", "LIQ": "Barrido de liquidaciones", "VH": "Volumen alto", "VR": "Regreso al valor", "VF": "Fallo fuera del valor",
           "VX": "Aceptación fuera del valor", "VE": "Borde del valor", "CC": "Cambio de carácter", "HM": "Martillo o estrella",
           "EN": "Envolvente", "DJ": "Doji", "RF": "Flecha de volumen", "RB": "Rombo de volumen", "GC": "Canal gaussiano",
@@ -2369,12 +2463,17 @@ def _fs_events(rule, span):
 
 def _sided(rule):
     """La regla tiene filtros que miran el lado del trade: línea (VWAP, EMA), CVD, OI, funding, Williams, SMC o VPA.
-    La línea desde el motor 6 (H1 del protocolo de pruebas): antes el azar no la copiaba y la ventaja incluía lo que ponía."""
-    return bool(rule.get("lines") or rule.get("flow") or rule.get("bwf") or rule.get("smcf") or rule.get("vpaf"))
+    La línea desde el motor 6 (H1 del protocolo de pruebas): antes el azar no la copiaba y la ventaja incluía lo que ponía.
+    Una estrategia de la cocina (29/11), con contexto o zona: el azar entra solo donde dejan los dos."""
+    doc = (rule.get("kitchen") or {}).get("doc")
+    kitchen_filters = bool(doc and (doc["ctx"] or doc["zone"]["picks"]))
+    return bool(rule.get("lines") or rule.get("flow") or rule.get("bwf") or rule.get("smcf") or rule.get("vpaf") or kitchen_filters)
 
 
 def _side_ok(rule, ctx, k, side):
     """Los filtros que miran el lado en la vela k, para los controles al azar: entran solo donde la regla podría."""
+    if rule.get("kitchen") and ctx.get("kitchenOK") is not None and not ctx["kitchenOK"][side][k]:
+        return False
     if rule.get("lines") and not _lines_ok(rule["lines"], ctx, k, side):
         return False
     if rule.get("flow") and not _flow_ok(rule["flow"], ctx, k, side):
@@ -2579,7 +2678,15 @@ def run(symbol, rule, span, phase, table=None, base=True, control=False, vp_shif
         zones.setdefault((e["code"], e["dir"], e["known"]), []).append((e["lo"], e["hi"], e["t"]))
     # Primera vela de los elementos de varias velas (el FVG: sus tres velas), para el stop por la vela del elemento (H16)
     firsts = {(e["code"], e["dir"], e["known"]): e["first"] for e in events if "first" in e}
-    matches = os_.match_recipes(bars, events, [rule["recipe"]], tf)
+    if rule.get("kitchen"):
+        # Una estrategia de la cocina (29/11): sus señales salen del motor de la cocina en la fase entera, sobre estas
+        # mismas velas; desde aquí todo sigue igual que con una receta
+        import kitchen_tester
+        matches = kitchen_tester.prepare(symbol, rule, span, ctx, phase)
+        if trace is not None:
+            trace["kitchenDoc"] = rule["kitchen"]["doc"]
+    else:
+        matches = os_.match_recipes(bars, events, [rule["recipe"]], tf)
     matches.sort(key=lambda m: m["known"])
     if since is not None:
         matches = [m for m in matches if m["known"] >= since]
@@ -2703,7 +2810,12 @@ def run(symbol, rule, span, phase, table=None, base=True, control=False, vp_shif
         # La espera propia de la orden stop del 3.er sabio (hasta que el precio pasa su fractal)
         ctx["entryInfo"] = next((wise_info[(code, m["dir"], t + tf_ms)] for code, t in m["votes"] if (code, m["dir"], t + tf_ms) in wise_info), None)
         steps = [] if trace is not None else None
+        ctx["kplan"] = m.get("kplan")   # La zona y el swing de una señal de la cocina, para su stop
         trade = simulate(rule, ctx, k, side, zone, known_at if straddle else known_at[-side], sides=sides, path=steps)
+        if rule.get("kitchen") and trade is not None and "skip" not in trade:
+            # De dónde salió el stop de la cocina (la zona, la vela, el swing o el ATR) y por qué, si volvió al de ATR
+            plan, kplan = ctx.pop("kitchenLast", None) or {}, m.get("kplan") or {}
+            trade["kitchen"] = {"from": plan.get("from"), "note": plan.get("note") or None, "zone": kplan.get("zone"), "swing": kplan.get("swing")}
         if steps is not None and trade is not None and "skip" not in trade:
             trade["_path"] = steps
         if trade is None:
@@ -3338,6 +3450,12 @@ def with_quarter_baseline(result):
 def _random_rule(rule, trades):
     """La regla que usan las entradas al azar: a mercado, y sin lo que depende del elemento."""
     stop = rule["stop"]
+    if stop["type"] == "kitchen":
+        # La salida de la cocina: en ATR, el mismo múltiplo (con el mínimo de la cocina); en la zona, la vela o el swing,
+        # que al azar no existen, la distancia mediana de los trades de la estrategia
+        exit_ = rule["kitchen"]["exit"]
+        atr = max(0.25, stop["atr"]) if exit_["stop"] == "atr" else max(0.1, float(np.median([t["stop_atr"] for t in trades])))
+        stop = {**stop, "type": "atr", "atr": atr}
     if stop["type"] in ("zone", "candle"):
         # Ese stop depende del elemento, que al azar no existe: se usa la distancia mediana de los trades de la regla
         stop = {**stop, "type": "atr", "atr": max(0.1, float(np.median([t["stop_atr"] for t in trades])))}
@@ -3389,7 +3507,7 @@ def _runs_path():
 # esperan (limit, orden stop, dos órdenes) y una posición a la vez, si dos se llenan en la misma vela entra la que se llenó
 # primero (_fill_time); antes, la de la señal más vieja, que con limit suele estar más adentro y llenarse después a mejor
 # precio (F-04 del protocolo de pruebas: en BTC 4h, fase 1, la limit en el borde cercano del FVG pasa de +0.241 a +0.200 R)
-ENGINE = 11
+ENGINE = 15
 
 
 def _stale(record):
@@ -3438,12 +3556,29 @@ def _stale(record):
       barrido de la zona de liquidaciones (una zona barrida no vuelve a contar). El rechazo, la variante nueva del barrido,
       no toca las reglas guardadas: traen la suya. Quedan fuera las corridas con el fallo, la aceptación, el extremo del
       valor tras tocar el borde o el barrido de la zona.
+    - 12 (29/11/2026, segunda revisión de la galería 3, decidido por el usuario): la barra divergente con la cauchera (a
+      1 ATR o más de las líneas y con la mecha del giro de 0.33 del rango), y con ella el 2.º y el 3.º que la piden, y el
+      rebote del order block sin la vela del toque si es un impulso en contra. El sabio breakout (WB) es nuevo. Quedan
+      fuera las corridas con la barra divergente, el 2.º o el 3.º que piden el 1.º, o el order block en el rebote.
+    - 13 (30/11/2026, tercera revisión de la galería 3, decidido por el usuario): la barra divergente a 1.3 ATR de las
+      líneas (antes 1) y con la boca del Alligator abierta hacia la tendencia, y con ella el 3.º que la pide; el 2.º con el
+      AO del otro lado del cero; el sabio breakout con las líneas casi horizontales en las 12 velas de antes. El order
+      block suma una opción apagada (esperar a la mitad de la zona): no cambia las corridas guardadas. Quedan fuera las
+      corridas con la barra divergente, el 2.º, el 3.º que pide el 1.º y el 2.º, o el sabio breakout.
+    - 14 (30/11/2026, cuarta revisión de la galería 3, decidido por el usuario): la barra divergente como swing (un
+      fractal de su lado, sabido 2 velas después o más) y tras una tendencia de 20 velas o más, y con ella el 2.º y el 3.º
+      que la piden. El sabio breakout suma una opción apagada (los labios por fuera): no cambia las corridas guardadas.
+      Quedan fuera las corridas con la barra divergente, o con el 2.º o el 3.º que piden el 1.º.
+    - 15 (01/12/2026, tercera revisión de la galería 4, decidido por el usuario): el barrido real es la mayor orden de la
+      vela que cruza 4 celdas seguidas del step de análisis o más (antes, 3 precios). Quedan fuera las corridas con él.
     """
     engine = record.get("engine", 1)
     rule = record.get("rule") or {}
     return (engine < 6 or (engine < 7 and _touched_by_engine7(rule)) or (engine < 8 and _touched_by_engine8(rule))
             or (engine < 9 and _touched_by_engine9(rule)) or (engine < 10 and _touched_by_engine10(rule))
-            or (engine < 11 and _touched_by_engine11(rule)))
+            or (engine < 11 and _touched_by_engine11(rule)) or (engine < 12 and _touched_by_engine12(rule))
+            or (engine < 13 and _touched_by_engine13(rule)) or (engine < 14 and _touched_by_engine14(rule))
+            or (engine < 15 and _touched_by_engine15(rule)))
 
 
 # Lo que cambió con el motor 7: los patrones, el rombo, las cajas y el cambio de carácter (galería 1) y los elementos del
@@ -3508,6 +3643,50 @@ def _touched_by_engine11(rule):
     if "VE" in codes and (rule.get("vp") or {}).get("veEntry") != "resting":
         return True
     return "LIQ" in codes and (rule.get("liq") or {}).get("what") == "zone"
+
+
+def _touched_by_engine12(rule):
+    """La regla usa algo que cambió con el motor 12 (ver _stale): la barra divergente; el 2.º o el 3.º si piden el 1.º; el
+    order block en el rebote."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])}
+    wise, sm = rule.get("wise") or {}, rule.get("smc") or {}
+    if "WD" in codes:
+        return True
+    if "WA" in codes and wise.get("secondAfterFirst") is not False:
+        return True
+    if "WF" in codes and wise.get("thirdAfterSecond") is not False:
+        return True
+    return "OB" in codes and sm.get("obAt") != "created"
+
+
+def _touched_by_engine13(rule):
+    """La regla usa algo que cambió con el motor 13 (ver _stale): la barra divergente, el 2.º (el AO del otro lado del
+    cero no depende del 1.º), el 3.º si pide el 1.º y el 2.º, y el sabio breakout."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])}
+    if codes & {"WD", "WA", "WB"}:
+        return True
+    return "WF" in codes and (rule.get("wise") or {}).get("thirdAfterSecond") is not False
+
+
+def _touched_by_engine14(rule):
+    """La regla usa algo que cambió con el motor 14 (ver _stale): la barra divergente, y el 2.º o el 3.º si piden el 1.º.
+    El sabio breakout no cambió: los labios por fuera son una opción que las corridas de antes no podían tener."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])}
+    wise = rule.get("wise") or {}
+    if "WD" in codes:
+        return True
+    if "WA" in codes and wise.get("secondAfterFirst") is not False:
+        return True
+    return "WF" in codes and wise.get("thirdAfterSecond") is not False
+
+
+# Lo que cambió con el motor 15 (tercera revisión de la galería 4): el barrido real
+ENGINE15_CODES = {"BR"}
+
+
+def _touched_by_engine15(rule):
+    """La regla usa algo que cambió con el motor 15 (ver _stale)."""
+    return bool({c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])} & ENGINE15_CODES)
 
 
 def _run_path(run_id):
@@ -3916,6 +4095,14 @@ def trade_context(run_id, number, before=CONTEXT_BEFORE, after=CONTEXT_AFTER):
                  else " · ".join(f"{labels.get(f['key'], (f['key'],))[0]} {_num_text(seen.get(f['key']))}" for f in rule["filters"]))
         out["rows"].append(row("filters", f"Medidas: {text}", measured, value))
 
+    if rule.get("kitchen"):
+        # Una estrategia de la cocina (29/11): una fila por capa y por bloque, del lado del trade. La página les pone el
+        # nombre de cada bloque (las claves llevan su lugar en el documento), y su stop dice de dónde salió
+        import kitchen_tester
+        out["rows"] += kitchen_tester.context_rows(trace, side, lo, hi, k)
+        out["kitchen"] = {"doc": rule["kitchen"]["doc"], "exit": rule["kitchen"]["exit"], "plan": trade.get("kitchen"),
+                          "pageErrors": ctx.get("kitchenErrors") or {}}
+
     codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
     # Con elementos de order flow, el step de análisis del día de la señal: el gráfico dibuja el footprint con esas celdas,
     # las de los elementos, y no con su step automático (O-39 del protocolo de pruebas, 25/11/2026)
@@ -4050,6 +4237,11 @@ def start(symbol, raw_rule, phase_number, confirm=False):
                    else "En 1 día la regla corre sobre velas" if rule["tf"] == DAILY else f"{symbol} no tiene almacén de trades")
             return {"success": False, "message": f"{why}: aquí solo se pueden usar {_labels(sorted(allowed))}. "
                                                  f"Quita {_labels(sorted(codes - allowed))} de la regla"}
+    if rule.get("kitchen"):
+        import kitchen_tester
+        reasons = kitchen_tester.unsupported(symbol, rule)
+        if reasons:
+            return {"success": False, "message": "Esta estrategia no se puede probar aquí: " + "; ".join(reasons) + "."}
     info = gate(symbol, rule, phase_number)
     if info["blocked"]:
         return {"success": False, "message": info["blocked"], "gate": info}
@@ -4088,6 +4280,12 @@ def start(symbol, raw_rule, phase_number, confirm=False):
 # ==================== TODAS LAS MONEDAS ====================
 # La misma regla en cada moneda con velas guardadas, una tras otra, y el informe de todas juntas.
 
+def _kitchen_unsupported(symbol, rule):
+    """Por qué una estrategia de la cocina no se puede probar en esa moneda (kitchen_tester.unsupported), o []."""
+    import kitchen_tester
+    return kitchen_tester.unsupported(symbol, rule)
+
+
 def _plan(rule, phase_number, group="base"):
     """Qué pasa con cada moneda del grupo: se corre, ya tiene esa regla exacta corrida en la fase, o no se puede (y por qué)."""
     codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
@@ -4105,6 +4303,8 @@ def _plan(rule, phase_number, group="base"):
             row["reason"] = "sin velas de ese marco (candles_update.py --tf 15,5)"
         elif codes_for(symbol, rule["tf"]) is not None and codes - codes_for(symbol, rule["tf"]):
             row["reason"] = f"corre sobre velas: no puede usar {_labels(sorted(codes - codes_for(symbol, rule['tf'])))}"
+        elif rule.get("kitchen") and _kitchen_unsupported(symbol, rule):
+            row["reason"] = "; ".join(_kitchen_unsupported(symbol, rule))
         elif info["blocked"]:
             row["reason"] = "falta correr esta regla en la fase 2"
         else:
@@ -4315,6 +4515,8 @@ def sensitivity(symbol, raw_rule):
     # Con el stop en ATR el margen no se usa, salvo en el stop arrastrado al swing o a las velas: sus variantes darían la
     # misma regla y se leerían como que aguanta (O-19)
     buffer_used = rule["stop"]["type"] != "atr" or rule["exit"]["trail"] in ("swing", "bars")
+    if rule["stop"]["type"] == "kitchen":
+        buffer_used = rule["kitchen"]["exit"]["stop"] != "atr"   # La cocina usa su aire detrás de la vela, la zona o el swing
     for buffer in sorted({round(rule["stop"]["buffer"] * f, 3) for f in (0.5, 2.0)} | {0.0}) if buffer_used else []:
         if buffer != rule["stop"]["buffer"]:
             add(f"Margen del stop {buffer} ATR", {**rule, "stop": {**rule["stop"], "buffer": buffer}})

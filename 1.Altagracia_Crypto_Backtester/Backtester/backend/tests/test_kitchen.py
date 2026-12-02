@@ -114,10 +114,12 @@ def test_todos_los_marcos_de_la_simulacion_corren():
 
 # ==================== Las capas ====================
 
-def test_un_paso_con_un_evento_da_una_senal_por_aparicion_y_no_repite_en_velas_pegadas():
+def test_un_paso_con_un_evento_da_una_senal_por_aparicion_tambien_en_velas_pegadas():
+    # Como el probador (29/11): cada aparición es una señal. Con una posición abierta, la que sigue no entra; tras un
+    # trade que ya salió, sí. Hasta el 29/11 la de la vela 52 no contaba (a menos de 4 velas de la anterior)
     facts = stub(200, {"e": [50, 52, 60, 120]})
     out = facts.side(doc_of(steps=[(["e"],)]), 1)
-    assert out["signals"] == [50, 60, 120]  # La de la vela 52 queda a menos de 4 velas de la anterior
+    assert out["signals"] == [50, 52, 60, 120]
 
 
 def test_todos_al_menos_n_y_cualquiera_dentro_de_las_velas_del_paso():
@@ -128,7 +130,7 @@ def test_todos_al_menos_n_y_cualquiera_dentro_de_las_velas_del_paso():
     two = stub(200, arrays).side(doc_of(steps=[(["a", "b", "c"], (), {"win": 5, "mode": "min", "min": 2})]), 1)
     assert two["signals"] == [52, 150]  # a y b en 50-52; a y c en la misma vela 150
     any_of = stub(200, arrays).side(doc_of(steps=[(["a", "b", "c"], (), {"win": 5, "mode": "any"})]), 1)
-    assert any_of["signals"] == [50, 100, 110, 150]
+    assert any_of["signals"] == [50, 52, 100, 110, 150]  # Cada aparición, también la de b en 52 (desde el 29/11)
 
 
 def test_el_contexto_se_mira_al_empezar_o_en_la_senal():
@@ -1213,8 +1215,10 @@ def test_los_detectores_calculan_con_los_ajustes_de_la_sesion():
     base = count()
     assert count({}) == base and count({"sr": {"bars": 5, "cluster": 0.3}}) == base
     # Desde el motor 10 (galería 3) el barrido de iguales pide iguales recientes y el giro: en estas velas sale con
-    # iguales más cortos y una tolerancia más ancha
-    for name, settings, moves in (("smc", {"eqLength": 2, "eqThreshold": 1.0}, "EQ"), ("wise", {"requireAo": False, "lookback": 3}, "WD"),
+    # iguales más cortos y una tolerancia más ancha. Con los sabios de los motores 12 a 14 (la cauchera, la boca abierta, el
+    # swing y la tendencia) estas velas no dan barras divergentes: se apagan para que el ajuste se note
+    for name, settings, moves in (("smc", {"eqLength": 2, "eqThreshold": 1.0}, "EQ"), ("wise", {"requireAo": False, "lookback": 3, "firstSwing": False, "minTrendBars": 0, "minDistAtr": 0,
+                                            "openMouth": False, "minWick": 0, "minAngle": 0}, "WD"),
                                   ("vpa", {"legAtr": 4, "fire": 0.8}, "QA"), ("sr", {"bars": 12, "cluster": 1.5}, "zone")):
         moved = count({name: settings})
         assert moved[moves] != base[moves], name                                  # Cada familia toma los suyos

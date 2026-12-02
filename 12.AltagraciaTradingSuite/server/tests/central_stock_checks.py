@@ -192,12 +192,10 @@ async def swing(*a):
     return [], 3
 
 pages = kitchen_page.PageSeries(vwap_calc, oi_points, swing)
-kitchen_page.candles.STOCK_SOURCE = lambda *a: None      # así candles.is_stock reconoce las acciones
 page, errors = run(pages.build("AAPL", 15, BARS[:200], {"vwap", "oi"}, None))
 check("VWAP de una acción: la de la sesión regular, sin el ajuste de cripto",
       calls and calls[-1].get("session_of") and calls[-1]["apply_crypto_adjustment"] is False and "vwap" in page["lines"])
 check("el interés abierto de una acción: «no aplica», sin pedirlo", "no aplica" in errors.get("oi", ""))
-kitchen_page.candles.STOCK_SOURCE = None
 
 # el motor de App 1: el almacén de Alpaca de una acción del núcleo, solo con la suite
 fs = kitchen.rt.fs
