@@ -55,6 +55,27 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 1 Diciembre 2026: Acciones, el Ejecutor de las Órdenes (el Simulador o el Bot con Alpaca)
+
+**Pedido:** unir a main la fase 8 (el bot con Alpaca, hecho por otra sesión el 30/11) y construir el cambio de ejecutor.
+
+**Cambios:**
+1. **La fase 8 en main** con el PR #101 (fusión fdb30aeb).
+2. **`stock_exec.py`:** el panel de acciones, las posiciones del gráfico y la semiautomática pasan por un ejecutor: el
+   simulador de fábrica, o el bot con Alpaca con `"stocks_executor": "bot"`, que traduce la misma orden a
+   `/api/stocks/order` del bot y devuelve su estado con la forma del simulador.
+3. **Página:** con el bot, el panel dice la cuenta de Alpaca (PAPER o LIVE).
+4. **Pruebas:** `stock_exec_checks.py` (18).
+
+**IMPORTANTE:**
+- Apagado de fábrica, y el ejecutor «bot» solo vale con los datos en vivo (`stocks_live`).
+- Sin probar contra el bot real ni Alpaca paper: pide tu visto bueno.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Acciones: el ejecutor de las órdenes, el simulador o el bot con
+Alpaca (01/12)"
+
+---
+
 ### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: Los Semáforos con la Tira de Cada Estrategia, en Verde y Fucsia
 
 **Pedido:** en el mapa de los Semáforos, cada estrategia traía una línea de precio que el usuario vio «genérica», sin

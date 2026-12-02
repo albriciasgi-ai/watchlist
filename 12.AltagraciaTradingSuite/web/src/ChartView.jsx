@@ -619,6 +619,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
         }
       }
       if (book.error && !book.at) return;
+      if (book.executor === 'bot') { known = null; return; }   // las de Alpaca no son trades de entrenamiento
       const now = new Map([...book.orders, ...book.recent].map(o => [o.id, o]));
       if (TAB === 1 && known) {
         const shot = (kind, o) => {

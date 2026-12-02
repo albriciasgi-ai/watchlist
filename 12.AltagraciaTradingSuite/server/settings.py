@@ -35,6 +35,9 @@ DEFAULTS = {
     # Trader Plus): el grabador por WebSocket y el reloj de las acciones sin atraso. "iex" solo para probar: un exchange,
     # cerca del 4 % del volumen. Tambien con SUITE_STOCKS_LIVE
     "stocks_live": "",
+    # El ejecutor de las ordenes de acciones (stock_exec.py): "" el simulador (de fabrica); "bot" el bot con Alpaca
+    # (fase 8), en la cuenta de Alpaca activa del bot. Solo con stocks_live encendido. Tambien con SUITE_STOCKS_EXECUTOR
+    "stocks_executor": "",
     # Puerta movil (mobile_gate.py): apagada de fabrica. mobile_host es la direccion por la que entra el celular
     # (la IP de Tailscale del PC); vacia, no se abre ningun puerto ni corre el vigilante de avisos.
     # mobile_fcm_credentials: ruta del archivo de la cuenta de servicio de Firebase, para los avisos push

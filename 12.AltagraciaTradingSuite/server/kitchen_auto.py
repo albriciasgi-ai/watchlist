@@ -275,15 +275,17 @@ class KitchenAuto:
         ny_ms = signal["t"] + int(alpaca_data.ny_offset_ms(np.array([signal["t"]], np.int64))[0])
         bar = datetime.fromtimestamp(ny_ms / 1000, timezone.utc).strftime("%d/%m %H:%M")
         sent = {"price": price, "stop": plan["stop"], "target": plan["target"], "quantity": qty, "side": side,
-                "stop_from": plan["from"], "strategy": signal["strategy"], "v": signal["v"], "to": "simulador"}
+                "stop_from": plan["from"], "strategy": signal["strategy"], "v": signal["v"],
+                "to": "bot (Alpaca)" if getattr(self.sim, "kind", "simulador") == "bot" else "simulador"}
         try:
             order = await self.sim.place({
                 "symbol": signal["symbol"], "side": side, "type": "market", "qty": qty, "stop": plan["stop"],
-                "target": plan["target"], "eod": True, "origin": ORIGIN, "pattern": label,
+                "target": plan["target"], "eod": True, "origin": ORIGIN, "pattern": label, "current_price": price,
+                "client_key": signal["key"], "signal_at": signal.get("known_at"),     # con el bot: sin duplicar ni tarde
                 "decision": {"note": f"Semiautomática: {label} · señal de la vela de las {bar} de Nueva York", "levels": []}})
         except stock_sim.SimError as e:
-            return self._skip(f"el simulador no la puso: {e}"[:200], price=price)
-        return {"kind": "auto", "status": "sent", "order_id": order["id"], "bot_status": "simulada", **sent}
+            return self._skip(f"{'el bot' if sent['to'] != 'simulador' else 'el simulador'} no la puso: {e}"[:200], price=price)
+        return {"kind": "auto", "status": "sent", "order_id": order["id"], "bot_status": order.get("bot_status") or "simulada", **sent}
 
     def view(self) -> dict:
         return {"success": True, "config": self.config, "limits": LIMITS, "tickets": list(self.tickets.values()),
