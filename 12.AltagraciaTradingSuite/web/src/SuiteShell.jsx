@@ -55,11 +55,12 @@ export async function askPause(paused) {
  * module: 'bot' | 'journal' | 'central' | 'watchlist' (el que está a la vista). onNavigate(module, opts) cambia de módulo
  * en esta pestaña. tabs: [[id, texto, insignia?]] del módulo; info (un texto, o una función del pulso y la hora) y aside
  * van en la franja de las pestañas. tools (29/11, la Watchlist): sus controles, junto a las pestañas; clock = false
- * quita la fecha de la franja cuando no cabe.
+ * quita la fecha de la franja cuando no cabe. active (01/12): el módulo está a la vista; los módulos quedan armados al
+ * salir de ellos, y uno oculto no pide el pulso.
  */
-export default function SuiteShell({ module, onNavigate, onOpenTheme, tabs = null, tab = null, onTab = null, info = null, aside = null, tools = null, clock = true, children }) {
+export default function SuiteShell({ module, active = true, onNavigate, onOpenTheme, tabs = null, tab = null, onTab = null, info = null, aside = null, tools = null, clock = true, children }) {
   useUiTheme();
-  const pulse = usePulse();
+  const pulse = usePulse(active);
   const [more, setMore] = useState(false);
   const [now, setNow] = useState(Date.now());
   const moreRef = useRef(null);

@@ -686,8 +686,9 @@ def _vp11(vp, codes, ve_entry):
     """Lo del motor 11 del perfil por sesión (galería 5, decidido por el usuario el 29/11/2026): el fallo como segundo
     intento (failSecond; failWindow velas y failReach %), la aceptación de outsideMin minutos fuera, contando los de antes
     de la sesión (outsidePre) y en outsideBox ATR (0: sin caja), y el extremo del valor tras tocar el borde con el cierre
-    a edgeClose ATR o menos y sin un impulso de más de edgePush ATR (edgeCalm). Como en el motor 10, cada cifra solo
-    entra a la regla si la regla usa ese elemento y no es lo de fábrica: así las demás conservan su identidad."""
+    a edgeClose ATR o menos y sin un impulso de más de edgePush ATR (edgeCalm); desde el motor 16, el cierre dentro del
+    valor (edgeClose 0) y hacia el POC (edgeTurn). Como en el motor 10, cada cifra solo entra a la regla si la regla usa
+    ese elemento y no es lo de fábrica: así las demás conservan su identidad."""
     out = {}
     if "VF" in codes:
         if vp.get("failSecond") is False:
@@ -718,6 +719,8 @@ def _vp11(vp, codes, ve_entry):
                 out["edgeClose"] = close
             if push != vp_sessions.EDGE_PUSH:
                 out["edgePush"] = push
+            if vp.get("edgeTurn") is False:  # Motor 16: la vela hacia el POC es de fábrica
+                out["edgeTurn"] = False
     return out
 
 
@@ -728,7 +731,8 @@ def _vp11_rules(vp, tf):
     outside = {"bars": max(1, round(vp.get("outsideMin", vp_sessions.OUTSIDE_MINUTES) / tf)), "pre": vp.get("outsidePre") is not False,
                "box": float(vp.get("outsideBox", vp_sessions.OUTSIDE_BOX))}
     edge = None if vp.get("edgeCalm") is False else {
-        "close": float(vp.get("edgeClose", vp_sessions.EDGE_CLOSE)), "push": float(vp.get("edgePush", vp_sessions.EDGE_PUSH))}
+        "close": float(vp.get("edgeClose", vp_sessions.EDGE_CLOSE)), "push": float(vp.get("edgePush", vp_sessions.EDGE_PUSH)),
+        "turn": vp.get("edgeTurn") is not False}
     return fail, outside, edge
 
 
@@ -3543,7 +3547,7 @@ def _runs_path():
 # esperan (limit, orden stop, dos órdenes) y una posición a la vez, si dos se llenan en la misma vela entra la que se llenó
 # primero (_fill_time); antes, la de la señal más vieja, que con limit suele estar más adentro y llenarse después a mejor
 # precio (F-04 del protocolo de pruebas: en BTC 4h, fase 1, la limit en el borde cercano del FVG pasa de +0.241 a +0.200 R)
-ENGINE = 15
+ENGINE = 16
 
 
 def _stale(record):
@@ -3607,6 +3611,10 @@ def _stale(record):
       Quedan fuera las corridas con la barra divergente, o con el 2.º o el 3.º que piden el 1.º.
     - 15 (01/12/2026, tercera revisión de la galería 4, decidido por el usuario): el barrido real es la mayor orden de la
       vela que cruza 4 celdas seguidas del step de análisis o más (antes, 3 precios). Quedan fuera las corridas con él.
+    - 16 (02/12/2026, segunda revisión de la galería 5, decidido por el usuario): el extremo del valor tras tocar el borde
+      pide la vela que cierra dentro del valor (antes, a 0.5 ATR o menos del borde) y hacia el POC. Quedan fuera las
+      corridas con el extremo tras tocar el borde y sus condiciones (la orden esperando y la primera vela que toca no
+      cambian).
     """
     engine = record.get("engine", 1)
     rule = record.get("rule") or {}
@@ -3614,7 +3622,7 @@ def _stale(record):
             or (engine < 9 and _touched_by_engine9(rule)) or (engine < 10 and _touched_by_engine10(rule))
             or (engine < 11 and _touched_by_engine11(rule)) or (engine < 12 and _touched_by_engine12(rule))
             or (engine < 13 and _touched_by_engine13(rule)) or (engine < 14 and _touched_by_engine14(rule))
-            or (engine < 15 and _touched_by_engine15(rule)))
+            or (engine < 15 and _touched_by_engine15(rule)) or (engine < 16 and _touched_by_engine16(rule)))
 
 
 # Lo que cambió con el motor 7: los patrones, el rombo, las cajas y el cambio de carácter (galería 1) y los elementos del
@@ -3723,6 +3731,14 @@ ENGINE15_CODES = {"BR"}
 def _touched_by_engine15(rule):
     """La regla usa algo que cambió con el motor 15 (ver _stale)."""
     return bool({c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])} & ENGINE15_CODES)
+
+
+def _touched_by_engine16(rule):
+    """La regla usa algo que cambió con el motor 16 (ver _stale): el extremo del valor tras tocar el borde, con las
+    condiciones del motor 11 encendidas (edgeCalm). Sin ellas es la primera vela que toca, que no cambió."""
+    codes = {c for slot in (rule.get("recipe") or {}).get("slots", []) for c in slot.get("codes", [])}
+    vp = rule.get("vp") or {}
+    return "VE" in codes and vp.get("veEntry") != "resting" and vp.get("edgeCalm") is not False
 
 
 def _run_path(run_id):

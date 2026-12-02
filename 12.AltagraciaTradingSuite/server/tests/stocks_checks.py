@@ -459,6 +459,34 @@ r = c.get(f"/api/stocks/bars/AAPL?day={DAY}").json()
 check("velas del día por la ruta", r["success"] and len(r["bars"]) > 300)
 check("velas: día no válido", c.get("/api/stocks/bars/AAPL?day=ayer").status_code == 400)
 
+# ---------- el horario de Nueva York, guardado (01/12): igual que calcularlo cada vez ----------
+import numpy as _np  # noqa: E402
+import stock_feed as _SF  # noqa: E402
+from datetime import timedelta as _td  # noqa: E402
+
+_pts = []
+for _y in range(2016, 2031):
+    for _edge in A.dst_bounds_ms(_y):
+        _pts += [_edge + k * 60_000 for k in range(-3, 4)] + [_edge + k * 3_600_000 for k in (-30, -5, 5, 30)]
+_pts += [1767225600000 + k * 7 * 86_400_000 for k in range(-60, 60)]
+_one = [int(A.ny_offset_ms([p])[0]) for p in _pts]
+_many = A.ny_offset_ms(_np.array(_pts, dtype=_np.int64)).tolist()
+check("horario de NY: de a uno igual que de a muchos, junto a cada cambio de 2016 a 2030", _one == _many)
+check("horario de NY: tres a la vez igual", A.ny_offset_ms(_pts[:3]).tolist() == _many[:3])
+_bad = 0
+_d = datetime(2016, 1, 1).date()
+while _d.year < 2031:
+    for _m in (0, 240, 570, 960, 1200):
+        _base = int(datetime.fromisoformat(_d.isoformat()).replace(tzinfo=timezone.utc).timestamp() * 1000) + _m * 60_000
+        _ref = _base - int(A.ny_offset_ms(_np.array([_base + 5 * 3_600_000]))[0])
+        _bad += S.et_to_utc_ms(_d.isoformat(), _m, A.ny_offset_ms) != _ref
+        _bad += S.et_to_utc_ms(_d.isoformat(), _m, A.ny_offset_ms) != _ref     # la segunda, de lo guardado
+    _d += _td(days=1)
+check("hora de NY a UTC guardada: igual en cada día de 2016 a 2030", _bad == 0)
+_bad = sum(_SF.utc_day(t) != datetime.fromtimestamp(t / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+           for t in [86_400_000 * k + o for k in range(16_800, 20_800, 7) for o in (0, 1, 43_200_000, 86_399_999)])
+check("día UTC guardado: igual en los bordes del día", _bad == 0)
+
 shutil.rmtree(TMP, ignore_errors=True)
 bad = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(bad)} de {len(results)} pasan")

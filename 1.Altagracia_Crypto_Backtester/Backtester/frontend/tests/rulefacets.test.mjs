@@ -275,7 +275,10 @@ test('motor 11 (galería 5): el barrido de liquidaciones y el perfil por sesión
   const vpForm = { ...defaultRule(), codes: ['VF', 'VX', 'VE'] };
   assert.doesNotMatch(facet(toBackendRule(vpForm), 'vp'), /intento|caja|impulso|fuera \d/);
   assert.match(facet(toBackendRule({ ...vpForm, vpFailSecond: false, vpOutsideBox: 0, vpEdgePush: 3 }), 'vp'),
-    /fallo de un intento, sin caja, cierra a ≤ 0.5 ATR, impulso ≤ 3 ATR$/);
+    /fallo de un intento, sin caja, impulso ≤ 3 ATR$/);
+  // Motor 16: de fábrica el extremo cierra dentro del valor y hacia el POC; lo del motor 11 se dice
+  assert.doesNotMatch(facet(toBackendRule(vpForm), 'vp'), /POC|cierra a/);
+  assert.match(facet(toBackendRule({ ...vpForm, vpEdgeClose: 0.5, vpEdgeTurn: false }), 'vp'), /cierra a ≤ 0.5 ATR, sin pedir la vela hacia el POC$/);
   assert.match(facet(toBackendRule({ ...vpForm, vpOutsideMin: 360, vpOutsidePre: false }), 'vp'), /fuera 360 min, sin los cierres de antes de la sesión/);
 });
 

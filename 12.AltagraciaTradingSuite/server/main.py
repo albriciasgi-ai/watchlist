@@ -91,6 +91,7 @@ import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos p
 import mobile_gate  # noqa: E402  puerta movil: otro puerto, apagada de fabrica
 import quiet_log  # noqa: E402  el registro sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11)
 import coins  # noqa: E402  registro de monedas (23/11): que se graba de cada una y la historia de su almacen
+import cpu_sampler  # noqa: E402  en que gasta el servidor su tiempo (01/12), solo cuando se pide
 from symbols import SYMBOL_RE as COIN_RE, SymbolList  # noqa: E402
 
 COLOMBIA_TZ = timezone(timedelta(hours=-5))
@@ -230,6 +231,9 @@ app.include_router(stock_sim.make_router(STOCK_SIM, journal_measures.trade_measu
 # del servidor de cripto, y las reglas en vivo (Impulso y FVG nuevo; B1 usa el OI, que las acciones no tienen). Nunca
 # envian nada. Solo las acciones que rule_tester reconoce como acciones (las que tienen velas en App 1) van a las reglas:
 # sin ellas tomaria la comision de Bybit
+_STORE_INFO = {}      # lo último de store_info del estado de la suite, con su hora
+
+
 async def _stock_closed(symbol: str, interval: str, days: int) -> list:
     rows = await STOCK_CANDLES.candles(symbol, interval, days)
     return [r for r in rows if not r.get("in_progress")]
@@ -778,11 +782,16 @@ async def ticker(symbol: str):
 @app.get("/api/suite/status")
 async def suite_status():
     def store_info():
+        # recorrer las carpetas del almacén pesa; cambia una vez por minuto: se guarda 2 minutos (01/12)
+        hit = _STORE_INFO.get("v")
+        if hit and time.monotonic() - hit[0] < 120:
+            return hit[1]
         out = {}
         for sym in ("BTCUSDT", "ETHUSDT"):
             cov = footprint_store.coverage(sym)
             live_days = sorted(p.stem.rsplit("_", 1)[1] for p in (footprint_store.LIVE_DIR / sym).glob("*/*.npz"))
             out[sym] = {"official_last": cov.get("last"), "live_days": live_days[-5:]}
+        _STORE_INFO["v"] = (time.monotonic(), out)
         return out
 
     async def local_tape():
@@ -808,6 +817,12 @@ async def suite_status():
             "hyperliquid": hl_recorder.brief(), "hyperliquid_cloud": hl_cloud.brief(),
             "official": official.status(), "swing": SWING.brief(), "wsmc": WSMC.brief(), "dx": DX.brief(), "rules": RULES.brief(), "central": CENTRAL.brief(),
             "scanner": SCANNER.brief(), "follow": FOLLOW.brief()}
+
+
+@app.get("/api/suite/cpu")
+async def suite_cpu(seconds: float = 20.0):
+    """En que gasta el servidor su tiempo (01/12/2026): mira sus hilos unos segundos (1 a 60) y cuenta. Solo lee."""
+    return await run_in_threadpool(cpu_sampler.sample, seconds)
 
 
 # Frontend ya armado (web/dist), servido desde aqui: una sola direccion para todo

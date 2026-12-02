@@ -13,6 +13,7 @@
 # cerrada, se pone al día desde donde quedó (o desde las 04:00 de la sesión): el histórico lo guarda todo, así que no
 # hay huecos ni hace falta la nube. En la sesión regular pide tandas de hasta 5 minutos, fuera de ella de hasta 30.
 # Nunca envía nada. SUITE_STOCKS=0 lo apaga. Un solo proceso pide por carpeta (feed.lock).
+import functools
 import asyncio
 import json
 import logging
@@ -43,7 +44,12 @@ def _env_off() -> bool:
 
 
 def utc_day(t_ms: int) -> str:
-    return datetime.fromtimestamp(t_ms / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+    return _utc_day_n(int(t_ms) // 86_400_000)
+
+
+@functools.lru_cache(maxsize=8192)
+def _utc_day_n(n: int) -> str:
+    return datetime.fromtimestamp(n * 86_400, tz=timezone.utc).strftime("%Y-%m-%d")
 
 
 def day_start_ms(day: str) -> int:

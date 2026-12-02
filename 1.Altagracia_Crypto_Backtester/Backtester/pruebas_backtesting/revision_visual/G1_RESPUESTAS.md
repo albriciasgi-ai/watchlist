@@ -176,7 +176,8 @@ vela miraste.
 5. **Borde de caja:** la franja del borde es el 5% de la caja (no la quinta parte).
 6. **Gaussian Channel 42 (24/11):** "sí está bien en el trade 42": no era un fallo.
 
-Todo quedó en el **motor 7** (24/11), con F-18, F-19 y F-20; sin unir a main hasta terminar las cinco galerías. Antes,
+Todo quedó en el **motor 7** (24/11), con F-18, F-19 y F-20; entró a main el 25/11 (PR #71), a pedido del usuario,
+antes de terminar las cinco galerías. Antes,
 O-34 se corrigió y las cinco galerías se capturaron otra vez. Los 8 elementos que cambiaron se corrieron con el motor 7 y
 volvieron a la galería 1 con casos nuevos (sus marcas empiezan de cero).
 

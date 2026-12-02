@@ -686,6 +686,7 @@ Para la app en tiempo real, que usará este lector (requisito 8 de la integraci�
 - **Suprimir (12/11):** solo responde el `MiniChart` a la vista y solo guarda si borró algo. Con un gráfico por marco, los ocultos guardaban su lista sin borrar a la vez
 - **Footprint parcial (12/11):** con días en vivo, una vela que toca un hueco de grabación (`gap`) lleva "parcial" sobre su footprint. Los días oficiales no tienen huecos
 - **Step parejo en vivo (12/11):** sin step escrito, el indicador envía `step_mode=uniform` en vez de `max_levels`, y el servidor de la suite da un solo step para todas las velas. El modal de Order Flow lo explica y oculta "Máximo de niveles por vela" en vivo. El campo del step acepta decimales (`step="any"`). En reproducción nada cambia
+- **El VWAP en vivo, más liviano (01/12, para la suite):** `vwap_calculator.calculate_std_bands` busca la sesión de cada punto con una búsqueda binaria y calcula el precio típico una vez (igual al bit: `tests/test_vwap_fast.py`), y acepta `bands_from` (los puntos anteriores quedan sin tocar). En vivo, el VWAP de un gráfico que no está a la vista no repide cada 30 s (`setLiveActive` del indicador y del `IndicatorManager`, con el `isActive` de `MiniChart`); al volver a verse se pone al día. En reproducción nada cambia. Ver `12.AltagraciaTradingSuite/CLAUDE.md`, "Servidor más liviano (01/12)"
 - **Pedidos en vivo (12/11), solo con `backtestingMode` falso:** la vela en curso se pide hasta la hora del gráfico; si la respuesta llega a menos de lo pedido (el almacén en vivo va detrás) se repide cada 10 s (`LIVE_LAG_WAIT_MS`); y cada minuto se repiden las velas sin datos o con hueco (`_liveRefresh`). En reproducción nada cambia
 - **Posiciones reales en vivo (12/11):** `components/positionLines.js` dibuja las posiciones y órdenes de la cuenta del bot si quien monta `MiniChart` pasa `getPositionLines`, como en TradingView:
   - entrada con tamaño y P&L al último precio;
@@ -725,6 +726,7 @@ OrderFlowElementsIndicator.js: franjas, celdas, contornos, glifos, EMA 14 y la t
 - **Orientación:** índice 0 = extremo donde empieza la vela (mínimo en verde, máximo en roja). A = agresor a favor del color, P = lado contrario. Un doji no marca nada
 - **Umbrales relativos:** por día, con las velas de los 30 días anteriores, para que cada elemento marque cerca de `target` de las velas (5% por defecto). Nunca usan el día en curso. Con menos de 100 velas de historia responde `warming` y solo da los elementos literales
 - **Sin futuro:** solo velas cerradas antes de `known_until`. La VA abandonada lleva `known` = cierre de la vela siguiente, y el Exhaustion Print (motor 9, en un swing), cierre de la segunda siguiente; si esas velas caen en el día siguiente al pedido y ya cerraron, `detect` lo carga. Un día completo queda en caché (`MAX_CACHED_DAYS`): la primera consulta tarda ~1 s en 15m y las siguientes ~0.3 s
+- **Umbrales guardados entre pedidos (02/12):** los de cada día (`_thresholds`, con las velas de sus 30 días anteriores) se guardan en `_thr_cache` (hasta 3,000) con la moneda, el marco, `live`, la parte de las velas, la de las celdas y una huella de esa ventana (cuántas velas, su volumen, su delta, la primera y la última, y si su primer día es el primero cargado). Si un día en vivo cambia, la huella cambia y se calculan otra vez. Era el 81 % de un pedido: el del gráfico de la suite (BTC 5m) bajó de 1.4 a 0.24 s, igual al bit en 6 casos reales y en `test_los_umbrales_de_cada_dia_se_guardan_entre_pedidos_sin_cambiar_lo_que_dan`
 - Cada evento: `code`, `dir`, `t` (vela), `t0` (primera vela de un contorno), `known`, `lo`, `hi`, `value`, `thr`. Además `bars` trae delta, volumen, Δ/Vol y delta acumulado del día UTC
 
 | Código | Elemento | Forma | Regla |
@@ -2436,7 +2438,8 @@ ellas, la función hace lo de antes):
 - **Extremo del valor (VE), tras tocar el borde** (`edgeCalm`; `edgeClose` 0.5 ATR, `edgePush` 2 ATR): la primera
   vela que toca el borde, cierra dentro del valor o a 0.5 ATR o menos de él, y desde la apertura de 3 velas antes no
   avanzó más de 2 ATR hacia él. Una vela que toca sin cumplirlo no gasta el borde. Con la orden esperando
-  (`veEntry` "resting") no cambia. El evento lleva `closeAtr` y `pushAtr`.
+  (`veEntry` "resting") no cambia. El evento lleva `closeAtr` y `pushAtr`. Desde el motor 16, la vela cierra dentro del
+  valor y hacia el POC (sección "Motor 16").
 - Todos los eventos del perfil llevan `openPrice`, la apertura de la sesión.
 
 **Las liquidaciones** (`liq_sweeps.events`, `zone_sweeps`):
@@ -2776,7 +2779,40 @@ este caso son sólo 2». Con 5 celdas salía también la 315, que marcó Sí (su
 - **Pruebas:** `test_motor15.py` (4); `test_motor9.py`, `test_motor10.py` y `test_of_elements.py`, al día (las velas de
   fondo de la del motor 9 llevan barridos de 4 celdas). Todas las del backend: 1,100 pasan y fallan las 13 de siempre; en la suite, `run_checks.py`
   48 de 48.
-- **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas.
+- **En main desde el 01/12** (PR #96, con los motores 12 a 14).
+
+### Motor 16: la segunda revisión de la galería del perfil y las liquidaciones (01 y 02/12)
+
+El usuario revisó la página 5 con el motor 11: Sí 21 · No 3 de 24 (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`,
+secciones 8 y 9). Los tres No eran del extremo del valor (56, 261 y 290): «debería apuntar al poc anterior, acá va para el
+otro lado». En los tres la vela de la señal era roja en un largo (el precio seguía bajando, lejos del POC) y cerraba apenas
+fuera del VAL; en su Sí (358), roja en un corto y dentro del VAH. Se midieron variantes de la vela y eligió «Sí, las dos».
+
+- **El extremo del valor tras tocar el borde** (`vp_sessions.events`, `edge`): la vela que toca el borde cierra dentro
+  del valor (`EDGE_CLOSE` pasa de 0.5 ATR a 0) y hacia el POC (`EDGE_TURN`, `edge["turn"]`): verde en un largo (en el VAL),
+  roja en un corto (en el VAH). Sin impulso, como en el motor 11. Una vela que toca sin cumplirlo no gasta el borde: la
+  señal pasa a la siguiente que lo toca y cumple. Una vela sin cuerpo no va hacia ningún lado: no es la señal.
+- **En la regla** (`_vp11`, `_vp11_rules`): `edgeClose` de fábrica 0 y `edgeTurn` (verdadero de fábrica; se guarda solo
+  si es falso). Lo del motor 11 es `edgeClose` 0.5 con `edgeTurn` falso. Con `edgeCalm` falso (la primera vela que toca) o
+  con la orden esperando, nada cambia.
+- **Motor 16** (`rule_tester.ENGINE`): quedan fuera las corridas con el extremo tras tocar el borde y sus condiciones
+  encendidas (`_touched_by_engine16`).
+- **En la ventana** (`RuleTesterApp.jsx`): la casilla «y hacia el POC» junto al cierre y al impulso del borde;
+  `ruleTester.js` lleva `vpEdgeTurn` de ida y vuelta, y `ruleFacets.js` dice lo que no es de fábrica («cierra a ≤ 0.5 ATR,
+  sin pedir la vela hacia el POC»). `Check` acepta `disabled`.
+- **Medido en BTC 15m, fase 1** (`tests/audit/medir_galeria5b.py`): 953 → 853 señales; la app da exactamente lo medido.
+  Solo hacia el POC, 890; solo dentro del valor, 919. La mitad de la vela no separaba (dejaba el 56, un martillo rojo) y la
+  mecha movía el 358. Los tres No pasan a la primera vela verde que toca el VAL y cierra dentro, 1 o 2 velas después.
+- **Galería de los cambios** (`GALERIA_5b_cambios_motor16.html`, `tests/audit/galeria_corridas_m16.py`, `G16_VE`): sus
+  tres No en su vela nueva (trades 48, 215 y 240) y un corto que no vio (209). La página 5 queda como estaba; el 358 no
+  cambia. La corrida de la galería: 553 → 461 trades, −0.07 R por trade, sin margen sobre el azar. **Revisada el 02/12:
+  Sí 4 de 4.** La galería 5 queda sin pendientes.
+- **La guía** `GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf` (22 páginas), puesta al día el 02/12: la ficha del extremo con su
+  esquema nuevo y los casos de la página 5b, y tus marcas de la segunda revisión en las demás.
+- **La suite no cambia:** no usa el perfil por sesión.
+- **Pruebas:** `test_motor16.py` (7) y `test_motor11.py` al día (prueba las cifras del motor 11). Todas las del backend:
+  1,172 pasan y fallan las 13 de siempre; en la página, 53 de 54 (falla `liquidations.test.mjs`, como desde el 13/11).
+- **En main desde el 02/12** (PR #104).
 
 ### Acciones de Alpaca en el probador (20/11)
 

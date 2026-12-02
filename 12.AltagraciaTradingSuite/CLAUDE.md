@@ -43,6 +43,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 - **Acciones de EE. UU., fase 7 (01/12):** listo para el vivo, en datos: el grabador por WebSocket de Alpaca, el reloj sin atraso y la curación al momento, apagados de fábrica (`stocks_live`). Ver "Acciones: listo para el vivo, los datos (01/12, fase 7)".
 - **La cocina en el backtesting global de App 1 (29/11):** `kitchen_page.py` y `swing_rules.py` pasan al backend de App 1; cada versión de una estrategia lleva sus ajustes y armarla los usa; el CVD y el OI acumulado van sin ventana, y `SIGNAL_GAP` del motor pasa a 0. Ver "Central de estrategias en vivo", "Las series del gráfico, en el servidor".
 - **La tira de los Semáforos (01/12):** cada cuadro del mapa lleva la tira de su estrategia (sus últimas velas en su marco, capa por capa) en lugar de la línea de 24 h de la moneda; el detalle trae las velas de su marco con su zona y «Si se da», y el semáforo pasa a verde y fucsia. Ver "La tira de los Semáforos y el fucsia (01/12)".
+- **La suite lenta al cambiar de pestaña (01/12):** el servidor usaba casi un núcleo entero sin parar, sobre todo en el VWAP. El VWAP se calcula sin repetir trabajo y el servidor guarda lo de cada sesión; los gráficos ocultos no lo piden; el Bot, el Journal y los Semáforos quedan armados; y `/api/suite/cpu` mide en qué gasta el servidor. Ver "Servidor más liviano (01/12)".
 - **Falta:**
   - la app Android (fases 2 a 4 de "Puerta móvil");
   - las alertas del Swing quedan para la central de alertas de confluencia;
@@ -115,7 +116,8 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── mobile_events.py   Vigilante del bot para el celular y avisos push por Firebase
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
-│   └── tests/             alpaca_checks.py (57), stocks_checks.py (85), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (53), run_checks.py (49), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
+│   ├── cpu_sampler.py     En qué gasta el servidor su tiempo (01/12), solo cuando se pide (/api/suite/cpu)
+│   └── tests/             alpaca_checks.py (57), stocks_checks.py (89), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (53), run_checks.py (55), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (16), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -221,6 +223,7 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 | `POST /api/bot/pause` | Pausa o reanuda todo el trading. Exige `{"paused": bool, "confirm": "CAMBIAR_PAUSA"}` |
 | `GET /api/watch/map?symbols=` | El mapa de la Watchlist y de los Semáforos (29/11): de cada moneda (hasta 80), precio, cambio, volumen, funding e interés abierto del ticker, y su línea de 24 h (un cierre cada 30 min) con su máximo y su mínimo. Lo que todavía no llegó va como `pending` |
 | `GET /api/suite/status` | Último día oficial, días en vivo, grabación (de la suite o del 11000), días oficiales, estado del bot y del Swing del servidor |
+| `GET /api/suite/cpu?seconds=20` | En qué gasta el servidor su tiempo (01/12): mira sus hilos cada 10 ms durante 1 a 60 s y cuenta (`cpu_sampler.py`). Solo cuando se pide. Ver "Servidor más liviano (01/12)" |
 | `GET /api/swing/status`, `/config`, `/signals/{symbol}`, `/log`; `POST /api/swing/config`, `/profile-rects/{symbol}` | Swing del servidor: ver "Swing del servidor" |
 | `GET /api/wsmc/status`, `/config`, `/log`; `POST /api/wsmc/config` | Sabios de Williams y estructura SMC del servidor: ver "Sabios de Williams y estructura SMC" |
 | `GET/POST /api/suite/symbols`, `DELETE /api/suite/symbols/{symbol}` | Monedas de la suite. Una nueva se comprueba en Bybit (perpetuo USDT que cotiza) y empieza a grabarse |
@@ -235,7 +238,7 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 | `POST /api/bot/accounts/{id}/rename` | Renombrar. Exige `"confirm": "CAMBIAR_CONFIG"` |
 | `POST /api/bot/trade` | Orden del panel a `/api/trade/manual`. Exige `"confirm": "ENVIAR_ORDEN_REAL"`, Market o Limit (el bot no tiene stop), cantidad, stop y objetivo a cada lado de la entrada, y una Limit que no cruce el precio |
 | `GET /api/open-interest/{symbol}` | Serie local de 5 min (`oi_store`, `OrderFlowData/oi`) y, desde su final hasta ahora, Bybit REST `/v5/market/open-interest`. Con rango (`start_timestamp_ms`, `end_timestamp_ms`) o con `interval&days`. Lo de Bybit queda en memoria y su último tramo se repide pasados 60 s |
-| `GET /api/vwap/{symbol}` | `vwap_calculator` de App 1 sobre las velas de Bybit, incluida la vela en curso (el indicador lo repide cada 30 s) |
+| `GET /api/vwap/{symbol}` | `vwap_calculator` de App 1 sobre las velas de Bybit, incluida la vela en curso (el indicador lo repide cada 30 s, solo el gráfico a la vista desde el 01/12). El de sesión guarda lo de cada sesión y calcula solo lo que cambió |
 | `GET /api/support-resistance/{symbol}` | Regla de App 1 (`sr_levels.py`), solo velas cerradas. El indicador además recalcula en la página |
 | `POST /api/rejection-patterns/detect` | `RejectionDetector` de App 1 con las velas cerradas de Bybit (o las enviadas). Nunca envía alertas |
 | `POST /api/double-topbottom/detect` y `/chunk` | `DoubleTopBottomDetector` de App 1 con velas cerradas. Devuelve `patterns` además de los tramos: es lo que lee el indicador en vivo |
@@ -249,6 +252,38 @@ Las rutas del mercado responden igual que las del backend de App 1, para que el 
 - **Bot sin respuesta (12/11):** 503 si no hubo conexión (el bot no recibió nada) y 504 si se envió y no llegó respuesta (una orden pudo salir). Antes los dos daban 503.
 - **No existen** las rutas de alertas de App 1 (`/api/pattern-alert`, `/api/proximity-alerts/batch`): el gráfico nunca envía nada al bot desde aquí.
 - Si existe `web/dist`, el servidor sirve la página en `/`: una sola dirección.
+
+## Servidor más liviano (01/12)
+
+**Pedido del usuario:** cada vez que elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión.
+
+**Lo medido, con su suite abierta:**
+- el servidor usaba 0.93 núcleos sin parar y 1.3 GB. Python corre su código de a un hilo por vez: cada pedido de la página esperaba turno;
+- un pedido de 0.5 KB que pasa por la suite hacia el bot tardaba de 0.1 a 23 s, y el bot, preguntado directo, de 3 a 50 ms. No era la red ni el bot;
+- en el registro del servidor, 1,549 pedidos lentos del VWAP de BTC. Cada gráfico lo repedía cada 30 s en sus 5 marcos, también oculto, y cada vez se calculaba entero: unos 2.4 s de CPU por moneda.
+
+**Cambios:**
+1. **El cálculo del VWAP** (`vwap_calculator.py` de App 1): el comienzo de cada sesión se busca con una búsqueda binaria, y el precio típico se calcula una vez. Antes cada punto buscaba su sesión desde la primera vela (4h de 365 días: 2.4 millones de pasos). Mismas sumas en el mismo orden: las bandas dan igual al bit (`tests/test_vwap_fast.py`). Los 5 marcos de una moneda: de 2.4 s a 0.7 s.
+2. **La memoria del VWAP de sesión** (`market_routes._session_vwap`): las bandas de cada punto dependen solo de las velas de su sesión hasta él. Se guardan por sesión (`_VWAP_SESSIONS`, hasta 600) y se calcula solo desde la primera vela que cambió. Igual al bit que calcularlo todo (`run_checks.py`, con la vela en curso que cambia, una vela nueva y la ventana que se corre). Con la memoria, cada 30 s: 65 ms para los 5 marcos, contra unos 2,400 antes. El anclado y el móvil siguen como antes.
+3. **Los gráficos ocultos no lo piden** (`VWAPIndicator.setLiveActive`, `IndicatorManager.setLiveActive` y el `isActive` de `MiniChart`, en App 1): solo el marco a la vista, y solo con el gráfico a la vista. Al volver a verse, si lo último tiene 30 s o más, pide en el acto.
+4. **El Bot, el Journal y los Semáforos quedan armados** (`SuiteApp.jsx`), como el gráfico y la Watchlist. Ocultos no piden nada (`active`, también en la barra común: `SuiteShell` lo pasa al pulso). Al volver se ven al instante con lo que tenían y se ponen al día.
+5. **`/api/suite/cpu?seconds=N`** (`cpu_sampler.py`): mira cada 10 ms dónde está cada hilo y cuenta. Da los núcleos que usó el proceso, los hilos ocupados, las líneas donde estaban (`self`), las funciones de su camino (`total`) y los caminos más comunes. Lo que espera (colas, sleep, select) va aparte. Una medición a la vez.
+
+**Probado** el 01/12 en una copia aislada (servidor 13400 y página 13401, datos temporales, sin grabar, sin bot ni nada de fondo), con BTC 15m y el VWAP encendido: en 40 s mirando el gráfico, un solo pedido del VWAP, el de 15m (antes, los 5 marcos cada 30 s); en 40 s en el Bot, ninguno; al volver al gráfico, el de 15m en el acto; el Bot, la Watchlist y los Semáforos se ven bien al ir y volver; el medidor, en la copia: 0.03 núcleos.
+
+**Sin medir:** el resto de lo que hace el servidor en segundo plano en la suite del usuario (la central, el scanner, el libro, las reglas en vivo, las acciones). Se cerró la suite en plena medición; con este código, `/api/suite/cpu` lo dice. No se probó en Electron.
+
+**Las acciones (02/12).** Con el arreglo del VWAP ya en su suite, el usuario la abrió y se midió con `/api/suite/cpu`: de 0.93 a 0.54 núcleos, sin el VWAP entre lo que pesa. Lo que quedaba era casi todo de las acciones, y el 89% en el hilo que atiende la página: los detectores de acciones (unos 41%) y la historia de Alpaca (unos 25%), más el estado del almacén (unos 5%). Pidió corregirlo («Sí, corrígelo»).
+- **El horario de Nueva York** (`alpaca_data.ny_offset_ms`): armar las velas de una acción lo pide por cada vela, de a un instante, con numpy y las fechas del cambio de horario calculadas cada vez. Ahora las fechas se guardan por año (`dst_bounds_ms`), y con 8 instantes o menos va sin numpy. `stocks.et_to_utc_ms` y `stock_feed.utc_day` se guardan (`lru_cache`). Por llamada: de 16 a 2.3 µs, de 18 a 0.6 µs y de 2.8 a 0.3 µs.
+- **Armar las velas de un año de una acción** (118,170 velas de 1 minuto, medido aparte): 1 hora de 10.3 a 0.4 s, 4 horas de 10.5 a 0.3 s y 1 día de 3.1 a 0.1 s. Iguales al bit.
+- **Fuera del hilo de la página:** armar las velas de acciones (`StockCandles._shape`), leer una página grande de Alpaca (más de 200 KB, `alpaca_data._get`) y pasar sus trades y quotes a columnas (`stock_history.fetch_day_cols`).
+- **El estado del almacén** de `/api/suite/status` se guarda 2 minutos (`_STORE_INFO`).
+- **Pruebas:** `stocks_checks.py` suma 4 (89): el horario de a uno igual que de a muchos junto a cada cambio de 2016 a 2030, la hora de NY a UTC guardada en cada día y el día UTC en sus bordes.
+- **Sin medir en su suite:** llega al unir esta rama a main; después, `/api/suite/cpu` lo dice.
+
+**Medido en su suite después (02/12, 09:05, 11 minutos tras el reinicio):** lo de las acciones ya no aparece; el proceso siguió en 0.9 núcleos y el hilo principal ocupado bajó de cerca del 45 % al 37 %, casi todo leyendo la red (descargas tras el reinicio). Lo que más pesaba eran los Elementos OF de BTC 5m que piden los gráficos (pedidos de 11 a 35 s en el registro), en un hilo aparte.
+
+**Los Elementos OF (02/12).** El usuario pidió revisarlo («Sí, revísalo»). Cada pedido recalculaba los umbrales de cada día con sus 30 días anteriores (`of_elements._thresholds`, el 81 % del pedido). Ahora se guardan entre pedidos con una huella de esas velas (App 1, `of_elements._thr_cache`): el pedido del gráfico (BTC 5m) baja de 1.4 a 0.24 s en un proceso aparte, igual al bit en 6 casos reales. Ver `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "ELEMENTOS DE ORDER FLOW", "Umbrales guardados entre pedidos (02/12)". Sin medir en su suite.
 
 ## Gráfico en vivo
 

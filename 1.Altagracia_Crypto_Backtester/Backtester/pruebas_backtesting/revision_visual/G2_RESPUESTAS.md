@@ -168,8 +168,8 @@ caso:
 
 ## Lo que decidió el usuario y lo que se hizo (24/11)
 
-El usuario aceptó las siete propuestas ("Sí, todas"). Van al **motor 7** del probador, sin commit, como lo de la
-galería 1.
+El usuario aceptó las siete propuestas ("Sí, todas"). Van al **motor 7** del probador, como lo de la galería 1 (en main
+desde el 25/11, PR #71).
 
 **El lector** (`backend/vpa.py` y el indicador `vpa.js`, iguales al bit):
 - cada propuesta es un parámetro, con el valor nuevo de fábrica:

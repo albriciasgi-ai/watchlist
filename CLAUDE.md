@@ -110,6 +110,105 @@ Cabina (02/12)"
 
 ---
 
+### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: los Elementos OF Guardan sus Umbrales entre Pedidos
+
+**Pedido:** con el arreglo de las acciones ya en su suite (PR #106), la medición con `/api/suite/cpu` mostró que lo que más pesaba
+eran los Elementos OF de BTC 5m que piden sus gráficos (pedidos de 11 a 35 s en el registro). El usuario pidió revisarlo («Sí,
+revísalo»).
+
+**Cambios:**
+1. **Causa:** cada pedido recalculaba los umbrales de cada día con las velas de sus 30 días anteriores (`of_elements._thresholds`):
+   el 81 % del pedido.
+2. **App 1** (`of_elements.py`): los umbrales se guardan entre pedidos (`_thr_cache`, hasta 3,000) con una huella de las velas de
+   esa ventana; si un día en vivo cambia, se calculan otra vez. Nada más cambia.
+3. **Pruebas:** `test_of_elements.py` suma 1 (21).
+
+**IMPORTANTE:**
+- Hay que reiniciar el backend de App 1 (9000); la suite se reinicia sola al abrirla.
+- **Medido en un proceso aparte** con los trades reales de BTC: el pedido del gráfico de 1.4 a 0.24 s, e igual al bit en 6 casos
+  (5m, 15m y 1h, con ajustes propios y un tramo de hace 40 días).
+- **Sin medir en su suite:** con el código en la carpeta principal y la suite reabierta, `/api/suite/cpu` lo dice.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "ELEMENTOS DE ORDER FLOW", "Umbrales guardados entre pedidos
+(02/12)"
+
+---
+
+### Altagracia Trading Suite - 2 Diciembre 2026: las Acciones ya no Ocupan el Servidor
+
+**Pedido:** con el arreglo del VWAP en su suite, el usuario la abrió para medirla: de 0.93 a 0.54 núcleos. Lo que quedaba era casi todo de las acciones, en el hilo que atiende la página. Pidió corregirlo («Sí, corrígelo»).
+
+**Cambios:**
+1. **El horario de Nueva York** se calcula una vez por año y por día (`alpaca_data.ny_offset_ms`, `stocks.et_to_utc_ms`, `stock_feed.utc_day`). Armar un año de velas de 1 hora de una acción: de 10.3 s a 0.4 s, igual al bit.
+2. **Fuera del hilo de la página:** armar las velas de acciones, leer las páginas grandes de Alpaca y pasar sus trades a columnas.
+3. **El estado del almacén** se guarda 2 minutos.
+4. **Pruebas:** `stocks_checks.py` suma 4 (89). Pasan las de acciones, la central, la cocina, las reglas y `run_checks.py` (55).
+
+**IMPORTANTE:**
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla.
+- **Sin medir en su suite:** las cifras son de una medición aparte; con la suite abierta, `/api/suite/cpu` lo dice.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Servidor más liviano (01/12)", "Las acciones (02/12)"
+
+---
+
+### App 1 - 2 Diciembre 2026: Motor 16, la Segunda Revisión de la Galería del Perfil y las Liquidaciones
+
+**Pedido:** el usuario revisó la galería 5 con el motor 11: Sí 21 y No 3 de 24. Los tres No eran del extremo del valor
+(56, 261 y 290): «debería apuntar al poc anterior, acá va para el otro lado». Se revisaron con sus velas y se midieron
+variantes (`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, sección 8); eligió «Sí, las dos».
+
+**Cambios:**
+1. **El extremo del valor tras tocar el borde** (`vp_sessions.py`): la vela que toca cierra dentro del valor (antes, a
+   0.5 ATR del borde) y hacia el POC: verde en un largo, roja en un corto. Una vela que toca sin cumplirlo no gasta el
+   borde: la señal pasa a la siguiente.
+2. **Motor 16** en el probador: quedan fuera las corridas con el extremo tras tocar el borde. En la regla, la casilla «y
+   hacia el POC» y el cierre de fábrica en 0 ATR; lo del motor 11 queda como opción.
+3. **Galería de los cambios** (`GALERIA_5b_cambios_motor16.html`): los tres No en su vela nueva y un corto que no vio. La
+   página 5 queda como estaba, con sus marcas; el 358, su Sí, no cambia.
+4. **La guía** `GUIA_ELEMENTOS_PERFIL_LIQUIDACIONES.pdf`, al día: la ficha del extremo con su esquema nuevo y sus casos,
+   y las marcas de la segunda revisión.
+5. **Pruebas:** `test_motor16.py` (7) y `test_motor11.py`, al día.
+
+**IMPORTANTE:**
+- **En main desde el 02/12** (PR #104). Hay que reiniciar el backend de App 1 (9000) y recargar su página. La suite no
+  cambia: no usa el perfil por sesión.
+- **Medido en BTC 15m, fase 1:** 953 → 853 señales; la app da exactamente lo medido. Los tres No pasan a la primera vela
+  verde que toca el VAL y cierra dentro, 1 o 2 velas después. La corrida de la galería: 553 → 461 trades, −0.07 R por
+  trade, sin margen sobre el azar.
+- **Otra lectura que se le dio:** la caja (el stop detrás del mínimo anterior es el doble del objetivo en los tres No).
+  Eso no es del elemento sino del stop de la regla.
+- **Pruebas:** todas las del backend, 1,172 pasan y fallan las 13 de siempre; en la página, 53 de 54 (falla
+  `liquidations.test.mjs`, como desde el 13/11).
+- **La página 5b, revisada el mismo día:** Sí 4 de 4. La galería 5 queda sin pendientes: lo último de cada elemento quedó
+  en Sí (`G5_RESPUESTAS.md`, sección 10).
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "PROBADOR DE REGLAS DEL OBSERVADOR", "Motor 16", y
+`pruebas_backtesting/revision_visual/G5_RESPUESTAS.md`, secciones 8 a 10
+
+---
+
+### Altagracia Trading Suite + App 1 - 1 Diciembre 2026: la Suite ya no Tarda al Cambiar de Pestaña
+
+**Pedido:** cada vez que el usuario elegía una pestaña (el Bot, la Watchlist…) la app tardaba en responder; preguntó si era la conexión. Medido con su suite: no era la red ni el bot. El servidor de la suite usaba 0.93 núcleos sin parar, sobre todo en el VWAP, y cada pedido esperaba turno. Después pidió corregirlo («Sí, corrígelo»).
+
+**Cambios:**
+1. **El cálculo del VWAP** (`vwap_calculator.py` de App 1): sin buscar la sesión desde la primera vela en cada punto. Las bandas dan igual al bit. Los 5 marcos de una moneda: de 2.4 s a 0.7 s.
+2. **El servidor de la suite guarda el VWAP de cada sesión** y calcula solo lo que cambió (`market_routes._session_vwap`). Cada 30 s: 65 ms para los 5 marcos, contra unos 2,400.
+3. **Solo el gráfico a la vista repide el VWAP** (App 1: `setLiveActive` del VWAP y del `IndicatorManager`, con el `isActive` de `MiniChart`). Antes eran los 5 marcos de cada moneda, también con otro módulo a la vista.
+4. **El Bot, el Journal y los Semáforos quedan armados** al salir de ellos, sin pedir nada mientras no se ven. Antes se armaban de cero en cada visita.
+5. **`/api/suite/cpu?seconds=N`:** en qué gasta el servidor su tiempo, sin instalar nada (`cpu_sampler.py`).
+6. **Pruebas:** `test_vwap_fast.py` (5) de App 1, contra el cálculo de antes; `run_checks.py` de la suite suma 6 (55); `leaks.test.mjs` suma 2 (45).
+
+**IMPORTANTE:**
+- Llega a la suite del usuario al unir esta rama a main y poner al día su carpeta. La suite se reinicia sola al abrirla y arma la página nueva. En App 1, reiniciar su backend (9000) o esperar a que se recargue solo; su reproducción no cambia.
+- **Probado en una copia aislada** con BTC 15m: mirando el gráfico, un solo pedido del VWAP cada 30 s (el de 15m); en el Bot, ninguno; al volver, al instante. El Bot, la Watchlist y los Semáforos, bien al ir y volver.
+- **Sin medir:** lo demás que hace el servidor en segundo plano en la suite del usuario (se cerró en plena medición). Con este código, `/api/suite/cpu` lo dice. No se probó en Electron.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Servidor más liviano (01/12)"
+
+---
+
 ### Altagracia Trading Suite - 1 Diciembre 2026: Acciones, el Ejecutor de las Órdenes (el Simulador o el Bot con Alpaca)
 
 **Pedido:** unir a main la fase 8 (el bot con Alpaca, hecho por otra sesión el 30/11) y construir el cambio de ejecutor.
@@ -426,7 +525,7 @@ todo simulado en diferido, mientras él abre su cuenta real.
   - cancelar una pata de una OCO cancela la otra.
 - **Sin probar:** una entrada que se queda a medias, el halt, cerrar a las 15:55, un corto y live.
 - La suite todavía no tiene la interfaz (Cabina, selector de broker): es de otra fase.
-- Sin commit todavía.
+- En main desde el 01/12 (PR #101).
 
 **Ver:** `10.TradingBotDesktop/CLAUDE.md` sección "Broker Alpaca: acciones de EE. UU. (30 Noviembre 2026)" y `docs/PLAN_ACCIONES_SUITE.md`, «El bot con Alpaca»
 
@@ -517,7 +616,7 @@ Sin código todavía.
 **IMPORTANTE:**
 - **La galería 5 tiene casos nuevos sin tu marca:** cada caso dice si es tuyo (Sí), si viene de uno tuyo o si es nuevo.
 - **Lo medido es de la galería** (BTC 15m, fase 1): ninguna regla se distingue del azar con margen.
-- **Sin commit.**
+- **En main desde el 01/12** (PR #98). El 02/12 se puso al día con el motor 16 (PR #104).
 
 ---
 
@@ -543,7 +642,7 @@ intuitivo y fácil de entender», en PDF.
 - **Lo medido es de la galería:** BTC 4h, fase 1, a mercado, stop de 1.5 ATR y 3R, de 14 a 44 trades. Ninguna regla se
   distingue del azar con margen; la guía lo dice.
 - **Los esquemas son dibujos** para entender la regla, no datos reales; los casos reales van debajo.
-- **Sin commit.**
+- **En main desde el 01/12** (PR #97).
 
 ---
 
@@ -561,8 +660,8 @@ galería nueva. Con 5 celdas salía también la 315, que marcó Sí, y eligió �
 4. **Pruebas:** `test_motor15.py` (4) y las del motor 9 y 10, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** encima de los motores 12 a 14, en la rama del protocolo de pruebas. Después de unirla a main, reiniciar
-  el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 01/12** (PR #96, con los motores 12 a 14). Hay que reiniciar el backend de App 1 (9000) y
+  recargar su página; la suite se reinicia sola.
 - **Medido en BTC 15m, fase 1:** 3,782 → 3,344 señales. La 138, la 315 y la 953 siguen; la 587 sale.
 - **Las demás marcas** (Thin Print 3823, orden grande 1705, Zero Print 2513 y las notas) tenían el texto de la revisión
   anterior, palabra por palabra. La imagen del Thin Print 3823 ya enmarca sus tres celdas, de venta sin compra.
@@ -603,9 +702,8 @@ Como con los motores 12 y 13, otra galería solo con los cambios.
 5. **Pruebas:** `test_motor14.py` (9) y las que ya había, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** encima de los motores 12 y 13, también sin commit, en la rama del protocolo de pruebas: llega a la app
-  del usuario al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia
-  sola.
+- **En main desde el 01/12** (PR #96, con los motores 12, 13 y 15). Hay que reiniciar el backend de App 1 (9000) y
+  recargar su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** las de la barra divergente, y las del 2.º o el 3.º que piden el 1.º. El breakout no
   cambia de fábrica.
 - **Medido en BTC 4h, fase 1:**
@@ -661,8 +759,8 @@ Como con los motores 12 y 13, otra galería solo con los cambios.
 5. **Pruebas:** `test_motor13.py` (11) y las que ya había, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** encima del motor 12, también sin commit, en la rama del protocolo de pruebas: llega a la app del usuario
-  al unirla a main. Después, reiniciar el backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 01/12** (PR #96, con los motores 12, 14 y 15). Hay que reiniciar el backend de App 1 (9000) y
+  recargar su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** las de la barra divergente, el 2.º, el 3.º que pide el 1.º y el 2.º, y el sabio breakout.
   El order block no cambia de fábrica.
 - **«Bien abiertos» no es el Alligator despierto de la app:** pedir las tres líneas en orden sacaba 7 de los 10 Sí del
@@ -727,8 +825,8 @@ tres precisiones:
 5. **Pruebas:** `test_motor12.py` (10) y las que ya había, al día.
 
 **IMPORTANTE:**
-- **Sin commit,** en la rama del protocolo de pruebas: llega a la app del usuario al unirla a main. Después, reiniciar el
-  backend de App 1 (9000) y recargar su página; la suite se reinicia sola.
+- **En main desde el 01/12** (PR #96, con los motores 13 a 15). Hay que reiniciar el backend de App 1 (9000) y recargar
+  su página; la suite se reinicia sola.
 - **Corridas que quedan fuera:** las de la barra divergente, las del 2.º o el 3.º que piden el 1.º y las del order block
   en el rebote.
 - **Medido en BTC 4h, fase 1:**
@@ -1119,7 +1217,7 @@ Y para el BOS: «me parece mejor hacerlo al retraerse luego del rompimiento». L
 - **El R por trade incluye las comisiones:** con el stop mínimo de la cocina (0.25 ATR), una pérdida en el stop da cerca de −1.6 R, no −1 R.
 - Las órdenes de estrategias registradas antes de este cambio quedan como «Manual» en el Observador.
 - **Visto en pantalla** en una copia aislada (BTC 15m, 3000x): «Comparar» con tres cuentas, y el informe del Observador filtrado a una estrategia (4 órdenes y sus 4 entradas contra 40 momentos sin entrada).
-- **Con esto quedan las cuatro etapas** en la rama, sin unir a main. Lo que se dejó fuera: cambiar el foco con un clic en la tira o con teclas, y «Ver en su ventana» para una estrategia armada.
+- **Con esto quedan las cuatro etapas,** en main desde el 28/11 (avance directo, f73525c2). Lo que se dejó fuera: cambiar el foco con un clic en la tira o con teclas, y «Ver en su ventana» para una estrategia armada.
 
 **Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "«Comparar» y el Observador por cuenta (etapa 4, 28/11)"
 
