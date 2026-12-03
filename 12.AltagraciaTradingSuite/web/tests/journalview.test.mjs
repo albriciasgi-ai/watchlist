@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   applyFilters, closedIn, dailySeries, dayTotals, excursion, filterChoices, groupTotals, listGroups, matchesQuery, monthCalendar, periodFor,
-  periodRange, rHistogram, summaryStats, tradeTimeline
+  periodRange, rHistogram, summaryStats, tradeTimeline, clampSheet, SHEET_DEFAULT, SHEET_MIN, LIST_MIN
 } from '../src/journalView.js';
 
 const tests = [];
@@ -123,6 +123,15 @@ test('el recorrido en R y la línea de tiempo del trade', () => {
   assert.equal(line[0].detail, 'Limit 0.02 a 68210');
   assert.ok(line[0].image);
   assert.equal(line[2].detail, '67832 → 68210');
+});
+
+test('el ancho de la ficha queda entre su mínimo y lo que deja a la lista', () => {
+  assert.equal(clampSheet(undefined), SHEET_DEFAULT);
+  assert.equal(clampSheet('basura', 1300), SHEET_DEFAULT);
+  assert.equal(clampSheet(100, 1300), SHEET_MIN);
+  assert.equal(clampSheet(560, 1300), 560);
+  assert.equal(clampSheet(1200, 1300), 1300 - LIST_MIN);
+  assert.equal(clampSheet(600, 500), SHEET_MIN, 'en una ventana angosta, al menos el mínimo');
 });
 
 let failed = 0;
