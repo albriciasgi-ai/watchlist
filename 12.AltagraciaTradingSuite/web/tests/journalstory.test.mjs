@@ -3,7 +3,7 @@
 // Uso: node tests/journalstory.test.mjs
 import assert from 'node:assert/strict';
 import {
-  brakeName, brakeWords, conditionRows, conditionWords, costDots, crowdWords, dumbbells, equityCurve, funnelSegments, lightOf,
+  brakeName, brakeWords, decideWord, realGroups, conditionRows, conditionWords, costDots, crowdWords, dumbbells, equityCurve, funnelSegments, lightOf,
   nextSteps, regimeShort, regimeWords, separationRows, shortName, sparkPath, stopSquares, stopWords, strategyCards, verdictParts,
 } from '../src/journalStory.js';
 
@@ -182,6 +182,25 @@ test('qué hacer ahora: un freno, una lección y el backtest', () => {
   assert.match(steps[2].text, /^Ninguna de las 2/);
   const calm = nextSteps({ signals: { groups: [] }, cards: [] });
   assert.equal(calm[0].kind, 'wait');
+});
+
+test('los trades reales por estrategia, del journal del bot, y la línea para decidir', () => {
+  const g = realGroups([
+    { status: 'closed', origin: 'CENTRAL', pattern: 'Shorts v1', pnl: -10, r: -1 },
+    { status: 'closed', origin: 'CENTRAL', pattern: 'Shorts v2', pnl: 5, r: 0.5 },
+    { status: 'closed', origin: 'CENTRAL', pattern: 'Shorts v2', pnl: 2, r: null },
+    { status: 'open', origin: 'CENTRAL', pattern: 'Shorts v1', pnl: 9, r: 1 },
+    { status: 'closed', origin: 'MANUAL', pattern: '', pnl: 3, r: 1 },
+  ]);
+  assert.equal(g.length, 1, 'los manuales no cuentan');
+  assert.deepEqual(g[0], { key: 'central:Shorts', label: 'Shorts', n: 3, wins: 2, pnl: -3, with_r: 2, avg_r: -0.25 });
+  const { cards } = strategyCards({ ...fixture(), report: { groups: g } });
+  const shorts = cards.find(c => c.key === 'central:Shorts');
+  assert.equal(shorts.realN, 3);
+  assert.deepEqual(decideWord(shorts), { tone: 'down', text: 'Pierde en rango con volatilidad alta: −0.94 R por señal en 16' });
+  const t08 = cards.find(c => c.name === 'T08 VPA');
+  assert.match(decideWord(t08).text, /^Gana en rango con volatilidad baja/);
+  assert.equal(decideWord({ regime: [] }), null);
 });
 
 let failed = 0;

@@ -18,7 +18,7 @@ const SHADOW = '0 1px 2px var(--ux-shadow), 0 6px 20px var(--ux-shadow)';
 const soft = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, var(--ux-card))`;
 const TONE = { up: 'var(--ux-up)', down: 'var(--ux-down)', none: 'var(--ux-line-soft)' };
 const TONE_TEXT = { up: 'var(--ux-up-text)', down: 'var(--ux-down-text)' };
-const LIGHT = {
+export const LIGHT = {
   go: { color: SEM_GREEN, word: 'va bien' },
   check: { color: SEM_MIDDLE, word: 'revisar' },
   few: { color: 'var(--ux-faint)', word: 'falta muestra' },
@@ -172,7 +172,7 @@ function Legend() {
   );
 }
 
-function RegimeStrip({ cells, height = 8 }) {
+export function RegimeStrip({ cells, height = 8 }) {
   return (
     <div style={{ display: 'flex', gap: 3 }}>
       {cells.map(c => {

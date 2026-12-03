@@ -94,6 +94,26 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### Altagracia Trading Suite - 3 Diciembre 2026: Cómo le va a Cada Estrategia, en los Semáforos
+
+**Pedido:** en Semáforos › Estrategias, el gráfico de lo ganado por cada estrategia (el de las tarjetas del informe nuevo del journal) «y otra info importante para que sea fácil decidir desactivarlas o dejarlas trabajando».
+
+**Cambios** (`CentralStrategies.jsx`, `journalStory.js`, `JournalStory.jsx`): cada tarjeta suma una columna de los últimos 30 días:
+- la luz: va bien, revisar o falta muestra;
+- el R por señal en vivo y la curva de sus señales, con lo ganado en total;
+- los trades reales, con su R y su P&L;
+- la tira del mercado de 4h;
+- una línea de dónde pierde o dónde gana.
+
+Los trades reales salen del journal del bot: no esperan al informe de ganadoras. `journalstory.test.mjs` suma 1 (13).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla.
+- **Visto en pantalla** en una copia aislada con los datos reales, a 1366×768. Sin ver con los estilos oscuros ni en Electron.
+- **El medidor del dashboard que titila:** no se reprodujo. Ni en el navegador ni en Electron (cuadro a cuadro, con el estilo del usuario) cambia al pasar el mouse. La tarjeta del medidor ya no sube al pasar el mouse (`dashboard_styles.css`, 03/12), y el usuario dice que sigue titilando.
+
+---
+
 ### Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
 
 **Pedido:** los informes del journal eran «en su mayoría texto»; quería algo «más gráfico, intuitivo y claro», con el estilo de lo hecho esos días en App 1 y la suite, y 3 prototipos antes de tocar la app. Los vio en un lienzo (https://claude.ai/artifact/Q2JTKMtWUmwNVdxUnYCjZM), pidió «los 3 unidos [...] más bonito e inspirador» (el prototipo D) y que se construyera.

@@ -4,7 +4,7 @@
 // de los trades en cuatro momentos (B), con «Qué hacer ahora» al final. Cada dato, una vez. Aquí va todo lo que se
 // calcula (lógica pura, se prueba en Node: tests/journalstory.test.mjs); JournalStory.jsx solo dibuja. Los datos son los
 // de siempre: el informe de ganadoras (/api/journal/report) y las rutas del seguimiento (/api/journal/insights/*).
-import { rWord } from './journalInsights.js';
+import { rWord, strategyOfTrade } from './journalInsights.js';
 
 const fin = (v) => v !== null && v !== undefined && Number.isFinite(Number(v));
 const sum = (xs) => xs.reduce((s, x) => s + x, 0);
@@ -221,6 +221,38 @@ export function strategyCards({ report, backtest, regime, blocks, stops }) {
   const order = { go: 0, check: 1, few: 2 };
   out.sort((a, b) => order[a.light] - order[b.light] || (b.big ?? -9) - (a.big ?? -9));
   return { cards: out, others };
+}
+
+// ---------- lo de cada estrategia en los Semáforos (03/12) ----------
+/**
+ * Los trades reales por estrategia, con la forma de los grupos del informe de ganadoras (key, label, n, wins, pnl,
+ * avg_r), sacados del journal del bot: los Semáforos no esperan al informe (calcula medidas). Los manuales y los
+ * orígenes sueltos no cuentan: en los Semáforos solo hay estrategias de la central
+ */
+export function realGroups(trades) {
+  const by = new Map();
+  for (const t of trades || []) {
+    if (t.status !== 'closed') continue;
+    const key = strategyOfTrade(t);
+    if (!key) continue;
+    const g = by.get(key) || { key, label: key.replace(/^central:/, ''), n: 0, wins: 0, pnl: 0, rs: [] };
+    g.n += 1;
+    if (Number(t.pnl) > 0) g.wins += 1;
+    g.pnl += Number(t.pnl) || 0;
+    if (fin(t.r)) g.rs.push(Number(t.r));
+    by.set(key, g);
+  }
+  return [...by.values()].map(({ rs, ...g }) => ({ ...g, with_r: rs.length, avg_r: rs.length ? sum(rs) / rs.length : null }));
+}
+
+/** La línea que más ayuda a decidir: dónde pierde (si pierde con 5 señales o más en un mercado), o dónde gana */
+export function decideWord(card) {
+  const seen = card.regime.filter(c => c.n >= 5);
+  const worst = seen.filter(c => c.avg <= -0.3).sort((a, b) => a.sum_r - b.sum_r)[0];
+  if (worst) return { tone: 'down', text: `Pierde en ${regimeWords(worst.name)}: ${rWord(worst.avg)} por señal en ${worst.n}` };
+  const best = seen.filter(c => c.avg > 0).sort((a, b) => b.sum_r - a.sum_r)[0];
+  if (best) return { tone: 'up', text: `Gana en ${regimeWords(best.name)}: ${rWord(best.avg)} por señal en ${best.n}` };
+  return null;
 }
 
 // ---------- la respuesta en una frase ----------
