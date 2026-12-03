@@ -369,7 +369,7 @@ export default function JournalTrades({
           width={width} />
       ) : (
         <aside className="ux-card ux-sheet ux-sheet-empty" style={{ width }}>
-          <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí: el recorrido, la línea de tiempo con sus imágenes, lo que decía la estrategia, la regla del laboratorio, las medidas y las notas." />
+          <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí, empezando por su radiografía: las 7 señales a favor o en contra, el veredicto y la salida. También el recorrido, las imágenes, la estrategia, las medidas y las notas. El seguimiento de todos los trades está en Informes." />
         </aside>
       )}
     </div>
