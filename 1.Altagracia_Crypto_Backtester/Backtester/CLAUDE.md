@@ -3727,9 +3727,11 @@ Pedido del usuario tras ver las primeras búsquedas: «que el algoritmo genétic
 - **Sin gasto de las fases** (botón «Con gasto / Sin gasto» en la barra del backtesting global; se recuerda en el navegador, `tester_free_v1`):
   - las fases 2 y 3 corren sin confirmar y la 3 no pide la 2 (`rule_tester.start` y `start_all` con `free`); la corrida queda en el registro como cualquiera, con `free: true` en su `gate`;
   - el gráfico de las fases 2 y 3 se ve sin pedirlo;
-  - la búsqueda (`config.free`) calcula el margen de la puerta solo con las miradas de esa búsqueda; las de antes se muestran pero no suben el margen. Una búsqueda sin gasto sí cuenta para las que vengan después con gasto.
+  - la búsqueda (`config.free`) calcula el margen de la puerta solo con las miradas de esa búsqueda; las de antes se muestran pero no suben el margen;
+  - **en la fase 1** (pedido después, el mismo día: «hagámoslo también para la fase 1»): «Armar» muestra, además de contar, los trades de la estrategia en la fase 1 de esa moneda con su salida (cuántos, acierto, R por trade, R total y factor de beneficio; `kitchen_tester._quick`, `rt.run` sin controles ni registro, pedido con `free` en `/api/kitchen/global/evaluate`). Antes nunca mostraba R ni acierto;
+  - **lo hecho sin gasto no se cuenta después:** una corrida sin gasto queda en el registro con `free` y no suma variantes (`gate`), ni fases gastadas de su versión (`kitchen_tester.spent`); una búsqueda sin gasto no cuenta en `_before` de las demás.
   - Un resultado así ya no es una comprobación limpia: el botón lo dice.
-- **Pruebas:** `test_search_kitchen.py` suma 3 (10).
+- **Pruebas:** `test_search_kitchen.py` suma 4 (11) y `test_search_funnel.py` el caso sin gasto.
 
 **Probado el 03/12** en la copia aislada con las mismas cinco estrategias: sumar hasta 5 bloques de los grupos de fábrica, contra la base, sin gasto, población 20 y 6 generaciones (94 a 106 reglas por estrategia):
 

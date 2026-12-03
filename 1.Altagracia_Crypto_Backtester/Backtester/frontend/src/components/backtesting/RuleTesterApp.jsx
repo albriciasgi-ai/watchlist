@@ -2999,7 +2999,7 @@ const RuleTesterApp = () => {
       getSettings={getKitchenSettings}
       global={{
         phase, probe: probeKitchen, coinGroup, setCoinGroup: (value) => { setCoinGroup(value); setAllReport(null); }, groups: coinGroups,
-        busy: running || allStarting, refresh: kitchenRefresh,
+        busy: running || allStarting, refresh: kitchenRefresh, free: freeMode,
         setTimeframe: (tf) => { if (CHART_TIMEFRAMES.includes(tf)) setChartTf(tf); }   // Una estrategia guardada se abre en su marco
       }}
     />
@@ -3029,8 +3029,8 @@ const RuleTesterApp = () => {
         {phaseInfo && <span className="rt-note">{phaseInfo.from} a {phaseInfo.to}</span>}
         <button type="button" className={`rt-btn${freeMode ? ' on' : ''}`} onClick={() => setFreeMode(on => !on)}
           title={freeMode
-            ? 'Sin gasto de las fases: las fases 2 y 3 corren sin confirmar, la 3 no pide la 2, su gráfico se ve y la búsqueda no suma las miradas de las anteriores. Un resultado así ya no es una comprobación limpia. Clic: volver a gastar'
-            : 'Las fases se gastan: las fases 2 y 3 piden confirmar, la 3 pide la 2 y la búsqueda sube el margen de la puerta con cada mirada. Clic: sin gasto, para explorar libremente'}>
+            ? 'Sin gasto de las fases: en la fase 1, «Armar» muestra el R y el acierto mientras cuenta, y lo que se prueba no cuenta como variante ni como fase gastada; las fases 2 y 3 corren sin confirmar, la 3 no pide la 2 y su gráfico se ve; la búsqueda no suma las miradas de las anteriores. Un resultado así ya no es una comprobación limpia. Clic: volver a gastar'
+            : 'Las fases se gastan: «Armar» no muestra el R ni el acierto, cada versión probada es una variante más, las fases 2 y 3 piden confirmar, la 3 pide la 2 y la búsqueda sube el margen de la puerta con cada mirada. Clic: sin gasto, para explorar libremente'}>
           {freeMode ? 'Sin gasto' : 'Con gasto'}
         </button>
         <div style={{ display: 'flex', gap: 2, marginLeft: 'auto' }}>
