@@ -55,6 +55,27 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: El VWAP Recuerda su Modo, y Rolling de Fábrica
+
+**Pedido:** el modal del VWAP tiene varias opciones, pero «siempre se resetea y queda con el modo de "session"»; dejar «rolling» de fábrica.
+
+**Causa:** nada guardaba lo elegido en el modal. Solo cambiaba el VWAP del marco a la vista: los otros cuatro marcos, un gráfico nuevo, otra moneda y la página recargada nacían con el de sesión.
+
+**Cambios** (`VWAPIndicator.js`, que usan App 1 y la suite):
+1. **Guardado por moneda** en `vwap_settings_{símbolo}`. Cada gráfico lo carga al crearse; los umbrales de volatilidad (calibrados por marco) se guardan por marco.
+2. **Al instante en los otros marcos** de la moneda en la misma página, que se vuelven a calcular. En vivo, el gráfico a la vista vuelve a pedir el VWAP y uno oculto lo hace al verse.
+3. **Rolling de fábrica** (20 velas), también en el preset global del modal (`PresetManager`).
+4. **El 2.º gráfico y las pestañas 2 a 5 de la suite** guardan el suyo aparte, como los demás indicadores (`secondaryStorage.js`).
+5. **Pruebas:** `tests/vwapsettings.test.mjs` (5).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1; la suite se reinicia sola al abrirla. El backend no cambia.
+- La primera vez cada moneda abre en rolling: lo elegido antes no estaba guardado.
+- **No cambian** los de fábrica del servidor: una estrategia de la cocina guardada sin ajustes del VWAP y el filtro VWAP del Swing de la suite siguen con el de sesión.
+- **Sin ver en pantalla:** compila en Node y las pruebas pasan (en la página, solo falla `liquidations.test.mjs`, como desde el 13/11).
+
+---
+
 ### Altagracia Trading Suite - 2 Diciembre 2026: De Demo a Real sin Tocar el Código, y las Monedas que le Faltaban al Bot
 
 **Pedido:** con la semiautomática abriendo posiciones en Demo, el usuario preguntó qué haría falta para órdenes automáticas en una cuenta Real. Después: «sí, agrégalas y dejemos hecho todo lo de hacer los trades automáticos en cuenta real. Quiero poder simplemente cambiar fácilmente de demo a real en un futuro, que no tengamos que codificar nuevamente».
