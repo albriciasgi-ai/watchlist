@@ -6,6 +6,10 @@ Sistema profesional de backtesting para criptomonedas con análisis avanzado de 
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Diciembre 2026: El Informe Nuevo del Barrido y la Búsqueda
+
+El barrido (los dos formatos) y la búsqueda dan primero la respuesta en una frase, preguntas con un gráfico cada una y un mapa de las pruebas (o búsqueda contra validación) para elegir, y al final la lista de las mejores con el análisis completo de la elegida. Detalle en `Backtester/CLAUDE.md`, "BARRIDO DE SEÑALES (23/11/2026)", "El informe nuevo, del barrido y de la búsqueda (03/12)".
+
 ### Diciembre 2026: El Barrido de Señales con la Cocina
 
 La pestaña «Barrido» tiene dos formatos: el de siempre y «con la cocina». Este parte de una estrategia guardada o de una nueva armada ahí (contexto y zona), y barre por familias cada bloque sumado a ella o como su gatillo, con la nota de lo que el bloque deja contra lo que quita. Respeta «Sin gasto». Detalle en `Backtester/CLAUDE.md`, "BARRIDO DE SEÑALES (23/11/2026)", "Con la cocina (03/12)".

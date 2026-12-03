@@ -3,7 +3,8 @@ import { API_BASE_URL } from '../../config.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 import { TF_LABEL } from './ruleTester.js';
 import { elementLabel } from './elementLabels.js';
-import { KitchenSetup, KitchenResult, KITCHEN_DEFAULT, kitchenSent, kitchenReady } from './SweepKitchen.jsx';
+import { KitchenSetup, KitchenResult, HorizonTable, KITCHEN_DEFAULT, kitchenSent, kitchenReady } from './SweepKitchen.jsx';
+import { tones, Verdict, Questions, Question, Waffle, LuckStrip, MapLegend, DotMap, NextStep, Heading, PickList, Badge } from './ReportParts.jsx';
 
 /**
  * Pestaña "Barrido" del backtesting global (23/11/2026, pedido del usuario): un mapa de qué elementos traen algo, sin
@@ -50,25 +51,104 @@ const Val = ({ value, digits }) => <span style={{ color: tone(value) }}>{signed(
 const date = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const day = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 
-/** El reparto de las pruebas (su t con los dos tramos juntos) contra lo que da el azar: cajas de medio error */
-const Spread = ({ scores }) => {
-  if (!scores?.length) return null;
-  const edges = [-3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3];
-  const counts = new Array(edges.length + 1).fill(0);
-  scores.forEach(t => { counts[edges.filter(e => t >= e).length] += 1; });
-  const top = Math.max(...counts, 1);
-  const width = 600 / counts.length;
+
+/** El barrido de siempre en el formato del informe (03/12): la respuesta, tres preguntas, el mapa y el análisis completo */
+function ElementsResult({ data, open, setOpen, label, pairsMode, picked, toggle }) {
+  const t = tones();
+  const cfg = data.config;
+  const main = data.mainX;
+  const first = (row, part) => row.parts?.[part]?.first?.[main] || row.parts?.[part]?.first?.[String(main)] || row.parts?.[part]?.first?.[`${main}.0`];
+  const judged = data.rows.filter(r => r.judged);
+  const loose = data.rows.filter(r => !r.judged);
+  const row = data.rows.find(r => r.key === open) || judged[0] || data.rows[0];
+  const same = judged.filter(r => { const a = first(r, 'a')?.mean, b = first(r, 'b')?.mean; return (a > 0 && b > 0) || (a < 0 && b < 0); }).length;
+  const mapRows = judged.map(r => ({ key: r.key, name: label(r), t1: first(r, 'a')?.mean, t2: first(r, 'b')?.mean, score: r.score, star: r.clear }));
+  const span = Math.min(40, Math.max(5, Math.ceil(Math.max(3, ...mapRows.flatMap(r => [Math.abs(r.t1 || 0), Math.abs(r.t2 || 0)])) / 5) * 5));
+  const best = judged.reduce((a, r) => (Math.abs(r.score || 0) > Math.abs(a?.score || 0) ? r : a), null);
+  const what = pairsMode ? 'pareja' : 'elemento';
+  const reading = (r) => {
+    if (!r) return null;
+    const a = first(r, 'a')?.mean, b = first(r, 'b')?.mean;
+    const both = a > 0 && b > 0, against = a < 0 && b < 0;
+    const sentence = !r.judged ? `Da ${r.parts.a.n} y ${r.parts.b.n} señales en los tramos 1 y 2: muy pocas para juzgar.`
+      : both ? `Tras sus señales, el precio llega a +${main} ATR antes que a −${main} ATR más veces que tras una vela cualquiera de su trimestre y lado: ${signed(a)} puntos en el tramo 1 y ${signed(b)} en el tramo 2.`
+        : against ? `Tras sus señales, el precio llega a +${main} ATR menos veces que tras una vela cualquiera: ${signed(a)} y ${signed(b)} puntos. Serviría al revés (de giro).`
+          : `En el tramo 1 da ${signed(a)} puntos y en el tramo 2, ${signed(b)}: un tramo dice que sirve y el otro que no.`;
+    const badge = !r.judged ? ['none', 'Sin datos'] : r.clear ? ['good', r.score > 0 ? 'Pasa' : 'Pasa al revés'] : both ? ['warn', 'Pista'] : against ? ['bad', 'Al revés'] : ['none', 'Se contradice'];
+    return { sentence, badge };
+  };
+  const now = reading(row);
+  const top = [...judged].sort((a, b) => Math.abs(b.score || 0) - Math.abs(a.score || 0)).slice(0, 12);
   return (
-    <svg className="rt-equity" style={{ height: 70 }} viewBox="0 0 600 70" preserveAspectRatio="none">
-      {counts.map((count, i) => {
-        const far = i <= 2 || i >= counts.length - 3;  // Más allá de ±2 errores
-        const height = (count / top) * 62;
-        return <rect key={i} x={i * width + 1} y={68 - height} width={width - 2} height={height} fill="currentColor" fillOpacity={far ? 0.55 : 0.2} />;
-      })}
-      <line x1="300" x2="300" y1="0" y2="70" stroke="currentColor" strokeOpacity="0.3" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <>
+      <div className="rt-note">
+        {data.symbols.length} monedas · tramos hasta el {day(cfg.split1)} y del {day(cfg.split1)} al {day(cfg.split)}, hueco de {cfg.gapDays} días
+        {data.skipped?.length > 0 && ` · sin velas de ese marco: ${data.skipped.length}`}
+        {pairsMode && ` · pareja: las dos señales del mismo lado dentro de ${data.pairWindow} velas`}
+        {pairsMode && cfg.pairsB?.length > 0 && ' · entre dos familias'}
+      </div>
+      <Verdict good={data.clear > 0} title={data.clear > 0
+        ? `${data.clear === 1 ? `Un${pairsMode ? 'a' : ''} ${what}` : `${data.clear} ${what}s`} se separa${data.clear === 1 ? '' : 'n'} de la suerte`
+        : !judged.length ? 'Ninguna prueba dio señales suficientes para juzgarla' : `Ningún${pairsMode ? 'a' : ''} ${what} se separa de la suerte`}>
+        Sin comisiones: dice dónde buscar, no qué operar.
+      </Verdict>
+      <Questions>
+        <Question n={1} title="¿Cuántas pruebas cuentan?" answer={<><b>{judged.length} de {data.rows.length}.</b> Las punteadas dan menos de {cfg.minSignals} señales en algún tramo.</>}>
+          <Waffle judged={judged.length} total={data.rows.length} />
+        </Question>
+        <Question n={2} title="¿Alguna le gana a la suerte?"
+          answer={<><b>{data.clear ? (data.clear === 1 ? 'Una.' : `${data.clear}.`) : 'Ninguna.'}</b> Pasan de ±2 errores {data.beyond2}; por azar se esperan {data.expected2}. {data.beyond2 <= data.expected2 * 1.5 + 1 ? 'Si las dos cifras se parecen, no hay nada aquí.' : 'Hay más de lo que da el azar: hay estructura.'}</>}>
+          <LuckStrip scores={judged.map(r => r.score || 0)} need={data.need} />
+        </Question>
+        <Question n={3} title="¿Van en el mismo sentido en los dos tramos?" answer={<><b>{same} de {judged.length}.</b> Las demás dicen una cosa en un tramo y la contraria en el otro.</>}>
+          <div style={{ display: 'flex', height: 12, borderRadius: 3, overflow: 'hidden', background: t.soft }}>
+            <div style={{ width: `${judged.length ? same / judged.length * 100 : 0}%`, background: t.warn }} />
+          </div>
+        </Question>
+      </Questions>
+      {judged.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+          <div style={{ flex: '999 1 420px', minWidth: 0 }}>
+            <Heading sub={`Cada punto: cuánto más llega el precio a +${main} ATR tras sus señales que tras una vela cualquiera de su trimestre y lado, en puntos. Un clic elige la fila${pairsMode ? '' : '; la casilla la marca para barrer sus parejas'}.`}>Las {judged.length} pruebas</Heading>
+            <MapLegend />
+            <DotMap rows={mapRows} picked={row?.key} onPick={setOpen} need={data.need} span={span}
+              extra={pairsMode ? null : (r) => <input type="checkbox" checked={picked.includes(r.key)} onChange={() => toggle(r.key)} aria-label={`Marcar ${r.name}`} />} />
+            {loose.length > 0 && <div className="rt-note" style={{ marginTop: 6 }}>Sin señales suficientes ({loose.length}): {loose.slice(0, 10).map(label).join(', ')}{loose.length > 10 ? '…' : ''}.</div>}
+          </div>
+          {row && now && (
+            <div style={{ flex: '1 1 230px', minWidth: 0, border: `1px solid ${t.line}`, borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: 14 }}>{label(row)}</b><Badge kind={now.badge[0]}>{now.badge[1]}</Badge></div>
+              <div style={{ fontSize: 13, lineHeight: 1.55 }}>{now.sentence}</div>
+              <div className="rt-note" style={{ borderTop: `1px solid ${t.line}`, paddingTop: 8 }}>
+                {!row.judged ? 'Sin nota.' : !row.score ? 'Nota 0: los tramos van en sentidos contrarios.' : `Nota ${signed(row.score, 2)} de los ${data.need?.toFixed(2)} que hacen falta: ${row.clear ? 'no es suerte.' : 'no alcanza a separarse de la suerte.'}`}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <NextStep>
+        {data.clear > 0 ? 'Lo que pasó es una pista para la búsqueda genética o para una regla a mano: se eligió mirando estos datos, y se juzga después, en la puerta.'
+          : best?.score ? `Lo más cercano (${label(best)}, ${signed(best.score, 2)}) no alcanza. ${pairsMode ? 'Prueba otras parejas o otro marco.' : 'Puedes barrer las parejas de los elementos que van en el mismo sentido.'}`
+            : 'Nada deja una pista en este marco: prueba otro marco u otras monedas.'}
+      </NextStep>
+      {row && (
+        <>
+          <Heading sub="Elige una de las mejores, o cualquier fila del mapa, para ver su análisis completo.">Análisis completo</Heading>
+          <PickList items={top.map(r => ({ key: r.key, name: label(r), score: r.score }))} picked={row.key} onPick={setOpen} />
+          <div style={{ border: `1px solid ${t.line}`, borderRadius: 10, padding: 12 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}><b>{label(row)}</b><Badge kind={now.badge[0]}>{now.badge[1]}</Badge></div>
+            <div className="rt-note" style={{ marginBottom: 6 }}>
+              {row.parts.a.n} · {row.parts.b.n} señales · {row.coins} monedas · {Math.round((row.parts.both?.longs ?? 0) * 100)}% largos. Llega a +X antes que a −X, sobre su control (tramo 1 · tramo 2):{' '}
+              {data.distances.map(x => <span key={x}>{x} ATR {signed(row.parts.a?.first?.[x]?.mean ?? row.parts.a?.first?.[`${x}.0`]?.mean)} · {signed(row.parts.b?.first?.[x]?.mean ?? row.parts.b?.first?.[`${x}.0`]?.mean)}; </span>)}
+            </div>
+            {row.parts.both?.n > 0 && <HorizonTable data={data} row={row} />}
+            <div className="rt-note" style={{ marginTop: 6 }}>En ATR de la vela de la señal. «A favor» y «en contra» son promedios sin control: sirven para pensar dónde iría un stop o un objetivo.</div>
+          </div>
+        </>
+      )}
+    </>
   );
-};
+}
 
 export default function SweepTab({ freeMode = false, onOpenKitchen }) {
   const initial = useMemo(load, []);
@@ -238,104 +318,12 @@ export default function SweepTab({ freeMode = false, onOpenKitchen }) {
       {data && (
         <div className="rt-group">
           <h4>{data.kitchen ? 'Con la cocina' : pairsMode ? 'Parejas' : 'Elementos'} · {TF_LABEL[cfg.tf] || cfg.tf} · {date(data.at)}{cfg.free ? ' · sin gasto' : ''}</h4>
-          <div className="rt-note">
-            {data.symbols.length} monedas · tramos hasta el {day(cfg.split1)} y del {day(cfg.split1)} al {day(cfg.split)}, hueco de {cfg.gapDays} días.
-            {data.skipped?.length > 0 && ` Sin velas de ese marco: ${data.skipped.length}.`}
-            {pairsMode && ` Pareja: las dos señales del mismo lado dentro de ${data.pairWindow} velas.`}
-            {pairsMode && cfg.pairsB?.length > 0 && ' Entre dos familias: cada elemento de una con cada uno de la otra.'}
-          </div>
-          <div className="rt-note" style={{ marginTop: 4 }}>
-            <b>Primero, el reparto.</b> De <b>{data.tests}</b> pruebas juzgadas, <b>{data.beyond2}</b> pasan de ±2 errores con los dos tramos juntos; por azar se
-            esperan <b>{data.expected2}</b>. Si las dos cifras se parecen, no hay nada aquí, aunque la primera de la lista se vea bien.
-          </div>
-          <Spread scores={data.scores} />
-          <div className="rt-note">
-            Cada barra es media unidad de error, de −3 a +3; las oscuras son las que pasan de ±2. <b>La nota</b> de cada fila es el peor de sus dos tramos
-            (cero si van en sentidos contrarios). Con {data.tests} pruebas, no es suerte desde <b>±{data.need}</b>: {data.clear ? `la pasan ${data.clear}` : 'ninguna la pasa'}.
-            {' '}{data.kitchen ? 'Una nota negativa dice que el bloque quita las mejores señales.' : 'Una nota negativa dice que el elemento sirve al revés.'}
-            {data.testsBefore > 0 && ` Antes de este barrido ya iban ${data.testsBefore.toLocaleString('es-CO')} pruebas en otros.`}
-          </div>
-          {data.kitchen && <KitchenResult data={data} onOpenKitchen={onOpenKitchen} open={open} setOpen={setOpen} />}
-          {data.kitchen && data.same?.length > 0 && (
-            <div className="rt-note">{data.same.length} pruebas dieron exactamente las mismas señales que otra y no cuentan: {data.same.slice(0, 6).map(x => `${x.label} (como ${x.as})`).join('; ')}{data.same.length > 6 ? '…' : ''}.</div>
-          )}
-          {!data.kitchen && <table className="rt-table" style={{ marginTop: 6 }}>
-            <thead>
-              <tr>
-                {!pairsMode && <th title="Marca los que quieras cruzar entre sí"></th>}
-                <th>{pairsMode ? 'Pareja' : 'Elemento'}</th>
-                <th title="El peor de los dos tramos, en errores">Nota</th>
-                <th title="Señales en el primer tramo y en el segundo">Señales</th>
-                <th title={`Parte de las señales que llega a +${main} ATR antes que a −${main} ATR. Sin ventaja, 50%`}>+{main} antes</th>
-                <th title="Puntos sobre las velas de su trimestre y lado, primer tramo">Tramo 1</th>
-                <th title="Puntos sobre las velas de su trimestre y lado, segundo tramo">Tramo 2</th>
-                <th title={`A favor menos en contra a ${data.mainH} velas, en ATR, sobre las velas de su trimestre y lado. Los dos tramos juntos`}>Asimetría</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map(row => {
-                const a = first(row, 'a');
-                const b = first(row, 'b');
-                const both = first(row, 'both');
-                const asym = of(row.parts?.both?.asym, data.mainH);
-                return (
-                  <React.Fragment key={row.key}>
-                    <tr className={`pick${open === row.key ? ' sel' : ''}`} onClick={() => setOpen(open === row.key ? null : row.key)}
-                      style={row.judged ? undefined : { opacity: 0.55 }} title={row.judged ? 'Clic para ver el detalle' : 'Pocas señales en algún tramo: no se juzga'}>
-                      {!pairsMode && (
-                        <td onClick={(e) => e.stopPropagation()}>
-                          <input type="checkbox" checked={picked.includes(row.key)} onChange={() => toggle(row.key)} />
-                        </td>
-                      )}
-                      <td style={{ textAlign: 'left', whiteSpace: 'normal', maxWidth: 190 }}>{label(row)}{row.clear ? ' ★' : ''}</td>
-                      <td>{row.score === null ? '—' : <Val value={row.score} digits={2} />}</td>
-                      <td>{row.parts.a.n} · {row.parts.b.n}</td>
-                      <td>{both ? `${both.rate}%` : '—'}</td>
-                      <td>{a ? <Val value={a.mean} /> : '—'}</td>
-                      <td>{b ? <Val value={b.mean} /> : '—'}</td>
-                      <td>{asym ? <Val value={asym.mean} digits={2} /> : '—'}</td>
-                    </tr>
-                    {open === row.key && (
-                      <tr>
-                        <td colSpan={pairsMode ? 7 : 8} style={{ textAlign: 'left', whiteSpace: 'normal' }}>
-                          <div className="rt-note">
-                            {row.coins} monedas con señales · {Math.round((row.parts.both.longs ?? 0) * 100)}% largos.
-                            {' '}Llega a +X antes que a −X, en puntos sobre su control (tramo 1 · tramo 2):{' '}
-                            {data.distances.map(x => {
-                              const pa = of(row.parts.a?.first, x);
-                              const pb = of(row.parts.b?.first, x);
-                              return <span key={x}>{x} ATR {signed(pa?.mean)} (t {signed(pa?.t)}) · {signed(pb?.mean)} (t {signed(pb?.t)}); </span>;
-                            })}
-                          </div>
-                          <table className="rt-table" style={{ marginBottom: 0 }}>
-                            <thead><tr><th>Velas</th><th>A favor</th><th>En contra</th><th>Asimetría sobre su control</th><th>Tramo 1</th><th>Tramo 2</th></tr></thead>
-                            <tbody>
-                              {data.horizons.map(h => {
-                                const bothStat = of(row.parts.both.asym, h);
-                                return (
-                                  <tr key={h}>
-                                    <td>{h}</td>
-                                    <td>{signed(of(row.parts.both.mfe, h), 2)}</td>
-                                    <td>{signed(-of(row.parts.both.mae, h), 2)}</td>
-                                    <td>{bothStat ? <><Val value={bothStat.mean} digits={2} /> ±{(1.96 * bothStat.se).toFixed(2)}</> : '—'}</td>
-                                    <td>{signed(of(row.parts.a?.asym, h)?.mean, 2)}</td>
-                                    <td>{signed(of(row.parts.b?.asym, h)?.mean, 2)}</td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                          <div className="rt-note">En ATR de la vela de la señal. "A favor" y "en contra" son promedios sin control: sirven para pensar dónde iría un stop o un objetivo.</div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>}
+          {data.kitchen
+            ? <KitchenResult data={data} onOpenKitchen={onOpenKitchen} open={open} setOpen={setOpen} />
+            : <ElementsResult data={data} open={open} setOpen={setOpen} label={label} pairsMode={pairsMode} picked={picked} toggle={toggle} />}
           {!pairsMode && !data.kitchen && (
             <>
+              <Heading sub="Marca elementos en el mapa (la casilla de cada fila) o una familia entera, y barre sus parejas: las dos señales del mismo lado dentro de 3 velas.">Siguiente paso: las parejas</Heading>
               {families.length > 0 && (
                 <div className="rt-row" style={{ flexWrap: 'wrap' }}>
                   <span title="Un clic marca o desmarca todos los elementos juzgados de esa familia. Con una sola marcada, el botón de abajo barre las parejas dentro de ella">Familias</span>
@@ -375,10 +363,6 @@ export default function SweepTab({ freeMode = false, onOpenKitchen }) {
               )}
             </>
           )}
-          <div className="rt-note">
-            Lo que salga de aquí es una pista para la búsqueda genética (con esos elementos marcados) o para una regla a mano, no un resultado: se eligió mirando
-            estos mismos datos. La puerta del embudo sigue sin tocar.
-          </div>
         </div>
       )}
     </>

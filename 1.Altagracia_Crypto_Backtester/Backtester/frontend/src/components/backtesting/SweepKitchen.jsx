@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../config.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 import { TF_LABEL } from './ruleTester.js';
+import { tones, Verdict, Questions, Question, Bars, Waffle, LuckStrip, MapLegend, DotMap, NextStep, Heading, PickList, Badge } from './ReportParts.jsx';
 
 /**
  * El barrido con la cocina (03/12/2026, pedido del usuario: «2 formatos del barrido, el actual y el que usa la cocina [...]
@@ -214,84 +215,199 @@ export function KitchenSetup({ value, onChange, preview }) {
   );
 }
 
+/** Un renglón del análisis completo: lo que hizo el precio tras las señales, a 6, 12, 24 y 48 velas */
+export function HorizonTable({ data, row }) {
+  const of = (group, key) => group?.[key] ?? group?.[String(key)] ?? group?.[`${key}.0`];
+  return (
+    <table className="rt-table" style={{ marginBottom: 0 }}>
+      <thead><tr><th>Velas</th><th>A favor</th><th>En contra</th><th>Asimetría sobre su control</th><th>Tramo 1</th><th>Tramo 2</th></tr></thead>
+      <tbody>
+        {data.horizons.map(h => {
+          const both = of(row.parts.both?.asym, h);
+          return (
+            <tr key={h}>
+              <td>{h}</td>
+              <td>{signed(of(row.parts.both?.mfe, h), 2)}</td>
+              <td>{signed(-of(row.parts.both?.mae, h), 2)}</td>
+              <td>{both ? <><Val value={both.mean} digits={2} /> ±{(1.96 * both.se).toFixed(2)}</> : '—'}</td>
+              <td>{signed(of(row.parts.a?.asym, h)?.mean, 2)}</td>
+              <td>{signed(of(row.parts.b?.asym, h)?.mean, 2)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** Lo que el bloque deja contra lo que quita, en palabras, y su etiqueta */
+export function kitchenReading(row, need, mode) {
+  const ref = row.vs === 'ref';
+  const t1 = ref ? row.diff?.a?.mean : firstOf(row.parts.a, 2)?.mean;
+  const t2 = ref ? row.diff?.b?.mean : firstOf(row.parts.b, 2)?.mean;
+  const keep = (row.parts.a?.n || 0) + (row.parts.b?.n || 0);
+  const drop = (row.drop?.a?.n || 0) + (row.drop?.b?.n || 0);
+  const both = t1 > 0 && t2 > 0, against = t1 < 0 && t2 < 0;
+  const s = (v) => signed(v);
+  let sentence;
+  if (!row.judged) {
+    sentence = `Deja ${row.parts.a?.n || 0} y ${row.parts.b?.n || 0} señales en los tramos 1 y 2: muy pocas para juzgar. Sus cifras salen de muy pocos casos y no dicen nada.`;
+  } else if (!ref) {
+    sentence = both ? `Sus señales llegan a +2 ATR antes más veces que una vela cualquiera de su trimestre y lado: ${s(t1)} puntos en el tramo 1 y ${s(t2)} en el tramo 2.`
+      : against ? `Sus señales llegan a +2 ATR menos veces que una vela cualquiera: ${s(t1)} y ${s(t2)} puntos. Serviría al revés.`
+        : `En el tramo 1 da ${s(t1)} puntos y en el tramo 2, ${s(t2)}: un tramo dice que ayuda y el otro que perjudica.`;
+  } else {
+    const kept = mode === 'add' ? 'deja' : 'quedan con el contexto y la zona';
+    const lost = mode === 'add' ? 'quita' : 'el contexto y la zona le quitan';
+    sentence = both ? `Las ${keep} señales que ${kept} llegan a +2 ATR antes más veces que las ${drop} que ${lost}: ${s(t1)} puntos en el tramo 1 y ${s(t2)} en el tramo 2. ${mode === 'add' ? 'Quita las que más fallan.' : 'El contexto y la zona le sirven.'}`
+      : against ? `Las ${keep} señales que ${kept} llegan a +2 ATR menos veces que las ${drop} que ${lost}: ${s(t1)} y ${s(t2)} puntos. ${mode === 'add' ? 'Quita las buenas: serviría al revés.' : 'El contexto y la zona le quitan las buenas.'}`
+        : `En el tramo 1 lo que ${kept} es ${s(t1)} puntos y en el tramo 2, ${s(t2)}: un tramo dice que ayuda y el otro que perjudica. No hay un efecto estable.`;
+  }
+  const score = row.score;
+  const verdict = !row.judged ? 'Sin nota.' : !score ? 'Nota 0: los tramos van en sentidos contrarios.'
+    : `Nota ${signed(score, 2)} de los ${need?.toFixed(2)} que hacen falta: ${Math.abs(score) >= need ? 'no es suerte.' : 'no alcanza a separarse de la suerte.'}`;
+  const badge = !row.judged ? ['none', 'Sin datos'] : row.clear ? ['good', score > 0 ? 'Pasa' : 'Pasa al revés'] : both ? ['warn', 'Pista'] : against ? ['bad', 'Al revés'] : ['none', 'Se contradice'];
+  return { t1, t2, keep, drop, sentence, verdict, badge };
+}
+
 export function KitchenResult({ data, onOpenKitchen, open, setOpen }) {
+  const [listOpen, setListOpen] = useState(false);
   const k = data.kitchen;
   const main = data.mainX;
   const base = data.base;
+  const need = data.need;
+  const t = tones();
+  const judged = data.rows.filter(r => r.judged);
+  const loose = data.rows.filter(r => !r.judged);
+  const picked = data.rows.find(r => r.key === open) || judged[0] || data.rows[0];
+  const pick = (key) => setOpen(key);
   const baseBoth = firstOf(base?.parts?.both, main);
-  const withRef = data.rows.some(r => r.vs === 'ref');
+  const total = (base?.parts?.a?.n || 0) + (base?.parts?.b?.n || 0);
+  const same = judged.filter(r => { const x = kitchenReading(r, need, k.mode); return (x.t1 > 0 && x.t2 > 0) || (x.t1 < 0 && x.t2 < 0); }).length;
+  const short = k.name.length > 28 ? `${k.name.slice(0, 26)}…` : k.name;
+  const mapRows = judged.map(r => { const x = kitchenReading(r, need, k.mode); return { key: r.key, name: r.label, t1: x.t1, t2: x.t2, score: r.score, star: r.clear }; });
+  const reading = picked ? kitchenReading(picked, need, k.mode) : null;
   const openRow = (row) => onOpenKitchen?.({
     kitchen: { doc: row.doc, exit: data.baseDoc?.exit }, kitchenRef: { id: k.id, v: k.v, name: k.name }, tf: k.tf
   });
+  const what = k.mode === 'add' ? `mejora ${short}` : `sirve de gatillo con el contexto y la zona de ${short}`;
+  const best = judged.reduce((a, r) => (Math.abs(r.score || 0) > Math.abs(a?.score || 0) ? r : a), null);
+  const span = Math.min(40, Math.max(10, Math.ceil(Math.max(5, ...mapRows.flatMap(r => [Math.abs(r.t1 || 0), Math.abs(r.t2 || 0)])) / 5) * 5));
+  const top = [...judged].sort((a, b) => Math.abs(b.score || 0) - Math.abs(a.score || 0)).slice(0, 12);
+
   return (
     <>
       <div className="rt-note">
-        Base: <b>{k.name}</b>{k.v ? ` v${k.v}` : ''} · {k.mode === 'add' ? 'sumando cada bloque' : 'cada bloque como gatillo'} · {data.symbols.length} monedas.
-        {base && baseBoth && <> La estrategia sola: {base.parts.a.n} · {base.parts.b.n} señales, llega a +{main} ATR antes en el {baseBoth.rate}% (<Val value={baseBoth.mean} /> puntos sobre su control).</>}
-        {data.skipped?.length > 0 && ` Sin barrer: ${data.skipped.map(s => `${s.symbol} (${s.reason})`).join(', ')}.`}
+        {k.name}{k.v ? ` v${k.v}` : ''} · {TF_LABEL[k.tf] || k.tf} · {k.mode === 'add' ? 'sumando cada bloque' : 'cada bloque como gatillo'} · {data.symbols.length} monedas
+        {data.skipped?.length > 0 && ` · sin barrer: ${data.skipped.map(s => `${s.symbol.replace('USDT', '')} (${s.reason})`).join(', ')}`}
       </div>
-      <div className="rt-note" style={{ marginTop: 4 }}>
-        {withRef
-          ? (k.mode === 'add'
-            ? <><b>La nota</b> compara lo que el bloque deja contra lo que quita a la estrategia, en errores, en el peor de los dos tramos (cero si van en sentidos contrarios). Positiva: el bloque quita las peores señales.</>
-            : <><b>La nota</b> compara el bloque con el contexto y la zona de la estrategia contra lo que ellos le quitan, en errores, en el peor de los dos tramos. Positiva: el contexto y la zona le sirven a ese gatillo.</>)
-          : <><b>La nota</b> es la del barrido de siempre: cada bloque contra las velas de su trimestre y lado.</>}
-        {' '}Se juzga con {data.config.minSignals} señales o más que deja y {data.minDropped} o más que quita, en cada tramo.
-      </div>
-      <table className="rt-table" style={{ marginTop: 6 }}>
-        <thead>
-          <tr>
-            <th title={k.mode === 'add' ? 'El bloque y dónde se suma: en el contexto, dentro del último paso o como paso nuevo' : 'El bloque como gatillo'}>{k.mode === 'add' ? 'Se suma' : 'Gatillo'}</th>
-            <th title="El peor de los dos tramos, en errores">Nota</th>
-            <th title="Señales que deja, en el primer tramo y en el segundo">Deja</th>
-            {withRef && <th title="Señales que quita, en el primer tramo y en el segundo">Quita</th>}
-            <th title={`Parte de las señales que deja que llega a +${main} ATR antes que a −${main} ATR`}>+{main} antes</th>
-            {withRef && <th title="Lo que deja menos lo que quita, en puntos, primer tramo">Tramo 1</th>}
-            {withRef && <th title="Lo que deja menos lo que quita, en puntos, segundo tramo">Tramo 2</th>}
-            <th title="Lo que deja contra las velas de su trimestre y lado (la nota del barrido de siempre)">Vs. su control</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.rows.map(row => {
-            const kept = firstOf(row.parts.both, main);
-            return (
-              <React.Fragment key={row.key}>
-                <tr className={`pick${open === row.key ? ' sel' : ''}`} onClick={() => setOpen(open === row.key ? null : row.key)}
-                  style={row.judged ? undefined : { opacity: 0.55 }} title={row.judged ? 'Clic para ver el detalle' : 'Pocas señales en algún tramo: no se juzga'}>
-                  <td style={{ textAlign: 'left', whiteSpace: 'normal', maxWidth: 220 }}>{row.label}{row.clear ? ' ★' : ''}</td>
-                  <td>{row.score === null ? '—' : <Val value={row.score} digits={2} />}</td>
-                  <td>{row.parts.a.n} · {row.parts.b.n}</td>
-                  {withRef && <td>{row.drop.a.n} · {row.drop.b.n}</td>}
-                  <td>{kept ? `${kept.rate}%` : '—'}</td>
-                  {withRef && <td>{row.diff.a ? <Val value={row.diff.a.mean} /> : '—'}</td>}
-                  {withRef && <td>{row.diff.b ? <Val value={row.diff.b.mean} /> : '—'}</td>}
-                  <td>{row.control === null ? '—' : <Val value={row.control} digits={2} />}</td>
-                </tr>
-                {open === row.key && (
-                  <tr>
-                    <td colSpan={withRef ? 8 : 5} style={{ textAlign: 'left', whiteSpace: 'normal' }}>
-                      <div className="rt-note">
-                        {row.coins} monedas con señales · {Math.round((row.parts.both.longs ?? 0) * 100)}% largos.
-                        {row.diff?.both && <> Deja contra quita, los dos tramos juntos: <Val value={row.diff.both.mean} /> puntos ±{(1.96 * row.diff.both.se).toFixed(1)} (t {signed(row.diff.both.t, 2)}).</>}
-                        {' '}Llega a +X antes que a −X, sobre su control (tramo 1 · tramo 2):{' '}
-                        {data.distances.map(x => {
-                          const pa = firstOf(row.parts.a, x);
-                          const pb = firstOf(row.parts.b, x);
-                          return <span key={x}>{x} ATR {signed(pa?.mean)} · {signed(pb?.mean)}; </span>;
-                        })}
-                      </div>
-                      {onOpenKitchen && (
-                        <button type="button" className="rt-btn" onClick={() => openRow(row)}
-                          title="Abre la estrategia con este bloque en la pestaña «Armar», para mirarla, probarla o guardarla como versión nueva">Abrir en «Armar»</button>
-                      )}
-                    </td>
-                  </tr>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+      <Verdict good={data.clear > 0} title={data.clear > 0
+        ? `${data.clear === 1 ? 'Un bloque' : `${data.clear} bloques`} ${k.mode === 'add' ? `mejora${data.clear === 1 ? '' : 'n'} ${short}` : `sirve${data.clear === 1 ? '' : 'n'} de gatillo`} más de lo que daría la suerte`
+        : !judged.length ? 'Ninguna prueba dejó señales suficientes para juzgarla' : `Ningún bloque ${what} más de lo que daría la suerte`}>
+        {data.clear > 0 ? 'Es una pista para seguir, no un resultado: se eligió mirando estos mismos datos.' : null}
+      </Verdict>
+      <Questions>
+        {k.mode === 'add' && baseBoth && (
+          <Question n={1} title={`¿${short} sola tiene ventaja?`}
+            answer={<><b>{baseBoth.mean > 0 && baseBoth.t >= 2 ? 'Sí.' : 'No.'}</b> Llega a +{main} ATR antes que a −{main} ATR {baseBoth.mean >= 0 ? `${signed(baseBoth.mean)} puntos sobre` : `${signed(baseBoth.mean)} puntos bajo`} una vela cualquiera de su trimestre y lado.</>}>
+            <Bars rows={[[`sola · ${total} señales`, baseBoth.rate, `${baseBoth.rate}%`, t.ink], ['vela cualquiera', baseBoth.rate - baseBoth.mean, `${(baseBoth.rate - baseBoth.mean).toFixed(1)}%`, t.faint]]} />
+          </Question>
+        )}
+        <Question n={k.mode === 'add' && baseBoth ? 2 : 1} title="¿Cuántas pruebas cuentan?"
+          answer={<><b>{judged.length} de {data.rows.length}.</b> Las punteadas dejan menos de {data.config.minSignals} señales en algún tramo{withRefText(data)}.{data.same?.length ? ` ${data.same.length} más daban lo mismo que otra y no cuentan.` : ''}</>}>
+          <Waffle judged={judged.length} total={data.rows.length} />
+        </Question>
+        <Question n={k.mode === 'add' && baseBoth ? 3 : 2} title="¿Alguna le gana a la suerte?"
+          answer={<><b>{data.clear ? (data.clear === 1 ? 'Una.' : `${data.clear}.`) : 'Ninguna.'}</b> {judged.length ? `Pasan de ±2 errores ${data.beyond2}; por azar se esperan ${data.expected2}. ${same} van en el mismo sentido en los dos tramos.` : ''}</>}>
+          <LuckStrip scores={judged.map(r => r.score || 0)} need={need} />
+        </Question>
+      </Questions>
+
+      {judged.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+          <div style={{ flex: '999 1 420px', minWidth: 0 }}>
+            <Heading sub={data.rows.some(r => r.vs === 'ref') ? `Cada punto: cuánto más llegan a +${main} ATR las señales que el bloque deja que las que quita, en puntos. Un clic elige la fila.` : `Cada punto: sus señales sobre una vela cualquiera de su trimestre y lado, en puntos. Un clic elige la fila.`}>
+              Las {judged.length} pruebas
+            </Heading>
+            <MapLegend />
+            <DotMap rows={mapRows} picked={picked?.key} onPick={pick} need={need} span={span} />
+            {loose.length > 0 && (
+              <div className="rt-note" style={{ marginTop: 6 }}>
+                Sin señales suficientes ({loose.length} pruebas): {[...new Set(loose.map(r => r.label.split(' · ')[0]))].slice(0, 8).join(', ')}{loose.length > 8 ? '…' : ''}.{' '}
+                <button type="button" className="rt-link" onClick={() => setListOpen(v => !v)}>{listOpen ? 'Ocultar la lista' : 'Ver la lista'}</button>
+              </div>
+            )}
+            {listOpen && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                {loose.map(r => <button key={r.key} type="button" className={`rt-chip${r.key === picked?.key ? ' on' : ''}`} onClick={() => pick(r.key)}>{r.label} ({r.parts.a.n}·{r.parts.b.n})</button>)}
+              </div>
+            )}
+          </div>
+          {picked && reading && (
+            <div style={{ flex: '1 1 230px', minWidth: 0, border: `1px solid ${t.line}`, borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+                <b style={{ fontSize: 14, lineHeight: 1.3 }}>{picked.label}</b>
+                <Badge kind={reading.badge[0]}>{reading.badge[1]}</Badge>
+              </div>
+              {picked.vs === 'ref' && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 }}>
+                  <div style={{ borderRadius: 8, padding: '6px 8px', background: t.accentSoft }}><div style={{ fontSize: 18, fontWeight: 700, color: t.accent }}>{reading.keep}</div><div style={{ fontSize: 11 }}>{k.mode === 'add' ? 'deja' : 'con contexto y zona'}</div></div>
+                  <div style={{ borderRadius: 8, padding: '6px 8px', background: t.soft }}><div style={{ fontSize: 18, fontWeight: 700 }}>{reading.drop}</div><div style={{ fontSize: 11 }}>{k.mode === 'add' ? 'quita' : 'les quitan'}</div></div>
+                </div>
+              )}
+              <div style={{ fontSize: 13, lineHeight: 1.55 }}>{reading.sentence}</div>
+              {k.mode === 'add' && picked.vs === 'ref' && reading.keep + reading.drop !== total && (
+                <div className="rt-note">Dentro de un paso algunas señales pasan a otra vela: por eso lo que deja y lo que quita no suman {total}.</div>
+              )}
+              <div className="rt-note" style={{ borderTop: `1px solid ${t.line}`, paddingTop: 8 }}>{reading.verdict}</div>
+              {onOpenKitchen && <button type="button" className="rt-btn" onClick={() => openRow(picked)} title="La estrategia con este bloque en la pestaña «Armar», para mirarla, probarla o guardarla como versión">Abrir en «Armar»</button>}
+            </div>
+          )}
+        </div>
+      )}
+
+      <NextStep>
+        {data.clear > 0
+          ? 'Lo que pasó el umbral se eligió mirando estos datos: ábrelo en «Armar» y pruébalo en la fase 2 antes de creerle.'
+          : best && best.score
+            ? `Lo más cercano (${best.label}, ${signed(best.score, 2)}) es una pista para la búsqueda, no un resultado.${k.mode === 'add' && baseBoth && !(baseBoth.mean > 0 && baseBoth.t >= 2) ? ' Antes de afinar esta estrategia, conviene barrer una que sola ya le gane a una vela cualquiera.' : ''}`
+            : 'Ninguna prueba deja una pista. Prueba otras familias, otros lugares o el sentido en contra.'}
+      </NextStep>
+
+      {picked && (
+        <>
+          <Heading sub="Elige una de las mejores, o cualquier fila del mapa, para ver su análisis completo.">Análisis completo</Heading>
+          <PickList items={top.map(r => ({ key: r.key, name: r.label, score: r.score }))} picked={picked.key} onPick={pick} />
+          <div style={{ border: `1px solid ${t.line}`, borderRadius: 10, padding: 12 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}><b>{picked.label}</b><Badge kind={reading.badge[0]}>{reading.badge[1]}</Badge></div>
+            <table className="rt-table" style={{ marginBottom: 6 }}>
+              <thead><tr><th></th><th>Deja</th>{picked.vs === 'ref' && <th>Quita</th>}<th>+{main} antes</th><th>Sobre su control</th>{picked.vs === 'ref' && <th>Deja contra quita</th>}</tr></thead>
+              <tbody>
+                {[['a', 'Tramo 1'], ['b', 'Tramo 2'], ['both', 'Los dos']].map(([name, label]) => {
+                  const kept = firstOf(picked.parts[name], main);
+                  const diff = picked.diff?.[name];
+                  return (
+                    <tr key={name}>
+                      <td>{label}</td><td>{picked.parts[name]?.n || 0}</td>{picked.vs === 'ref' && <td>{picked.drop?.[name]?.n || 0}</td>}
+                      <td>{kept ? `${kept.rate}%` : '—'}</td>
+                      <td>{kept ? <><Val value={kept.mean} /> ±{(1.96 * kept.se).toFixed(1)}</> : '—'}</td>
+                      {picked.vs === 'ref' && <td>{diff ? <><Val value={diff.mean} /> ±{(1.96 * diff.se).toFixed(1)} (t {signed(diff.t, 2)})</> : '—'}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="rt-note" style={{ marginBottom: 6 }}>
+              {picked.coins} monedas con señales · {Math.round((picked.parts.both?.longs ?? 0) * 100)}% largos. Llega a +X antes que a −X, sobre su control (tramo 1 · tramo 2):{' '}
+              {data.distances.map(x => <span key={x}>{x} ATR {signed(firstOf(picked.parts.a, x)?.mean)} · {signed(firstOf(picked.parts.b, x)?.mean)}; </span>)}
+            </div>
+            {picked.parts.both?.n > 0 && <HorizonTable data={data} row={picked} />}
+            <div className="rt-note" style={{ marginTop: 6 }}>En ATR de la vela de la señal. «A favor» y «en contra» son promedios sin control: sirven para pensar dónde iría un stop o un objetivo.</div>
+          </div>
+        </>
+      )}
     </>
   );
 }
+
+const withRefText = (data) => (data.rows.some(r => r.vs === 'ref') ? ` o quitan menos de ${data.minDropped}` : '');

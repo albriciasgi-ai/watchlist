@@ -55,6 +55,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: El Informe Nuevo del Barrido y la Búsqueda
+
+**Pedido:** un formato del informe del barrido y de la búsqueda «más fácil de entender, visualmente atractivo e intuitivo», con 3 prototipos antes de tocar la app. Vio los tres (https://claude.ai/artifact/Pw9mzBmjyCZVgTZpuHcWiD), pidió combinarlos «sin generar información redundante», eligió el cuarto, y pidió al final la lista de las otras mejores, para elegir cada una y ver su análisis completo.
+
+**Cambios** (`ReportParts.jsx` nuevo; `SweepTab.jsx`, `SweepKitchen.jsx` y `RuleSearchTab.jsx`):
+1. **Barrido** (los dos formatos):
+   - la respuesta en una frase y tres preguntas con un gráfico cada una;
+   - el mapa de las pruebas: el tramo 1 y el 2 como puntos, verde si ayudan en los dos, rojo si perjudican, gris si se contradicen, y la nota contra el umbral;
+   - la ficha en palabras de la fila elegida y qué hacer;
+   - al final, el análisis completo de la elegida, con la lista de las mejores.
+2. **Búsqueda:**
+   - la respuesta, el embudo y el gráfico de búsqueda contra validación con una tarjeta por finalista;
+   - al final, la lista de las finalistas y el análisis de siempre de la elegida (antes se desplegaban todas).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: el backend no cambió.
+- **Visto en pantalla** en una copia aislada a 1366×768, con copias del barrido de T13, un barrido de 45m y la búsqueda del 23/11. No en los estilos oscuros ni en Electron.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "BARRIDO DE SEÑALES (23/11/2026)", "El informe nuevo, del barrido y de la búsqueda (03/12)"
+
+---
+
 ### App 1 - 3 Diciembre 2026: El Barrido de Señales con la Cocina
 
 **Pedido:** «lo mismo pero con el barrido»: que el barrido, como la búsqueda, parta de las estrategias de la cocina. Al proponérselo pidió «2 formatos del barrido, el actual y el que usa la cocina», con las estrategias ya hechas (como las de las pruebas) «o estrategias nuevas desde 0 y que se les puedan asignar su contexto, zonas, etc.», y las opciones «por familias».

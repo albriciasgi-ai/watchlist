@@ -4538,6 +4538,28 @@ Pedido del usuario, tras la búsqueda desde una estrategia: «lo mismo pero con 
 
 Las de 4h usaron Williams, SMC, VPA, velas y volumen, FVG/cajas y EMA (sin order flow), en el contexto y dentro del paso, a favor y de fábrica. Lo de T13 (el medidor VPA como filtro) es una pista para la búsqueda, no un resultado. El tiempo largo de T02 y T13 es la primera vez de cada moneda en su marco.
 
+### El informe nuevo, del barrido y de la búsqueda (03/12)
+
+Pedido del usuario: un informe «más fácil de entender, visualmente atractivo e intuitivo». Vio tres prototipos en un lienzo (https://claude.ai/artifact/Pw9mzBmjyCZVgTZpuHcWiD: A veredicto en palabras, B mapa de puntos, C recorrido en pasos), pidió combinarlos sin información redundante (D) y lo eligió. Además: «dejemos al final el listado de las otras mejores y que se puedan seleccionar cada una y nos muestre su análisis completo».
+
+- **Piezas comunes** (`ReportParts.jsx`), con los colores del estilo (`THEME`):
+  - `Verdict`: la respuesta en una frase;
+  - `Questions` y `Question`: preguntas numeradas con un gráfico cada una (`Bars`, `Waffle`, `LuckStrip`: las notas contra la franja de la suerte);
+  - `DotMap`: una fila por prueba, con el tramo 1 (punto lleno) y el tramo 2 (vacío) unidos por un trazo verde, rojo o gris según vayan a favor, en contra o se contradigan, y la nota contra el umbral; un clic elige la fila;
+  - `Scatter`: búsqueda contra validación (o puerta), con los márgenes en cruz y la línea de lo que gana la mejor por suerte;
+  - `NextStep`, `Heading` y `PickList`: la lista de las mejores para elegir.
+- **El barrido con la cocina** (`KitchenResult`) y **el de siempre** (`ElementsResult` en `SweepTab.jsx`), en el mismo orden:
+  1. la respuesta;
+  2. las preguntas (con la cocina sumando: ¿la estrategia sola tiene ventaja?; ¿cuántas pruebas cuentan?; ¿alguna le gana a la suerte?; en el de siempre, además, ¿cuántas van en el mismo sentido?);
+  3. el mapa de las pruebas juzgadas, con la ficha en palabras de la elegida al lado (`kitchenReading`) y, las que no se juzgan, en una línea;
+  4. qué hacer ahora;
+  5. **«Análisis completo»:** las 12 mejores para elegir y, de la elegida, la tabla por tramo, las distancias y los plazos de 6 a 48 velas (`HorizonTable`).
+
+  En el de siempre, la casilla de cada fila del mapa la marca para las parejas, que quedan al final («Siguiente paso: las parejas»).
+- **La búsqueda** (`SearchSummary` en `RuleSearchTab.jsx`): la respuesta («1 regla de 265 merece la fase 2»), el embudo (probadas, con trades suficientes, finalistas, candidatas), el gráfico de búsqueda contra validación con una tarjeta por finalista (su etiqueta por el veredicto, `verdictKind`, y una frase con sus cifras) y qué hacer. Al final, **«Análisis completo»**: la lista de las finalistas (y la base, con una búsqueda desde la cocina) y el análisis de siempre de la elegida, solo de ella; de fábrica, la primera candidata. «Cómo se juzgó» (el umbral de suerte y la puerta) y «Mejores en el tramo de búsqueda» quedan debajo.
+- Basta recargar la página: el backend no cambió.
+- **Visto en pantalla** en una copia aislada a 1366×768, con copias del barrido de T13, de un barrido de elementos de 45m y de la búsqueda del 23/11 del usuario. No en los estilos oscuros ni en Electron.
+
 ### Pruebas
 
 `tests/test_sweep_kitchen.py` (7): las pruebas que arma sumando (lugares, sentidos, multiplicadores, sin repetir un bloque de la estrategia) y como gatillo, una estrategia nueva, los topes y la zona fija, el barrido sumando (lo que deja más lo que quita es la estrategia sola en el contexto) y las repetidas, como gatillo y «Sin gasto».
