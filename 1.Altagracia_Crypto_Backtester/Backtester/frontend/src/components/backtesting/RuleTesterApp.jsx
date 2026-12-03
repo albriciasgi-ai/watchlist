@@ -364,6 +364,9 @@ const RuleTesterApp = () => {
   const [kitchenRefresh, setKitchenRefresh] = useState(0);   // Tras una corrida, la cocina vuelve a mirar qué fases gastó cada versión
 
   const result = results[phase] || null;
+  // La última corrida que se vio, aunque se cambie de fase (03/12): con una estrategia de la cocina, los botones de abajo la
+  // corren en la fase elegida. Ir a «Avanzado» la suelta: desde ahí los botones corren la regla de esa pestaña
+  const [inView, setInView] = useState(null);
   const phaseInfo = info?.phases?.find(p => p.phase === phase) || null;
   const names = useMemo(() => Object.fromEntries((info?.elements || []).map(e => [e.code, e.name])), [info]);
   const patch = (change) => setRule(previous => ({ ...previous, ...change }));
@@ -591,12 +594,15 @@ const RuleTesterApp = () => {
       }
       if (response.needsConfirm) {
         const gate = response.gate;
-        const text = phase === 2
+        const who = backendRule.kitchen
+          ? `Estrategia de la cocina «${backendRule.kitchenRef?.name || 'sin nombre'}»${backendRule.kitchenRef?.v ? ` v${backendRule.kitchenRef.v}` : ''}`
+          : `Regla de «Avanzado»${backendRule.name ? ` «${backendRule.name}»` : ''}`;
+        const text = `${who}.\n\n` + (phase === 2
           ? `Fase 2 (validación), del ${response.phase.from} al ${response.phase.to}.\n\nEsta regla exacta se corre una sola vez aquí: el resultado queda guardado y no se recalcula. `
             + `Llevas ${gate.variantsPhase1} variantes probadas en la fase 1 y ${gate.rulesInPhase} reglas distintas corridas en la fase 2.`
             + `${gate.ranPhase1 ? '' : '\n\nEsta regla exacta no se corrió en la fase 1.'}${warning}\n\n¿Correrla?`
           : `Fase 3 (final), del ${response.phase.from} al ${response.phase.to}.\n\nEs la última comprobación de esta regla y se corre una sola vez. `
-            + `Ya hay ${gate.rulesInPhase} reglas distintas corridas en esta fase.${warning}\n\n¿Correrla?`;
+            + `Ya hay ${gate.rulesInPhase} reglas distintas corridas en esta fase.${warning}\n\n¿Correrla?`);
         if (window.confirm(text)) await runRule(backendRule, true, warning);
         return;
       }
@@ -3004,6 +3010,15 @@ const RuleTesterApp = () => {
       }}
     />
   );
+  // La barra de abajo (fuera de «Armar» y «Avanzado»): con una estrategia de la cocina a la vista, corre esa misma versión
+  // (03/12: el usuario corrió «T02… v3» en la fase 1 desde «Armar» y la fase 2 con este botón, que corría la regla de
+  // «Avanzado», otra regla). La de la corrida de «Resumen» o la de «Todas»
+  const footSource = tab === 'regla' ? null : (tab === 'todas' && allRuleRef.current?.kitchen ? allRuleRef.current : result?.rule || inView);
+  const footKitchen = footSource?.kitchen ? footSource : null;
+  const footName = footKitchen ? `${footKitchen.kitchenRef?.name || 'Estrategia'}${footKitchen.kitchenRef?.v ? ` v${footKitchen.kitchenRef.v}` : ''}` : '';
+  const footWarning = '';
+  useEffect(() => { if (result?.rule) setInView(result.rule); }, [result]);
+  useEffect(() => { if (tab === 'regla') setInView(null); }, [tab]);
   const tabs = [['armar', 'Armar'], ['regla', 'Avanzado'], ['resumen', 'Resumen'], ['trades', `Trades${trades.length ? ` ${trades.length}` : ''}`], ['patrones', 'Patrones'], ['todas', 'Todas'], ['estrategias', 'Estrategias'], ['historial', 'Historial'], ['ordenes', 'Mis órdenes'], ['revision', 'Revisión'], ['barrido', 'Barrido'], ['busqueda', 'Búsqueda'], ['regimen', 'Régimen']];
   const enabledCount = Object.values(indicatorStates).filter(Boolean).length;
 
@@ -3146,8 +3161,16 @@ const RuleTesterApp = () => {
                 )}
               </div>
             )}
-            <button type="button" className="rt-btn primary" style={{ width: '100%', padding: '6px 0' }} disabled={running || !phaseInfo?.available} onClick={() => runPhase(false)}>
-              {running ? `${job.stage}… ${job.done}/${job.total}` : `Correr la regla en la fase ${phase}`}
+            {footKitchen ? (
+              <div className="rt-note" style={{ marginBottom: 4 }}>
+                Lo que se ve es la estrategia de la cocina «{footName}»: los botones corren esa misma versión. La regla de «Avanzado» se corre desde esa pestaña.
+              </div>
+            ) : tab !== 'regla' && (
+              <div className="rt-note" style={{ marginBottom: 4 }}>Estos botones corren la regla de la pestaña «Avanzado»{rule.name ? <> («{rule.name}»)</> : null}.</div>
+            )}
+            <button type="button" className="rt-btn primary" style={{ width: '100%', padding: '6px 0' }} disabled={running || !phaseInfo?.available}
+              onClick={() => (footKitchen ? runRule(footKitchen, false, footWarning) : runPhase(false))}>
+              {running ? `${job.stage}… ${job.done}/${job.total}` : footKitchen ? `Correr «${footName}» en la fase ${phase}` : `Correr la regla de «Avanzado» en la fase ${phase}`}
             </button>
             <div className="rt-row" style={{ marginTop: 6, marginBottom: 0 }}>
               <span title="Las de siempre son las 7 de App 1, con las que se han elegido las reglas. Las nuevas nunca se usaron para elegir nada: comprobar ahí una regla es como tener datos frescos en todas sus fechas">Monedas</span>
@@ -3158,7 +3181,7 @@ const RuleTesterApp = () => {
                 <option value="stocks">las acciones ({info?.stockSymbols?.length ?? 0})</option>
               </select>
             </div>
-            <button type="button" className="rt-btn" style={{ width: '100%', padding: '5px 0', marginTop: 4 }} disabled={running || allStarting} onClick={() => runAll(false)}
+            <button type="button" className="rt-btn" style={{ width: '100%', padding: '5px 0', marginTop: 4 }} disabled={running || allStarting} onClick={() => { if (footKitchen) { coinGroupRef.current = coinGroup; runAllRule(footKitchen, false, footWarning); } else runAll(false); }}
               title="Corre esta fase en cada moneda con velas guardadas, una tras otra, y junta los trades en un solo informe">
               {allStarting ? 'Preparando: revisando qué falta en cada moneda…' : running && job.all ? `Todas las monedas: ${job.symbolsDone ?? 0} de ${job.symbolsTotal ?? '…'}` : `Correr en todas las monedas (fase ${phase})`}
             </button>

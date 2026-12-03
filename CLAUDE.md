@@ -73,6 +73,11 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 - Las versiones 2 y 3 que ya tiene T02 son iguales a la 1; se pueden dejar.
 - La estrategia nueva sale al final de la lista de «Armar».
 - **Visto en pantalla** en una copia aislada con una copia de la búsqueda del 03/12 a 1366×768, sin el gráfico: el servidor de prueba no terminó de cargar las velas de 4h.
+- **Después, la fase 2 «de otra estrategia»:** el usuario corrió T02 v3 en la fase 1 desde «Armar» y la fase 2 con el botón verde de abajo, que corría la regla del formulario de «Avanzado» («nueva»), otra regla. Ahora (`RuleTesterApp.jsx`):
+  - con una estrategia de la cocina a la vista (la de «Resumen», también después de cambiar de fase), los dos botones de abajo corren esa misma versión y lo dicen: «Correr «T02… v3» en la fase 2»;
+  - si no, dicen «Correr la regla de «Avanzado»…» con su nombre; ir a «Avanzado» suelta la estrategia;
+  - la confirmación de las fases 2 y 3 empieza con lo que se va a correr.
+  - Visto en la copia aislada con su corrida de la fase 1 (sin correr la fase 2). Volver a correr la regla guardada de una corrida da la misma huella que «Probar».
 
 ---
 
