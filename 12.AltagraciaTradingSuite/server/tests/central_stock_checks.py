@@ -175,7 +175,8 @@ auto = ka.KitchenAuto(TMP / "k", watch, bot, lambda s: 0, now=lambda: CLOCK[0] +
 auto.config["enabled"] = True
 auto.set_ticket({"arm": entry["id"], "symbol": "AAPL", "sides": "both", "stop": "atr", "sizeMode": "risk", "atr": 1.5,
                  "buf": 0.1, "rr": 2, "amount": 50})
-sig = dict(got[-1], close=BARS[1500]["close"], late=0, delay_ms=1000, unavailable=0, atr=0.5)
+sig = dict(got[-1], close=BARS[1500]["close"], late=0, delay_ms=1000, unavailable=0, atr=0.5,
+           both=False)   # con «volumen alto» en los dos lados cada senal sale doble, y desde el 02/12 esas no abren
 out = run(auto.on_signal(sig))
 p = sim.placed[-1] if sim.placed else {}
 check("la señal de una acción va al simulador: a mercado, en acciones enteras, con stop, objetivo y origen CENTRAL",

@@ -2106,6 +2106,14 @@ def side_now(facts, doc, s, i):
 
 
 TRAIL_MAX = 120   # velas que puede pedir la tira de los Semáforos de la suite
+BLOCK_AGO_MAX = 200   # velas hacia atrás en que se busca la última vez que se cumplió cada bloque (status)
+
+
+def _ago(mask, i):
+    """Hace cuántas velas, hasta la i, valió la serie por última vez (0 = en la i); None si no en BLOCK_AGO_MAX."""
+    first = max(0, i - BLOCK_AGO_MAX + 1)
+    found = np.flatnonzero(mask[first:i + 1])
+    return int(i - first - found[-1]) if len(found) else None
 
 
 def side_trail(facts, doc, s, i, n, times, step_ms):
@@ -2178,6 +2186,9 @@ def status(symbol, tf, rows, doc=None, page=None, settings=None, back=60, wait=F
         for sd in SIDES[doc["side"]]:
             s = facts.side(doc, sd)
             now = side_now(facts, doc, s, i)
+            # Cada bloque (02/12, el journal de la suite): hace cuántas velas se cumplió por última vez, hasta la de
+            # ahora (0 = en ella), o None si no en las últimas BLOCK_AGO_MAX. Solo lee las mismas series
+            now["blocks"] = {uid: _ago(mask, i) for uid, mask in s["shown"].items()}
             if times is not None:
                 now["trail"] = side_trail(facts, doc, s, i, min(int(trail), TRAIL_MAX), times, tf * 60_000)
             sides.append(now)

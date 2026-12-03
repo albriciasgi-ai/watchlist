@@ -154,6 +154,47 @@ Ese día el usuario ya operaba en Demo con la semiautomática y las estrategias 
 
 ---
 
+### Altagracia Trading Suite - 2 Diciembre 2026: Testigos, los Tres Momentos y el Informe por Estrategia (fases 2 a 4)
+
+**Pedido:** tras la fase 1, «haz el commit y sigue con la fase 2», que un trade manual tenga todo el registro menos el de la cocina «con los indicadores de vigilancia», y «sigue con las fases 2 a 4 sin pedirme autorización».
+
+**Cambios:**
+1. **Fase 2, testigos** (`watch_measures.py`): 30 medidas más en cada trade (manual o de la central), desde su lado: EMA 20/50/200 y su pendiente en 15m, 1h y 4h, la VWAP de la sesión, el medidor del Lector VPA, los Elementos OF de las últimas 24 horas, las liquidaciones cercanas, Hyperliquid (liquidaciones y funding), el funding de Bybit, BTC y el régimen de 4h. Con lo conocido antes de la hora.
+2. **Fase 3:** las mismas medidas al abrirse y al cerrarse la posición, y la trayectoria vela a vela en R (cuándo tocó +1R, lo mejor, lo peor antes de lo mejor), con su dibujo en la ficha y «Los tres» en «Medidas».
+3. **Fase 4:** el informe de ganadoras contra perdedoras por estrategia (o los manuales) y por momento, con una tabla por estrategia (acierto, P&L y R), y «Medidas a Excel» con una fila por trade y una columna por medida y momento.
+4. **Pruebas:** `watch_measures_checks.py` (18), `journal_checks.py` (106) y `journalmoments.test.mjs` (6).
+
+**IMPORTANTE:**
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. Las medidas guardadas se vuelven a calcular (versión 5): cada trade pide sus velas otra vez al abrir su ficha o en el informe, de a 8.
+- **Medido con datos reales** (solo leyendo) y **visto en pantalla** en una copia aislada con un bot falso. Sin ver en Electron.
+- Los testigos no están validados contra el azar: sirven para comparar ganadoras contra perdedoras, con el aviso de muestra pequeña de siempre.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «Los testigos, los tres momentos y el informe por estrategia»
+
+---
+
+### Altagracia Trading Suite + App 1 - 2 Diciembre 2026: La Estrategia de Cada Trade en el Journal (fase 1)
+
+**Pedido:** «en el observador podamos medir todas las variables posibles de cada trade, principalmente los indicadores que se usan en la estrategia y posiblemente otros indicadores que tengamos por default». Se propusieron cuatro fases y el usuario pidió empezar la 1: la lectura de la estrategia en cada trade.
+
+**Cambios:**
+1. **Pestaña «Estrategia»** en la ficha del trade del Journal de la suite:
+   - un trade de la semiautomática muestra lo que decía su estrategia al cierre de la vela de la señal, con la versión exacta armada: contexto, zona (a cuántos ATR), cada paso (cuántos bloques juntos de cuántos y su plazo), la señal, cada bloque (hace cuántas velas se cumplió) y la tira de sus últimas 60 velas, más lo que hizo la semiautomática;
+   - un trade del panel muestra lo que decía cada estrategia armada en esa moneda al decidir.
+2. **Se anota en su momento** (nada posterior): el vigilante de la central guarda la lectura de cada señal (`data/kitchen/readings`) y, al guardar una decisión del panel, la foto de las estrategias armadas con la última vela cerrada antes de decidir (`data/journal/central.jsonl`). Ruta `GET /api/journal/strategy/{id}`.
+3. **App 1:** `kitchen.status` trae `blocks` en cada lado, sin cambiar lo que evalúa.
+4. **Pruebas:** `kitchen_checks.py` (65), `journal_checks.py` (95), `journalstrategy.test.mjs` (8) y `test_kitchen.py` al día. De paso, `central_stock_checks.py` volvió a 22 de 22: fallaba desde la regla de «largo y corto en la misma vela» por su señal de prueba.
+
+**IMPORTANTE:**
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. El backend de App 1 se recarga solo.
+- **Solo desde ahora:** los trades anteriores no tienen lectura (la ficha lo dice).
+- **Visto en pantalla** en una copia aislada con un bot falso y una señal real de BTC 15m armada con el motor de App 1. Sin ver en Electron.
+- **Lo que seguía** (fases 2 a 4) se hizo el mismo día: entrada de arriba.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «La estrategia en cada trade»
+
+---
+
 ### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: Lo Decidido tras las 50 Estrategias de la Cocina
 
 **Pedido:** las respuestas del usuario a lo que las pruebas dejaron para decidir: «1. guardar las zonas por moneda y marco 2. que todas incluyan las comisiones 3. que sean 30 4. que sea más lenta, sólo para esas que tienen el swing 5. No se qué decidir, qué sugieres?».

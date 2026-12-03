@@ -601,7 +601,7 @@ async def bot_pause(request: Request):
 
 JOURNAL = JournalStore(Path(CONFIG["data_dir"]) / "journal")
 app.include_router(bot_routes.make_router(lambda *a, **kw: _bot(*a, **kw), journal_store=JOURNAL))  # _bot se busca al llamar (las pruebas lo cambian)
-app.include_router(journal_routes.make_router(JOURNAL, lambda *a, **kw: _bot(*a, **kw)))
+app.include_router(journal_routes.make_router(JOURNAL, lambda *a, **kw: _bot(*a, **kw), central=CENTRAL))
 
 # ---------- puerta movil (21/11): celulares emparejados, vigilante de eventos y avisos push ----------
 _MOBILE_DIR = Path(CONFIG["data_dir"]) / "mobile"
