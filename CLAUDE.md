@@ -66,7 +66,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 **IMPORTANTE:**
 - **Hay que reiniciar el bot** (5000) para que compruebe `practice_only`: el que corre lo ignora, y hasta entonces queda la revisión de la suite de siempre. La suite se reinicia sola al abrirla.
-- Las órdenes de acciones de la central (Alpaca) no llevan esta comprobación en el bot.
+- **Después, también las acciones** («hagámoslo también para las acciones de Alpaca»): con el ejecutor «bot» y sin el permiso de Real, la central manda `practice_only` con cada orden de acciones (`kitchen_auto.py`, `stock_exec.py`). El bot (`/api/stocks/order`, `alpaca_broker.place_order`) la rechaza con 409 (`REJECTED_NOT_PRACTICE`) si su cliente de Alpaca no es paper, mirado bajo el candado de la acción y antes de pedir nada a Alpaca. Pruebas: `alpaca_checks.py` (131), `kitchen_auto_checks.py` (97) y `stock_exec_checks.py` (55). Las órdenes del panel de acciones no lo llevan.
 
 ---
 
