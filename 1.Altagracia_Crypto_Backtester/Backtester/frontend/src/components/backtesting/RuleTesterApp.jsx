@@ -3102,7 +3102,7 @@ const RuleTesterApp = () => {
                 }} />
             )}
             {tab === 'barrido' && <SweepTab />}
-            {tab === 'busqueda' && <RuleSearchTab onLoadRule={(saved) => { loadBackendRule(saved); setPhase(1); setTab('regla'); }} />}
+            {tab === 'busqueda' && <RuleSearchTab onLoadRule={(saved) => { loadBackendRule(saved); setPhase(1); setTab('regla'); }} onOpenKitchen={(saved) => openInArmar(saved)} />}
           </div>
           {tab !== 'armar' && (
           <div style={{ padding: 8, borderTop: '1px solid var(--t-line, #ddd)', flexShrink: 0 }}>

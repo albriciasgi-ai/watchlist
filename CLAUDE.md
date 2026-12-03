@@ -55,6 +55,27 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: La Búsqueda Genética Parte de una Estrategia de la Cocina
+
+**Pedido:** «refinar las estrategias de la cocina en el backtesting global con el sistema que ya tenemos de búsqueda con el algoritmo genético», sin arrancar desde cero, con un panel para elegir entre una estrategia y los elementos básicos, y probarlo con unas 5 estrategias.
+
+**Cambios:**
+1. **Pestaña «Búsqueda»:** «Partir de: los elementos básicos | una estrategia de la cocina». Con una estrategia, se elige ella, su versión y qué variar (parámetros de cada bloque, pasos, contexto, zona, salida y, apagado, el lado), con la lista desplegable de lo que se varía.
+2. **`search_kitchen.py`:** los genes de una estrategia, alrededor de sus valores; su estructura queda fija. La primera candidata es la estrategia tal como está y las demás nacen cerca de ella. Cada candidata es otra versión, juzgada como una regla de la búsqueda de siempre (tramos, puerta con cupo, el azar como pared, vecinas); el azar entra donde dejan su contexto y su zona.
+3. **Candidatas con los mismos trades** toman el mismo resultado: un valor que no se usa no gana por ruido del azar (lo mostró la primera búsqueda de T02).
+4. **El informe** trae «La estrategia tal como está» para comparar, y cada candidata dice en palabras qué cambió, con «Abrir en «Armar»» y «Guardar como versión nueva».
+5. **Pruebas:** `test_search_kitchen.py` (7). Pasan `test_rule_search.py`, `test_search_funnel.py` y `test_kitchen_tester.py`.
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Las candidatas no van al registro del probador ni al tablero,** como las de la búsqueda de siempre; cuentan en su umbral de suerte.
+- **Probado con T01, T02, T03, T04 (4h) y T13 (1h)** en una copia aislada: ninguna finalista le gana a su base en la puerta por R por trade. La aptitud premia ganarle al azar con margen, y un stop más corto lo logra con un R casi en cero (T02). Si debe compararse contra la base queda por decidir.
+- La puerta de una estrategia armada mirando la fase 1 entera no llega limpia.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "BÚSQUEDA GENÉTICA DE REGLAS (18/11/2026)", "Desde una estrategia de la cocina (02/12)"
+
+---
+
 ### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: El VWAP Recuerda su Modo, y Rolling de Fábrica
 
 **Pedido:** el modal del VWAP tiene varias opciones, pero «siempre se resetea y queda con el modo de "session"»; dejar «rolling» de fábrica.

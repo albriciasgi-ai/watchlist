@@ -31,8 +31,20 @@ const DEFAULT_CONFIG = {
   // Embudo (23/11): la fase 1 en tres tramos con hueco; la búsqueda trabaja en dos y el tercero es la puerta, con cupo
   funnel: true, split1: '2022-01-01', gapDays: 30, gateQuota: 10, phase2Quota: 5,
   // Con qué monedas elige, y el filtro de mercado como pieza
-  group: 'base', market: true
+  group: 'base', market: true,
+  // Desde el 02/12: partir de los elementos básicos o de una estrategia de la cocina (search_kitchen.py)
+  from: 'elements', base: { id: '', v: 0, parts: ['params', 'steps', 'context', 'zone', 'exit'] }
 };
+// Lo que se puede variar de una estrategia, en el orden de search_kitchen.PARTS
+const KITCHEN_PARTS = [
+  ['params', 'Parámetros de cada bloque', 'Los números y las opciones de cada bloque (velas, ATR, umbrales…) y la EMA que lee, con los rangos de la cocina. No los valores propios de un Elemento OF: cada juego distinto es otra lectura de los trades de la fase entera'],
+  ['steps', 'Pasos', 'El plazo de cada paso, cómo se juntan sus bloques, el plazo entre pasos y, en un paso con varios bloques, quitar alguno'],
+  ['context', 'Contexto', 'Quitar cada bloque del contexto, las velas en que cuenta un evento y sumar un filtro de una lista corta (lado de la EMA 50 o 200, EMA ordenadas, CVD, medidor VPA)'],
+  ['zone', 'Zona', 'Qué se pide de la zona (cerca, la toca, sale de ella), a cuántos ATR, cuándo se mira, el sentido de cada tipo y quitar cada una'],
+  ['exit', 'Salida', 'El stop (en ATR, tras la vela, en la zona o en el swing), su ATR, su aire, el objetivo en R y el tope del stop'],
+  ['side', 'Lado', 'Probar solo largos o solo cortos']
+];
+const kitchenTitle = (k) => (k ? `«${k.name}» v${k.v}` : '');
 const GROUPS = [['base', 'las 7 de siempre'], ['new', 'las nuevas'], ['all', 'todas (las de siempre y las nuevas)']];
 const day = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 const REGIME_TITLES = [['trend', 'Tendencia de 4 horas'], ['vol', 'Volatilidad']];
@@ -83,7 +95,7 @@ const Check = ({ checked, onChange, children, title, disabled }) => (
 const STATE = { running: 'corriendo', done: 'terminada', stopped: 'detenida', error: 'con error' };
 const date = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-export default function RuleSearchTab({ onLoadRule }) {
+export default function RuleSearchTab({ onLoadRule, onOpenKitchen }) {
   const [config, setConfig] = useState(loadConfig);
   const [current, setCurrent] = useState(loadLast);
   const [data, setData] = useState(null);
@@ -97,6 +109,43 @@ export default function RuleSearchTab({ onLoadRule }) {
   });
 
   useEffect(() => store(config, current), [config, current]);
+  // Las estrategias de la cocina guardadas, para partir de una
+  const [strategies, setStrategies] = useState(null);   // null: todavía no llegó la lista
+  const [genes, setGenes] = useState(null);
+  const fromKitchen = config.from === 'kitchen';
+  useEffect(() => {
+    if (!fromKitchen) return;
+    api('/api/kitchen/strategies').then(r => r.success && setStrategies((r.list || []).filter(x => ['5m', '15m', '1h', '4h'].includes(x.tf)))).catch(() => setStrategies([]));
+  }, [fromKitchen]);
+  const baseItem = (strategies || []).find(x => x.id === config.base?.id) || null;
+  const setBase = (change) => setConfig(previous => ({ ...previous, base: { ...DEFAULT_CONFIG.base, ...previous.base, ...change } }));
+  const partsKey = (config.base?.parts || []).join(',');
+  useEffect(() => {
+    if (!fromKitchen || !config.base?.id || !config.base?.v) { setGenes(null); return undefined; }
+    let alive = true;
+    const timer = setTimeout(() => {
+      api('/api/search/kitchen-genes', { id: config.base.id, v: config.base.v, parts: config.base.parts })
+        .then(r => { if (alive) setGenes(r); }).catch(error => alive && setGenes({ success: false, message: error.message }));
+    }, 250);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [fromKitchen, config.base?.id, config.base?.v, partsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const togglePart = (part) => {
+    const parts = config.base?.parts || [];
+    setBase({ parts: parts.includes(part) ? parts.filter(x => x !== part) : [...parts, part] });
+  };
+  // Una candidata como versión nueva de la estrategia de la base
+  const saveVersion = async (key) => {
+    if (!data?.id) return;
+    try {
+      const answer = await api(`/api/search/${data.id}/save-version`, { key });
+      setMessage(answer.success ? `Guardada como versión ${answer.v} de «${answer.name}»: está en la pestaña «Armar» y en la simulación manual.` : answer.message);
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+  const openKitchen = (doc, k) => onOpenKitchen?.({
+    kitchen: { doc, exit: doc?.exit }, kitchenRef: { id: k.id, v: k.v, name: k.name }, tf: k.tf
+  });
   const loadList = useCallback(() => api('/api/search/list').then(r => r.success && setList(r.searches)).catch(() => {}), []);
   useEffect(() => { loadList(); }, [loadList]);
 
@@ -131,7 +180,10 @@ export default function RuleSearchTab({ onLoadRule }) {
     setBusy(true);
     setMessage('');
     try {
-      const answer = await api('/api/search/start', resume ? { resume } : { config });
+      const sent = fromKitchen
+        ? { ...config, base: { from: 'kitchen', id: config.base.id, v: config.base.v, parts: config.base.parts } }
+        : { ...config, base: null };
+      const answer = await api('/api/search/start', resume ? { resume } : { config: sent });
       if (!answer.success) {
         setMessage(answer.message);
         return;
@@ -176,7 +228,7 @@ export default function RuleSearchTab({ onLoadRule }) {
             <tbody>
               {list.map(s => (
                 <tr key={s.id}>
-                  <td style={{ whiteSpace: 'normal', textAlign: 'left' }}>{date(s.startedAt)}<br /><span className="rt-note">{s.config.tfs.map(tf => TF_LABEL[tf]).join(', ')} · {elementLabels(s.config.codes, ', ')} · {s.tested} reglas</span></td>
+                  <td style={{ whiteSpace: 'normal', textAlign: 'left' }}>{date(s.startedAt)}<br /><span className="rt-note">{s.config.tfs.map(tf => TF_LABEL[tf]).join(', ')} · {s.config.kitchen ? `desde ${kitchenTitle(s.config.kitchen)}` : elementLabels(s.config.codes, ', ')} · {s.tested} reglas</span></td>
                   <td>{STATE[s.state] || s.state}</td><td>{s.state === 'done' ? s.candidates : '—'}</td>
                   <td>
                     <button type="button" className="rt-btn" disabled={s.id === data?.id} onClick={() => view(s.id)}>
@@ -193,6 +245,56 @@ export default function RuleSearchTab({ onLoadRule }) {
       {!running && (
         <div className="rt-group">
           <h4>Búsqueda nueva</h4>
+          <div className="rt-row">
+            <span title="Los elementos básicos: la búsqueda arma reglas desde cero con las casillas de la pestaña «Avanzado». Una estrategia de la cocina: parte de ella y prueba variaciones (sus parámetros, sus pasos, su contexto, su zona, su salida), sin cambiar su estructura">Partir de</span>
+            <button type="button" className={`rt-btn${!fromKitchen ? ' on' : ''}`} onClick={() => patch({ from: 'elements' })}>los elementos básicos</button>
+            <button type="button" className={`rt-btn${fromKitchen ? ' on' : ''}`} onClick={() => patch({ from: 'kitchen' })}>una estrategia de la cocina</button>
+          </div>
+          {fromKitchen ? (
+            <>
+              <div className="rt-row">
+                <span>Estrategia</span>
+                <select value={config.base?.id || ''} style={{ maxWidth: 260 }}
+                  onChange={(e) => { const item = (strategies || []).find(x => x.id === e.target.value); setBase({ id: e.target.value, v: item ? item.versions[item.versions.length - 1].v : 0 }); }}>
+                  <option value="">Elige una…</option>
+                  {(strategies || []).map(x => <option key={x.id} value={x.id}>{x.name} · {x.tf}</option>)}
+                </select>
+                {baseItem && (
+                  <select value={config.base?.v || ''} onChange={(e) => setBase({ v: Number(e.target.value) })}>
+                    {baseItem.versions.map(v => <option key={v.v} value={v.v}>versión {v.v}</option>)}
+                  </select>
+                )}
+              </div>
+              {strategies === null && <div className="rt-note">Leyendo las estrategias guardadas…</div>}
+              {strategies?.length === 0 && <div className="rt-note">No hay estrategias guardadas en 5m, 15m, 1h o 4h: se arman en la pestaña «Armar».</div>}
+              <div className="rt-row">
+                <span title="Lo que la búsqueda puede cambiar. Lo demás queda como en la estrategia: qué bloques tiene el gatillo y en qué pasos, y qué zonas mira">Variar</span>
+                {KITCHEN_PARTS.map(([part, label, title]) => (
+                  <Check key={part} checked={(config.base?.parts || []).includes(part)} onChange={() => togglePart(part)} title={title}>{label}</Check>
+                ))}
+              </div>
+              {genes && !genes.success && <div className="rt-warn">{genes.message}</div>}
+              {genes?.success && (
+                <details className="rt-note" style={{ margin: '4px 0' }}>
+                  <summary>{genes.genes} cosas que variar en {TF_LABEL[genes.tf] || genes.tf} (cada candidata es otra versión, juzgada como una regla más)</summary>
+                  {KITCHEN_PARTS.filter(([part]) => genes.parts[part]).map(([part, label]) => (
+                    <div key={part} style={{ marginTop: 4 }}><b>{label}</b>
+                      {genes.parts[part].map((g, i) => (
+                        <div key={i}>{g.label}: {g.options.map((o, j) => (j === g.base ? <b key={j}>{o}</b> : <span key={j}>{o}</span>)).reduce((acc, x, j) => (j ? [...acc, ' · ', x] : [x]), [])}</div>
+                      ))}
+                    </div>
+                  ))}
+                  {genes.needs?.length > 0 && <div style={{ marginTop: 4 }}>Lee del gráfico: {genes.needs.join(', ')} (con los ajustes que guardó la versión).</div>}
+                </details>
+              )}
+              <div className="rt-note">
+                La primera candidata es la estrategia tal como está; las demás nacen cerca de ella y se cruzan y mutan. Las candidatas no se anotan
+                en el registro del probador: cuentan en la suerte de la búsqueda, como las de siempre. Si la estrategia se armó mirando la fase 1
+                entera, la puerta no llega limpia.
+              </div>
+            </>
+          ) : (
+            <>
           <div className="rt-row">
             <span>Marcos</span>
             {[60, 240, 1440].map(tf => <button key={tf} type="button" className={`rt-btn${config.tfs.includes(tf) ? ' on' : ''}`} onClick={() => toggle('tfs', tf)}>{TF_LABEL[tf]}</button>)}
@@ -223,6 +325,8 @@ export default function RuleSearchTab({ onLoadRule }) {
             <Check checked={config.vpa !== false} onChange={(vpa) => patch({ vpa })} title="El medidor del Lector VPA en la vela de la señal: a favor del trade, o que no esté en contra">medidor VPA</Check>
             <Check checked={config.chain !== false} onChange={(chain) => patch({ chain })} title="Flujos on-chain diarios de Coin Metrics: flujo neto de BTC o ETH a los exchanges, o emisión de USDT y USDC, en 7 o 30 días, a favor del trade o que no vaya en contra">flujos on-chain</Check>
           </div>
+            </>
+          )}
           <div className="rt-row">
             <span title="Promedio: la ventaja sobre el azar con el mismo stop y salida (la pared del tablero), menos su margen agrupado por semana y por mes (el más ancho). Seguir el tramo y el azar del trimestre y el lado se calculan y se muestran, pero no eligen. Constancia: la mediana de la ventaja de cada trimestre del tramo de búsqueda (cada trimestre contra el azar de la moneda); no la mueven uno o dos trimestres excepcionales, y premia las reglas que ganan un poco casi siempre">Elegir por</span>
             <select value={config.fitness || 'promedio'} onChange={(e) => patch({ fitness: e.target.value })}>
@@ -294,7 +398,7 @@ export default function RuleSearchTab({ onLoadRule }) {
             cada generación queda guardada, y si se corta se retoma.
           </div>
           <button type="button" className="rt-btn primary" style={{ width: '100%', padding: '6px 0', margin: '6px 0' }}
-            disabled={busy || !config.tfs.length || !config.codes.length} onClick={() => start(null)}>
+            disabled={busy || (fromKitchen ? !(config.base?.id && config.base?.v && genes?.success) : (!config.tfs.length || !config.codes.length))} onClick={() => start(null)}>
             {busy ? 'Empezando…' : 'Empezar la búsqueda'}
           </button>
         </div>
@@ -305,7 +409,9 @@ export default function RuleSearchTab({ onLoadRule }) {
         <div className="rt-group" ref={shownRef}>
           <h4>Búsqueda {data.id} · {STATE[data.state] || data.state}</h4>
           <div className="rt-note">
-            {cfg.tfs.map(tf => TF_LABEL[tf]).join(', ')} · {elementLabels(cfg.codes, ', ')} · hasta {cfg.maxElements} elementos · población {cfg.population} ·
+            {cfg.tfs.map(tf => TF_LABEL[tf]).join(', ')} · {cfg.kitchen
+              ? `desde la estrategia ${kitchenTitle(cfg.kitchen)}, variando ${KITCHEN_PARTS.filter(([p]) => cfg.kitchen.parts.includes(p)).map(([, label]) => label.toLowerCase()).join(', ')}`
+              : `${elementLabels(cfg.codes, ', ')} · hasta ${cfg.maxElements} elementos`} · población {cfg.population} ·
             {' '}{cfg.generations} generaciones · {cfg.group === 'new' ? 'elige con las monedas nuevas · ' : cfg.group === 'all' ? 'elige con todas las monedas · ' : ''}
             {cfg.funnel
               ? `embudo: tramos hasta el ${day(cfg.split1)} y del ${day(cfg.split1)} al ${day(cfg.split)}, puerta desde el ${day(cfg.split)}, hueco de ${cfg.gapDays} días, cupo ${cfg.gateQuota} y ${cfg.phase2Quota}`
@@ -369,13 +475,29 @@ export default function RuleSearchTab({ onLoadRule }) {
               ventaja, porque las reglas que pierden suelen perder en los dos tramos.</>}
           </div>
           )}
+          {report.base && (
+            <div style={{ borderTop: '1px solid var(--t-line, #ddd)', padding: '6px 0', marginTop: 6 }}>
+              <div><b>La estrategia tal como está</b> ({kitchenTitle(cfg.kitchen)}), para comparar{report.base.finalist ? ': además fue finalista' : ''}</div>
+              <table className="rt-table">
+                <thead><tr><th></th><th>Trades</th><th>R medio</th><th>Sobre el azar</th><th>Monedas a favor</th></tr></thead>
+                <tbody>
+                  {[...(report.base.parts ? [['Tramo 1', report.base.parts.a], ['Tramo 2', report.base.parts.b]] : []),
+                    [report.base.parts ? 'Los dos tramos' : 'Búsqueda', report.base.train], [report.base.parts ? 'Puerta' : 'Validación', report.base.hold]].map(([label, x]) => (
+                    x?.pending ? <tr key={label}><td>{label}</td><td colSpan={4}>sin mirar: ninguna finalista llegó a la puerta</td></tr> :
+                    <tr key={label}><td>{label}</td><td>{x?.n ?? 0}</td><td><R value={x?.avgR} /></td><td><R value={x?.edge} /> ±{x?.se ? (1.96 * x.se).toFixed(2) : '—'}</td><td>{x?.coinsUp ?? 0} de {x?.coinsWith ?? 0}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="rt-note">Aptitud <R value={report.base.fitness} />. {report.funnel ? 'Mirar la puerta con la base cuenta como una mirada más.' : ''}</div>
+            </div>
+          )}
           <h4 style={{ marginTop: 8 }}>Finalistas</h4>
           {!report.finalists.length && (report.funnel
             ? <div className="rt-note">Ninguna regla ganó en sus dos tramos{report.gate?.best != null ? <> (la mejor aptitud fue <R value={report.gate.best} />)</> : null}: nadie miró la puerta, y no se gastó.</div>
             : <div className="rt-note">Ninguna regla llegó al mínimo de trades.</div>)}
           {report.finalists.map((f, i) => (
             <div key={f.key} style={{ borderTop: "1px solid var(--t-line, #ddd)", padding: "6px 0", marginBottom: 4 }}>
-              <div><b>{i + 1}.</b> {describeRule(f.rule)}</div>
+              <div><b>{i + 1}.</b> {f.changes ? (f.changes.length ? f.changes.join(' · ') : 'La estrategia tal como está') : describeRule(f.rule)}</div>
               <div className={f.candidate ? 'rt-warn' : 'rt-note'} style={{ margin: '4px 0' }}><b>{f.verdict}</b></div>
               <table className="rt-table">
                 <thead><tr><th></th><th>Trades</th><th>R medio</th>
@@ -454,10 +576,21 @@ export default function RuleSearchTab({ onLoadRule }) {
                 {f.parts && f.passed && <> {f.strong ? 'Pasa la puerta con el margen de todas las miradas.' : `Pasa la puerta sin ese margen: ${cfg.controls === 'azar' ? 'le gana al azar' : 'les gana a los tres controles'}, pero podría ser suerte.`}</>}
                 {' '}Por moneda en la {f.parts ? 'puerta' : 'validación'}: {f.coins.filter(c => c.hold?.n).map(c => `${c.symbol.replace('USDT', '')} ${fmtR(c.hold.edge, 2)} (${c.hold.n})`).join(' · ')}
               </div>
+              {f.doc ? (
+                <div className="rt-row" style={{ marginTop: 4 }}>
+                  <button type="button" className="rt-btn" onClick={() => openKitchen(f.doc, cfg.kitchen)}
+                    title="La abre en la pestaña «Armar» como un cambio sin guardar de la estrategia de la base: desde ahí se cuenta, se prueba o se guarda como versión">
+                    Abrir en «Armar»</button>
+                  <button type="button" className="rt-btn" onClick={() => saveVersion(f.key)}
+                    title="La guarda como una versión nueva de la estrategia de la base, con sus mismos ajustes de los indicadores">
+                    Guardar como versión nueva</button>
+                </div>
+              ) : (
               <button type="button" className="rt-btn" style={{ marginTop: 4 }} onClick={() => onLoadRule(f.rule)}
                 title="Carga la regla en la pestaña Avanzado. Desde ahí se corre como cualquier otra, y la fase 2 pide confirmar como siempre">
                 Cargar en la pestaña Avanzado
               </button>
+              )}
             </div>
           ))}
           <div className="rt-note">
@@ -476,10 +609,12 @@ export default function RuleSearchTab({ onLoadRule }) {
             <tbody>
               {data.best.map(b => (
                 <tr key={b.key}>
-                  <td style={{ maxWidth: 260, whiteSpace: "normal", textAlign: "left" }}>{describeRule(b.rule)}</td>
+                  <td style={{ maxWidth: 260, whiteSpace: "normal", textAlign: "left" }}>{b.changes ? (b.changes.length ? b.changes.join(' · ') : <b>La estrategia tal como está</b>) : describeRule(b.rule)}</td>
                   <td><R value={b.fitness} /></td><td>{b.train.n}</td><td><R value={b.train.edge} /></td>
                   {report && <td>{b.hold?.pending ? <span title="No fue finalista: nunca miró la puerta">sin mirar</span> : <><R value={b.hold?.edge} /> ({b.hold?.n ?? 0})</>}</td>}
-                  <td><button type="button" className="rt-btn" onClick={() => onLoadRule(b.rule)} title="Cargar en la pestaña Avanzado">Regla</button></td>
+                  <td>{b.doc
+                    ? <button type="button" className="rt-btn" onClick={() => openKitchen(b.doc, cfg.kitchen)} title="Abrir en la pestaña «Armar»">Armar</button>
+                    : <button type="button" className="rt-btn" onClick={() => onLoadRule(b.rule)} title="Cargar en la pestaña Avanzado">Regla</button>}</td>
                 </tr>
               ))}
             </tbody>

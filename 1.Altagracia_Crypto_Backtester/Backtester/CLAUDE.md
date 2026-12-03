@@ -3646,6 +3646,55 @@ Pedido del usuario: varias búsquedas seguidas, sin intervenir, y probar de una 
 - **Fuera del plan:** las envolventes A1 y A2 (tras tendencia, con volumen, dentro de un rango, stop de 1 ATR y salida por swing) fallaron 2023 en las monedas de siempre, con 127 a 141 trades. En cambio ganaron en las 43 nuevas en las dos partes de la fase 1: A2, +0.31 y +0.19 R sobre el control.
 - **La fase 3 no se corrió.**
 
+### Desde una estrategia de la cocina (02/12)
+
+Pedido del usuario: «refinar las estrategias de la cocina en el backtesting global con el sistema que ya tenemos de búsqueda con el algoritmo genético [...] no arrancar desde cero [...] Debemos tener ahí un panel que permita escoger si se hace por el lado de estrategia o por el lado de los elementos básicos».
+
+```
+RuleSearchTab.jsx: «Partir de: los elementos básicos | una estrategia de la cocina», la estrategia, su versión y qué variar
+        │  POST /api/search/kitchen-genes {id, v, parts}   lo que se puede variar (vista previa)
+        │  POST /api/search/start {config: {..., base: {from: "kitchen", id, v, parts}}}
+        │  POST /api/search/{id}/save-version {key}       una candidata como versión nueva de la estrategia
+        ▼
+rule_search.py, con search_kitchen.py: genes, documento de cada candidata y lo que cambió en palabras
+```
+
+- **Qué queda fijo:** la estructura de la estrategia: qué bloques tiene el gatillo y en qué pasos, y qué tipos de zona mira (una zona fija no se puede probar y la búsqueda no arranca).
+- **Qué se varía,** por partes (`search_kitchen.PARTS`), todas menos «Lado» de fábrica:
+  - **Parámetros de cada bloque:** los de `kitchen.BLOCK_PARAMS` y `kitchen.event_fields`, con sus rangos (0.5, 0.75, 1, 1.5 y 2 veces el de la estrategia, y ±1 en los enteros), y la EMA de un bloque que lee una (20, 50, 100, 200). **No** los valores propios de un Elemento OF (familia `of`): cada juego distinto es otra detección de los trades de la fase entera, minutos por candidata;
+  - **Pasos:** el plazo de cada paso, cómo se juntan sus bloques y cuántos, el plazo entre pasos, y quitar un bloque de un paso con varios (siempre queda uno);
+  - **Contexto:** quitar cada bloque, las velas en que cuenta un evento, y sumar uno de `EXTRA_CONTEXT` (lado de la EMA 50 o 200, EMA ordenadas, CVD de 20 velas, medidor VPA);
+  - **Zona:** qué se pide (cerca, la toca, sale), a cuántos ATR, cuándo se mira, el sentido de cada tipo y quitar cada una;
+  - **Salida:** el stop (ATR, tras la vela, en la zona, en el swing), su ATR (0.75 a 3), su aire, el objetivo (1 a 5 R) y el tope del stop;
+  - **Lado:** solo largos o solo cortos.
+- **El genoma:** un índice por gen sobre las opciones de ese gen, con el valor de la estrategia dentro. El genoma de la base es la estrategia exacta (la misma huella que «Probar»). Los genes, el documento y los ajustes de la versión van en la configuración (`config.kitchen`): la búsqueda sigue igual al retomarla aunque la estrategia cambie.
+- **La población:** la primera es la estrategia tal como está; las demás nacen cerca de ella (cada gen cambia con probabilidad `INIT_CHANGE`, 0.15, y al menos uno). Después, torneo, cruce, mutación, élites e inmigrantes (también cerca de la base), como siempre.
+- **Cómo se juzga:** cada candidata es otra versión, juzgada como una regla de la búsqueda de siempre: los tramos del embudo, la puerta con cupo, el azar como pared y las vecinas (una muestra fija de 16 movidas: tiene decenas de genes). El azar entra solo donde dejan el contexto y la zona de la candidata, como en el probador (`kitchenOK` de la corrida, por la clave `search_kitchen.filter_sig`). Las monedas donde no se puede probar (order flow sin almacén, interés abierto sin guardar) se saltan.
+- **Los mismos trades, el mismo resultado:** cada evaluación lleva la huella de sus trades (`sig`). Una candidata con exactamente los trades de otra ya probada toma su resultado (`same`), no entra en la lista ni como finalista: un valor que no se usa (el plazo de un paso sin contexto, el aire con el stop en ATR) no gana por el ruido de otro control al azar. Lo vio la primera búsqueda de T02: la mejor «finalista» era la base con el aire cambiado. Además, con el stop en ATR el aire queda el de la base.
+- **La complejidad:** solo castiga lo que suma sobre la base (un filtro más en el contexto); quitar no castiga.
+- **La base en el informe:** «La estrategia tal como está», con sus dos tramos y, si alguna finalista miró la puerta, también la puerta: esa mirada cuenta como una más (sube el margen de todas). Si ninguna llegó a la puerta, la base tampoco la mira.
+- **Las candidatas en la pestaña:** lo que cambió respecto de la base, en palabras («Salida · objetivo en R: 3 → 2»). «Abrir en «Armar»» la abre como un cambio sin guardar de la estrategia de la base (`openInArmar`), y «Guardar como versión nueva» la suma a la estrategia con los ajustes de la base (`kitchen_store.upsert`).
+- **El registro:** como la búsqueda de siempre, las candidatas **no** se anotan en `runs.jsonl` ni en el tablero: la búsqueda lleva su cuenta, y el umbral de suerte cuenta todas las reglas probadas en todas las búsquedas guardadas.
+- **Ojo con la puerta:** si la estrategia se armó mirando la fase 1 entera (en «Armar» o en «Probar»), el tercer tramo ya se vio y no llega limpio. La pestaña lo dice.
+- **Marcos:** 5m, 15m, 1h y 4h (los de la estrategia). La primera vez en 1h o menos, cada moneda detecta los elementos de la fase (minutos).
+- **Pruebas:** `tests/test_search_kitchen.py` (7).
+
+**Probado el 02/12 en una copia aislada** (estrategias y caché de fases copiados, `RULE_SEARCH_DIR` aparte por estrategia; nada en el registro, el tablero ni las búsquedas del usuario), con las 7 de siempre, población 16, 5 generaciones, el embudo de fábrica (cortes 2022-01-01 y 2023-01-01, cupo 10), `minTrades` 100, sin monedas nuevas ni acciones. R por trade; «puerta» es el tercer tramo de la fase 1:
+
+| Estrategia | Reglas | La base: tramo 1 · 2 · puerta | Mejor finalista (lo que cambió) | Ella: tramo 1 · 2 · puerta | Veredicto |
+|---|---|---|---|---|---|
+| T01 Impulso, 4h | 55 | +0.18 · +0.04 · sin mirar | ninguna ganó en sus dos tramos | — | nadie miró la puerta |
+| T02 FVG nuevo, 4h | 73 | +0.26 · +0.14 · **+0.24** (+0.28 sobre el azar) | stop tras la vela, 2R, hueco 0.45 ATR | +0.05 · +0.05 · +0.01 (+0.14) | pasa la puerta sin margen |
+| T03 FVG + volumen, 4h | 107 | +0.29 · +0.04 · **+0.14** (+0.20) | «cualquiera» de los dos bloques, stop de 2 ATR | +0.36 · +0.18 · +0.09 (+0.05) | pasa sin margen (4 de 5) |
+| T04 Ruptura de caja, 4h | 88 | +0.23 · +0.29 · +0.13 (−0.05) | stop de 0.75 ATR, plazo 6 | +0.32 · +0.21 · +0.03 (+0.03) | pasa sin margen (1 de 3) |
+| T13 Cuatro pasos, 1h | 77 | −0.34 · −0.14 · −0.20 (−0.05) | nueve cambios: Impulso de 2 velas, EMA 50, stop en ATR… | +0.14 · +0.03 · −0.11 (−0.01) | no le gana al azar en la puerta |
+
+- **Ninguna finalista le gana a su base en la puerta por R por trade.** En T02 y T03 la base es mejor en la puerta también contra el azar; en T04 y T13 la base perdía y las finalistas no la arreglan en la puerta.
+- **Lo que elige la aptitud:** la ventaja sobre el azar con el mismo stop, menos su margen. Con un stop más corto o tras la vela hay más trades (margen más angosto) y el azar pierde más: en T02 las finalistas ganan sobre el azar con un R casi en cero. Si el refinamiento debe comparar contra la base (y no solo contra el azar) queda por decidir.
+- **La puerta de T01 a T04 no llega limpia** si esas estrategias salieron de mirar la fase 1 entera en el backtesting global (las cuatro mejores de él).
+- Costo: en 4h, unos 5 s por candidata con las 7 monedas (cinco búsquedas a la vez en el mismo PC: 6 a 9 minutos cada una); en 1h, la primera vez detecta los elementos de la fase de cada moneda (T13: 13 minutos).
+- **Vista en pantalla** en la copia aislada (backend 9340, página 9341, a 800×600): «Partir de», la estrategia y su versión, qué variar con su lista desplegable, el informe de T02 con la base, «Guardar como versión nueva» (sumó la versión 2) y «Abrir en «Armar»» (la abrió con su salida y el gráfico en 4h).
+
 ## REGÍMENES: TENDENCIA U HORIZONTALIDAD (19/11/2026)
 
 Pedido del usuario tras fallar en la fase 2 las finalistas de la búsqueda: los mercados pasan cerca del 25% del tiempo en tendencia y el resto en horizontal, y una misma estrategia no sirve para los dos. Pidió revisar y afinar los indicadores que ya había para eso (Range Detection, el TTM y el BandWidth del VWAP, y el "Progresivo (D creciente)" de las VP Zones de App 8) con corridas en la fase 1, sin estrategias, y verlo en el gráfico para comprobarlo a ojo.
