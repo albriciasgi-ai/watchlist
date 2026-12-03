@@ -87,7 +87,7 @@ function themeVars() {
   };
 }
 
-export default function JournalDashboard({ trades, days }) {
+export default function JournalDashboard({ trades, days, periodLabel = null }) {
   useUiTheme(); // Al cambiar el estilo, las variables de colores cambian con él
   const saved = useMemo(loadSettings, []);
   const [equityMode, setEquityMode] = useState(EQUITY_MODES.some(([m]) => m === saved.equityMode) ? saved.equityMode : 'absolute');
@@ -157,7 +157,7 @@ export default function JournalDashboard({ trades, days }) {
         <div className="dashboard-title">
           <h2>Dashboard de Trading</h2>
           <p className="dashboard-subtitle">
-            {selected.length} de {filtered.length} trades seleccionados · cerrados en los últimos {days} días · P&L neto de comisiones (Bybit)
+            {selected.length} de {filtered.length} trades seleccionados · cerrados {periodLabel ? `en ${periodLabel.toLowerCase()}` : `en los últimos ${days} días`} · P&L neto de comisiones (Bybit)
           </p>
         </div>
         <div className="dashboard-actions">

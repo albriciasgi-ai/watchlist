@@ -477,6 +477,44 @@ try:
         check("quitarlo no pide palabra", r.status_code == 200 and r.json()["config"]["real"] is False)
         client.post("/api/central/auto/config", json={"real": True, "confirm": "OPERAR_EN_REAL"})
         check("apagar todo quita tambien el permiso de Real", client.post("/api/central/auto/off").json()["config"]["real"] is False)
+    # El tope con senales a la vez (03/12/2026): el vigilante evalua hasta 3 estrategias en paralelo. Cada senal debe ver la
+    # orden anterior: con tope 2, tres senales a la vez sacan 2 ordenes, no 3
+    class ParallelWatch:
+        def __init__(self):
+            self.listeners, self.rows, self.armed = [], [], []
+
+        def is_stock(self, symbol):
+            return False
+
+        def symbols_of(self, entry):
+            return []
+
+        def signals_today(self, predicate=None):
+            return [r for r in self.rows if predicate is None or predicate(r)]
+
+        async def fire(self, sig):   # como _emit del vigilante: anota lo que devuelve el oyente sin esperar nada
+            for listener in list(self.listeners):
+                action = await listener(dict(sig))
+                if action:
+                    self.rows.append({**sig, "actions": [action]})
+
+    class SlowBot(Bot):
+        async def __call__(self, method, path, **kw):
+            await asyncio.sleep(0.02)
+            return await super().__call__(method, path, **kw)
+
+    pw, slow = ParallelWatch(), SlowBot()
+    par = ka.KitchenAuto(TMP / "kpar", pw, slow, last_price, now=clock)
+    par.config.update(enabled=True, max_per_day=2)
+    par.automatic["kvol-v1-15m"] = {"on": True}
+    par.exit_of = lambda strategy, v: {"stop": "atr", "atr": 2.0, "buf": 0.1, "rr": 3.0, "sizeMode": "fixed", "amount": 300.0}
+
+    async def three_at_once():
+        await asyncio.gather(*(pw.fire(signal(900 + i, key=f"par|{i}")) for i in range(3)))
+    run(three_at_once())
+    check("tres senales a la vez con tope 2: salen 2 ordenes y la tercera ve el tope",
+          len(slow.trades()) == 2 and sum(1 for r in pw.rows if "tope" in (r["actions"][0].get("why") or "")) == 1,
+          str([(r["key"], r["actions"][0].get("status"), r["actions"][0].get("why")) for r in pw.rows]))
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

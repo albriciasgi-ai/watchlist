@@ -248,7 +248,14 @@ def make_router(bot, journal_store=None) -> APIRouter:
         which = (broker or "bybit").strip().lower()
         if which not in ("bybit", "alpaca", "all"):
             raise HTTPException(status_code=400, detail="broker debe ser bybit, alpaca o all")
-        return await bot("GET", "/api/accounts" + ("" if which == "bybit" else f"?broker={which}"))
+        out = await bot("GET", "/api/accounts" + ("" if which == "bybit" else f"?broker={which}"))
+        if which == "alpaca" and isinstance(out, dict) and isinstance(out.get("accounts"), list):
+            # Un bot de antes de Alpaca ignora ?broker= y devuelve las cuentas de Bybit (03/12/2026): la pagina las
+            # mostraba como de Alpaca, con «Usar esta…» sobre la Real de Bybit. Solo pasan las que dicen ser de Alpaca
+            out = {**out, "accounts": [a for a in out["accounts"] if isinstance(a, dict) and str(a.get("broker") or "").lower() == "alpaca"]}
+            if not any(a.get("id") == out.get("active") for a in out["accounts"]):
+                out["active"] = None
+        return out
 
     @r.get("/accounts/{account_id}/summary")
     async def account_summary(account_id: str):
@@ -438,6 +445,18 @@ def make_router(bot, journal_store=None) -> APIRouter:
     @r.post("/trade")
     async def trade(request: Request):
         b = await _body(request, "ENVIAR_ORDEN_REAL")
-        return await bot("POST", "/api/trade/manual", json=trade_payload(b))
+        payload = trade_payload(b)
+        # La cuenta que vio el usuario al confirmar (03/12/2026): si el bot ya opera con otra (se cambio en la Cabina o
+        # en otra pestana), la orden no sale. El candado del bot impide un cambio durante el envio, no antes
+        expected = b.get("expect_account")
+        if expected is not None:
+            if not isinstance(expected, str) or not expected:
+                raise HTTPException(status_code=400, detail="expect_account invalido")
+            status = await bot("GET", "/api/status")
+            active = ((status or {}).get("account") or {}).get("id")
+            if active != expected:
+                name = ((status or {}).get("account") or {}).get("name") or "otra"
+                raise HTTPException(status_code=409, detail=f"la cuenta activa del bot cambio (ahora {name}): la orden no se envio; revisa y confirma otra vez")
+        return await bot("POST", "/api/trade/manual", json=payload)
 
     return r

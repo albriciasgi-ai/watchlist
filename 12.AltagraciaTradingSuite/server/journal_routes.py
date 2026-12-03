@@ -222,9 +222,15 @@ def make_router(store: JournalStore, bot, central=None) -> APIRouter:
                     "reason": "La lectura de la regla se ve cuando el trade se cierra, como en el Observador de App 1."}
         return {"success": True, "cached": False, **(await journal_reading.reading_for(store, trade))}
 
+    def _in_window(t, since: int, until: int) -> bool:
+        """El cierre del trade dentro de [since, until) en ms (03/12/2026): un mes elegido en la pagina («Noviembre») no
+        es «los ultimos N dias», que tambien traia los cierres del mes en curso. 0 = sin limite de ese lado."""
+        at = t.get("closed_at") or 0
+        return (not since or at >= since) and (not until or at < until)
+
     # ---------- informe: que distingue a las ganadoras de las perdedoras (como el Observador) ----------
     @r.get("/api/journal/report")
-    async def report(days: int = 90, group: str = "", moment: str = "decision"):
+    async def report(days: int = 90, group: str = "", moment: str = "decision", since: int = 0, until: int = 0):
         """
         Ganadoras contra perdedoras en cada medida. Desde el 02/12 (fase 4): `group` deja solo los trades de una
         estrategia de la central, los manuales o un origen (claves de `groups`), y `moment` compara las medidas al
@@ -236,7 +242,8 @@ def make_router(store: JournalStore, bot, central=None) -> APIRouter:
             raise HTTPException(status_code=503, detail=f"informe no disponible: {e}")
         if moment not in MOMENTS:
             raise HTTPException(status_code=400, detail="moment es decision, open o close")
-        every = [t for t in await trades(max(1, min(days, 3650))) if t.get("status") == "closed" and t.get("pnl") is not None]
+        every = [t for t in await trades(max(1, min(days, 3650))) if t.get("status") == "closed" and t.get("pnl") is not None
+                 and _in_window(t, since, until)]
         stats = {}
         for t in every:
             key, label = group_of(t)
@@ -285,14 +292,14 @@ def make_router(store: JournalStore, bot, central=None) -> APIRouter:
         }
 
     @r.get("/api/journal/measures-table")
-    async def measures_table(days: int = 90, group: str = ""):
+    async def measures_table(days: int = 90, group: str = "", since: int = 0, until: int = 0):
         """
         Todas las medidas de cada trade cerrado, al decidir, al abrirse y al cerrarse, con su trayectoria en resumen:
         para el Excel del informe (fase 4, 02/12/2026). Calcula hasta REPORT_BATCH que falten por pedido; `pending`
         dice cuantas quedan (se piden otra vez).
         """
         closed = [t for t in await trades(max(1, min(days, 3650))) if t.get("status") == "closed" and t.get("pnl") is not None
-                  and (not group or group_of(t)[0] == group)]
+                  and (not group or group_of(t)[0] == group) and _in_window(t, since, until)]
         rows, pending, computed = [], 0, 0
         for t in closed:
             m = store.measures_get(t["trade_id"])

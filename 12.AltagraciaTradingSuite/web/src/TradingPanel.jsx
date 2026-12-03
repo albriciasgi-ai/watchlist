@@ -19,6 +19,7 @@ const decimalsOf = (step) => {
   return text.includes('.') ? text.split('.')[1].length : 0;
 };
 const floorTo = (value, step) => (step > 0 ? Math.floor(value / step + 1e-9) * step : value);
+const DOUBT_MS = 10 * 60 * 1000;   // una orden sin confirmar frena otra de su moneda hasta 10 minutos (o «Ya revisé»)
 const roundTo = (value, step) => (step > 0 ? Math.round(value / step) * step : value);
 const fmt = (value, digits = 2) => (value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits));
 const boxKey = (b) => `${b.entryPrice}|${b.slPrice}|${b.tpPrice}`;
@@ -80,11 +81,18 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
   const [confirm, setConfirm] = useState(null);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState(null);
+  // Orden sin confirmar (03/12/2026): tras un 504 o un «unknown» la orden pudo salir. El bot no frena una manual repetida,
+  // así que otra orden de esa moneda espera a que el usuario diga que revisó la Cabina (o a que pasen DOUBT_MS)
+  const [doubt, setDoubt] = useState({});
+  const [, setTickNow] = useState(0);
   const touched = useRef(new Map()); // id de la caja -> { key, at }: la tocada mas recientemente manda
   // Precio elegido en el ladder (14/11/2026): prepara una Limit a ese precio, sin la caja; se envía con la confirmación
   const [ladderNote, setLadderNote] = useState(null);
   const pickApplied = useRef(0);
   useEffect(() => {
+    // Una Limit escrita a mano es de su moneda: no pasa a la siguiente (03/12/2026). El precio del ladder, que llega
+    // después, sí se aplica
+    setLimitText('');
     const apply = (pick) => {
       if (!pick || pick.at <= pickApplied.current) return;
       pickApplied.current = pick.at;
@@ -159,7 +167,7 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
   const coin = coins?.find(c => c.symbol === symbol) || null;
   const tick = coin ? Number(coin.tick_size) : 0;
   const step = coin ? Number(coin.step_size) : 0;
-  const priceDigits = tick ? decimalsOf(coin.tick_size) : (price >= 1000 ? 1 : price >= 1 ? 3 : 5);
+  const priceDigits = tick ? decimalsOf(coin.tick_size) : 8;
   const usingBox = !!box && useBox;
   const side = usingBox ? box.side : manualSide;
 
@@ -176,7 +184,10 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
     else finalType = (side === 'long' ? entry < price : entry > price) ? 'Limit' : 'Stop';
   }
   const refPrice = finalType === 'Market' ? price : entry;
-  const stop = usingBox ? box.slPrice : priceAtPercent(refPrice, side, slPct, false);
+  const rawStop = usingBox ? box.slPrice : priceAtPercent(refPrice, side, slPct, false);
+  // El tamaño por riesgo se calcula con el stop que de verdad se envía, ya llevado al tick (03/12/2026): con un tick grande
+  // frente al precio, el stop redondeado podía quedar mucho más lejos y arriesgar más de lo pedido
+  const stop = tick > 0 && rawStop > 0 ? roundTo(rawStop, tick) : rawStop;
   const target = usingBox ? box.tpPrice : priceAtPercent(refPrice, side, tpPct, true);
   const amount = parseFloat(size.mode === 'risk' ? size.risk : size.fixed);
   const entryFee = entryFeeFor(finalType);   // Con las comisiones (02/12), como el ticket de la semiautomática
@@ -190,6 +201,8 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
     if (status.trading_paused) return 'El bot está en pausa';
     if (!coins) return 'No se pudo leer la configuración del bot';
     if (!coin) return `${symbol} no está configurada en el bot (agrégala en Bot > Configuración)`;
+    if (!(tick > 0) || !(step > 0)) return `${symbol} no tiene el tick o el paso de cantidad en el bot: «Sincronizar precisión» en Bot > Configuración`;
+    if (doubt[symbol] && Date.now() - doubt[symbol] < DOUBT_MS) return `La orden anterior de ${symbol} quedó sin confirmar y pudo salir: revisa la Cabina antes de enviar otra`;
     if (!(price > 0)) return 'Sin precio de Bybit';
     if (!(entry > 0)) return 'Escribe el precio de entrada';
     if (finalType === 'Stop') return 'Esa entrada pide una orden stop y el bot solo tiene Market y Limit: espera el precio o usa Limit';
@@ -201,14 +214,23 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
     return null;
   })();
 
-  const prepare = () => {
+  const prepare = async () => {
     if (blocked) return;
     setResult(null);
+    // La cuenta se lee otra vez justo antes de confirmar (03/12/2026): se lee cada 30 s y pudo cambiar en la Cabina
+    let fresh = status;
+    try { fresh = (await getJson('/api/bot/overview')).status || status; } catch { /* la de hace un rato */ }
+    if ((fresh?.account?.id || null) !== (status?.account?.id || null) || fresh?.mode !== status?.mode) {
+      setStatus(fresh);
+      setResult({ ok: false, status: 'error', message: `la cuenta activa del bot cambió (ahora ${String(fresh?.mode || '').toUpperCase()} · ${fresh?.account?.name || '—'}). Revisa y vuelve a pulsar.` });
+      return;
+    }
     setConfirm({
       symbol, side: side === 'long' ? 'Buy' : 'Sell', order_type: finalType === 'Limit' ? 'Limit' : 'Market', quantity: Number(quantity.toFixed(decimalsOf(coin.step_size))),
       stop_loss: Number(roundTo(stop, tick).toFixed(priceDigits)), take_profit: Number(roundTo(target, tick).toFixed(priceDigits)),
       current_price: price, limit_price: finalType === 'Limit' ? Number(roundTo(entry, tick).toFixed(priceDigits)) : undefined,
       preview, mode: status.mode, boxId: usingBox ? box.id : null,
+      expect_account: status?.account?.id || undefined,
     });
   };
 
@@ -240,6 +262,7 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
       outcome = refused ? 'rejected' : 'unknown';
       setResult({ ok: false, status: refused ? 'error' : 'unknown', message: e.message });
     } finally {
+      if (outcome === 'unknown') setDoubt(d => ({ ...d, [body.symbol]: Date.now() }));
       setSending(false);
       setConfirm(null);
     }
@@ -282,7 +305,8 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
                 <option value="limit">Limit</option>
               </select>
               {orderType === 'auto' && finalType && (
-                <div className="price-hint">Se enviará como {finalType.toUpperCase()}. A más de 0.1% del precio, espera ese precio.</div>
+                <div className="price-hint">Se enviará como {finalType.toUpperCase()}.{finalType === 'Market'
+                  ? ' La entrada está a 0.1% del precio o menos: entra ya.' : ' La entrada está a más de 0.1% del precio: espera ese precio.'}</div>
               )}
             </div>
 
@@ -369,6 +393,11 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
               </button>
             </div>
             {blocked && <div className="price-hint" style={{ color: '#c62828' }}>{blocked}</div>}
+            {doubt[symbol] && Date.now() - doubt[symbol] < DOUBT_MS && (
+              <button className="btn-quick" onClick={() => { setDoubt(d => { const n = { ...d }; delete n[symbol]; return n; }); setTickNow(Date.now()); }}>
+                Ya revisé la Cabina: permitir otra orden de {symbol}
+              </button>
+            )}
 
             {result && (
               <div className={`suite-result ${result.ok && (result.status === 'success' || result.status === 'pending') ? 'ok' : 'bad'}`}>
@@ -421,7 +450,7 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
                 <tr><td>Cantidad</td><td>{confirm.quantity}</td></tr>
                 <tr><td>Stop</td><td>{confirm.stop_loss}</td></tr>
                 <tr><td>Objetivo</td><td>{confirm.take_profit}</td></tr>
-                <tr><td>Pierde / gana</td><td>${fmt(confirm.preview.loss)} / ${fmt(confirm.preview.profit)} (sin comisiones)</td></tr>
+                <tr><td>Pierde / gana</td><td>${fmt(confirm.preview.loss)} / ${fmt(confirm.preview.profit)} (con las comisiones de entrada y salida)</td></tr>
                 <tr>
                   <td>Para el análisis</td>
                   <td>

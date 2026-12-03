@@ -30,6 +30,12 @@ calls = []
 
 async def fake_bot(method, path, **kw):
     calls.append((method, path, kw.get("json"), kw.get("params")))
+    if path == "/api/status":
+        return {"status": "online", "account": {"id": "acc-demo", "name": "Cuenta Demo", "mode": "demo"}}
+    if path.startswith("/api/accounts?broker="):
+        # un bot de antes de Alpaca ignora ?broker= y da sus cuentas de Bybit, sin el campo broker
+        return {"success": True, "active": "b1", "accounts": [{"id": "b1", "name": "Bybit Real", "mode": "live"},
+                                                                {"id": "a1", "name": "Paper", "mode": "paper", "broker": "alpaca"}]}
     return {"success": True, "status": "success"}
 
 
@@ -66,6 +72,17 @@ try:
     calls.clear()
     r = c.post("/api/bot/trade", json={**GOOD, "order_type": "Limit", "limit_price": 99500, "stop_loss": 99000, "take_profit": 101000})
     check("limit valida lleva su precio", r.status_code == 200 and calls[-1][2].get("limit_price") == 99500 and calls[-1][2]["order_type"] == "Limit")
+    calls.clear()
+    r = c.get("/api/bot/accounts?broker=alpaca")
+    check("cuentas de Alpaca: no pasan las de Bybit de un bot viejo (03/12)",
+          r.status_code == 200 and [x["id"] for x in r.json()["accounts"]] == ["a1"] and r.json()["active"] is None, r.text)
+    calls.clear()
+    # La cuenta vista al confirmar (03/12/2026): con otra activa en el bot, la orden no sale
+    r = c.post("/api/bot/trade", json={**GOOD, "expect_account": "acc-real"})
+    check("orden con otra cuenta activa: 409 y no llega al bot", r.status_code == 409 and not any(x[1] == "/api/trade/manual" for x in calls), r.text)
+    calls.clear()
+    r = c.post("/api/bot/trade", json={**GOOD, "expect_account": "acc-demo"})
+    check("orden con la cuenta esperada: sale", r.status_code == 200 and calls[-1][1] == "/api/trade/manual" and "expect_account" not in calls[-1][2])
     calls.clear()
 
     # Configuracion
