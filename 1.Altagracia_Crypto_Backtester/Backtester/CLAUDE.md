@@ -5196,6 +5196,7 @@ Los widgets de `components/backtesting/dashboard/` también los usa el journal d
 - `formatPrice` y `tooltipExtra` (P&L por trade), `formatPrice`, `formatQuantity`, `extraColumns` e `idSortKey` (tabla), y `mainText` y `subText` (tarjetas de riesgo y recompensa)
 - `uiTheme.js` suma `readableOn(color, fondo, ratio)`: un color legible como texto sobre un fondo, en cualquier estilo
 - Las tarjetas, textos y tablas siguen con las variables `--dash-*` de `dashboard_styles.css`: la suite las cambia en su contenedor
+- **Los medidores no suben al pasar el mouse** (03/12/2026, lo vio el usuario en el journal de la suite: el medidor titilaba). Las demás tarjetas suben 2 px (`.chart-card:hover`); con un SVG adentro, el navegador lo vuelve a pintar y parpadea. `#win-rate-gauge` y `#avg-pnl-gauge` quedan con `transform: none` y la sombra. Vale también en App 1
 - **"Exportar a Excel"** (`ExportExcelButton`, 13/11): la suite lo usa en su dashboard con tres opciones que App 1 no pasa:
   - `addSheets(workbook)` pone sus hojas de datos en lugar de "Trades" y "Métricas", que salen del OrderManager (ahora en `addBacktestSheets`);
   - `fileName`;
