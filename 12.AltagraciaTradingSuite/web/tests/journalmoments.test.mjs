@@ -4,7 +4,7 @@
 // Uso: node tests/journalmoments.test.mjs
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { measuresSheet, momentsOf, momentValues, trajectoryShape, trajectoryWords } from '../src/journalMoments.js';
+import { measuresSheet, momentEmpty, momentsOf, momentValues, trajectoryShape, trajectoryWords } from '../src/journalMoments.js';
 import { measuresWorkbook } from '../src/journalMeasuresExcel.js';
 
 const tests = [];
@@ -21,6 +21,16 @@ test('las medidas de cada momento; la apertura en la vela de la decision repite 
   assert.deepEqual(momentValues(DATA, 'close'), { a: -1, b: 3 });
   assert.equal(momentValues({ ...DATA, moments: {} }, 'close'), null);
   assert.equal(momentValues({ available: false }, 'decision'), null);
+});
+
+test('por que quedo vacia una medida: de la decision, de otro momento o la misma vela', () => {
+  const d = { available: true, empty: { fvg_ahead_15m: 'ningún FVG' },
+    moments: { open: { same: 'decision' }, close: { values: {}, empty: { smc_ob_atr_4h: 'ningún order block' } } } };
+  assert.equal(momentEmpty(d, 'decision').fvg_ahead_15m, 'ningún FVG');
+  assert.equal(momentEmpty(d, 'open').fvg_ahead_15m, 'ningún FVG', 'la apertura en la vela de la decision repite');
+  assert.equal(momentEmpty(d, 'close').smc_ob_atr_4h, 'ningún order block');
+  assert.deepEqual(momentEmpty({ available: true, decision: {} }, 'decision'), {}, 'sin motivos, nada');
+  assert.deepEqual(momentEmpty(null, 'decision'), {});
 });
 
 test('los momentos que tiene el trade, con su vela', () => {

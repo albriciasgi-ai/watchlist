@@ -55,6 +55,16 @@ xbtc = ji.xray(good, "BTCUSDT")
 check("en BTC la señal de BTC no aplica", next(g for g in xbtc if g["key"] == "btc")["tone"] == "nod")
 empty = ji.xray({}, "ETHUSDT")
 check("sin medidas, todas sin dato", all(g["tone"] == "nod" for g in empty))
+import journal_measures as jm  # noqa: E402
+er = jm.empty_reasons({"fvg_ahead_15m": None, "smc_ob_atr_4h": None, "smc_bias_4h": 1, "smc_ob_atr_1h": None,
+                       "smc_bias_1h": None, "w_btc_chg_4h": None, "delta_4h": None, "fvg_behind_1h": 0.4}, "BTCUSDT")
+check("medida vacia: dice por que solo si se sabe", er == {"fvg_ahead_15m": "ningún FVG", "smc_ob_atr_4h": "ningún order block",
+      "w_btc_chg_4h": "no aplica: es BTC"}, str(er))
+check("BTC: no aplica solo en BTC", "w_btc_chg_4h" not in jm.empty_reasons({"w_btc_chg_4h": None}, "ETHUSDT"))
+nothing = ji.xray({"w_hl_ahead": 0.0, "w_hl_behind": 0.0, "w_liq_ahead": 0.0, "w_liq_behind": 0.0}, "ETHUSDT")
+liq = next(g for g in nothing if g["key"] == "liq")
+check("nada liquidado cerca a ningun lado: neutral, no sin dato", liq["tone"] == "neu"
+      and all(i["value"] == 0 for i in liq["items"]), str(liq))
 check("cada medida trae su lugar en la escala (0 a 1)",
       all(0 <= i["pos"] <= 1 for g in x for i in g["items"] if i["pos"] is not None) and x[0]["items"][0]["pos"] == 0.75)
 v = ji.verdict(x, 1.5)
