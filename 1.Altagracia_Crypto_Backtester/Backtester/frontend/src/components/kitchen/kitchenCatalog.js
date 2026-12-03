@@ -15,12 +15,15 @@ export const BLOCK_FAMILIES = [
   { id: 'estructura', name: 'Estructura' },
   { id: 'williams', name: 'Williams' },
   { id: 'zonas', name: 'Zonas: lo que hace el precio en la capa de zona' },
-  { id: 'of', name: 'Order flow, con trades reales' }
+  { id: 'of', name: 'Order flow, con trades reales' },
+  { id: 'perfil', name: 'Perfil de la sesión anterior, con trades reales' }
 ];
 
 // Zonas que el motor detecta (kitchen.py, ZONE_KINDS): soportes y resistencias, FVG abiertos, order blocks y zonas de
 // liquidaciones
-export const ZONE_KINDS = ['sr', 'fvg', 'ob', 'liq'];
+export const ZONE_KINDS = ['sr', 'fvg', 'ob', 'liq', 'sva', 'spoc'];
+// Sin lado propio: las liquidaciones y el valor de la sesión anterior (03/12)
+export const SIDELESS_ZONES = ['liq', 'sva', 'spoc'];
 // Lo que el usuario pone en el gráfico y solo conoce la página (kitchen.py, USER_KINDS): un dibujo o un nivel de un
 // perfil de volumen de rango fijo. Entran siempre como zona fija
 // 'ind' (27/11): un nivel de cualquier indicador del gráfico, con los ajustes de la sesión, elegido con un clic
@@ -60,6 +63,10 @@ export const ZONE_TYPES = {
     help: 'La vela que deja cada ruptura de estructura. Termina cuando una vela cierra más allá de su borde lejano.' },
   liq: { one: () => 'Zona de liquidaciones', all: 'Zonas de liquidaciones', up: 'Zonas de liquidaciones', down: 'Zonas de liquidaciones', shown: 'Liquidaciones',
     help: 'Precios donde se liquidó mucho dinero en los últimos 30 días, cerca del precio. Cuenta mientras el indicador la muestra.' },
+  sva: { one: () => 'Área de valor de la sesión anterior', all: 'Área de valor de la sesión anterior', up: 'Área de valor de la sesión anterior', down: 'Área de valor de la sesión anterior', shown: 'VP Periodic',
+    help: 'Del VAL al VAH del perfil de volumen de la sesión anterior (el día UTC), con el volumen real del almacén de trades. Cuenta en toda la sesión siguiente. Solo en las monedas con almacén.' },
+  spoc: { one: () => 'POC de la sesión anterior', all: 'POC de la sesión anterior', up: 'POC de la sesión anterior', down: 'POC de la sesión anterior', shown: 'VP Periodic',
+    help: 'El precio con más volumen de la sesión anterior (el día UTC), con el volumen real del almacén de trades. Cuenta en toda la sesión siguiente. Solo en las monedas con almacén.' },
   draw: { one: () => 'Zona dibujada', all: 'Zonas dibujadas', up: 'Zonas dibujadas', down: 'Zonas dibujadas', shown: null,
     help: 'Un rectángulo o una línea horizontal que dibujaste. Cuenta desde que lo sumaste a la estrategia: no se mira hacia atrás.' },
   ind: { one: (way, zone) => zone?.label || 'Nivel de un indicador', all: 'Niveles de indicadores', up: 'Niveles de indicadores', down: 'Niveles de indicadores', shown: null,
@@ -86,7 +93,7 @@ export function pickText(pick, side, range = '') {
     const name = pick.kind === 'draw' ? (pick.lo === pick.hi ? 'Línea dibujada' : 'Zona dibujada') : zoneName(pick);
     return `Solo esta: ${lowerFirst(name)}${range ? ` ${range}` : ''}`;
   }
-  if (pick.kind === 'liq' || (pick.dir !== 'favor' && pick.dir !== 'contra')) return type.all;
+  if (SIDELESS_ZONES.includes(pick.kind) || (pick.dir !== 'favor' && pick.dir !== 'contra')) return type.all;
   if (side === 'both') return `${type.all}, ${pick.dir === 'contra' ? 'en contra' : 'a favor'}`;
   return ((side === 'long') === (pick.dir !== 'contra')) ? type.up : type.down;
 }
@@ -338,7 +345,18 @@ const P_SHAPE = {
 };
 const R_LEG = ['leg', 'Tramo: con cuántos ATR gira', 0.5, 10, 0.5];
 const BOX_HIGH = ['maxHeight', 'Alto máximo de la caja (ATR; 0 = cualquiera)', 0, 50, 0.5];
+// El perfil de la sesión anterior (03/12, kitchen.py EVENT_PARAMS de VR, VF, VX y VE)
+const VP_SESSION = {
+  fam: 'perfil', shown: 'VP Periodic', p: { hours: '24', share: 70 },
+  help: 'Elemento del backtesting global de App 1, contra el valor de la sesión anterior (VP Periodic), con el volumen real del almacén de trades: solo en las monedas con almacén. Sin almacén no se cumple nunca.',
+  selects: [['hours', 'La sesión dura', [['24', '1 día (UTC)'], ['4', '4 horas'], ['8', '8 horas'], ['12', '12 horas'], ['168', '1 semana']]]],
+  fields: [['share', 'Área de valor (% del volumen)', 40, 95, 1]]
+};
 const ELEMENTS = {
+  VR: VP_SESSION,
+  VF: VP_SESSION,
+  VX: VP_SESSION,
+  VE: VP_SESSION,
   HM: { fam: 'velas', shown: 'Rejection Patterns', ...P_SHAPE, p: { ...P_SHAPE.p, wick: 2 },
     fields: [...P_SHAPE.fields, ['wick', 'Mecha mínima (cuerpos)', 0.5, 10, 0.5]] },
   EN: { fam: 'velas', shown: 'Rejection Patterns', ...P_SHAPE },
@@ -455,9 +473,9 @@ for (const [code, item] of Object.entries(ELEMENTS)) {
     id: code, code, kind: EVENT, fam: item.fam, name, shown: item.shown, sided, flow: !!item.flow,
     p: { ...(item.p || {}), ...(sided ? { dir: 'favor' } : {}) },
     fields: item.fields?.length ? item.fields : undefined, selects: item.selects, selectsAfter: item.selectsAfter,
-    help: item.flow
+    help: item.help || (item.flow
       ? `Elemento de order flow del backtesting global, detectado en los trades reales. Solo en las monedas con almacén de trades.${own ? ' Con sus valores de fábrica comparte la lectura con los demás; al cambiarle un valor se leen los trades de nuevo para él, y mientras tanto dice «detectando…».' : ' No tiene nada que cambiar.'}`
-      : `Elemento del backtesting global de App 1, detectado con las mismas reglas.${own && fromModal ? ' Un campo que dejes en su valor de fábrica usa el ajuste del modal del indicador, si lo cambiaste ahí; uno que cambies aquí manda.' : ''}`
+      : `Elemento del backtesting global de App 1, detectado con las mismas reglas.${own && fromModal ? ' Un campo que dejes en su valor de fábrica usa el ajuste del modal del indicador, si lo cambiaste ahí; uno que cambies aquí manda.' : ''}`)
   };
   // El bloque dice que tiene valores propios: la frase de la estrategia no los calla
   def.text = (p, side) => `${plain(p, side)}${changedFields(def, p).length ? ' (con ajustes propios)' : ''}`;

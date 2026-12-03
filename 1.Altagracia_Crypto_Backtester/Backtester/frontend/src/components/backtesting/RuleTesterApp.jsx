@@ -372,6 +372,13 @@ const RuleTesterApp = () => {
   const [mesaRuns, setMesaRuns] = useState(null);       // Sus corridas por fase y las de sus otras versiones
   const [lastViews, setLastViews] = useState({});       // La última vista de cada lugar
   const probeRef = useRef(null);                        // «Probar» de la cocina abierta en «Armar»
+  const [sideFull, setSideFull] = useState(false);      // El panel a pantalla completa, sin el gráfico (03/12)
+  useEffect(() => {
+    if (!sideFull) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setSideFull(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sideFull]);
   const phaseInfo = info?.phases?.find(p => p.phase === phase) || null;
   const names = useMemo(() => Object.fromEntries((info?.elements || []).map(e => [e.code, e.name])), [info]);
   const patch = (change) => setRule(previous => ({ ...previous, ...change }));
@@ -3198,11 +3205,12 @@ const RuleTesterApp = () => {
       </div>
 
       <div className="rt-body">
-        <div className="rt-side" style={{ width: sideWidth, flexDirection: 'row' }}>
-          <Rail place={place} onPlace={goPlace} />
+        <div className="rt-side" style={{ width: sideFull ? '100%' : sideWidth, flexDirection: 'row' }}>
+          <Rail place={place} onPlace={goPlace} full={sideFull} onFull={() => setSideFull(on => !on)} />
           <div style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <Mesa mesa={mesa} symbol={symbol} tf={mesaTf} phases={info?.phases} phase={phase} runs={mesaRunsNow?.phases} free={freeMode}
-            disabled={running} onPhase={pickPhase} onChange={() => setTab('estrategias')} />
+            disabled={running} onPhase={pickPhase} onChange={() => setTab('estrategias')}
+            tfChoices={tab === 'armar' ? CHART_TIMEFRAMES : null} onTf={setChartTf} />
           <Views views={placeViews} view={tab} onView={setTab} counts={{ trades: trades.length }} />
           <div className="rt-scroll">
             {message && <div className="rt-warn" onClick={() => setMessage(null)} style={{ cursor: 'pointer' }} title="Clic para cerrar">{message}</div>}
@@ -3267,9 +3275,9 @@ const RuleTesterApp = () => {
           </div>
         </div>
 
-        <div className={`rt-split${sideDragging ? ' on' : ''}`} onMouseDown={startSideDrag} onDoubleClick={() => setSideWidth(clampSide(SIDE_DEFAULT))}
-          title="Arrastra para cambiar el ancho del panel. Doble clic: el ancho de fábrica" />
-        <div className="rt-chart backtesting-main" style={sideDragging ? { pointerEvents: 'none' } : undefined} onMouseDown={() => { setShowList(false); setShowDraw(false); }}>
+        {!sideFull && <div className={`rt-split${sideDragging ? ' on' : ''}`} onMouseDown={startSideDrag} onDoubleClick={() => setSideWidth(clampSide(SIDE_DEFAULT))}
+          title="Arrastra para cambiar el ancho del panel. Doble clic: el ancho de fábrica" />}
+        <div className="rt-chart backtesting-main" style={sideFull ? { display: 'none' } : sideDragging ? { pointerEvents: 'none' } : undefined} onMouseDown={() => { setShowList(false); setShowDraw(false); }}>
           {status && <div className="rt-overlay">{status}</div>}
           {!status && phaseInfo && !chartOpen && !ordersView && (
             <div className="rt-overlay" style={{ zIndex: 5, background: 'var(--t-page, #fff)', opacity: 1, flexDirection: 'column', gap: 12 }}>

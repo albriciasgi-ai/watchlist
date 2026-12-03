@@ -1464,6 +1464,20 @@ Pedido del usuario: el panel lateral era «confuso». Vio cuatro prototipos en u
 - Pruebas: `tests/mesa.test.mjs` (5) y `backend/tests/test_rule_runs.py` (2).
 - **Visto en pantalla** en una copia aislada con copias de sus corridas de T02, a 1366×768: la mesa en los cuatro lugares, la fase 2 de la v5 sin correr con la v3 aparte, «Ponerla en la mesa», «Avanzado», la confirmación con el nombre, y dos corridas desde la barra (T02 v1 en la fase 3, sin gasto, y v4 en la fase 1). Sin ver: los estilos oscuros y el gráfico con velas (la copia no las servía).
 
+### El perfil de la sesión anterior, las zonas por tipo, el marco y la pantalla completa (03/12)
+
+Pedidos del usuario tras ver el panel nuevo: en la cocina «no aparece el volume profile periodic», «no me deja escoger algo para la zona, sólo aparecen "contexto" o "paso 1"», «poder cambiar el timeframe» y «que el panel lateral se pueda poner en pantalla completa».
+
+- **Los elementos del perfil por sesión** (`kitchen.py`, familia `vps`): VR, VF, VX y VE del probador (`vp_sessions.events`, con las reglas del motor 16 y el ATR de cada vela), contra el valor de la sesión anterior con el volumen real del almacén de trades. Campos: la sesión (`hours`: 24, 4, 8, 12 o 168; una opción de cifras llega a la regla como número) y el área de valor (`share`). En la página, la familia «Perfil de la sesión anterior, con trades reales» (`VP_SESSION`).
+- **Los niveles de cada sesión** se guardan en memoria por moneda, sesión y ajustes (`_VP_LEVELS`, `Facts._vp_levels`): no van al caché en disco del probador (`rt._vp_levels`), que guardaría un archivo por cada ventana de la cocina. Solo se usa la sesión de antes de cada vela, ya cerrada.
+- **Dos zonas nuevas, sin lado** (`ZONE_KINDS` y `SIDELESS_KINDS`/`SIDELESS_ZONES`): `sva`, el área de valor de la sesión anterior (del VAL al VAH), y `spoc`, su POC, del día UTC (`VP_HOURS` 24, 50 franjas, 70 %), en todas las velas de la sesión siguiente (`Facts._session_zones`). Sin almacén, ninguna. `kitchen_tester.unsupported` lo dice (`uses_profile`).
+- **Zonas sin pasar por una vela:** la capa 2 trae «Sumar todas las de un tipo» y el buscador de bloques, una sección «Zonas» con «Zona a favor» y «De los dos lados» (`addKindZone`).
+- **El marco en la mesa** (`Mesa`, `tfChoices`): en «Armar», el marco con que se cuenta y se corre; si la estrategia se guardó en otro, lo dice («guardada en 4h: se cuenta y se corre en 1h»). Es el del gráfico.
+- **Pantalla completa:** «Ampliar» abajo en la barra de lugares (`sideFull`); el gráfico se oculta. «Reducir» o Esc lo devuelve.
+- Pruebas: `test_el_perfil_de_la_sesion_anterior_da_sus_elementos_y_sus_zonas_sin_mirar_el_futuro`, y las de la cocina al día.
+- **Visto en pantalla** en una copia aislada con BTC 4h, fase 1 entera: 1,277 zonas del área de valor anterior, 308 regresos al valor y 77 señales juntos; el marco y «Ampliar».
+- **Sin hacer:** el perfil no está en las familias del barrido ni de la búsqueda (`search_kitchen.CATALOG`).
+
 ### En el backtesting global (etapa 1, 29/11)
 
 Pedido del usuario (29/11): armar las estrategias del backtesting global con la cocina y no con el formulario de la regla. El concepto, aprobado en general, pone la cocina en las dos ventanas: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Esta es su etapa 1. Dos decisiones del usuario: el CVD y el OI acumulado sin ventana, en todos (abajo), y una versión guardada sin ajustes se prueba con los del gráfico, en una versión nueva.

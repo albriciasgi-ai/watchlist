@@ -55,6 +55,26 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: El Perfil de la Sesión Anterior en la Cocina, Zonas por Tipo, el Marco y la Pantalla Completa
+
+**Pedido:** en la cocina no aparecía el VP Periodic ni había cómo escoger una zona (el buscador solo ofrecía «Contexto» o «Paso 1»), ni cómo cambiar el marco; y el panel lateral, en pantalla completa. Además, prototipos de Patrones, la Búsqueda, Régimen y Revisión a mano (en el lienzo https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL, fila de abajo).
+
+**Cambios** (`kitchen.py`, `kitchen_tester.py`, `kitchenCatalog.js`, `kitchenDoc.js`, `KitchenPanel.jsx`, `MesaParts.jsx` y `RuleTesterApp.jsx`):
+1. **El perfil de la sesión anterior:** sus cuatro elementos (regreso al valor, fallo fuera del valor, aceptación fuera del valor y extremo del valor) como bloques, y dos zonas: su área de valor y su POC. Con el volumen real del almacén de trades.
+2. **Zonas por tipo:** «Sumar todas las de un tipo» en la capa 2, y una sección «Zonas» en el buscador.
+3. **El marco** en la mesa, en «Armar».
+4. **«Ampliar»:** el panel a pantalla completa, sin el gráfico. «Reducir» o Esc lo devuelve.
+5. **Pruebas:** `test_kitchen.py` suma una (75).
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Visto en pantalla** en una copia aislada con BTC 4h, fase 1 entera: 1,277 zonas del área de valor anterior, 308 regresos al valor y 77 señales juntos.
+- **Sin hacer:** el perfil en el barrido y la búsqueda.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "El perfil de la sesión anterior, las zonas por tipo, el marco y la pantalla completa (03/12)"
+
+---
+
 ### Altagracia Trading Suite + TradingBot - 3 Diciembre 2026: El Permiso de Real lo Comprueba el Bot, y el Tope del Día en Disco
 
 **Pedido:** los dos fallos de la central que dejó la prueba a fondo (entrada de abajo): «haz lo del permiso de Real y el tope diario».

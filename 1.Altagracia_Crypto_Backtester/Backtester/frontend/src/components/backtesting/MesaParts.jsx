@@ -18,7 +18,7 @@ const ICONS = {
 const fmt = (value, digits = 2) => (value === null || value === undefined ? '—' : `${value > 0 ? '+' : ''}${Number(value).toFixed(digits)}`);
 
 /** Los cuatro lugares, a la izquierda del panel */
-export function Rail({ place, onPlace }) {
+export function Rail({ place, onPlace, full, onFull }) {
   const t = tones();
   return (
     <nav aria-label="Lugares del backtesting global" style={{ width: 62, flex: 'none', borderRight: `1px solid ${t.line}`, display: 'flex', flexDirection: 'column', paddingTop: 6 }}>
@@ -33,12 +33,19 @@ export function Rail({ place, onPlace }) {
           </button>
         );
       })}
+      {onFull && (
+        <button type="button" onClick={onFull} title={full ? 'Volver a ver el gráfico al lado (Esc)' : 'El panel a pantalla completa, sin el gráfico'}
+          style={{ all: 'unset', cursor: 'pointer', marginTop: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '10px 0', fontSize: 11, color: t.muted }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          {full ? 'Reducir' : 'Ampliar'}
+        </button>
+      )}
     </nav>
   );
 }
 
 /** Lo que está en la mesa y sus tres fases, cada una con su resultado. Un clic en una fase la elige */
-export function Mesa({ mesa, symbol, tf, phases, phase, runs, free, disabled, onPhase, onChange }) {
+export function Mesa({ mesa, symbol, tf, phases, phase, runs, free, disabled, onPhase, onChange, tfChoices, onTf }) {
   const t = tones();
   const title = mesaTitle(mesa);
   return (
@@ -52,6 +59,20 @@ export function Mesa({ mesa, symbol, tf, phases, phase, runs, free, disabled, on
           </div>
           {onChange && <button type="button" className="rt-link" onClick={onChange} style={{ whiteSpace: 'nowrap', fontSize: 12 }}>Cambiar</button>}
         </div>
+        {tfChoices && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 11, color: t.muted }}>Marco</span>
+            {tfChoices.map(value => {
+              const on = value === tf;
+              return (
+                <button key={value} type="button" disabled={disabled} onClick={() => onTf(value)} aria-pressed={on}
+                  style={{ all: 'unset', cursor: disabled ? 'default' : 'pointer', padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: on ? 700 : 500,
+                    border: `1px solid ${on ? t.accent : t.line}`, background: on ? t.accentSoft : 'transparent', color: on ? t.accent : t.ink }}>{value}</button>
+              );
+            })}
+            {mesa?.savedTf && mesa.savedTf !== tf && <span style={{ fontSize: 11, color: t.warn }}>guardada en {mesa.savedTf}: se cuenta y se corre en {tf}</span>}
+          </div>
+        )}
       </div>
       <div style={{ display: 'flex', gap: 5, padding: '4px 10px 10px' }}>
         {(phases || []).map(p => {
