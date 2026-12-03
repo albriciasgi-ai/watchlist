@@ -109,6 +109,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
   - si no, dicen «Correr la regla de «Avanzado»…» con su nombre; ir a «Avanzado» suelta la estrategia;
   - la confirmación de las fases 2 y 3 empieza con lo que se va a correr.
   - Visto en la copia aislada con su corrida de la fase 1 (sin correr la fase 2). Volver a correr la regla guardada de una corrida da la misma huella que «Probar».
+- **Después, «la fase 2 no incluye el contexto»:** el usuario sumó un contexto (v5, «cruza la EMA 20 a favor») y, al pasar a la fase 2, la pantalla mostraba la fase 2 que ya había corrido de la v3. Cada fase guardaba su última corrida aunque fuera de otra regla. Ahora una corrida nueva deja en las otras fases solo las de la misma regla y moneda. **El motor sí lo toma:** comprobado sin guardar nada, la v3 da 289 trades en la fase 1 y 117 en la 2, y la v5, 240 y 113.
 
 ---
 
