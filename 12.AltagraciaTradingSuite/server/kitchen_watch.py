@@ -94,6 +94,28 @@ def has_gap(rows: list, step: int, last: int = GAP_BARS) -> bool:
     return any(b["timestamp"] - a["timestamp"] != step for a, b in zip(tail, tail[1:]))
 
 
+def _keep_prev(st: dict, out: dict):
+    """Guarda el estado de la vela anterior al llegar el de una vela nueva (journal, 02/12): una decision que llega en
+    el momento en que cierra otra vela toma el de la vela que ya estaba cerrada al decidir, nunca uno posterior."""
+    now = st.get("now")
+    if now is not None and now.get("t") != out.get("t"):
+        st["prev"] = now
+
+
+def _side_name(side) -> str:
+    return "long" if side in (1, "long", "Buy") else "short"
+
+
+def _reading_side(out: dict, side, trail: bool = True) -> dict:
+    """El lado pedido del estado de la estrategia, tal como lo da kitchen.status: contexto, zona, cada paso (lo que
+    lleva y lo que pide), cada bloque (hace cuantas velas se cumplio) y, con `trail`, la tira de sus ultimas velas."""
+    want = 1 if side in (1, "long", "Buy") else -1
+    for item in out.get("sides") or []:
+        if item.get("side") == want:
+            return item if trail else {k: v for k, v in item.items() if k != "trail"}
+    return {}
+
+
 class KitchenWatch:
     def __init__(self, folder: Path, symbols_source=None, fetch_full=None, fetch_recent=None, now=None, flow_until=None,
                  store=kitchen_store, page_source=None, stocks=None):
@@ -433,6 +455,7 @@ class KitchenWatch:
                 st["waiting"] = "el order flow (leyendo los trades)"
                 return True
             gap = has_gap(rows, step)
+            st["page_errors"] = page_errors      # la lectura de cada senal lo anota (journal, 02/12)
             if closed > st["cut"]:
                 since = self._since(entry, symbol)
                 for sig in out["signals"]:
@@ -440,6 +463,7 @@ class KitchenWatch:
                     if st["cut"] < known <= closed and known > since:
                         await self._record(entry, symbol, sig, known, closed, step, gap, flow_late, out, st)
                 st["cut"] = closed
+            _keep_prev(st, out)
             st.update(now=out, waiting=None, wait_from=None, gap=gap, flow_late=flow_late, last_check=now, error=None, page_errors=page_errors)
             st["checks"] += 1
             return False
@@ -494,12 +518,14 @@ class KitchenWatch:
             if out["pending"] and clock - closed < FLOW_WAIT_MS:
                 st["waiting"] = "el order flow (leyendo los trades)"
                 return True
+            st["page_errors"] = page_errors
             if closed > st["cut"]:
                 for sig in out["signals"]:
                     known = sig["t"] + step
                     if st["cut"] < known <= closed and known > since:
                         await self._record(entry, symbol, sig, known, closed, step, False, flow_late, out, st, now=clock)
                 st["cut"] = closed
+            _keep_prev(st, out)
             st.update(now=out, waiting=None, wait_from=None, gap=False, flow_late=flow_late, last_check=self._now(), error=None,
                       page_errors=page_errors)
             st["checks"] += 1
@@ -547,6 +573,18 @@ class KitchenWatch:
                   "text": f"Señal de {SIDE_NAME[sig['side']]} · {entry['name']} v{entry['v']} · {symbol} {entry['tf']}"}
         path = self._day_file(known)
         self._append(path, signal)      # primero se anota: pase lo que pase despues, la senal no se repite
+        # La lectura de la estrategia en la vela de la senal (02/12, el journal de la suite): lo que decia cada capa y
+        # cada bloque, con la tira de sus ultimas velas. Aparte de la senal, para no agrandar el registro que se lee
+        try:
+            self._append(self._day_file(known, "readings"), {
+                "key": key, "known_at": known, "t": out["t"], "sig_t": sig["t"], "bars_after": int((out["t"] - sig["t"]) // step),
+                "close": out.get("close"), "atr": out.get("atr"), "state": _reading_side(out, sig["side"]),
+                "other": _reading_side(out, -sig["side"], trail=False) or None,
+                "unavailable": out.get("unavailable") or [], "page_errors": st.get("page_errors") or {},
+                "flowLiveDays": out.get("flowLiveDays"), "settings": entry.get("settings") or None,
+                "page": entry.get("page") or None})
+        except Exception as e:   # la lectura nunca impide anotar ni actuar sobre la senal
+            logger.warning(f"[CENTRAL] lectura de {key}: {type(e).__name__}: {e}")
         self._remember(key)
         self._recent.append(signal)
         self._day_counts[path.stem] = self._day_counts.get(path.stem, 0) + 1
@@ -584,6 +622,63 @@ class KitchenWatch:
             self._day_counts[day] = self._day_counts.get(day, 0) + 1
             if x.get("key"):
                 self._remember(x["key"])
+
+    # --- lo que lee el journal (02/12) ---
+    def _day_rows(self, kind: str, day_ms: int, around: int = 1) -> list:
+        """Las lineas de `kind` de los dias UTC alrededor de `day_ms` (el dia, y `around` antes y despues)."""
+        out = []
+        for k in range(-around, around + 1):
+            path = self._day_file(day_ms + k * 86_400_000, kind)
+            for line in (path.read_text(encoding="utf-8").splitlines() if path.exists() else []):
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    continue
+        return out
+
+    def order_reading(self, order_id: str = None, order_link_id: str = None, at: int = None) -> dict:
+        """La senal de la semiautomatica que abrio una orden de Bybit, lo que se hizo con ella y la lectura de la
+        estrategia en su vela. Se busca alrededor de `at` (la apertura del trade). None si ninguna la envio."""
+        if not (order_id or order_link_id) or not at:
+            return None
+        action = None
+        for row in self._day_rows("actions", int(at)):
+            if row.get("kind") == "auto" and ((order_id and row.get("order_id") == order_id)
+                                              or (order_link_id and row.get("order_link_id") == order_link_id)):
+                action = row
+        if action is None:
+            return None
+        key = action["key"]
+        signal = next((r for r in self._day_rows("signals", int(at)) if r.get("key") == key), None)
+        reading = next((r for r in self._day_rows("readings", int(at)) if r.get("key") == key), None)
+        return {"action": action, "signal": signal, "reading": reading}
+
+    def snapshot(self, symbol: str, at: int, side) -> list:
+        """Lo que decia cada estrategia armada en esa moneda al decidir una orden manual: el estado de la ultima vela
+        cerrada hasta `at` (nunca una posterior), del lado de la orden con su tira, y el otro lado en corto."""
+        out = []
+        for entry in self.armed:
+            if symbol not in self.symbols_of(entry) or self.is_stock(symbol):
+                continue
+            st = self._state.get((entry["id"], symbol))
+            if st is None:
+                continue
+            step = TFS[entry["tf"]][1] * 60_000
+            now = next((x for x in (st.get("now"), st.get("prev")) if x and x["t"] + step <= at), None)
+            base = {"arm": entry["id"], "strategy": entry["strategy"], "name": entry["name"], "v": entry["v"], "tf": entry["tf"]}
+            if now is None:
+                out.append({**base, "missing": "no habia una vela de su marco cerrada y evaluada antes de decidir"})
+                continue
+            opposite = -1 if _side_name(side) == "long" else 1
+            state, other = _reading_side(now, side), _reading_side(now, opposite, trail=False)
+            if not state:      # una estrategia de un solo lado: el que tiene, y se dice que no es el de la orden
+                state, other = _reading_side(now, opposite), {}
+            out.append({**base, "t": now["t"], "close": now.get("close"), "atr": now.get("atr"),
+                        "same_side": state.get("side") == (1 if _side_name(side) == "long" else -1),
+                        "state": state,
+                        "other": {k: other.get(k) for k in ("side", "signal", "near", "stepsLive", "stepsTotal", "armed")} if other else None,
+                        "unavailable": now.get("unavailable") or [], "error": st.get("error")})
+        return out
 
     def _with_actions(self, entries: list, actions: dict) -> list:
         return [{**x, "actions": actions.get(x.get("key"), [])} for x in entries]

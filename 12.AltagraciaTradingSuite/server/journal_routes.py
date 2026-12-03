@@ -1,6 +1,7 @@
 # journal_routes.py - Rutas del journal de la suite (paso 4): imagenes, contexto de decision, medidas, lectura de la
 # regla del laboratorio e informe. Los hechos de cada trade los da el bot (/api/bot/journal); aqui se suma lo del
 # Observador de App 1.
+import re
 from typing import Optional
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
@@ -14,13 +15,47 @@ REPORT_BATCH = 8  # medidas que el informe calcula por pedido (cada una pide vel
 READING_BATCH = 8  # lecturas de la regla por pedido del informe (cada una lee hasta 46 dias del almacen)
 
 
+MOMENTS = ("decision", "open", "close")
+MOMENT_WORDS = {"decision": "al decidir", "open": "al abrirse", "close": "al cerrarse"}
+
+
+def group_of(trade) -> tuple:
+    """El grupo del informe por estrategia (fase 4, 02/12/2026): (clave, nombre). Los de la semiautomatica, por su
+    estrategia (sin la version: sus versiones juntas); los del panel, «Manuales»; lo demas, por su origen."""
+    origin = (trade.get("origin") or "").upper()
+    if origin == "CENTRAL":
+        name = re.sub(r"\s+v\d+$", "", (trade.get("pattern") or "").strip()) or "sin nombre"
+        return f"central:{name}", f"Central · {name}"
+    if origin == "MANUAL":
+        return "manual", "Manuales (panel)"
+    return f"origen:{origin or 'externa'}", f"Origen {origin.lower() or 'externa'}"
+
+
+def values_at(m, moment: str):
+    """Las medidas de ese momento (la decision, la apertura o el cierre), o None si no estan."""
+    if not m or not m.get("available"):
+        return None
+    if moment == "decision":
+        return m.get("decision")
+    got = (m.get("moments") or {}).get(moment)
+    if not got:
+        return None
+    return m.get("decision") if got.get("same") == "decision" else got.get("values")
+
+
+def trade_r(trade):
+    import observer  # App 1
+    return observer.r_multiple(journal_reading.as_observer_trade(trade, None))
+
+
 def _fresh_measures(m) -> bool:
     """Medidas guardadas que no hay que volver a calcular: de un trade cerrado y de la version actual."""
     return bool(m and m.get("complete") and m.get("version") == journal_measures.MEASURES_VERSION)
 
 
-def make_router(store: JournalStore, bot) -> APIRouter:
-    """bot(method, path, **kw) llama al bot y devuelve su JSON."""
+def make_router(store: JournalStore, bot, central=None) -> APIRouter:
+    """bot(method, path, **kw) llama al bot y devuelve su JSON. central: el vigilante de la central de estrategias
+    (kitchen_watch.KitchenWatch), para la lectura de la estrategia de cada trade (02/12/2026); sin el, no se anota."""
     r = APIRouter()
 
     # ---------- imagenes (el mismo contrato que App 1: MiniChart.captureScreenshot las sube aqui) ----------
@@ -51,6 +86,14 @@ def make_router(store: JournalStore, bot) -> APIRouter:
             event = store.add_context(body)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
+        if event["kind"] == "decision" and central is not None:
+            # Lo que decia cada estrategia armada en esa moneda al decidir (02/12): solo velas cerradas antes de `at`
+            try:
+                items = central.snapshot(event["symbol"], event["at"], event["side"])
+                if items:
+                    store.central_put(event, items)
+            except Exception:  # nunca impide guardar la decision
+                pass
         return {"success": True, "context": event}
 
     @r.get("/api/journal/decision")
@@ -95,6 +138,43 @@ def make_router(store: JournalStore, bot) -> APIRouter:
     @r.get("/api/journal/catalog")
     async def catalog():
         return {"success": True, "measures": journal_measures.catalog()}
+
+    # ---------- la estrategia de la central en cada trade (02/12/2026) ----------
+    @r.get("/api/journal/strategy/{trade_id}")
+    async def trade_strategy(trade_id: str):
+        """
+        Lo que decia la estrategia en la vela de la senal (un trade de la semiautomatica, origen CENTRAL): cada capa
+        con su valor, cada paso, cada bloque y la tira de sus ultimas velas, con la version exacta que estaba armada.
+        Y, si el trade salio del panel, lo que decia cada estrategia armada en esa moneda al decidir. Todo se anoto en
+        su momento: nada posterior a la senal o a la decision.
+        """
+        if not TRADE_ID_RE.match(trade_id):
+            raise HTTPException(status_code=400, detail="trade invalido")
+        trade = await trade_by_id(trade_id)
+        out = {"success": True, "signal": None, "watching": store.central_get(trade.get("decision")), "docs": {}}
+        if central is None:
+            return {**out, "available": False, "reason": "Sin la central de estrategias en este servidor."}
+        found = None
+        if trade.get("origin") == "CENTRAL":
+            found = central.order_reading(trade.get("open_order_id"), trade.get("open_order_link_id"), trade.get("opened_at"))
+        if found:
+            out["signal"] = found
+        wanted = []
+        if found and found.get("signal"):
+            wanted.append((found["signal"]["strategy"], found["signal"]["v"]))
+        wanted += [(x["strategy"], x["v"]) for x in (out["watching"] or [])]
+        for sid, v in wanted:
+            try:
+                strategy, version = central.store.version(sid, v)
+            except Exception:
+                strategy, version = None, None
+            if version is not None:
+                out["docs"][f"{sid}|{v}"] = {"doc": version.get("doc"), "name": (strategy or {}).get("name")}
+        out["available"] = bool(found or out["watching"])
+        if not out["available"]:
+            out["reason"] = ("La semiautomática no anotó la señal de esta orden." if trade.get("origin") == "CENTRAL"
+                             else "Al decidir no había estrategias armadas en esta moneda, o la decisión es anterior al 02/12.")
+        return out
 
     # ---------- analisis post-trade: la capa de dibujos de cada trade (13/11/2026) ----------
     @r.get("/api/journal/analysis/{trade_id}/drawings")
@@ -144,12 +224,34 @@ def make_router(store: JournalStore, bot) -> APIRouter:
 
     # ---------- informe: que distingue a las ganadoras de las perdedoras (como el Observador) ----------
     @r.get("/api/journal/report")
-    async def report(days: int = 90):
+    async def report(days: int = 90, group: str = "", moment: str = "decision"):
+        """
+        Ganadoras contra perdedoras en cada medida. Desde el 02/12 (fase 4): `group` deja solo los trades de una
+        estrategia de la central, los manuales o un origen (claves de `groups`), y `moment` compara las medidas al
+        decidir, al abrirse o al cerrarse. `groups` trae cada grupo con sus trades, su acierto, su P&L y su R.
+        """
         try:
             import patterns  # App 1
         except Exception as e:  # pragma: no cover - sin el backend de App 1
             raise HTTPException(status_code=503, detail=f"informe no disponible: {e}")
-        closed = [t for t in await trades(max(1, min(days, 3650))) if t.get("status") == "closed" and t.get("pnl") is not None]
+        if moment not in MOMENTS:
+            raise HTTPException(status_code=400, detail="moment es decision, open o close")
+        every = [t for t in await trades(max(1, min(days, 3650))) if t.get("status") == "closed" and t.get("pnl") is not None]
+        stats = {}
+        for t in every:
+            key, label = group_of(t)
+            g = stats.setdefault(key, {"key": key, "label": label, "n": 0, "wins": 0, "pnl": 0.0, "r_sum": 0.0, "with_r": 0})
+            g["n"] += 1
+            g["wins"] += 1 if t["pnl"] > 0 else 0
+            g["pnl"] += t["pnl"]
+            r_ = trade_r(t)
+            if r_ is not None:
+                g["r_sum"] += r_
+                g["with_r"] += 1
+        groups = sorted(({**g, "pnl": round(g["pnl"], 2), "win_rate": g["wins"] / g["n"],
+                          "avg_r": round(g["r_sum"] / g["with_r"], 3) if g["with_r"] else None} for g in stats.values()),
+                        key=lambda g: (-g["n"], g["label"]))
+        closed = [t for t in every if not group or group_of(t)[0] == group]
         winners, losers, without, pending, computed = [], [], 0, 0, 0
         for t in closed:
             m = store.measures_get(t["trade_id"])
@@ -165,20 +267,54 @@ def make_router(store: JournalStore, bot) -> APIRouter:
                 elif m is None:
                     pending += 1
                     continue
-            if not m.get("available"):
+            values = values_at(m, moment)
+            if not m.get("available") or values is None:
                 without += 1
                 continue
-            (winners if t["pnl"] > 0 else losers).append(m["decision"])
+            (winners if t["pnl"] > 0 else losers).append(values)
         labels = {k["key"]: (k["label"], k["group"]) for k in journal_measures.catalog()}
         comparison = (patterns.compare_groups(winners, losers, list(labels), labels)
                       if winners and losers else {"rows": [], "threshold": None})
         return {
-            "success": True, "closed": len(closed), "winners": len(winners), "losers": len(losers),
+            "success": True, "group": group, "moment": moment, "moment_words": MOMENT_WORDS[moment], "groups": groups,
+            "closed": len(closed), "winners": len(winners), "losers": len(losers),
             "without_measures": without, "pending": pending,
             "small_sample": min(len(winners), len(losers)) < patterns.MIN_GROUP or len(winners) + len(losers) < 30,
             **comparison,
             "rule": await rule_report(closed),
         }
+
+    @r.get("/api/journal/measures-table")
+    async def measures_table(days: int = 90, group: str = ""):
+        """
+        Todas las medidas de cada trade cerrado, al decidir, al abrirse y al cerrarse, con su trayectoria en resumen:
+        para el Excel del informe (fase 4, 02/12/2026). Calcula hasta REPORT_BATCH que falten por pedido; `pending`
+        dice cuantas quedan (se piden otra vez).
+        """
+        closed = [t for t in await trades(max(1, min(days, 3650))) if t.get("status") == "closed" and t.get("pnl") is not None
+                  and (not group or group_of(t)[0] == group)]
+        rows, pending, computed = [], 0, 0
+        for t in closed:
+            m = store.measures_get(t["trade_id"])
+            if not _fresh_measures(m):
+                if t.get("pre_existing") or not t.get("opened_at"):
+                    m = None
+                elif computed < REPORT_BATCH:
+                    computed += 1
+                    m = await measures_for(t)
+                else:
+                    pending += 1
+                    m = None
+            rows.append({
+                "trade_id": t["trade_id"], "symbol": t.get("symbol"), "side": t.get("side"), "group": group_of(t)[1],
+                "origin": t.get("origin"), "pattern": t.get("pattern"), "opened_at": t.get("opened_at"),
+                "closed_at": t.get("closed_at"), "entry": t.get("entry"), "exit": t.get("exit"), "pnl": t.get("pnl"),
+                "r": trade_r(t), "best_r": (m or {}).get("best_r"), "worst_r": (m or {}).get("worst_r"),
+                "trajectory": ((m or {}).get("trajectory") or {}).get("summary"),
+                **{moment: values_at(m, moment) for moment in MOMENTS},
+            })
+        return {"success": True, "rows": rows, "pending": pending, "catalog": journal_measures.catalog(),
+                "moments": MOMENT_WORDS}
 
     async def rule_report(closed):
         """

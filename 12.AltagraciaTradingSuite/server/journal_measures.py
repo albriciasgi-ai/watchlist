@@ -7,6 +7,9 @@
 # abierto es la serie local de App 1 mas lo que le falta de Bybit (journal_reading.oi_series). Antes, en los dias
 # recientes ambos quedaban vacios. Las medidas guardadas de la version anterior se vuelven a calcular.
 # Desde el 20/11/2026 (version 3) suma las de Williams y la estructura SMC (wise_smc_measures.py), con las mismas velas.
+# Desde el 02/12/2026 (version 4) suma los indicadores testigo (watch_measures.py): EMA, VWAP, Lector VPA, Elementos OF,
+# liquidaciones, Hyperliquid, funding, BTC y regimen, en todos los trades (manuales y de la central). Y (fase 3) las
+# mismas medidas al abrirse y al cerrarse la posicion (`moments`), con la trayectoria del trade vela a vela.
 import asyncio
 import math
 import time
@@ -19,9 +22,12 @@ import book_measures  # medidas del libro grabado por la suite (13/11/2026)
 import candles
 import journal_reading
 import measures  # App 1 (su backend esta en sys.path)
+import market_routes
+import watch_measures  # los indicadores testigo (02/12/2026)
 import wise_smc_measures  # Williams y estructura SMC con williams.py y smc.py de App 1 (20/11/2026)
 
-MEASURES_VERSION = 3
+MEASURES_VERSION = 5
+BTC = "BTCUSDT"
 MINUTE = 60000
 DAY = 86400000
 INTERVALS = {"5m": "5", "15m": "15", "1h": "60", "4h": "240"}
@@ -71,6 +77,66 @@ def excursion(f5: Dict[str, np.ndarray], side: int, entry: float, stop: float, o
     return round(float(best / risk), 3), round(float(worst / risk), 3)
 
 
+TRAJ_MAX = 600      # puntos de la trayectoria: con mas velas de 5 minutos se juntan de a varias
+
+
+def trajectory(f5: Dict[str, np.ndarray], side: int, entry: float, stop: float, opened: int, closed: int) -> Dict[str, Any]:
+    """
+    La trayectoria del trade vela a vela (fase 3, 02/12/2026): en R del SL inicial, con velas de 5 minutos entre la
+    apertura y el cierre (o ahora): por vela, el cierre (`r`), lo mejor (`hi`) y lo peor (`lo`) a favor. Con mas de
+    TRAJ_MAX velas se juntan de a varias. Y en resumen: a cuantos minutos de la apertura toco +1R por primera vez y
+    -0.5R, cuando hizo lo mejor y lo peor, y lo peor antes de lo mejor.
+    """
+    risk = abs(entry - stop)
+    if not risk or not len(f5["ts"]):
+        return {}
+    mask = (f5["ts"] + 5 * MINUTE > opened) & (f5["ts"] < closed)
+    if not mask.any():
+        return {}
+    ts = f5["ts"][mask]
+    r_close = side * (f5["close"][mask] - entry) / risk
+    best_px, worst_px = (f5["high"][mask], f5["low"][mask]) if side > 0 else (f5["low"][mask], f5["high"][mask])
+    r_hi, r_lo = side * (best_px - entry) / risk, side * (worst_px - entry) / risk
+    n = len(ts)
+    group = max(1, -(-n // TRAJ_MAX))
+    cut = list(range(0, n, group))
+    path = {"t0": int(ts[0]), "step": 5 * MINUTE * group,
+            "r": [round(float(r_close[min(i + group, n) - 1]), 3) for i in cut],
+            "hi": [round(float(r_hi[i:i + group].max()), 3) for i in cut],
+            "lo": [round(float(r_lo[i:i + group].min()), 3) for i in cut]}
+
+    def minutes_to(index):
+        return None if index is None else round(max(0, int(ts[index]) + 5 * MINUTE - opened) / MINUTE)
+
+    first = lambda cond: int(np.flatnonzero(cond)[0]) if cond.any() else None
+    best_i, worst_i = int(np.argmax(r_hi)), int(np.argmin(r_lo))
+    summary = {"to_1r_min": minutes_to(first(r_hi >= 1)), "to_2r_min": minutes_to(first(r_hi >= 2)),
+               "to_minus_half_min": minutes_to(first(r_lo <= -0.5)),
+               "best_min": minutes_to(best_i), "worst_min": minutes_to(worst_i),
+               "worst_before_best": round(float(r_lo[:best_i + 1].min()), 3),
+               "bars": n, "minutes": round((closed - opened) / MINUTE)}
+    return {"path": path, "summary": summary}
+
+
+async def moment(symbol, frames, table, at: int, side: int, planned, btc) -> Dict[str, Any]:
+    """Todas las medidas en un momento (la decision, la apertura o el cierre), con lo cerrado antes de `at`."""
+    row = measures.row_at(table, int(at))
+    if row is None:
+        return {}
+    out = measures.read_row(table, row, side)
+    try:
+        out.update(await run_in_threadpool(wise_smc_measures.compute, frames, int(at), side, planned))
+    except Exception:  # nunca impiden las demas medidas
+        pass
+    out.update(await run_in_threadpool(watch_measures.compute, frames, int(at), side, btc))
+    # Los testigos que no salen de las velas (02/12): Elementos OF, liquidaciones, Hyperliquid y funding. Cada uno
+    # que falle queda vacio y no impide los demas
+    out.update(await watch_extra(symbol, int(at), side, price_at(frames, int(at))))
+    for item in watch_measures.catalog():   # lo que no se pudo leer queda vacio ("—"), como las demas
+        out.setdefault(item["key"], None)
+    return {"values": out, "candle": int(table["close_time"][row]), "at": int(at)}
+
+
 async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
     side = 1 if trade.get("side") == "Buy" else -1
     decision = trade.get("decision") or {}
@@ -80,6 +146,8 @@ async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
     now = int(time.time() * 1000)
     age = max(0.0, (now - at) / DAY)
     symbol = trade["symbol"]
+    opened, closed = trade.get("opened_at"), trade.get("closed_at") if trade.get("status") == "closed" else None
+    last = max(int(at), int(closed or 0))
     async with _lock:  # una a la vez: cada una pide varias paginas de velas a Bybit
         frames = {}
         for tag in ("15m", "1h", "4h"):
@@ -87,26 +155,41 @@ async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
             frames[tag] = frame(await _candles(symbol, tag, days))
         if any(len(frames[t]["ts"]) < 60 for t in frames):
             return {"available": False, "reason": "Bybit no dio velas suficientes para las medidas."}
-        oi = await journal_reading.oi_series(symbol, int(at) - journal_reading.OI_LOOKBACK_MS, int(at))
+        # El OI hasta el ultimo momento que se mide: cada fila de la tabla lee solo el anterior a su vela
+        oi = await journal_reading.oi_series(symbol, int(at) - journal_reading.OI_LOOKBACK_MS, last)
         table = await run_in_threadpool(measures.compute, symbol, frames, oi, True)
-        row = measures.row_at(table, int(at))
-        if row is None:
+        if measures.row_at(table, int(at)) is None:
             return {"available": False, "reason": "La hora de la decisión queda fuera de las velas que se pudieron pedir."}
-        result = {
-            "available": True, "version": MEASURES_VERSION, "decision_at": int(at), "decision_candle": int(table["close_time"][row]),
-            "decision": measures.read_row(table, row, side), "complete": trade.get("status") == "closed",
-        }
-        # Williams y SMC en 1h y 4h, con la entrada planeada en el panel (o la del trade)
+        # Los testigos (02/12): con BTC al lado para las demas monedas
+        btc = None
+        if symbol != BTC and not candles.is_stock(symbol):
+            try:
+                btc = {tag: frame(await _candles(BTC, tag, int(min(MAX_DAYS[tag], math.ceil(age) + HISTORY_DAYS[tag]))))
+                       for tag in ("1h", "4h")}
+            except Exception:
+                btc = None
+        # Williams y SMC con la entrada planeada en el panel (o la del trade)
         planned = (decision.get("order") or {}).get("entry") or trade.get("entry")
-        try:
-            result["decision"].update(await run_in_threadpool(wise_smc_measures.compute, frames, int(at), side, planned))
-        except Exception as e:  # nunca impiden las demas medidas
-            result["wsmc_error"] = str(e)[:200]
-        entry, stop, opened = trade.get("entry"), trade.get("initial_stop_loss"), trade.get("opened_at")
+        first = await moment(symbol, frames, table, int(at), side, planned, btc)
+        result = {
+            "available": True, "version": MEASURES_VERSION, "decision_at": int(at), "decision_candle": first["candle"],
+            "decision": first["values"], "complete": trade.get("status") == "closed", "moments": {},
+        }
+        # Fase 3 (02/12): las mismas medidas al abrirse la posicion y al cerrarse, si caen en otra vela de 15m
+        for name, when in (("open", opened if not trade.get("pre_existing") else None), ("close", closed)):
+            if not when:
+                continue
+            got = await moment(symbol, frames, table, int(when), side, trade.get("entry"), btc)
+            if got and got["candle"] != first["candle"]:
+                result["moments"][name] = got
+            elif got:
+                result["moments"][name] = {"same": "decision", "candle": got["candle"], "at": int(when)}
+        entry, stop = trade.get("entry"), trade.get("initial_stop_loss")
         if entry and stop and opened and not trade.get("pre_existing"):
             days5 = int(min(MAX_DAYS["5m"], math.ceil((now - opened) / DAY) + 1))
             f5 = frame(await _candles(symbol, "5m", days5))
-            result["best_r"], result["worst_r"] = excursion(f5, side, entry, stop, opened, trade.get("closed_at") or now)
+            result["best_r"], result["worst_r"] = excursion(f5, side, entry, stop, opened, closed or now)
+            result["trajectory"] = trajectory(f5, side, entry, stop, opened, closed or now)
     # Las del libro grabado por la suite: van con las demas, en el grupo "Libro". Sin libro de esas horas, "—"
     try:
         result["decision"].update(await run_in_threadpool(book_measures.compute, trade))
@@ -115,5 +198,42 @@ async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
+def price_at(frames, at: int):
+    """El cierre de la ultima vela de 15m cerrada antes de `at` (el precio que se conocia)."""
+    f = frames.get("15m")
+    if f is None:
+        return None
+    k = watch_measures.last_closed(f, "15m", at)
+    return float(f["close"][k]) if k >= 0 else None
+
+
+async def _funding(symbol: str, at: int) -> list:
+    """Los cobros de funding de Bybit hasta `at` (los ultimos 200)."""
+    await candles.bybit_turn()
+    r = await candles.client().get(f"{market_routes.CONFIG['bybit_url']}/v5/market/funding/history",
+                                   params={"category": "linear", "symbol": symbol, "endTime": at, "limit": 200})
+    data = r.json()
+    return (data.get("result") or {}).get("list") or [] if data.get("retCode") == 0 else []
+
+
+async def watch_extra(symbol: str, at: int, side: int, price) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    jobs = [lambda: watch_measures.of_block(symbol, at, side)]
+    if not candles.is_stock(symbol):
+        jobs += [lambda: watch_measures.liq_block(symbol, at, side, price),
+                 lambda: watch_measures.hl_block(market_routes.DATA, symbol, at, side, price)]
+    for job in jobs:
+        try:
+            out.update(await run_in_threadpool(job))
+        except Exception:
+            pass
+    if not candles.is_stock(symbol):
+        try:
+            out.update(watch_measures.funding_block(await _funding(symbol, at), at, side))
+        except Exception:
+            pass
+    return out
+
+
 def catalog() -> List[Dict[str, str]]:
-    return measures.catalog() + book_measures.catalog() + wise_smc_measures.catalog()
+    return measures.catalog() + book_measures.catalog() + wise_smc_measures.catalog() + watch_measures.catalog()
