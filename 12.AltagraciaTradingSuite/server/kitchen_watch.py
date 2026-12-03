@@ -707,6 +707,33 @@ class KitchenWatch:
         entries.sort(key=lambda x: (x.get("known_at") or 0), reverse=True)
         return self._with_actions(entries[:max(1, min(int(limit), 5000))], actions)
 
+    def history(self, since_ms: int) -> list:
+        """Las senales anotadas desde `since_ms`, las mas viejas primero, cada una con lo que se hizo (`actions`) y la
+        lectura de la estrategia en su vela (`reading`, desde el 02/12). Para el seguimiento del journal (03/12/2026)."""
+        first = datetime.fromtimestamp(max(0, int(since_ms)) / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+        found = {"signals": [], "actions": {}, "readings": {}}
+        for kind in found:
+            folder = self.folder / kind
+            for path in (sorted(folder.glob("*.jsonl")) if folder.exists() else []):
+                if path.stem < first:
+                    continue
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    if kind == "signals":
+                        if (row.get("known_at") or 0) >= since_ms:
+                            found["signals"].append(row)
+                    elif row.get("key"):
+                        if kind == "actions":
+                            found["actions"].setdefault(row["key"], []).append(row)
+                        else:
+                            found["readings"][row["key"]] = row
+        found["signals"].sort(key=lambda x: (x.get("known_at") or 0, x.get("symbol") or ""))
+        return [{**x, "actions": found["actions"].get(x.get("key"), []), "reading": found["readings"].get(x.get("key"))}
+                for x in found["signals"]]
+
     def signals_today(self, predicate=None) -> list:
         """Las senales de hoy (UTC) con lo que se hizo con cada una: para el tope de ordenes por dia."""
         today = datetime.fromtimestamp(self._now() / 1000, tz=timezone.utc).strftime("%Y-%m-%d")

@@ -55,6 +55,31 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 3 Diciembre 2026: El Seguimiento del Journal (Radiografía, Diez Informes, Cabina y Semáforos)
+
+**Pedido:** la información nueva del journal era «difícil de entender, necesitamos algo más gráfico y atractivo» para el seguimiento, el feedback y la mejora. Vio los prototipos en un lienzo (https://claude.ai/artifact/U66rHhFBXgMsFrHRprkDXX) y pidió «me gustan todas, hazlas completas».
+
+**Cambios** (`server/journal_insights.py`; en la página `JournalXray.jsx`, `JournalInsights.jsx`, `LiveXray.jsx` y `journalInsights.js`):
+1. **La radiografía,** la primera pestaña de la ficha del trade: 7 señales (tendencia, volumen, order flow, lector VPA y SMC, liquidaciones, multitud y BTC) a favor, neutrales o en contra, al decidir, al abrirse y al cerrarse. El veredicto separa la entrada del resultado («Buena entrada, mala suerte»), con la salida en una línea y el recorrido.
+2. **Informes › Seguimiento,** diez partes:
+   - lo mejor contra lo peor de cada trade, los stops barridos, las liquidaciones delante y detrás, y el costo de entrar;
+   - las señales de la central que no se abrieron, simuladas con su salida, por freno;
+   - lo amontonado, cada versión en vivo contra su backtest, qué bloque sobra y cada estrategia por régimen de 4h;
+   - las lecciones: reglas que no operan y se prueban solas con las señales, contra su sombra.
+3. **Cabina:** la radiografía en vivo de las posiciones abiertas, con aviso si se dan vuelta, y el aviso de lo amontonado. **Semáforos:** el régimen de 4h de ahora y cómo le fue a la estrategia en él.
+4. **De paso:** «hace 20769 d» en la salud del bot (la hora venía en segundos), los trades de la central con su estrategia en el dashboard y los precios de la semiautomática sin decimales de más.
+5. **Pruebas:** `insights_checks.py` (50) y `journalinsights.test.mjs` (9). Pasan las del journal, la central, la cocina, los testigos y `run_checks.py`, y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Nada opera: todo mira, simula o anota.
+- **Lo lento va en segundo plano:** la radiografía de cada señal y la de las posiciones abiertas tardan de 10 a 20 s cada una la primera vez; la página se completa sola.
+- **Visto en pantalla** en una copia aislada con los datos reales del usuario (un bot que solo reenvía lecturas), a 1366×768: las diez partes, la ficha, la Cabina (7 cortos, 6 ligados a BTC: salió el aviso) y los Semáforos. Sin ver en Electron.
+- **Ninguna versión en vivo tiene corridas en el backtesting global:** «Vivo vs backtest» dice «sin backtest» hasta probarla en «Armar».
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «El seguimiento»
+
+---
+
 ### App 1 - 3 Diciembre 2026: La Búsqueda Suma Bloques de Otros Indicadores, se Compara con la Base y las Fases Pueden no Gastarse
 
 **Pedido:** que la búsqueda desde una estrategia pruebe otros indicadores («un fractal o elementos del smc») y no solo valores, «hasta 5» bloques; y «dejemos la forma de desactivar el "gasto" de las fases porque hacer innovación teniendo como restricción el límite de las veces que pruebo una estrategia, hace el proceso inviable».

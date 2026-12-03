@@ -8,6 +8,7 @@ import { closeReason } from './journalStats.js';
 import { SHEET_DEFAULT, SHEET_KEY, clampSheet, excursion, listGroups, matchesQuery, tradeTimeline } from './journalView.js';
 import { MeasuresTable, ReadingTable, TrajectoryChart, levelPrice } from './JournalParts.jsx';
 import JournalStrategy from './JournalStrategy.jsx';
+import JournalXray from './JournalXray.jsx';
 import { tickFor } from './botBook.js';
 import { accountInfo, clockText, durationText, fixed, num, priceText, rText, sideSign, signed, tone, weekdayOf } from './ux.js';
 import { EmptyState, OriginTag, Pill, SidePill } from './uxParts.jsx';
@@ -84,9 +85,9 @@ const LIST_FILTERS = [['all', 'Todos'], ['open', 'Abiertos'], ['win', 'Ganadores
 
 /** La ficha de un trade, a la derecha de la lista */
 function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, onShowTrade, onRemoveImage, onSaveNote, width }) {
-  const [tab, setTab] = useState('resumen');
+  const [tab, setTab] = useState('radiografia');
   const [note, setNote] = useState('');
-  useEffect(() => setTab('resumen'), [t.trade_id]);
+  useEffect(() => setTab('radiografia'), [t.trade_id]);
   const live = liveOf(t, position);
   const account = accountInfo({ name: t.account, mode: t.mode });
   const gap = live.open ? distances(t, position) : null;
@@ -94,7 +95,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
   const timeline = useMemo(() => tradeTimeline(t), [t]);
   const ex = excursion(t, measures);
   const tabs = [
-    ['resumen', 'Resumen'], ['imagenes', `Imágenes ${images.length}`], ['estrategia', 'Estrategia'], ['regla', 'Regla del laboratorio'],
+    ['radiografia', 'Radiografía'], ['resumen', 'Resumen'], ['imagenes', `Imágenes ${images.length}`], ['estrategia', 'Estrategia'], ['regla', 'Regla del laboratorio'],
     ['medidas', 'Medidas'], ['notas', `Notas ${(t.notes || []).length}`],
   ];
   return (
@@ -220,6 +221,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
             </div>
           ) : <EmptyState icon={IconImage} compact title="Sin imágenes" text="La pestaña 1 toma las de la decisión, la apertura, el cierre y 10 velas después. Las del análisis post-trade se guardan desde el gráfico." />
         )}
+        {tab === 'radiografia' && <JournalXray trade={t} />}
         {tab === 'estrategia' && <JournalStrategy trade={t} />}
         {tab === 'regla' && <ReadingTable data={reading} trade={t} />}
         {tab === 'medidas' && <MeasuresTable data={measures} catalog={catalog} />}

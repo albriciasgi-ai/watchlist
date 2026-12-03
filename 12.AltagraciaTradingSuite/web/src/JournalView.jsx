@@ -13,6 +13,7 @@ import JournalDashboard from './JournalDashboard.jsx';
 import JournalSummary, { JournalDays } from './JournalSummary.jsx';
 import JournalTrades from './JournalTrades.jsx';
 import { WinnersReport } from './JournalParts.jsx';
+import JournalInsights from './JournalInsights.jsx';
 import { exportMeasures } from './journalMeasuresExcel.js';
 import { MOMENTS } from './journalMoments.js';
 import SuiteShell from './SuiteShell.jsx';
@@ -328,6 +329,11 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
               <span className="ux-small ux-muted">Compara, en cada medida (las de App 1, Williams y SMC, el libro y los testigos), tus ganadoras con tus perdedoras, por estrategia y al decidir, al abrirse o al cerrarse, y lo que leía la regla del laboratorio. Calcula hasta 8 medidas y 8 lecturas que falten cada vez.</span>
             )}
           </section>
+          )}
+          {!sim && !alpaca && (
+            <section className="ux-card ux-section">
+              <JournalInsights days={Math.max(1, Math.min(365, period.days || 30))} group={reportGroup} />
+            </section>
           )}
           <section className="ux-card ux-section">
             <JournalDashboard trades={closed} days={period.days} />

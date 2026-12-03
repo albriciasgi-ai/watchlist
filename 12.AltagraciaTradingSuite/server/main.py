@@ -49,6 +49,7 @@ import liq_store  # noqa: E402
 import candles  # noqa: E402  velas de Bybit, compartidas con market_routes
 import market_routes  # noqa: E402  indicadores en vivo (OI, VWAP, S&R, Elementos OF, patrones)
 import bot_routes  # noqa: E402  configuracion, riesgo, claves y ordenes del panel de trading
+import journal_insights  # noqa: E402  el seguimiento del journal (03/12)
 import journal_routes  # noqa: E402  journal (paso 4): imagenes, contexto de decision, medidas e informe
 import journal_measures  # noqa: E402  las medidas de App 1 de un trade (tambien las del entrenamiento de acciones)
 from journal_store import JournalStore  # noqa: E402
@@ -601,7 +602,8 @@ async def bot_pause(request: Request):
 
 JOURNAL = JournalStore(Path(CONFIG["data_dir"]) / "journal")
 app.include_router(bot_routes.make_router(lambda *a, **kw: _bot(*a, **kw), journal_store=JOURNAL))  # _bot se busca al llamar (las pruebas lo cambian)
-app.include_router(journal_routes.make_router(JOURNAL, lambda *a, **kw: _bot(*a, **kw), central=CENTRAL))
+_JOURNAL_ROUTER = journal_routes.make_router(JOURNAL, lambda *a, **kw: _bot(*a, **kw), central=CENTRAL)
+app.include_router(_JOURNAL_ROUTER)
 
 # ---------- puerta movil (21/11): celulares emparejados, vigilante de eventos y avisos push ----------
 _MOBILE_DIR = Path(CONFIG["data_dir"]) / "mobile"
@@ -682,6 +684,9 @@ async def stocks_exec_config_save(request: Request):
 AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price,
                                 sim=STOCK_EXEC)   # las senales de una accion van a su ejecutor (fase 5: el simulador)
 app.include_router(kitchen_auto.make_router(AUTO))
+# El seguimiento del journal (03/12): la radiografia, el MFE/MAE, los stops, las señales no abiertas, lo amontonado,
+# el vivo contra el backtest, los bloques, el regimen, la radiografia en vivo y las lecciones. Solo lee
+app.include_router(journal_insights.make_router(JOURNAL, _JOURNAL_ROUTER, lambda *a, **kw: _bot(*a, **kw), central=CENTRAL, auto=AUTO))
 
 
 async def _central_to_mobile(signal: dict):

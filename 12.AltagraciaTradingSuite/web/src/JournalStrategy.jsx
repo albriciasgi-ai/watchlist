@@ -111,7 +111,7 @@ export default function JournalStrategy({ trade }) {
               </div>
               <StateView state={reading.state} doc={docOf(data.docs, sig?.strategy, sig?.v, KIT)} side={side} />
             </>
-          ) : <div className="ux-small ux-muted">Esta señal es anterior al 02/12: no guardó la lectura de la estrategia.</div>}
+          ) : <div className="ux-small ux-muted">Esta señal no tiene la lectura de la estrategia: se anota desde el 02/12, y una señal de antes no la tiene.</div>}
         </div>
       )}
       {data.watching?.length > 0 && (

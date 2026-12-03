@@ -357,4 +357,6 @@ def make_router(store: JournalStore, bot, central=None) -> APIRouter:
             "best_worst": observer._best_and_worst(group),
         }
 
+    # Lo que usan las vistas del seguimiento (journal_insights.py, 03/12/2026): los mismos trades y las mismas medidas
+    r.helpers = {"trades": trades, "measures_for": measures_for, "trade_by_id": trade_by_id}
     return r

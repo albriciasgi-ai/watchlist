@@ -86,12 +86,14 @@ export function trailRows(trail, kit) {
   return rows;
 }
 
+const sig = (v, d = 8) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '—' : String(Number(Number(v).toPrecision(d))));
+
 /** Lo que se hizo con la señal (la semiautomática), en palabras */
 export function actionText(action) {
   if (!action) return 'Sin lo que hizo la semiautomática.';
   const from = { atr: 'en ATR', candle: 'detrás de la vela', zone: 'en la zona', swing: 'en el swing anterior' }[action.stop_from] || action.stop_from;
   const sent = action.status === 'sent' ? 'Orden enviada al bot' : action.status === 'unknown' ? 'Orden de resultado desconocido' : action.status;
-  return `${sent} · a mercado cerca de ${action.price} · stop ${action.stop} (${from}) · objetivo ${action.target} · cantidad ${action.quantity}`;
+  return `${sent} · a mercado cerca de ${sig(action.price)} · stop ${sig(action.stop)} (${from}) · objetivo ${sig(action.target)} · cantidad ${sig(action.quantity, 6)}`;
 }
 
 /** Una fila corta de una estrategia armada al decidir (orden manual) */

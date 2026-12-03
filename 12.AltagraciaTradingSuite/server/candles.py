@@ -126,10 +126,15 @@ async def klines(symbol: str, interval: str, days: int):
     STOCK_SOURCE, en diferido."""
     if is_stock(symbol):
         return await STOCK_SOURCE(symbol.upper(), interval, days)
-    minutes = INTERVALS[interval]
     end_ms = int(time.time() * 1000)
-    start_ms = end_ms - days * 86_400_000
-    out, cursor = [], start_ms
+    return await klines_range(symbol, interval, end_ms - days * 86_400_000, end_ms)
+
+
+async def klines_range(symbol: str, interval: str, start_ms: int, end_ms: int):
+    """Velas de Bybit (no de acciones) desde `start_ms` hasta `end_ms`, con la forma de klines (03/12/2026: el journal
+    mide lo que hizo el precio despues de una senal o de un cierre, desde esa hora y no desde ahora)."""
+    out, cursor = [], int(start_ms)
+    end_ms = int(end_ms)
     http = client()
     for _ in range(40):
         params = {"category": "linear", "symbol": symbol, "interval": interval, "start": cursor, "limit": 1000}
