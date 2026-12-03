@@ -3962,7 +3962,7 @@ async def tester_run(request: Request, symbol: str):
     if phase not in (1, 2, 3):
         return {"success": False, "message": "Fase no válida"}
     return await run_in_threadpool(rule_tester.start, sanitize_filename(symbol), body.get("rule") or {}, phase,
-                                   bool(body.get("confirm")))
+                                   bool(body.get("confirm")), body.get("free") is True)
 
 
 @app.post("/api/tester/run-all")
@@ -3974,7 +3974,8 @@ async def tester_run_all(request: Request):
     if phase not in (1, 2, 3):
         return {"success": False, "message": "Fase no válida"}
     group = body.get("group") if body.get("group") in rule_tester.GROUPS else "base"
-    return await run_in_threadpool(rule_tester.start_all, body.get("rule") or {}, phase, bool(body.get("confirm")), group)
+    return await run_in_threadpool(rule_tester.start_all, body.get("rule") or {}, phase, bool(body.get("confirm")), group,
+                                   body.get("free") is True)
 
 
 @app.post("/api/tester/consolidated")

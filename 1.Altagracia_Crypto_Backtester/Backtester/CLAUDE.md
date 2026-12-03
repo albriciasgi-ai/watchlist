@@ -3695,6 +3695,39 @@ rule_search.py, con search_kitchen.py: genes, documento de cada candidata y lo q
 - Costo: en 4h, unos 5 s por candidata con las 7 monedas (cinco búsquedas a la vez en el mismo PC: 6 a 9 minutos cada una); en 1h, la primera vez detecta los elementos de la fase de cada moneda (T13: 13 minutos).
 - **Vista en pantalla** en la copia aislada (backend 9340, página 9341, a 800×600): «Partir de», la estrategia y su versión, qué variar con su lista desplegable, el informe de T02 con la base, «Guardar como versión nueva» (sumó la versión 2) y «Abrir en «Armar»» (la abrió con su salida y el gráfico en 4h).
 
+### Sumar bloques de otros indicadores, contra la base y sin gasto (03/12)
+
+Pedido del usuario tras ver las primeras búsquedas: «que el algoritmo genético buscara en otros indicadores, por ejemplo un fractal o elementos del smc a lo que ya tenía una estrategia. Son cambios más profundos que variar el ATR, las velas»; «que se puedan añadir más de 2 bloques, hasta 5»; y «dejemos la forma de desactivar el "gasto" de las fases porque hacer innovación teniendo como restricción el límite de las veces que pruebo una estrategia, hace el proceso inviable».
+
+- **«Sumar y cambiar bloques»** (parte `blocks`, de fábrica): hasta `maxExtra` bloques sumados (1 a 5, de fábrica 2). Cada uno tiene cuatro genes:
+  - qué bloque, de los grupos de `CATALOG` elegidos (de fábrica Williams, SMC, VPA, velas y volumen, FVG/impulso/cajas/canal, EMA y tramos; el order flow se elige aparte, solo cuenta en monedas con almacén; llegar a la zona y rechazarla, si la estrategia mira una zona);
+  - dónde: en el contexto, dentro de un paso (junto a sus bloques) o como paso nuevo antes de un paso o al final (con plazo de 5 velas y hasta 10 velas desde el anterior; nunca más de 4 pasos ni 8 bloques por capa);
+  - su sentido: a favor o en contra;
+  - sus parámetros: los de fábrica o multiplicados por 0.5, 1.5 o 2 (dentro de su rango).
+- **Cambiar un bloque por otro de su familia** (`kitchen.FAMILIES`): un sabio por otro, un elemento SMC por otro, el Impulso por el FVG nuevo…, con los parámetros de fábrica del nuevo y su mismo sentido.
+- **Cada bloque sumado resta 0.05 R** de la aptitud (`COMPLEXITY_ADDED_R`; la búsqueda de siempre, 0.02 por pieza).
+- **Contra la base** (`beatBase`, de fábrica, «Pedir más R por trade que la estrategia»): la aptitud resta lo que le falta para el R por trade de la base en su peor tramo (`_shortfall`, con `baseR`, que se anota al evaluar la base) y a la puerta solo llega la que le gana a la base en sus dos tramos (`beats_base`). Responde a lo que mostraron las primeras pruebas: con el azar como única pared, un stop más corto ganaba con un R casi en cero.
+- **Sin gasto de las fases** (botón «Con gasto / Sin gasto» en la barra del backtesting global; se recuerda en el navegador, `tester_free_v1`):
+  - las fases 2 y 3 corren sin confirmar y la 3 no pide la 2 (`rule_tester.start` y `start_all` con `free`); la corrida queda en el registro como cualquiera, con `free: true` en su `gate`;
+  - el gráfico de las fases 2 y 3 se ve sin pedirlo;
+  - la búsqueda (`config.free`) calcula el margen de la puerta solo con las miradas de esa búsqueda; las de antes se muestran pero no suben el margen. Una búsqueda sin gasto sí cuenta para las que vengan después con gasto.
+  - Un resultado así ya no es una comprobación limpia: el botón lo dice.
+- **Pruebas:** `test_search_kitchen.py` suma 3 (10).
+
+**Probado el 03/12** en la copia aislada con las mismas cinco estrategias: sumar hasta 5 bloques de los grupos de fábrica, contra la base, sin gasto, población 20 y 6 generaciones (94 a 106 reglas por estrategia):
+
+| Estrategia | Lo mejor que encontró | Ella: R en los dos tramos | La base | Puerta |
+|---|---|---|---|---|
+| T01 Impulso | cambiar el Impulso por el FVG nuevo: es la base de T02 | +0.21 | +0.11 | ninguna llegó |
+| T02 FVG nuevo | la base misma; la siguiente, el hueco del FVG en 0.45 ATR | +0.19 | +0.21 | ninguna llegó |
+| T03 FVG + volumen | «al menos 1» de los dos bloques, sin la EMA 50, stop de 2.5 ATR | +0.26 | +0.15 | −0.05 R (la base, +0.14): descartar |
+| T04 Ruptura de caja | la EMA 50 en vez de la 200 y sin el CVD | +0.18 | +0.26 | ninguna llegó |
+| T13 Cuatro pasos | el Impulso por el Swing, la pausa de 4 velas | +0.08 | −0.20 | ninguna llegó |
+
+- **Ningún bloque sumado quedó entre las mejores con aptitud positiva.** Los que aparecieron (el Swing o el volumen alto en el contexto, el Alligator dormido) quitan trades: el margen se ensancha y pagan 0.05 R cada uno. Lo que más movió fue cambiar un bloque por otro de su familia.
+- **Con «más R que la base»,** solo T03 llevó una finalista a la puerta, y ahí perdió. En T13 todo le gana a la base, que pierde, pero nada le gana al azar con margen en los dos tramos.
+- Seis generaciones de 20 son poco para un espacio así (de 30 a 40 genes por estrategia): sirven para ver que funciona, no para agotar la búsqueda.
+
 ## REGÍMENES: TENDENCIA U HORIZONTALIDAD (19/11/2026)
 
 Pedido del usuario tras fallar en la fase 2 las finalistas de la búsqueda: los mercados pasan cerca del 25% del tiempo en tendencia y el resto en horizontal, y una misma estrategia no sirve para los dos. Pidió revisar y afinar los indicadores que ya había para eso (Range Detection, el TTM y el BandWidth del VWAP, y el "Progresivo (D creciente)" de las VP Zones de App 8) con corridas en la fase 1, sin estrategias, y verlo en el gráfico para comprobarlo a ojo.

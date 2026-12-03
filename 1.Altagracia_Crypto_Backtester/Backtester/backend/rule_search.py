@@ -216,6 +216,8 @@ def clean_config(raw):
         # corren además en el otro grupo, que no eligió nada. Y el filtro de mercado, como pieza
         "group": raw.get("group") if raw.get("group") in ("new", "all") else "base",
         "market": raw.get("market") is not False,
+        # Sin el gasto de las fases (03/12, pedido del usuario): la puerta no suma las miradas de búsquedas anteriores
+        "free": raw.get("free") is True,
         "seed": seed,
         **({"kitchen": kitchen_part} if kitchen_part else {}),
     }
@@ -720,12 +722,46 @@ def _exit_at(rule, span):
 
 def fitness(record, cfg):
     """Con el embudo, la del peor de los dos tramos de búsqueda (cada uno con la mitad de los trades mínimos): una regla
-    que gana en un tramo y no en el otro queda con la nota del malo. Sin él, la del tramo de búsqueda."""
+    que gana en un tramo y no en el otro queda con la nota del malo. Sin él, la del tramo de búsqueda.
+    Desde una estrategia, con `beatBase` (de fábrica): menos lo que le falta para el R por trade de la base en su peor
+    tramo. Ganarle al azar con un R más bajo que el de la base no es mejorarla (03/12, tras las pruebas con T01-T13)."""
     parts = record.get("parts")
     if cfg.get("funnel") and parts:
         least = max(10, cfg["minTrades"] // 2)
-        return min(_fitness_of(parts[name], record, cfg, least) for name in PARTS)
-    return _fitness_of(record["train"], record, cfg, cfg["minTrades"])
+        value = min(_fitness_of(parts[name], record, cfg, least) for name in PARTS)
+    else:
+        value = _fitness_of(record["train"], record, cfg, cfg["minTrades"])
+    return round(value - _shortfall(record, cfg), 4)
+
+
+def _segments(record, cfg):
+    parts = record.get("parts")
+    return {name: parts[name] for name in PARTS} if cfg.get("funnel") and parts else {"train": record["train"]}
+
+
+def _shortfall(record, cfg):
+    """Desde una estrategia: cuánto R por trade le falta para la base en su peor tramo (0 si la iguala o la supera)."""
+    part = cfg.get("kitchen") or {}
+    base = part.get("baseR")
+    if not part.get("beatBase") or not base:
+        return 0.0
+    worst = 0.0
+    for name, seg in _segments(record, cfg).items():
+        if base.get(name) is None:
+            continue
+        mine = seg.get("avgR") if seg.get("n") else None
+        worst = max(worst, base[name] - (mine if mine is not None else base[name] - 1.0))
+    return round(worst, 4)
+
+
+def beats_base(record, cfg):
+    """Desde una estrategia con `beatBase`: si su R por trade supera al de la base en cada tramo de búsqueda."""
+    part = cfg.get("kitchen") or {}
+    base = part.get("baseR")
+    if not part.get("beatBase") or not base:
+        return True
+    return all(seg.get("n") and seg.get("avgR") is not None and base.get(name) is not None and seg["avgR"] > base[name]
+               for name, seg in _segments(record, cfg).items())
 
 
 def _fitness_of(t, record, cfg, least):
@@ -736,9 +772,11 @@ def _fitness_of(t, record, cfg, least):
         cons = t.get("consistency") or {}
         if cons.get("total", 0) < MIN_QUARTERS:
             return round(-1.0 + cons.get("total", 0) / MIN_QUARTERS * 0.5, 4)
-        value = cons["median"] - COMPLEXITY_R * (record["complexity"] - 1)
+        rate = search_kitchen.COMPLEXITY_ADDED_R if cfg.get("kitchen") else COMPLEXITY_R
+        value = cons["median"] - rate * (record["complexity"] - 1)
     else:
-        value = t["edge"] - (t["se"] or 0) - COMPLEXITY_R * (record["complexity"] - 1)
+        rate = search_kitchen.COMPLEXITY_ADDED_R if cfg.get("kitchen") else COMPLEXITY_R
+        value = t["edge"] - (t["se"] or 0) - rate * (record["complexity"] - 1)
     value -= COIN_R * max(0, min(cfg["minCoins"], t["coinsWith"]) - t["coinsUp"])
     return round(value, 4)
 
@@ -771,6 +809,10 @@ def _evaluate_genome(state, evaluator, genome, origin="search"):
                 found["sig"] = result.get("sig")
                 if found["sig"]:
                     state["bySig"][found["sig"]] = key
+        part = state["config"].get("kitchen")
+        if part and not part.get("baseR") and genome == search_kitchen.base_genome(part["genes"]):
+            # La base: su R por trade en cada tramo, para comparar a las demás (beatBase)
+            part["baseR"] = {name: seg.get("avgR") for name, seg in _segments(found, state["config"]).items()}
         found["fitness"] = fitness(found, state["config"])
         state["evaluated"][key] = found
     return found
@@ -936,7 +978,8 @@ def _finish_funnel(state, evaluator, job):
     ranked = sorted(state["evaluated"].values(), key=lambda r: r["fitness"], reverse=True)
     # A la puerta solo llega la que ganó en sus dos tramos (aptitud sobre cero: su peor tramo, ya con el margen y los
     # castigos). Una regla que no ganó buscando no gasta una mirada: si pasara la puerta, sería por suerte
-    qualified = [r for r in ranked if r.get("parts") and r["train"]["n"] >= cfg["minTrades"] and r["fitness"] > 0]
+    qualified = [r for r in ranked if r.get("parts") and r["train"]["n"] >= cfg["minTrades"] and r["fitness"] > 0
+                 and (not r.get("changes") or beats_base(r, cfg))]   # Desde una estrategia: más R que la base en sus dos tramos
     finalists = []
     for record in qualified:
         if len(finalists) >= cfg["gateQuota"]:
@@ -950,7 +993,8 @@ def _finish_funnel(state, evaluator, job):
     # Si ninguna finalista llegó a la puerta, la base tampoco la mira: no se gasta
     base = _base_record(state, evaluator)
     base_looks = 1 if base is not None and finalists and all(base["key"] != f["key"] for f in finalists) else 0
-    looks = looks_before + len(finalists) + base_looks
+    # Sin el gasto de las fases (`free`), el margen de la puerta cuenta solo las miradas de esta búsqueda
+    looks = (0 if cfg.get("free") else looks_before) + len(finalists) + base_looks
     z = _gate_z(looks)
     out = []
     for number, record in enumerate(finalists, 1):
@@ -997,7 +1041,7 @@ def _finish_funnel(state, evaluator, job):
         # Con todo lo probado antes en otras búsquedas: el umbral que de verdad corresponde
         "testedBefore": tested_before,
         "luckAllR": _luck([r["train"]["se"] for r in every], len(every) + tested_before),
-        "gate": {"quota": cfg["gateQuota"], "looked": len(finalists),
+        "gate": {"quota": cfg["gateQuota"], "looked": len(finalists), "free": bool(cfg.get("free")),
                  "best": ranked[0]["fitness"] if ranked else None, "before": looks_before, "looks": looks, "z": round(z, 2),
                  "passed": len(passed), "strong": sum(1 for item in out if item["strong"]), "phase2Quota": cfg["phase2Quota"]},
         "spearman": None, "pairs": 0, "topHoldEdge": None, "topCount": 0, "allHoldEdge": None,
@@ -1022,7 +1066,7 @@ def _finish(state, evaluator, job):
     if cfg.get("funnel"):
         return _finish_funnel(state, evaluator, job)
     ranked = sorted(state["evaluated"].values(), key=lambda r: r["fitness"], reverse=True)
-    qualified = [r for r in ranked if r["train"]["n"] >= cfg["minTrades"]]
+    qualified = [r for r in ranked if r["train"]["n"] >= cfg["minTrades"] and (not r.get("changes") or beats_base(r, cfg))]
     finalists = []
     for record in qualified:
         if len(finalists) >= FINALISTS:

@@ -299,6 +299,10 @@ const RuleTesterApp = () => {
   const [job, setJob] = useState(null);
   const [results, setResults] = useState({});       // Corrida a la vista de cada fase
   const [revealed, setRevealed] = useState({});     // Fases 2 y 3 cuyo gráfico ya se pidió ver
+  // Sin el gasto de las fases (03/12, pedido del usuario): no pide confirmar las fases 2 y 3, no exige la 2 antes de la 3,
+  // muestra su gráfico y la búsqueda no suma las miradas de las anteriores. Se recuerda en este navegador
+  const [freeMode, setFreeMode] = useState(() => { try { return localStorage.getItem('tester_free_v1') === '1'; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem('tester_free_v1', freeMode ? '1' : '0'); } catch { /* sin almacenamiento */ } }, [freeMode]);
   const [selected, setSelected] = useState(null);   // Número del trade elegido
   // Lo que usó la regla alrededor del trade elegido (líneas, elementos, filtros y señales), y si se dibuja
   const [tradeContext, setTradeContext] = useState(null);
@@ -580,7 +584,7 @@ const RuleTesterApp = () => {
   // warning: lo que se suma a la confirmación de las fases 2 y 3 (una estrategia cocinada con fechas de esa fase)
   const runRule = async (backendRule, confirm = false, warning = '') => {
     try {
-      const response = await api(`/api/tester/run/${symbol}`, { rule: backendRule, phase, confirm });
+      const response = await api(`/api/tester/run/${symbol}`, { rule: backendRule, phase, confirm, free: freeMode });
       if (!response.success) {
         setMessage(response.message);
         return;
@@ -618,7 +622,7 @@ const RuleTesterApp = () => {
   const runAllRule = async (backendRule, confirm = false, warning = '') => {
     setAllStarting(true);
     try {
-      const response = await api('/api/tester/run-all', { rule: backendRule, phase, confirm, group: coinGroup });
+      const response = await api('/api/tester/run-all', { rule: backendRule, phase, confirm, group: coinGroup, free: freeMode });
       if (!response.success) {
         setMessage(response.message);
         return;
@@ -790,7 +794,7 @@ const RuleTesterApp = () => {
 
   // Cajas de los trades y línea del trade elegido, para el gráfico
   const trades = result?.trades || [];
-  const chartOpen = ordersView || phase === 1 || !!revealed[phase];
+  const chartOpen = ordersView || phase === 1 || freeMode || !!revealed[phase];
   // Los indicadores de la regla del trade elegido (21/11): mientras se ve lo que usó la regla, el gráfico los enciende,
   // los de Williams y SMC con los ajustes de la regla. Solo en su marco: en otro serían otros indicadores
   const ruleIndicatorNames = useMemo(() => (result ? ruleIndicators(result.rule) : []), [result]);
@@ -3022,6 +3026,12 @@ const RuleTesterApp = () => {
           ))}
         </div>
         {phaseInfo && <span className="rt-note">{phaseInfo.from} a {phaseInfo.to}</span>}
+        <button type="button" className={`rt-btn${freeMode ? ' on' : ''}`} onClick={() => setFreeMode(on => !on)}
+          title={freeMode
+            ? 'Sin gasto de las fases: las fases 2 y 3 corren sin confirmar, la 3 no pide la 2, su gráfico se ve y la búsqueda no suma las miradas de las anteriores. Un resultado así ya no es una comprobación limpia. Clic: volver a gastar'
+            : 'Las fases se gastan: las fases 2 y 3 piden confirmar, la 3 pide la 2 y la búsqueda sube el margen de la puerta con cada mirada. Clic: sin gasto, para explorar libremente'}>
+          {freeMode ? 'Sin gasto' : 'Con gasto'}
+        </button>
         <div style={{ display: 'flex', gap: 2, marginLeft: 'auto' }}>
           {CHART_TIMEFRAMES.map(tf => <button key={tf} type="button" className={`rt-btn${tf === chartTf ? ' on' : ''}`} onClick={() => setChartTf(tf)} title="Marco del gráfico (el de la regla se elige en la regla)">{tf.toUpperCase()}</button>)}
         </div>
@@ -3102,7 +3112,7 @@ const RuleTesterApp = () => {
                 }} />
             )}
             {tab === 'barrido' && <SweepTab />}
-            {tab === 'busqueda' && <RuleSearchTab onLoadRule={(saved) => { loadBackendRule(saved); setPhase(1); setTab('regla'); }} onOpenKitchen={(saved) => openInArmar(saved)} />}
+            {tab === 'busqueda' && <RuleSearchTab onLoadRule={(saved) => { loadBackendRule(saved); setPhase(1); setTab('regla'); }} onOpenKitchen={(saved) => openInArmar(saved)} freeMode={freeMode} />}
           </div>
           {tab !== 'armar' && (
           <div style={{ padding: 8, borderTop: '1px solid var(--t-line, #ddd)', flexShrink: 0 }}>

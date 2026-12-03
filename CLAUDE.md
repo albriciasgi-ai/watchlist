@@ -55,6 +55,31 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: La Búsqueda Suma Bloques de Otros Indicadores, se Compara con la Base y las Fases Pueden no Gastarse
+
+**Pedido:** que la búsqueda desde una estrategia pruebe otros indicadores («un fractal o elementos del smc») y no solo valores, «hasta 5» bloques; y «dejemos la forma de desactivar el "gasto" de las fases porque hacer innovación teniendo como restricción el límite de las veces que pruebo una estrategia, hace el proceso inviable».
+
+**Cambios:**
+1. **«Sumar y cambiar bloques»** en la búsqueda desde una estrategia:
+   - hasta 1 a 5 bloques sumados, de los grupos que se eligen (Williams, SMC, VPA, velas y volumen, FVG/impulso/cajas/canal, EMA y tramos; order flow aparte);
+   - cada uno en el contexto, dentro de un paso o como paso nuevo, a favor o en contra, con parámetros de fábrica o multiplicados;
+   - y cambiar un bloque por otro de su familia.
+2. **«Pedir más R por trade que la estrategia»** (de fábrica): la aptitud resta lo que le falta para el R de la base y a la puerta solo llega la que le gana en sus dos tramos. Cada bloque sumado resta 0.05 R.
+3. **Botón «Con gasto / Sin gasto»** en la barra del backtesting global. Sin gasto:
+   - las fases 2 y 3 corren sin confirmar y la 3 no pide la 2;
+   - su gráfico se ve;
+   - la puerta de la búsqueda no suma las miradas de búsquedas anteriores.
+4. **Pruebas:** `test_search_kitchen.py` (10) y `test_search_funnel.py` (10).
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- Una corrida sin gasto queda en el registro con `free` en su `gate`: ya no es una comprobación limpia.
+- **Probado con T01-T04 y T13** (copia aislada, 6 generaciones de 20): ningún bloque sumado quedó con aptitud positiva; lo que más movió fue cambiar un bloque por otro de su familia (T01 con el FVG nuevo es T02). Solo T03 llevó una finalista a la puerta, y ahí perdió.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "BÚSQUEDA GENÉTICA DE REGLAS (18/11/2026)", "Sumar bloques de otros indicadores, contra la base y sin gasto (03/12)"
+
+---
+
 ### App 1 - 3 Diciembre 2026: La Búsqueda Genética Parte de una Estrategia de la Cocina
 
 **Pedido:** «refinar las estrategias de la cocina en el backtesting global con el sistema que ya tenemos de búsqueda con el algoritmo genético», sin arrancar desde cero, con un panel para elegir entre una estrategia y los elementos básicos, y probarlo con unas 5 estrategias.

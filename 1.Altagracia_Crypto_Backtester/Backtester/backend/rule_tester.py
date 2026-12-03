@@ -4306,8 +4306,11 @@ def gate(symbol, rule, phase_number):
     return info
 
 
-def start(symbol, raw_rule, phase_number, confirm=False):
-    """Lanza la corrida en un hilo. Las fases 2 y 3 devuelven la guardada si esa regla exacta ya se corrió."""
+def start(symbol, raw_rule, phase_number, confirm=False, free=False):
+    """Lanza la corrida en un hilo. Las fases 2 y 3 devuelven la guardada si esa regla exacta ya se corrió.
+    free (03/12/2026, pedido del usuario: «hacer innovación teniendo como restricción el límite de las veces que pruebo una
+    estrategia hace el proceso inviable»): sin el gasto de las fases. No pide confirmar las fases 2 y 3 ni exige la fase
+    2 antes de la 3. La corrida queda en el registro como cualquiera, marcada `free` en su `gate`."""
     rule = clean_rule(raw_rule)
     if rule is None:
         return {"success": False, "message": "La regla no tiene elementos conocidos"}
@@ -4329,11 +4332,13 @@ def start(symbol, raw_rule, phase_number, confirm=False):
         if reasons:
             return {"success": False, "message": "Esta estrategia no se puede probar aquí: " + "; ".join(reasons) + "."}
     info = gate(symbol, rule, phase_number)
+    if free:
+        info.update(blocked=None, free=True)
     if info["blocked"]:
         return {"success": False, "message": info["blocked"], "gate": info}
     if info["stored"]:
         return {"success": True, "run": info["stored"], "stored": True, "gate": info}
-    if phase_number > 1 and not confirm:
+    if phase_number > 1 and not confirm and not free:
         return {"success": True, "needsConfirm": True, "gate": info, "phase": phase}
     with _lock:
         running = next((j for j in _jobs.values() if j.get("state") == "running" and j.get("key") == (symbol, info["hash"], phase_number)), None)
@@ -4372,7 +4377,7 @@ def _kitchen_unsupported(symbol, rule):
     return kitchen_tester.unsupported(symbol, rule)
 
 
-def _plan(rule, phase_number, group="base"):
+def _plan(rule, phase_number, group="base", free=False):
     """Qué pasa con cada moneda del grupo: se corre, ya tiene esa regla exacta corrida en la fase, o no se puede (y por qué)."""
     codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
     rows = []
@@ -4391,7 +4396,7 @@ def _plan(rule, phase_number, group="base"):
             row["reason"] = f"corre sobre velas: no puede usar {_labels(sorted(codes - codes_for(symbol, rule['tf'])))}"
         elif rule.get("kitchen") and _kitchen_unsupported(symbol, rule):
             row["reason"] = "; ".join(_kitchen_unsupported(symbol, rule))
-        elif info["blocked"]:
+        elif info["blocked"] and not free:
             row["reason"] = "falta correr esta regla en la fase 2"
         else:
             row["action"] = "run"
@@ -4401,8 +4406,9 @@ def _plan(rule, phase_number, group="base"):
     return rows
 
 
-def start_all(raw_rule, phase_number, confirm=False, group="base"):
-    """La regla en todas las monedas, en un solo trabajo. Las fases 2 y 3 piden confirmar lo que se va a gastar."""
+def start_all(raw_rule, phase_number, confirm=False, group="base", free=False):
+    """La regla en todas las monedas, en un solo trabajo. Las fases 2 y 3 piden confirmar lo que se va a gastar (salvo
+    con free: sin el gasto de las fases, ver start)."""
     rule = clean_rule(raw_rule)
     if rule is None:
         return {"success": False, "message": "La regla no tiene elementos conocidos"}
@@ -4410,11 +4416,11 @@ def start_all(raw_rule, phase_number, confirm=False, group="base"):
         busy = next((j for j in _jobs.values() if j.get("all") and j["state"] == "running"), None)
     if busy is not None:  # Un segundo clic no lanza otro trabajo: se sigue el que ya corre
         return {"success": True, "job": busy["id"], "plan": busy["plan"], "already": True}
-    plan = _plan(rule, phase_number, group)
+    plan = _plan(rule, phase_number, group, free)
     todo = [row for row in plan if row["action"] == "run"]
     if not todo and not any(row["action"] == "stored" for row in plan):
         return {"success": False, "message": "Ninguna moneda puede correr esta regla en esta fase", "plan": plan}
-    if phase_number > 1 and todo and not confirm:
+    if phase_number > 1 and todo and not confirm and not free:
         return {"success": True, "needsConfirm": True, "plan": plan}
     if not todo:
         return {"success": True, "done": True, "plan": plan}
@@ -4431,6 +4437,8 @@ def start_all(raw_rule, phase_number, confirm=False, group="base"):
                 job.update(stage=f"{symbol} ({number + 1} de {len(todo)}): elementos", done=0, total=1)
                 phase = next(p for p in phases(symbol, rule) if p["phase"] == phase_number)
                 info = gate(symbol, rule, phase_number)
+                if free:
+                    info.update(blocked=None, free=True)
                 span = detect_span(symbol, rule["tf"], phase, rule, lambda d, t: job.update(done=d, total=t))
                 job["stage"] = f"{symbol} ({number + 1} de {len(todo)}): trades"
                 result = run(symbol, rule, span, phase, measures.table_for(symbol))

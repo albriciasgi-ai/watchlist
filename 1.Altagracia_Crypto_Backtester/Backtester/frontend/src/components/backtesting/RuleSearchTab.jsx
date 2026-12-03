@@ -33,7 +33,8 @@ const DEFAULT_CONFIG = {
   // Con qué monedas elige, y el filtro de mercado como pieza
   group: 'base', market: true,
   // Desde el 02/12: partir de los elementos básicos o de una estrategia de la cocina (search_kitchen.py)
-  from: 'elements', base: { id: '', v: 0, parts: ['params', 'steps', 'context', 'zone', 'exit'] }
+  from: 'elements', base: { id: '', v: 0, parts: ['params', 'steps', 'context', 'zone', 'exit', 'blocks'],
+    catalog: ['williams', 'smc', 'vpa', 'velas', 'estructura', 'lineas'], maxExtra: 2, beatBase: true }
 };
 // Lo que se puede variar de una estrategia, en el orden de search_kitchen.PARTS
 const KITCHEN_PARTS = [
@@ -42,6 +43,7 @@ const KITCHEN_PARTS = [
   ['context', 'Contexto', 'Quitar cada bloque del contexto, las velas en que cuenta un evento y sumar un filtro de una lista corta (lado de la EMA 50 o 200, EMA ordenadas, CVD, medidor VPA)'],
   ['zone', 'Zona', 'Qué se pide de la zona (cerca, la toca, sale de ella), a cuántos ATR, cuándo se mira, el sentido de cada tipo y quitar cada una'],
   ['exit', 'Salida', 'El stop (en ATR, tras la vela, en la zona o en el swing), su ATR, su aire, el objetivo en R y el tope del stop'],
+  ['blocks', 'Sumar y cambiar bloques', 'Sumar bloques de otros indicadores (los grupos elegidos abajo): en el contexto, dentro de un paso o como paso nuevo, a favor o en contra, con sus parámetros de fábrica o multiplicados; y cambiar un bloque por otro de su familia (un sabio por otro, un elemento SMC por otro)'],
   ['side', 'Lado', 'Probar solo largos o solo cortos']
 ];
 const kitchenTitle = (k) => (k ? `«${k.name}» v${k.v}` : '');
@@ -95,7 +97,7 @@ const Check = ({ checked, onChange, children, title, disabled }) => (
 const STATE = { running: 'corriendo', done: 'terminada', stopped: 'detenida', error: 'con error' };
 const date = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
-export default function RuleSearchTab({ onLoadRule, onOpenKitchen }) {
+export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = false }) {
   const [config, setConfig] = useState(loadConfig);
   const [current, setCurrent] = useState(loadLast);
   const [data, setData] = useState(null);
@@ -119,19 +121,26 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen }) {
   }, [fromKitchen]);
   const baseItem = (strategies || []).find(x => x.id === config.base?.id) || null;
   const setBase = (change) => setConfig(previous => ({ ...previous, base: { ...DEFAULT_CONFIG.base, ...previous.base, ...change } }));
-  const partsKey = (config.base?.parts || []).join(',');
+  const baseCfg = { ...DEFAULT_CONFIG.base, ...(config.base || {}) };
+  const partsKey = `${(baseCfg.parts || []).join(',')}|${(baseCfg.catalog || []).join(',')}|${baseCfg.maxExtra}`;
+  const baseSent = () => ({ from: 'kitchen', id: baseCfg.id, v: baseCfg.v, parts: baseCfg.parts, catalog: baseCfg.catalog,
+    maxExtra: baseCfg.maxExtra, beatBase: baseCfg.beatBase !== false });
   useEffect(() => {
     if (!fromKitchen || !config.base?.id || !config.base?.v) { setGenes(null); return undefined; }
     let alive = true;
     const timer = setTimeout(() => {
-      api('/api/search/kitchen-genes', { id: config.base.id, v: config.base.v, parts: config.base.parts })
+      api('/api/search/kitchen-genes', baseSent())
         .then(r => { if (alive) setGenes(r); }).catch(error => alive && setGenes({ success: false, message: error.message }));
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
   }, [fromKitchen, config.base?.id, config.base?.v, partsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const togglePart = (part) => {
-    const parts = config.base?.parts || [];
+    const parts = baseCfg.parts || [];
     setBase({ parts: parts.includes(part) ? parts.filter(x => x !== part) : [...parts, part] });
+  };
+  const toggleGroup = (group) => {
+    const groups = baseCfg.catalog || [];
+    setBase({ catalog: groups.includes(group) ? groups.filter(x => x !== group) : [...groups, group] });
   };
   // Una candidata como versión nueva de la estrategia de la base
   const saveVersion = async (key) => {
@@ -180,9 +189,7 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen }) {
     setBusy(true);
     setMessage('');
     try {
-      const sent = fromKitchen
-        ? { ...config, base: { from: 'kitchen', id: config.base.id, v: config.base.v, parts: config.base.parts } }
-        : { ...config, base: null };
+      const sent = { ...config, base: fromKitchen ? baseSent() : null, free: freeMode };
       const answer = await api('/api/search/start', resume ? { resume } : { config: sent });
       if (!answer.success) {
         setMessage(answer.message);
@@ -270,8 +277,28 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen }) {
               <div className="rt-row">
                 <span title="Lo que la búsqueda puede cambiar. Lo demás queda como en la estrategia: qué bloques tiene el gatillo y en qué pasos, y qué zonas mira">Variar</span>
                 {KITCHEN_PARTS.map(([part, label, title]) => (
-                  <Check key={part} checked={(config.base?.parts || []).includes(part)} onChange={() => togglePart(part)} title={title}>{label}</Check>
+                  <Check key={part} checked={(baseCfg.parts || []).includes(part)} onChange={() => togglePart(part)} title={title}>{label}</Check>
                 ))}
+              </div>
+              {(baseCfg.parts || []).includes('blocks') && (
+                <>
+                  <div className="rt-row">
+                    <span title="Hasta cuántos bloques de otros indicadores puede sumar cada candidata">Sumar hasta</span>
+                    <Num value={baseCfg.maxExtra} min={1} max={5} onChange={(maxExtra) => setBase({ maxExtra: Math.max(1, Math.min(5, Number(maxExtra) || 1)) })} />
+                    <span>bloques, de</span>
+                  </div>
+                  <div className="rt-chips" style={{ margin: '4px 0' }}>
+                    {(genes?.catalog || []).map(c => (
+                      <button key={c.group} type="button" className={`rt-chip${(baseCfg.catalog || []).includes(c.group) ? ' on' : ''}`}
+                        onClick={() => toggleGroup(c.group)} title={`${c.n} bloques`}>{c.label}</button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <div className="rt-row">
+                <Check checked={baseCfg.beatBase !== false} onChange={(beatBase) => setBase({ beatBase })}
+                  title="La aptitud resta lo que le falta para el R por trade de la estrategia en su peor tramo, y a la puerta solo llega la que le gana a la estrategia en sus dos tramos. Sin marcar, basta ganarle al azar (con un stop más corto se le gana al azar con un R casi en cero)">
+                  Pedir más R por trade que la estrategia</Check>
               </div>
               {genes && !genes.success && <div className="rt-warn">{genes.message}</div>}
               {genes?.success && (
@@ -288,6 +315,7 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen }) {
                 </details>
               )}
               <div className="rt-note">
+                {freeMode && <b>Sin gasto de las fases: la puerta no suma las miradas de búsquedas anteriores. </b>}
                 La primera candidata es la estrategia tal como está; las demás nacen cerca de ella y se cruzan y mutan. Las candidatas no se anotan
                 en el registro del probador: cuentan en la suerte de la búsqueda, como las de siempre. Si la estrategia se armó mirando la fase 1
                 entera, la puerta no llega limpia.
@@ -461,6 +489,7 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen }) {
                 {report.testedBefore > 0 && <> Contando las <b>{report.testedBefore.toLocaleString('es-CO')}</b> reglas de las búsquedas anteriores, sube a <b>{fmtR(report.luckAllR)}</b> R.</>}
               </div>
               <div className="rt-note" style={{ marginTop: 4 }}>
+                {report.gate.free && <b>Sin gasto de las fases: el margen cuenta solo las miradas de esta búsqueda. </b>}
                 <b>La puerta</b> (el tercer tramo, que la búsqueda no miró): la vieron {report.gate.looked} finalistas de un cupo de {report.gate.quota} (solo las que ganaron en sus dos tramos)
                 {report.gate.before > 0 && <>, y antes {report.gate.before} de otras búsquedas con el mismo corte</>}. Con {report.gate.looks} miradas, ganar
                 con margen pide {report.gate.z} errores en vez de 1.64. Pasaron {report.gate.passed}, {report.gate.strong} de ellas con ese margen;

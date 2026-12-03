@@ -175,7 +175,7 @@ def test_la_puerta_solo_la_miran_las_finalistas_con_cupo_y_a_la_fase_2_van_pocas
     # Pasan r00, r03, r04, r05, r06 y r07; a la fase 2 solo las tres mejores
     assert [k for k, f in by_key.items() if f["candidate"]] == ["r00", "r03", "r04"]
     assert by_key["r05"]["verdict"] == "Pasa la puerta, fuera del cupo de la fase 2" and by_key["r05"]["passed"]
-    assert report["gate"] == {"quota": 8, "looked": 8, "best": 1.0, "before": 0, "looks": 8, "z": round(rs._gate_z(8), 2), "passed": 6,
+    assert report["gate"] == {"quota": 8, "looked": 8, "best": 1.0, "before": 0, "looks": 8, "z": round(rs._gate_z(8), 2), "passed": 6, "free": False,
                               "strong": sum(1 for f in report["finalists"] if f["strong"]), "phase2Quota": 3}
     # Con margen: 0.30 − 2.5 × 0.05 pasa; 0.16 − 2.5 × 0.05 también; pero 0.10 no
     assert by_key["r00"]["strong"] and by_key["r07"]["strong"]
@@ -222,6 +222,11 @@ def test_pidiendo_el_margen_la_puerta_usa_el_de_todas_las_miradas_tambien_las_de
     assert not found["candidate"] and "margen de 31 miradas" in found["verdict"]
     assert state["report"]["gate"]["before"] == 30 and state["report"]["testedBefore"] == 403
     assert state["report"]["luckAllR"] > state["report"]["luckR"] if state["report"]["luckR"] else state["report"]["luckAllR"] is not None
+    # Sin gasto de las fases (03/12): las 30 miradas de antes se muestran pero no suben el margen
+    state = _state(monkeypatch, tmp_path, {"r00": hold}, holdMargin=True, free=True)
+    rs._finish(state, Gate({"r00": hold}), {})
+    assert state["report"]["finalists"][0]["candidate"] and state["report"]["gate"]["looks"] == 1
+    assert state["report"]["gate"]["before"] == 30 and state["report"]["gate"]["free"]
     # Sin pedir el margen sigue pasando, y queda dicho que no lo tiene
     state = _state(monkeypatch, tmp_path, {"r00": hold})
     rs._finish(state, Gate({"r00": hold}), {})

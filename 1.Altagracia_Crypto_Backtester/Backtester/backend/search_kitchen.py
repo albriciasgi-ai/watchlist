@@ -27,13 +27,39 @@ import hashlib
 import json
 import time
 
+from collections import OrderedDict
+
 import kitchen
 import kitchen_page
 import kitchen_store
 import kitchen_tester
+import of_elements as oe
+import smc
+import vpa
+import williams
 
-PARTS = ("params", "steps", "context", "zone", "exit", "side")
-DEFAULT_PARTS = ("params", "steps", "context", "zone", "exit")
+PARTS = ("params", "steps", "context", "zone", "exit", "blocks", "side")
+DEFAULT_PARTS = ("params", "steps", "context", "zone", "exit", "blocks")
+# Sumar bloques de otros indicadores (03/12/2026, pedido del usuario: «que el algoritmo genético buscara en otros
+# indicadores, por ejemplo un fractal o elementos del smc a lo que ya tenía una estrategia»). El catálogo va por grupos,
+# que se eligen en la pestaña; cada bloque sumado tiene sus genes: qué bloque, dónde va, su sentido y sus parámetros
+MAX_EXTRA = 5
+DEFAULT_EXTRA = 2
+SCALES = (1.0, 0.5, 1.5, 2.0)     # Los parámetros de un bloque sumado: los de fábrica, o multiplicados
+CATALOG = OrderedDict((
+    ("williams", ("Williams", [{"id": c} for c in williams.CODES] + [{"id": "awake"}, {"id": "sleep"}])),
+    ("smc", ("SMC", [{"id": c} for c in smc.CODES])),
+    ("vpa", ("VPA", [{"id": c} for c in vpa.CODES] + [{"id": "vpam"}])),
+    ("velas", ("Velas y volumen", [{"id": c} for c in ("HM", "EN", "DJ", "VH", "RF", "RB", "CC")])),
+    ("estructura", ("FVG, impulso, cajas y canal", [{"id": c} for c in ("FV", "IM", "SP", "BX", "BE", "CP", "GC")])),
+    ("lineas", ("EMA y tramos", [{"id": "side", "p": {"line": "e50"}}, {"id": "side", "p": {"line": "e200"}}, {"id": "order"},
+                                 {"id": "lejos", "p": {"line": "e50"}}, {"id": "cross", "p": {"line": "e20"}},
+                                 {"id": "bounce", "p": {"line": "e50"}}, {"id": "xline", "p": {"a": "e20", "b": "e50"}},
+                                 {"id": "tramo"}, {"id": "pausa"}])),
+    ("orderflow", ("Order flow (solo monedas con almacén)", [{"id": c} for c in kitchen.OF_CODES] + [{"id": "delta"}, {"id": "cvd"}])),
+))
+DEFAULT_CATALOG = ("williams", "smc", "vpa", "velas", "estructura", "lineas")
+COMPLEXITY_ADDED_R = 0.05   # Castigo por cada bloque sumado a la base (la búsqueda de siempre: 0.02 por pieza)
 TF_MINUTES = {"5m": 5, "15m": 15, "1h": 60, "4h": 240}
 FACTORS = (0.5, 0.75, 1.0, 1.5, 2.0)
 INIT_CHANGE = 0.15     # Cada gen de un individuo nuevo cambia con esta probabilidad (cerca de la base)
@@ -77,7 +103,60 @@ def _field(key):
 
 
 def block_name(bid):
-    return NAMES.get(bid, bid)
+    if bid in NAMES:
+        return NAMES[bid]
+    for codes in (williams.CODES, smc.CODES, vpa.CODES):
+        if bid in codes:
+            return codes[bid]
+    if bid in oe.CATALOG:
+        return oe.CATALOG[bid][0]
+    return bid
+
+
+def entry_key(entry):
+    """La clave de un bloque del catálogo: su id, y su línea si la tiene («side:e200»)."""
+    p = entry.get("p") or {}
+    line = p.get("line") or (f"{p['a']}-{p['b']}" if p.get("a") else None)
+    return entry["id"] + (f":{line}" if line else "")
+
+
+def entry_name(entry):
+    p = entry.get("p") or {}
+    line = p.get("line") or (f"{p['a']}-{p['b']}" if p.get("a") else None)
+    return block_name(entry["id"]) + (f" ({line.replace('e', 'EMA ').replace('-', ' y ')})" if line else "")
+
+
+def catalog_entries(groups, doc):
+    """Los bloques que la búsqueda puede sumar, de los grupos elegidos (sin repetir). Los de la zona solo si la estrategia
+    mira una zona."""
+    out, seen = [], set()
+    for group in groups:
+        for entry in CATALOG.get(group, ("", []))[1]:
+            key = entry_key(entry)
+            if key not in seen:
+                seen.add(key)
+                out.append(entry)
+    if doc["zone"]["picks"]:
+        out += [{"id": "ztoca"}, {"id": "zrech"}]
+    return out
+
+
+def _scaled(bid, p, scale):
+    """Los parámetros de un bloque con sus números multiplicados por `scale`, dentro de su rango."""
+    if scale == 1.0:
+        return p
+    out = dict(p)
+    for key, spec in (kitchen.BLOCK_PARAMS.get(bid) or {}).items():
+        if isinstance(spec, tuple) and isinstance(out.get(key), (int, float)) and not isinstance(out.get(key), bool):
+            default, low, high = spec
+            value = max(low, min(high, out[key] * scale))
+            out[key] = int(round(value)) if isinstance(default, int) else round(value, 3)
+    for family, key, default, low, high, options in kitchen.event_fields(bid):
+        if family == "of" or options is not None or not isinstance(out.get(key), (int, float)) or isinstance(out.get(key), bool):
+            continue
+        value = max(low, min(high, out[key] * scale))
+        out[key] = int(round(value)) if isinstance(default, int) else round(value, 3)
+    return out
 
 
 def _nice(value, is_int):
@@ -141,8 +220,9 @@ def _block_genes(genes, block, path, label, part):
             _gene(genes, f"{_key(path)}.{key}", path + ["p", key], around(value, low, high, isinstance(default, int)), value, f"{label} · {_field(key)}", part)
 
 
-def genes_for(doc, parts):
-    """Los genes de una estrategia (su documento, como lo guarda la página, con la capa «Salida» dentro)."""
+def genes_for(doc, parts, catalog=None, max_extra=DEFAULT_EXTRA):
+    """Los genes de una estrategia (su documento, como lo guarda la página, con la capa «Salida» dentro). catalog: los
+    grupos de CATALOG de donde se suman bloques; max_extra: cuántos bloques se pueden sumar (1 a MAX_EXTRA)."""
     clean = kitchen.clean_doc(doc)
     exit_ = kitchen.clean_exit(doc.get("exit"))
     parts = [p for p in PARTS if p in (parts or DEFAULT_PARTS)]
@@ -188,6 +268,24 @@ def genes_for(doc, parts):
         _gene(genes, "exit.buf", ["exit", "buf"], EXIT_BUF, exit_["buf"], "Salida · aire del stop, en ATR", "exit")
         _gene(genes, "exit.rr", ["exit", "rr"], EXIT_RR, exit_["rr"], "Salida · objetivo en R", "exit")
         _gene(genes, "exit.maxAtr", ["exit", "maxAtr"], EXIT_CAP, exit_.get("maxAtr", kitchen.EXIT_CAP[0]), "Salida · tope del stop en el swing o la zona, en ATR", "exit")
+    if "blocks" in parts:
+        entries = catalog_entries(catalog or DEFAULT_CATALOG, clean)
+        n = len(clean["gat"])
+        wheres = ["ctx"] + [f"in{s}" for s in range(n)] + ([f"new{s}" for s in range(n + 1)] if n < kitchen.MAX_STEPS else [])
+        for k in range(max(1, min(MAX_EXTRA, int(max_extra)))):
+            label = f"Bloque sumado {k + 1}"
+            _gene(genes, f"add{k}.what", ["#add", k, "what"], [None] + entries, None, label, "blocks")
+            _gene(genes, f"add{k}.where", ["#add", k, "where"], wheres, "ctx", f"{label} · dónde", "blocks")
+            _gene(genes, f"add{k}.dir", ["#add", k, "dir"], ["favor", "contra"], "favor", f"{label} · sentido", "blocks")
+            _gene(genes, f"add{k}.scale", ["#add", k, "scale"], list(SCALES), 1.0, f"{label} · sus parámetros, multiplicados", "blocks")
+        # Cambiar un bloque por otro de su familia (los sabios entre sí, los elementos SMC entre sí, …)
+        owned = [(["ctx", i], b, "Contexto") for i, b in enumerate(clean["ctx"])] +                 [(["gat", s, "blocks", j], b, f"Paso {s + 1}") for s, g in enumerate(clean["gat"]) for j, b in enumerate(g["blocks"])]
+        for path, block, where in owned:
+            family = kitchen.FAMILY_OF.get(block["id"])
+            if family and len(kitchen.FAMILIES[family]) > 1:
+                others = [c for c in kitchen.FAMILIES[family] if c != block["id"]]
+                _gene(genes, f"swap.{_key(path)}", path + ["#swap"], [None] + others, None,
+                      f"{where} · {block_name(block['id'])} (cambiarlo por otro de su familia)", "blocks")
     if "side" in parts:
         _gene(genes, "side", ["side"], ["both", "long", "short"], clean["side"], "Lado", "side")
     return genes
@@ -206,11 +304,18 @@ def apply(doc, genes, genome):
     # El documento como lo limpia el motor, con los valores de la base (un campo que la página no guardó)
     out["ctx"], out["gat"], out["links"], out["zone"] = clean["ctx"], clean["gat"], clean["links"], clean["zone"]
     out["side"] = clean["side"]
-    off, extra = set(), None
+    off, extra, adds, swaps = set(), None, {}, {}
     for gene in genes:
         index = genome.get(gene["name"], gene["base"])
         value = gene["options"][min(len(gene["options"]) - 1, max(0, int(index)))]
         path = gene["path"]
+        if path[0] == "#add":
+            adds.setdefault(path[1], {})[path[2]] = value
+            continue
+        if path[-1] == "#swap":
+            if value is not None:
+                swaps[tuple(path[:-1])] = value
+            continue
         if path == ["#extra"]:
             extra = copy.deepcopy(value)
             continue
@@ -222,6 +327,12 @@ def apply(doc, genes, genome):
         for key in path[:-1]:
             target = target[key]
         target[path[-1]] = value
+    for path, code in swaps.items():
+        target = out
+        for key in path[:-1]:
+            target = target[key]
+        old = target[path[-1]]
+        target[path[-1]] = {"uid": old.get("uid", ""), "id": code, "p": {"dir": (old.get("p") or {}).get("dir", "favor")}, "cn": old.get("cn", 5)}
     out["ctx"] = [b for i, b in enumerate(out["ctx"]) if ("ctx", i) not in off]
     for s, step in enumerate(out["gat"]):
         kept = [b for j, b in enumerate(step["blocks"]) if ("gat", s, "blocks", j) not in off]
@@ -232,12 +343,53 @@ def apply(doc, genes, genome):
     out["zone"]["picks"] = [p for i, p in enumerate(out["zone"]["picks"]) if ("zone", "picks", i) not in off]
     if extra is not None and not any(b["id"] == extra["id"] and b.get("p", {}).get("line") == extra["p"].get("line") for b in out["ctx"]):
         out["ctx"].append({"uid": "busq", **extra})
+    _add_blocks(out, adds)
     if out["exit"].get("stop") not in kitchen.CAPPED_STOPS:
         out["exit"].pop("maxAtr", None)
     if kitchen.clean_exit(out["exit"])["stop"] == "atr":
         # Con el stop en ATR el aire no se usa: queda el de la base, para que la regla sea la misma
         out["exit"]["buf"] = kitchen.clean_exit(doc.get("exit"))["buf"]
     return out
+
+
+def _add_blocks(out, adds):
+    """Los bloques sumados: en el contexto, dentro de un paso (a sus bloques) o como paso nuevo, con un plazo de 5 velas y
+    hasta 10 velas desde el paso anterior. Primero los de dentro de un paso, después los pasos nuevos, del último al
+    primero: así el número de paso de cada uno es el de la base."""
+    news = []
+    for k in sorted(adds):
+        slot = adds[k]
+        entry = slot.get("what")
+        if not entry:
+            continue
+        given = dict(entry.get("p") or {})
+        given["dir"] = slot.get("dir") or "favor"
+        place = "ctx" if slot.get("where") == "ctx" else "step"
+        block = kitchen.clean_block({"uid": f"add{k}", "id": entry["id"], "p": given}, place)
+        if block is None:
+            continue
+        block["p"] = _scaled(block["id"], block["p"], slot.get("scale") or 1.0)
+        where = str(slot.get("where") or "ctx")
+        if where == "ctx":
+            if len(out["ctx"]) < kitchen.MAX_BLOCKS:
+                out["ctx"].append(block)
+        elif where.startswith("in") and int(where[2:]) < len(out["gat"]):
+            step = out["gat"][int(where[2:])]
+            if len(step["blocks"]) < kitchen.MAX_BLOCKS:
+                step["blocks"].append(block)
+        elif where.startswith("new"):
+            news.append((int(where[3:]), k, block))
+    for position, _, block in sorted(news, key=lambda x: (-x[0], x[1])):
+        n = len(out["gat"])
+        if n >= kitchen.MAX_STEPS:
+            continue
+        position = min(position, n)
+        out["gat"].insert(position, {"mode": "all", "min": 1, "win": 5, "blocks": [block]})
+        link = {"type": "after", "max": 10}
+        if position >= n:
+            out["links"].append(link)
+        else:
+            out["links"].insert(max(0, position - 1), link)
 
 
 def complexity(doc):
@@ -249,7 +401,12 @@ def changes(genes, genome):
     out = []
     stop = next((g["options"][genome.get(g["name"], g["base"])] for g in genes if g["name"] == "exit.stop"), None)
     gone = [g["path"][:-1] for g in genes if g["path"][-1] == "#on" and g["options"][genome.get(g["name"], g["base"])] is False]
+    slots = {}
+    steps = next((sum(1 for o in g["options"] if str(o).startswith("in")) for g in genes if g["name"] == "add0.where"), 1)
     for gene in genes:
+        if gene["path"][0] == "#add":
+            slots.setdefault(gene["path"][1], {})[gene["path"][2]] = gene["options"][genome.get(gene["name"], gene["base"])]
+            continue
         if gene["path"][-1] != "#on" and any(gene["path"][:len(p)] == p for p in gone):
             continue   # Un valor de un bloque que se quitó
         index = genome.get(gene["name"], gene["base"])
@@ -260,12 +417,25 @@ def changes(genes, genome):
         if gene["name"] == "exit.buf" and stop == "atr":
             continue   # El aire solo vale tras la vela, en la zona o en el swing
         old, new = gene["options"][gene["base"]], gene["options"][index]
-        if gene["path"][-1] == "#on":
+        if gene["path"][-1] == "#swap":
+            out.append(gene["label"].replace(" (cambiarlo por otro de su familia)", "") + f" → {block_name(new)}")
+        elif gene["path"][-1] == "#on":
             out.append(gene["label"].replace(" (quitarlo)", "").replace(" (quitarla)", "") + ": quitado")
         elif gene["path"] == ["#extra"]:
             out.append(f"Contexto: más {block_name(new['id'])}" + (f" ({new['p']['line'].replace('e', 'EMA ')})" if new["p"].get("line") else ""))
         else:
             out.append(f"{gene['label']}: {_word(old)} → {_word(new)}")
+    for k in sorted(slots):
+        slot = slots[k]
+        if not slot.get("what"):
+            continue
+        where = str(slot.get("where") or "ctx")
+        place = ("en el contexto" if where == "ctx" else f"en el paso {int(where[2:]) + 1}" if where.startswith("in")
+                 else f"como paso nuevo antes del paso {int(where[3:]) + 1}" if int(where[3:]) < steps else "como paso nuevo al final")
+        extra = [] if slot.get("dir", "favor") == "favor" else ["en contra"]
+        if slot.get("scale", 1.0) != 1.0:
+            extra.append(f"parámetros ×{slot['scale']:g}")
+        out.append(f"Suma {entry_name(slot['what'])} {place}" + (f" ({', '.join(extra)})" if extra else ""))
     return out
 
 
@@ -309,7 +479,12 @@ def config_part(raw):
         raise ValueError(f"La búsqueda no corre en {item['tf']}: sí en 5m, 15m, 1h y 4h")
     parts = [p for p in PARTS if p in (raw.get("parts") or DEFAULT_PARTS)] or list(DEFAULT_PARTS)
     doc = version["doc"]
-    genes = genes_for(doc, parts)
+    catalog = [g for g in CATALOG if g in (raw.get("catalog") or DEFAULT_CATALOG)] or list(DEFAULT_CATALOG)
+    try:
+        max_extra = max(1, min(MAX_EXTRA, int(raw.get("maxExtra") or DEFAULT_EXTRA)))
+    except (TypeError, ValueError):
+        max_extra = DEFAULT_EXTRA
+    genes = genes_for(doc, parts, catalog, max_extra)
     if not genes:
         raise ValueError("Con lo elegido no queda nada que variar en esa estrategia")
     rule = kitchen_tester.clean_rule({"kitchen": {"doc": doc, "exit": doc.get("exit"), "settings": version.get("settings")},
@@ -320,6 +495,7 @@ def config_part(raw):
     if fixed:
         raise ValueError("Esa versión tiene una zona fija (un dibujo o «Solo esta»): no se puede probar en el histórico")
     return {"id": item["id"], "v": version["v"], "name": item["name"], "symbol": item["symbol"], "tf": tf, "parts": parts,
+            "catalog": catalog, "maxExtra": max_extra, "beatBase": raw.get("beatBase") is not False,
             "doc": doc, "settings": version.get("settings"), "genes": genes,
             "baseComplexity": complexity(kitchen.clean_doc(doc))}
 
@@ -358,7 +534,8 @@ def preview(raw):
     part = config_part(raw)
     by = {}
     for gene in part["genes"]:
-        by.setdefault(gene["part"], []).append({"label": gene["label"], "options": [_word(o) if not isinstance(o, dict) else block_name(o["id"]) for o in gene["options"]],
+        by.setdefault(gene["part"], []).append({"label": gene["label"], "options": [_word(o) if not isinstance(o, dict) else entry_name(o) for o in gene["options"]],
                                                "base": gene["base"]})
     return {"name": part["name"], "v": part["v"], "tf": part["tf"], "genes": len(part["genes"]), "parts": by,
+            "catalog": [{"group": g, "label": CATALOG[g][0], "n": len(CATALOG[g][1])} for g in CATALOG],
             "needs": sorted(kitchen_page.needs(kitchen.clean_doc(part["doc"])))}

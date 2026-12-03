@@ -47,8 +47,9 @@ def test_el_genoma_de_la_base_es_la_estrategia_exacta(monkeypatch, tmp_path):
 
 def test_cada_candidata_es_una_regla_valida_con_la_misma_estructura(monkeypatch, tmp_path):
     store(monkeypatch, tmp_path)
-    cfg = rs.clean_config({"base": {"from": "kitchen", "id": "kbase", "v": 1, "parts": list(sk.PARTS)}, "seed": 3})
-    assert cfg["tfs"] == [240] and cfg["kitchen"]["parts"] == list(sk.PARTS)
+    parts = [p for p in sk.PARTS if p != "blocks"]   # Sin sumar bloques: la estructura queda
+    cfg = rs.clean_config({"base": {"from": "kitchen", "id": "kbase", "v": 1, "parts": parts}, "seed": 3})
+    assert cfg["tfs"] == [240] and cfg["kitchen"]["parts"] == parts
     rng = random.Random(4)
     keys = set()
     for _ in range(300):
@@ -73,6 +74,13 @@ def test_las_partes_elegidas_limitan_lo_que_se_varia_y_no_los_valores_propios_de
     assert not any(g["path"][:4] == ["gat", 1, "blocks", 1] and g["path"][-2] == "p" for g in full["genes"])
     assert any(g["name"] == "side" for g in full["genes"])
     assert not any(g["name"] == "side" for g in sk.config_part({"id": "kbase", "v": 1})["genes"])   # Lado: apagado de fábrica
+    # Sumar bloques: hasta 5, con los grupos elegidos; sin order flow de fábrica
+    five = sk.config_part({"id": "kbase", "v": 1, "parts": ["blocks"], "maxExtra": 9})
+    assert five["maxExtra"] == 5 and sum(1 for g in five["genes"] if g["name"].endswith(".what")) == 5
+    whats = next(g for g in five["genes"] if g["name"] == "add0.what")["options"]
+    assert {"id": "WF"} in whats and {"id": "BS"} in whats and not any(o and o["id"] == "ST" for o in whats)
+    only = sk.config_part({"id": "kbase", "v": 1, "parts": ["blocks"], "catalog": ["smc"]})
+    assert {o["id"] for o in next(g for g in only["genes"] if g["name"] == "add0.what")["options"] if o} == set(sk.smc.CODES)
 
 
 def test_quitar_y_sumar_bloques_y_lo_que_cambio_en_palabras(monkeypatch, tmp_path):
@@ -158,3 +166,73 @@ def test_una_busqueda_de_elementos_basicos_no_cambia():
     assert "kitchen" not in cfg and "e1" in rs._options(cfg)
     assert rs.complexity(rs.decode(rs.random_genome(cfg, random.Random(1)), cfg)) >= 1
     assert kitchen.clean_exit({"stop": "atr"})["stop"] == "atr"
+
+
+def test_sumar_bloques_en_el_contexto_en_un_paso_y_como_paso_nuevo_y_cambiar_por_otro_de_su_familia(monkeypatch, tmp_path):
+    store(monkeypatch, tmp_path)
+    part = sk.config_part({"id": "kbase", "v": 1, "parts": ["blocks"], "maxExtra": 3})
+    names = {g["name"]: g for g in part["genes"]}
+    genome = sk.base_genome(part["genes"])
+
+    def pick(name, value):
+        genome[name] = names[name]["options"].index(value)
+    pick("add0.what", {"id": "WF"})
+    pick("add0.where", "ctx")
+    pick("add1.what", {"id": "BS"})
+    pick("add1.where", "in0")
+    pick("add1.dir", "contra")
+    pick("add2.what", {"id": "EQ"})
+    pick("add2.where", "new0")
+    pick("add2.scale", 2.0)
+    pick("swap.gat.0.blocks.0", "FV")   # El Impulso por el FVG nuevo (la misma familia)
+    rule, doc = sk.decode(genome, part)
+    clean = rule["kitchen"]["doc"]
+    assert [b["id"] for b in clean["ctx"]] == ["side", "WF"]
+    assert [[b["id"] for b in g["blocks"]] for g in clean["gat"]] == [["EQ"], ["FV", "BS"], ["VH", "ST"]]
+    assert len(clean["links"]) == 2 and clean["gat"][1]["blocks"][1]["p"]["dir"] == "contra"
+    assert clean["gat"][0]["blocks"][0]["p"]["eqLength"] == 6   # Sus parámetros ×2
+    words = sk.changes(part["genes"], genome)
+    assert "Suma Ruptura de fractal en el contexto" in words
+    assert any(w.startswith("Suma Ruptura de estructura") and "en el paso 1" in w and "en contra" in w for w in words)
+    assert any("como paso nuevo antes del paso 1" in w and "×2" in w for w in words)
+    assert any(w.endswith("→ FVG nuevo") for w in words)
+    assert rule == rt.clean_rule(rule)
+    # Al azar: siempre reglas válidas y como mucho 4 pasos
+    rng = random.Random(2)
+    for _ in range(200):
+        g = sk.base_genome(part["genes"])
+        for gene in part["genes"]:
+            if rng.random() < 0.4:
+                g[gene["name"]] = rng.randrange(len(gene["options"]))
+        rule = sk.decode(g, part)[0]
+        assert rule is not None and rule == rt.clean_rule(rule) and len(rule["kitchen"]["doc"]["gat"]) <= kitchen.MAX_STEPS
+
+
+def test_pedir_mas_r_que_la_base(monkeypatch, tmp_path):
+    store(monkeypatch, tmp_path)
+    cfg = rs.clean_config({"base": {"from": "kitchen", "id": "kbase", "v": 1}, "funnel": True, "minTrades": 20, "minCoins": 1})
+    cfg["kitchen"]["baseR"] = {"a": 0.2, "b": 0.1}
+    seg = lambda r: {"n": 100, "avgR": r, "edge": 0.3, "se": 0.05, "coinsUp": 3, "coinsWith": 3}
+    better = {"parts": {"a": seg(0.3), "b": seg(0.15)}, "train": seg(0.2), "complexity": 1, "changes": ["x"]}
+    worse = {"parts": {"a": seg(0.3), "b": seg(0.0)}, "train": seg(0.15), "complexity": 1, "changes": ["x"]}
+    assert rs.beats_base(better, cfg) and not rs.beats_base(worse, cfg)
+    assert rs.fitness(worse, cfg) == round(rs.fitness(better, cfg) - 0.1, 4)
+    cfg["kitchen"]["beatBase"] = False
+    assert rs.beats_base(worse, cfg) and rs.fitness(worse, cfg) == rs.fitness(better, cfg)
+    # Un bloque sumado castiga 0.05 R (la búsqueda de siempre, 0.02 por pieza)
+    assert rs.fitness({**better, "complexity": 2}, cfg) == round(rs.fitness(better, cfg) - 0.05, 4)
+
+
+def test_sin_gasto_las_fases_2_y_3_corren_sin_confirmar_y_la_3_no_pide_la_2(monkeypatch):
+    monkeypatch.setattr(rt, "phases", lambda symbol, rule=None: [{"phase": n, "available": True, "from": "x", "to": "y"} for n in (1, 2, 3)])
+    monkeypatch.setattr(rt, "codes_for", lambda symbol, tf: None)
+    monkeypatch.setattr(rt, "gate", lambda symbol, rule, n: {"hash": "h", "stored": None, "variantsPhase1": 0, "rulesInPhase": 0,
+                                                             "ranPhase1": True, "ranPhase2": False,
+                                                             "blocked": "La fase 3 pide haber corrido antes esta misma regla en la fase 2" if n == 3 else None})
+    monkeypatch.setattr(rt.threading, "Thread", lambda target, daemon=True: type("T", (), {"start": lambda self: None})())
+    rule = {"tf": 240, "codes": ["RF"], "recipe": {"slots": [{"codes": ["RF"]}], "mode": "strict", "min": 1, "window": 1}}
+    assert rt.start("AAAUSDT", rule, 3)["success"] is False
+    assert rt.start("AAAUSDT", rule, 2).get("needsConfirm")
+    free3 = rt.start("AAAUSDT", rule, 3, free=True)
+    assert free3["success"] and free3.get("job") and free3["gate"]["free"]
+    assert rt.start("AAAUSDT", rule, 2, free=True).get("job")
