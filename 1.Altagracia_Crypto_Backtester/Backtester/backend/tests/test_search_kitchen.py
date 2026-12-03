@@ -236,3 +236,21 @@ def test_sin_gasto_las_fases_2_y_3_corren_sin_confirmar_y_la_3_no_pide_la_2(monk
     free3 = rt.start("AAAUSDT", rule, 3, free=True)
     assert free3["success"] and free3.get("job") and free3["gate"]["free"]
     assert rt.start("AAAUSDT", rule, 2, free=True).get("job")
+
+
+def test_sin_gasto_en_la_fase_1_armar_da_los_trades_y_lo_probado_no_cuenta_como_variante(monkeypatch):
+    from test_kitchen_tester import PHASE, im_doc, walk
+    monkeypatch.setattr(rt.fs, "minutes", lambda *a: None)
+    bars = walk(1500)
+    doc = {**im_doc(), "exit": {"stop": "atr", "atr": 1.5, "buf": 0.1, "rr": 3}}
+    quick = kt._quick("TEST", 60, doc, {}, {"bars": bars, "events": []}, PHASE)
+    rule = kt.clean_rule({"kitchen": {"doc": doc, "exit": doc["exit"], "settings": {}}, "tf": 60})
+    summary = rt.run("TEST", rule, {"bars": bars, "events": []}, PHASE, None, base=False)["summary"]
+    assert quick["n"] == summary["n"] > 0 and quick["avgR"] == summary["avgR"] and quick["winRate"] == summary["winRate"]
+    # Una corrida sin gasto no cuenta como variante ni como fase gastada de su versión
+    rows = [{"hash": "a", "phase": 1, "symbol": "X", "rule": {"kitchenRef": {"id": "k1", "v": 1}, "tf": 240}},
+            {"hash": "b", "phase": 1, "symbol": "X", "free": True, "rule": {"kitchenRef": {"id": "k1", "v": 2}, "tf": 240}}]
+    monkeypatch.setattr(rt, "history", lambda symbol=None, stale=False: rows)
+    assert rt.gate("X", rule, 1)["variantsPhase1"] == 1
+    monkeypatch.setattr(kitchen_store, "get", lambda sid: None)
+    assert set(kt.spent("k1")["versions"]) == {"1"}

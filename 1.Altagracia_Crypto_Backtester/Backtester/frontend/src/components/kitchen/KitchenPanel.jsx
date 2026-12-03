@@ -620,7 +620,9 @@ export default function KitchenPanel({
         const data = await evaluateGlobal(symbol, {
           // Con su salida: las ayudas (el costo del stop, el acierto mínimo) se miden con ella
           tf: TF_MINUTES[timeframe], doc: { ...JSON.parse(engineDoc), exit: JSON.parse(exitKey) }, settings: liveKey ? JSON.parse(liveKey) : {},
-          pick, pickPrice: pick !== null ? pickPrice : null
+          pick, pickPrice: pick !== null ? pickPrice : null,
+          // Sin gasto de las fases (03/12): además, los trades de la estrategia en la fase (R y acierto)
+          free: !!global?.free
         }, controller.signal);
         if (serial !== state.serial) return;
         const next = { ...data, tfName: timeframe, docKey: engineDoc, symbol };
@@ -641,7 +643,7 @@ export default function KitchenPanel({
     }, PAUSED_GAP_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!global, symbol, timeframe, engineDoc, exitKey, liveKey, blank, pick, pickPrice, retry]);
+  }, [!!global, !!global?.free, symbol, timeframe, engineDoc, exitKey, liveKey, blank, pick, pickPrice, retry]);
 
   useEffect(() => () => { requestRef.current.controller?.abort(); clearTimeout(requestRef.current.again); }, []);
 
@@ -1698,7 +1700,16 @@ export default function KitchenPanel({
             )}
             {fresh.pending && <div className="kt-count">Falta el order flow de la fase: esta cuenta todavía no incluye sus bloques.</div>}
             <div className="kt-count">Se lee así: {phrase(doc, price)}</div>
-            <div className="kt-count">Contar no gasta nada: no queda en el registro. «Probar» sí: cada versión probada es una variante más. Aquí nunca se ven el R ni el acierto: eso lo dice «Probar».{busy ? ' Actualizando…' : ''}</div>
+            {global?.free && fresh.quick && !fresh.quick.error && (
+              <div className="kt-count" style={{ fontWeight: 600 }}
+                title="Sin gasto de las fases: los trades de la estrategia en la fase 1 de esta moneda, con su salida, como «Probar» pero sin los controles al azar y sin quedar en el registro. No dice si le gana al azar: eso lo dice «Probar»">
+                Sin gasto, en la fase 1 de {symbol}: {number(fresh.quick.n || 0)} trades · acierto {fresh.quick.winRate ?? '—'} % · {fresh.quick.avgR != null ? `${fresh.quick.avgR > 0 ? '+' : ''}${fresh.quick.avgR}` : '—'} R por trade · {fresh.quick.totalR != null ? `${fresh.quick.totalR > 0 ? '+' : ''}${fresh.quick.totalR}` : '—'} R en total{fresh.quick.profitFactor != null ? ` · factor de beneficio ${fresh.quick.profitFactor}` : ''}.
+              </div>
+            )}
+            {global?.free && fresh.quick?.error && <div className="kt-count">Sin gasto: no se pudieron simular los trades ({fresh.quick.error}).</div>}
+            <div className="kt-count">{global?.free
+              ? 'Sin gasto de las fases: contar muestra el R y el acierto, y lo que pruebes con «Probar» no cuenta como variante. Lo que ves aquí ya no es una comprobación limpia.'
+              : 'Contar no gasta nada: no queda en el registro. «Probar» sí: cada versión probada es una variante más. Aquí nunca se ven el R ni el acierto: eso lo dice «Probar».'}{busy ? ' Actualizando…' : ''}</div>
           </div>
         );
       })()}

@@ -473,10 +473,12 @@ def _span_ready(symbol, tf, phase, doc=None):
     return None, job
 
 
-def evaluate_phase(symbol, tf, doc_raw, settings_raw=None, pick=None, pick_price=None, phase_number=1):
+def evaluate_phase(symbol, tf, doc_raw, settings_raw=None, pick=None, pick_price=None, phase_number=1, free=False):
     """Lo que cuenta la estrategia en la fase 1 entera de una moneda, para la pestaña «Armar»: la forma de
     kitchen.evaluate (bloques, capas, pasos, señales, la vela elegida), con el embudo, las horas en tramos y las ayudas.
-    Contar no cuenta como variante: no queda en el registro. Nunca R ni acierto: eso es «Probar»."""
+    Contar no cuenta como variante: no queda en el registro. Nunca R ni acierto: eso es «Probar».
+    Salvo sin gasto de las fases (free, 03/12/2026, pedido del usuario): además `quick`, los trades de la estrategia en la
+    fase con su salida (rt.run, sin controles ni registro): cuántos, el acierto, el R por trade y el R total."""
     began = time.perf_counter()
     try:
         tf = int(tf)
@@ -520,8 +522,25 @@ def evaluate_phase(symbol, tf, doc_raw, settings_raw=None, pick=None, pick_price
         out["pending"] = True
         job = pending[0]
         out["loading"] = {"stage": "Leyendo el order flow de la fase con los valores propios de un bloque", "done": job["done"], "total": job["total"]}
+    if free and not pending and out.get("signals"):
+        out["quick"] = _quick(symbol, tf, doc_raw, chosen, span, phase)
     out["ms"] = int((time.perf_counter() - began) * 1000)
     return out
+
+
+def _quick(symbol, tf, doc_raw, settings, span, phase):
+    """Sin gasto: lo que darían los trades de la estrategia en la fase, como «Probar» pero sin controles ni registro."""
+    rule = clean_rule({"kitchen": {"doc": doc_raw, "exit": (doc_raw or {}).get("exit"), "settings": settings}, "tf": tf})
+    if rule is None or fixed_picks(rule["kitchen"]["doc"]):
+        return None
+    try:
+        result = rt.run(symbol, rule, span, phase, None, base=False)
+    except Exception as error:   # Lo de siempre (contar) sale igual
+        return {"error": f"{type(error).__name__}: {error}"[:200]}
+    if not result.get("success"):
+        return {"error": result.get("message")}
+    summary = result.get("summary") or {}
+    return {key: summary.get(key) for key in ("n", "winRate", "avgR", "totalR", "profitFactor")}
 
 
 # ==================== Qué fases gastó cada versión ====================
@@ -531,6 +550,8 @@ def spent(strategy_id):
     sus fechas al cocinarse en la simulación manual (`seen` de la estrategia)."""
     out = {}
     for record in rt.history(stale=True):
+        if record.get("free"):
+            continue   # Sin gasto de las fases: no cuenta como gastada
         ref = (record.get("rule") or {}).get("kitchenRef") or {}
         if ref.get("id") != strategy_id:
             continue
@@ -557,7 +578,8 @@ def make_router():
         pick = body.get("pick")
         return await run_in_threadpool(evaluate_phase, str(symbol).upper(), body.get("tf"), body.get("doc"), body.get("settings"),
                                        int(pick) if isinstance(pick, (int, float)) and not isinstance(pick, bool) else None,
-                                       body.get("pickPrice") if isinstance(body.get("pickPrice"), (int, float)) else None)
+                                       body.get("pickPrice") if isinstance(body.get("pickPrice"), (int, float)) else None,
+                                       1, body.get("free") is True)
 
     @router.get("/api/kitchen/global/spent/{sid}")
     def global_spent(sid: str):

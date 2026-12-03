@@ -66,10 +66,11 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
    - y cambiar un bloque por otro de su familia.
 2. **«Pedir más R por trade que la estrategia»** (de fábrica): la aptitud resta lo que le falta para el R de la base y a la puerta solo llega la que le gana en sus dos tramos. Cada bloque sumado resta 0.05 R.
 3. **Botón «Con gasto / Sin gasto»** en la barra del backtesting global. Sin gasto:
+   - en la fase 1, «Armar» muestra los trades, el acierto y el R de la estrategia mientras cuenta, y lo probado no cuenta como variante ni como fase gastada;
    - las fases 2 y 3 corren sin confirmar y la 3 no pide la 2;
    - su gráfico se ve;
-   - la puerta de la búsqueda no suma las miradas de búsquedas anteriores.
-4. **Pruebas:** `test_search_kitchen.py` (10) y `test_search_funnel.py` (10).
+   - la puerta de la búsqueda no suma las miradas de búsquedas anteriores, y una búsqueda sin gasto no cuenta para las demás.
+4. **Pruebas:** `test_search_kitchen.py` (11) y `test_search_funnel.py` (10).
 
 **IMPORTANTE:**
 - Reiniciar el backend de App 1 (9000) y recargar su página.

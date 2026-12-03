@@ -930,8 +930,8 @@ def _before(cfg, skip):
                 other = json.load(fh)
         except (OSError, ValueError):
             continue
-        if other.get("id") == skip:
-            continue
+        if other.get("id") == skip or (other.get("config") or {}).get("free"):
+            continue   # Una búsqueda sin gasto de las fases no cuenta para las demás
         tested += len(other.get("evaluated") or {})
         config = other.get("config") or {}
         if config.get("funnel") and config.get("split") == cfg["split"]:

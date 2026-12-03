@@ -3803,6 +3803,8 @@ def _save(result, digest):
                   "from": result["from"], "to": result["to"], "summary": result["summary"],
                   "baseline": result.get("baseline"), "edge": result.get("edge"), "engine": ENGINE,
                   "data": result.get("data")}
+        if (result.get("gate") or {}).get("free"):
+            record["free"] = True   # Corrida sin gasto de las fases: no cuenta como variante ni como fase gastada
         with open(_runs_path(), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
     return run_id
@@ -4293,7 +4295,8 @@ def gate(symbol, rule, phase_number):
     """Qué se sabe antes de correr una fase: corrida guardada, variantes probadas y si la fase 3 está permitida.
     Una corrida guardada solo se reusa si sus velas siguen siendo las de hoy (same_data, H20)."""
     digest = rule_hash(symbol, rule)
-    rows, tried = history(symbol), history(symbol, stale=True)
+    rows = history(symbol)
+    tried = [r for r in history(symbol, stale=True) if not r.get("free")]   # Lo corrido sin gasto no cuenta como variante
     same = [r for r in rows if r["hash"] == digest and r["phase"] == phase_number]
     if same and phase_number > 1 and not same_data(same[-1], symbol):
         same = []
