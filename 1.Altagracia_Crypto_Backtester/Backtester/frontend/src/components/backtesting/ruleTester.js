@@ -6,7 +6,7 @@ import { elementLabel, elementLabels } from './elementLabels.js';
 import { defaultWilliamsConfig } from '../indicators/williams.js';
 import { defaultSmcConfig } from '../indicators/smcStructure.js';
 import { OF_ELEMENTS } from '../indicators/ofElements.js';
-import { allBlocksOf, normalizeDoc, phrase, strategyIndicators } from '../kitchen/kitchenDoc.js';
+import { TONES, allBlocksOf, normalizeDoc, phrase, strategyIndicators } from '../kitchen/kitchenDoc.js';
 import { blockText } from '../kitchen/kitchenCatalog.js';
 
 export const TESTER_PARAM = 'probador';
@@ -851,12 +851,34 @@ export function contextBands(context, names = {}) {
       label: context.tpPath.length > 1 ? 'objetivo arrastrado' : '', labelAbove: context.side < 0
     });
   }
-  const rows = context.rows || [];
-  rows.forEach((row, i) => bands.push({ kind: 'ticks', tf, row: i, rows: rows.length, label: row.label, items: row.items }));
+  const rows = kitchenRows(context) || (context.rows || []);
+  rows.forEach((row, i) => bands.push({ kind: 'ticks', tf, row: i, rows: rows.length, label: row.label, items: row.items, ...(row.tone ? { tone: row.tone } : {}) }));
   for (const s of context.signals || []) {
     bands.push({ kind: 'signal', tf, rows: rows.length, time: s.t, dir: s.dir, taken: s.what === 'trade', label: s.what === 'trade' ? `T${s.n}` : '' });
   }
   return bands;
+}
+
+/**
+ * Las filas de una estrategia de la cocina en el trade elegido (02/12, pedido del usuario: iguales a las de la cocina en
+ * App 1 y en la suite, sin saturar el gráfico): una por capa (Contexto, Zona, cada paso y la Señal), con el color de su
+ * capa donde se cumple y nada donde no. Cada bloque sigue en el cuadro de la vela de la señal (signalChecklist), no en
+ * el gráfico. null si no es una estrategia de la cocina: las filas de los filtros de una regla van como siempre.
+ */
+export function kitchenRows(context) {
+  const rows = (context?.rows || []).filter(row => row.kitchen);
+  if (!rows.length) return null;
+  const met = (row) => (row.items || []).filter(([, state]) => state === 1);
+  const out = [];
+  for (const row of rows) {
+    if (row.key === 'kctx') out.push({ label: 'Contexto', tone: TONES.context, items: met(row) });
+    else if (row.key === 'kzone') out.push({ label: 'Zona', tone: TONES.zone, items: met(row) });
+    else if (String(row.key).startsWith('kstep')) out.push({ label: `Paso ${Number(String(row.key).slice(5)) + 1}`, tone: TONES.step, items: met(row) });
+  }
+  // La señal: fuerte en la del trade y clara en las que no entraron, como en la cocina
+  const signals = (context.signals || []).map(s => [s.t, s.what === 'trade' ? 1 : 2]);
+  out.push({ label: 'Señal', tone: TONES.signal, items: signals });
+  return out;
 }
 
 /** Las señales de la ventana que no entraron, con su motivo, para la lista del trade elegido */

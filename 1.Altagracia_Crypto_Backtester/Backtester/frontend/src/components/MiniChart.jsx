@@ -41,6 +41,9 @@ import { loadSmcSettings, mergeSmcConfig } from './indicators/smcStructure.js';
 import { loadOrderFlowSettings } from './indicators/OrderFlowIndicator.js';
 import { cleanOFElementsConfig, defaultOFElementsConfig, loadOFElementsSettings } from './indicators/ofElements.js';
 
+// Alto de cada fila de seguimiento bajo las velas (trade elegido, cocina, tira de señales)
+const TRADE_ROW_PX = 14;
+
 // Al acercarse, una vela ancha deja leer su footprint
 const MAX_BAR_WIDTH = 400;
 const MAX_ZOOM = MAX_BAR_WIDTH / 8;
@@ -1275,6 +1278,15 @@ const MiniChart = forwardRef(({
       }
     }
 
+    // Las filas de seguimiento bajo las velas (la cocina, el trade elegido del probador, la tira de señales): la escala
+    // les deja su lugar abajo, así no tapan las velas (02/12, pedido del usuario: «quedan encima de la acción del
+    // precio y saturan el gráfico»). Lo mismo para los triángulos de las señales, sobre las filas
+    const rowCount = (getTradeBands?.() || []).reduce((most, band) => (band.kind === 'ticks' ? Math.max(most, band.rows || 0) : most), 0);
+    if (rowCount > 0 && maxPrice > minPrice) {
+      const reserve = Math.min(priceChartHeight * 0.6, rowCount * TRADE_ROW_PX + 20);
+      minPrice -= (maxPrice - minPrice) * reserve / Math.max(1, priceChartHeight - reserve);
+    }
+
     const priceRange = maxPrice - minPrice;
     const priceAreaEnd = marginTop + priceChartHeight;
     if (priceAreaEnd !== priceScaleRef.current?.priceAreaEnd) setPriceAreaBottom(priceAreaEnd);
@@ -1886,7 +1898,7 @@ const MiniChart = forwardRef(({
       // Borde izquierdo de la vela de este gráfico que abre en t: las velas de la regla pueden ser de otro marco
       const half = (timeToX(viewStart + TF_MS[interval]) - timeToX(viewStart)) / 2;
       const edge = (t) => timeToX(t) - half;
-      const ROW = 14; // Filas de los filtros de la regla, bajo las velas
+      const ROW = TRADE_ROW_PX; // Filas de los filtros de la regla, bajo las velas
       const rowsTop = (rows) => marginTop + priceChartHeight - 4 - rows * ROW;
       ctx.save();
       ctx.beginPath();
