@@ -23,7 +23,7 @@ import {
   freshSignal, kitchenTag, normalizeExit, setExit, signalPlan, aheadBars, aheadWithoutData, asOf, dropAhead, nextSignalClose,
   docForEngine, draftKey, drawnZones, isBlank, kitchenBands, levelLines, levelZones, loadStore, mergeStores, mirrored, normalizeDoc, offersForEngine, phrase, pickFromZone, pickRange,
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
-  saveTarget, strategyIndicators, withSide, withVersion, withoutStrategy, asKindPick, sameSettings, seenPhases
+  saveTarget, strategyIndicators, withSide, withVersion, withoutStrategy, asKindPick, sameSettings, seenPhases, docCore
 } from './kitchenDoc.js';
 import { deleteStrategy, evaluateGlobal, evaluateKitchen, fetchSpent, fetchStrategies, importStrategies, putStrategy, settingsFor } from './kitchenApi.js';
 import { MODES, STORE_EVENT, docJson, globalUrl, handoffFor, handoffOf, openChannel, readHandoff, takeHandoff, takesChange, windowId, writeHandoff } from './kitchenSync.js';
@@ -1039,6 +1039,21 @@ export default function KitchenPanel({
     }
   };
 
+  // El panel del backtesting global (03/12): la mesa dice qué estrategia y versión está abierta y si tiene cambios sin
+  // guardar, y la barra de corrida de abajo corre con «Probar» de aquí (guarda la versión si cambió y la prueba)
+  const newName = !!openItem && openItem.name !== (String(name || '').trim().slice(0, 60) || 'Estrategia sin nombre');
+  const dirty = !openVersion || docCore(openVersion.doc) !== docCore(doc) || newName
+    || settingsDiff.length > 0;
+  const stateKey = JSON.stringify([savedAs.id, savedAs.version, name, dirty, newName, isBlank(doc), timeframe]);
+  useEffect(() => {
+    if (!global?.onState) return;
+    global.onState({
+      id: openItem ? savedAs.id : null, version: openVersion ? savedAs.version : 0, name, dirty, newName, blank: isBlank(doc), tf: timeframe,
+      meta: openItem && openVersion ? { id: openItem.id, version: openVersion.v, name: openItem.name, doc: openVersion.doc, settings: openVersion.settings || {}, tf: timeframe, seen: openItem.seen?.phases || [] } : null
+    });
+  }, [stateKey, !!openVersion]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (global?.probeRef) global.probeRef.current = probe;
+
   // Las dos ventanas de App 1: la misma estrategia guardada abierta en las dos sigue igual en las dos, y una se le puede
   // pasar a la otra. En la suite no: allí no hay otra ventana de App 1
   // synced: la versión que ya conoce la otra ventana (una versión nueva se avisa aunque el documento sea el mismo)
@@ -1783,6 +1798,8 @@ export default function KitchenPanel({
       {global && (
         <div className="kt-layer">
           <div className="kt-layer-head"><strong>Probar <span>· en el probador, con sus fases</span></strong></div>
+          {global.bar && <div className="kt-note">Se corre con la barra de abajo: dice qué versión, en qué moneda y en qué fase. Si hay cambios sin guardar, los guarda como una versión nueva antes de correrla.</div>}
+          {!global.bar && <>
           <div className="kt-row">
             <button type="button" className="btn-quick kt-main" disabled={probing || global.busy || isBlank(doc)} onClick={() => probe(false)}>
               {probing ? 'Guardando y probando…' : `Probar en la fase ${global.phase} · ${symbol} · ${timeframe}`}
@@ -1797,6 +1814,7 @@ export default function KitchenPanel({
           <div className="kt-note">
             «Probar» guarda la versión (si cambió, con los ajustes de los indicadores de ahora) y la corre como una regla del probador, con los tres controles: el resultado sale aquí, en «Resumen» o en «Todas», y queda en el tablero. La fase se elige arriba, en el encabezado; {global.phase === 1 ? 'la 1 se puede repetir.' : `la ${global.phase} corre una sola vez cada versión.`}
           </div>
+          </>}
           {openItem?.seen?.phases?.length > 0 && (
             <div className="kt-hint">
               Se cocinó en la simulación manual con fechas de la fase {openItem.seen.phases.join(' y la ')}: {openItem.seen.phases.includes(global.phase) ? `probarla en la fase ${global.phase} no llega limpio.` : 'esas fases no llegan limpias.'}

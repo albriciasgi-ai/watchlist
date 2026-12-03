@@ -1447,6 +1447,23 @@ Pedido del usuario: probar las T01 a T50 en el backtesting global, solo para bus
   - Los archivos llevan `_w`, y los de antes no se reusan.
   - Prueba: `test_el_order_flow_propio_de_la_fase_se_lee_desde_las_velas_de_calentamiento` (19).
 
+### El panel del backtesting global, rehecho: la mesa, sus fases y la barra de corrida (03/12)
+
+Pedido del usuario: el panel lateral era «confuso». Vio cuatro prototipos en un lienzo (https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL) y eligió el D, el camino del A con la barra fija del C, con la curva del equity en el informe.
+
+- **Cuatro lugares** a la izquierda (`Rail`, `mesa.js` `PLACES`): Armar (la cocina y «Avanzado»), Informe (Respuesta, Trades, Patrones, Todas las monedas), Explorar (Barrido, Búsqueda, Régimen, Revisión a mano) y Archivo (Estrategias, Historial, Mis órdenes). Cada vista es la pestaña de antes (`tab`); cada lugar recuerda su última vista (`lastViews`).
+- **La mesa** (`mesa` en `RuleTesterApp.jsx`, `Mesa` en `MesaParts.jsx`): lo último que se tocó. La cocina abierta en «Armar» (`global.onState` de `KitchenPanel`: id, versión, nombre, `dirty`, `newName`, `blank`, `meta`), la regla de «Avanzado» al estar en esa vista, o la corrida que se abrió (`loadRun`). Arriba, siempre, su nombre, su versión o «cambios sin guardar», la moneda y el marco.
+- **Sus tres fases**, como tarjetas: cada una con su resultado (R por trade y trades) o «sin correr» o «pide la 2». Salen de `POST /api/tester/rule-runs/{símbolo}` (`rule_tester.rule_runs`): la última corrida de esa regla exacta por fase y, si es de la cocina, las de sus otras versiones. Un clic elige la fase; ya no hay botones de fase en el encabezado.
+- **El informe es de lo que está en la mesa:** en «Informe», la corrida de la fase elegida se abre sola (`loadRun(id, true)`). Si esa fase no se corrió, «Fase N de «…»: sin correr», con las otras versiones en esa fase aparte y «Ponerla en la mesa» (`PhaseEmpty`). Con cambios sin guardar, lo dice.
+- **La barra de corrida** (`RunBar`), abajo, la única que corre: «Corre: T02 … · v5 · BTCUSDT · 4h · fase 2», el botón y «Correr en estas monedas».
+  - en «Armar», con cambios: «Guardar como versión nueva (o como estrategia nueva, con otro nombre) y correrla» (el «Probar» de la cocina, `global.probeRef`);
+  - una versión guardada sin cambios, una corrida o una regla: se corre tal cual (`runRule`, `runAllRule`, `runPhase`). Antes, «Probar» con una versión vieja abierta la guardaba otra vez como la última;
+  - una fase ya corrida: «Ver la fase N»; la que ya se ve: «elige otra fase arriba».
+  - La cocina oculta su propio «Probar» (`global.bar`).
+- **La respuesta del informe** (`Answer`): una frase (gana y le gana al azar, gana sin margen, no gana, muy pocos trades: `verdictOf`) y tres preguntas: ¿gana algo? (barras contra el azar), ¿es más que suerte? (el margen de la ventaja con el cero) y ¿se aguanta? (la curva de R acumulado con su mayor caída en rojo, `drawdown`). Lo de antes (señales, cifras, «como cuenta», Monte Carlo, contra el azar, hasta dónde llegó, sensibilidad, frecuencia) queda plegado en «Análisis completo».
+- Pruebas: `tests/mesa.test.mjs` (5) y `backend/tests/test_rule_runs.py` (2).
+- **Visto en pantalla** en una copia aislada con copias de sus corridas de T02, a 1366×768: la mesa en los cuatro lugares, la fase 2 de la v5 sin correr con la v3 aparte, «Ponerla en la mesa», «Avanzado», la confirmación con el nombre, y dos corridas desde la barra (T02 v1 en la fase 3, sin gasto, y v4 en la fase 1). Sin ver: los estilos oscuros y el gráfico con velas (la copia no las servía).
+
 ### En el backtesting global (etapa 1, 29/11)
 
 Pedido del usuario (29/11): armar las estrategias del backtesting global con la cocina y no con el formulario de la regla. El concepto, aprobado en general, pone la cocina en las dos ventanas: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Esta es su etapa 1. Dos decisiones del usuario: el CVD y el OI acumulado sin ventana, en todos (abajo), y una versión guardada sin ajustes se prueba con los del gráfico, en una versión nueva.

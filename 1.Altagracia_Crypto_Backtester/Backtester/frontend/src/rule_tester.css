@@ -102,3 +102,8 @@
 .rt-diffs { margin: 4px 0 6px; padding-left: 16px; }
 .rt-diffs li { margin-bottom: 2px; }
 .rt-link { border: none; background: transparent; padding: 0; color: var(--t-accent, #2962FF); cursor: pointer; font: inherit; text-decoration: underline; }
+
+/* El informe (03/12): la respuesta arriba y, plegado, el análisis completo */
+.rt-full { margin: 4px 0 10px; border-top: 1px solid var(--t-line, #ddd); }
+.rt-full > summary { cursor: pointer; font-weight: 600; font-size: 12px; padding: 8px 0; color: var(--t-text, #222); }
+.rt-full[open] > summary { margin-bottom: 6px; }
