@@ -88,9 +88,18 @@ def clean_config(raw):
     pairs = listed("pairs")
     # pairsB: la otra lista de un cruce entre dos familias. Sin la primera no dice nada
     pairs_b = listed("pairsB") if pairs else []
-    return {"tf": tf, "group": group, "split1": split1, "split": split, "gapDays": int(rt._num(raw.get("gapDays"), 30, 0, 60)),
-            "flow": raw.get("flow") is not False, "codes": codes, "pairs": pairs, "pairsB": pairs_b,
-            "minSignals": int(rt._num(raw.get("minSignals"), MIN_SIGNALS, 20, 2000))}
+    out = {"tf": tf, "group": group, "split1": split1, "split": split, "gapDays": int(rt._num(raw.get("gapDays"), 30, 0, 60)),
+           "flow": raw.get("flow") is not False, "codes": codes, "pairs": pairs, "pairsB": pairs_b,
+           "minSignals": int(rt._num(raw.get("minSignals"), MIN_SIGNALS, 20, 2000)),
+           # Sin el gasto de las fases (03/12, el botón «Sin gasto» del backtesting global): no suma a la cuenta de pruebas
+           "free": raw.get("free") is True}
+    if raw.get("from") == "kitchen":
+        # Con la cocina (03/12): la base es una estrategia guardada o nueva, y se barren bloques sobre ella
+        # (sweep_kitchen.py). ValueError con el motivo si no se puede
+        import sweep_kitchen
+        part = sweep_kitchen.clean_part(raw.get("kitchen"))
+        out.update(kitchen=part, tf=part["tf"], pairs=[], pairsB=[], codes=[])
+    return out
 
 
 def bounds(cfg):
@@ -376,6 +385,9 @@ def gate(count):
 
 def run(cfg, progress=None):
     """El barrido de un marco en un grupo de monedas. Devuelve la tabla y con qué se hizo."""
+    if cfg.get("kitchen"):
+        import sweep_kitchen
+        return sweep_kitchen.run(cfg, progress)
     tf = cfg["tf"]
     collector = Collector(cfg)
     symbols = [s for s in rt.candle_symbols(cfg["group"])]
@@ -430,7 +442,8 @@ def _save(result):
     with open(sweep_dir() / "sweeps.jsonl", "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"id": result["id"], "at": result["at"], "tf": result["config"]["tf"], "group": result["config"]["group"],
                              "pairs": bool(result["config"]["pairs"]), "cross": bool(result["config"].get("pairsB")),
-                             "tests": result["tests"], "clear": result["clear"]}) + "\n")
+                             "tests": result["tests"], "clear": result["clear"], "free": bool(result["config"].get("free")),
+                             **({"kitchen": result["kitchen"]["name"], "mode": result["kitchen"]["mode"]} if result.get("kitchen") else {})}) + "\n")
 
 
 def history():
@@ -443,7 +456,8 @@ def history():
                 rows.append(json.loads(line))
             except ValueError:
                 continue
-    return {"sweeps": rows[::-1], "tests": sum(r.get("tests") or 0 for r in rows), "maxPairs": MAX_PAIRS,
+    # Los barridos sin gasto (03/12) no suman: no cuentan para el umbral de suerte de los demás
+    return {"sweeps": rows[::-1], "tests": sum(r.get("tests") or 0 for r in rows if not r.get("free")), "maxPairs": MAX_PAIRS,
             "families": [{"id": key, "name": name, "codes": list(codes)} for key, name, codes in FAMILIES]}
 
 
@@ -456,7 +470,10 @@ def load(sweep_id):
 
 
 def start(raw_config=None):
-    cfg = clean_config(raw_config)
+    try:
+        cfg = clean_config(raw_config)
+    except ValueError as error:
+        return {"success": False, "message": str(error)}
     count = len(pair_list(cfg))
     if cfg["pairs"] and not count:
         return {"success": False, "message": "No hay parejas que barrer: hacen falta al menos dos elementos distintos."}

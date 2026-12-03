@@ -3112,7 +3112,7 @@ const RuleTesterApp = () => {
                   loadAll(saved, phaseNumber);
                 }} />
             )}
-            {tab === 'barrido' && <SweepTab />}
+            {tab === 'barrido' && <SweepTab freeMode={freeMode} onOpenKitchen={(saved) => openInArmar(saved)} />}
             {tab === 'busqueda' && <RuleSearchTab onLoadRule={(saved) => { loadBackendRule(saved); setPhase(1); setTab('regla'); }} onOpenKitchen={(saved) => openInArmar(saved)} freeMode={freeMode} />}
           </div>
           {tab !== 'armar' && (

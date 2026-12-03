@@ -4505,7 +4505,64 @@ Fijado antes de correr: Martillo o estrella con "invertir", 45 minutos, stop de 
 - La lectura principal es una sola (X = 2). La asimetría y las otras distancias se muestran, pero no entran al umbral: mirarlas todas y quedarse con la mejor sería otra forma de buscar.
 - Lo que salga es una pista para la búsqueda genética o para una regla a mano. Se eligió mirando los dos primeros tramos: se juzga después, en la puerta.
 
+### Con la cocina (03/12)
+
+Pedido del usuario, tras la búsqueda desde una estrategia: «lo mismo pero con el barrido». Al proponérselo pidió «2 formatos del barrido, el actual y el que usa la cocina; dentro del de la cocina, poder utilizar las estrategias que ya se han desarrollado [...] o estrategias nuevas desde 0 y que se les puedan asignar su contexto, zonas, etc. [...] agrupar las opciones por familias».
+
+- **Dos formatos** en la pestaña «Barrido»: «los elementos» (lo de siempre, sin cambios) y «con la cocina» (`SweepKitchen.jsx`, `backend/sweep_kitchen.py`).
+- **La base:**
+  - una estrategia guardada de la cocina con su versión (también las T01 a T50), en su marco;
+  - o una nueva armada en la pestaña: nombre, marco (5m, 15m, 30m, 1h, 4h, 1D), lado, contexto (bloques del catálogo, cada uno a favor o en contra) y zona (todas las de los tipos marcados: soportes y resistencias, FVG, order blocks, liquidaciones; cerca, la toca o sale de ella). Sin gatillo. `sweep_kitchen.new_doc`.
+  - Una zona fija no se puede: no se prueba en el histórico.
+- **Qué se barre:** cada bloque de las familias elegidas (las de la búsqueda desde una estrategia, `search_kitchen.CATALOG`: Williams, SMC, VPA, velas y volumen, FVG/impulso/cajas/canal, EMA y tramos; order flow aparte). Cada familia se abre para quitar bloques. De dos maneras:
+  - **sumando a la estrategia** (pide gatillo): en el contexto, dentro del último paso o como paso nuevo al final (`search_kitchen._add_blocks`). Un bloque que ya está en la estrategia no se suma otra vez;
+  - **cada bloque como gatillo:** el contexto y la zona de la estrategia con ese bloque como único paso. La única manera para una nueva.
+  - En los dos: a favor y, si se marca, en contra; con los parámetros de fábrica o multiplicados ×0.5, ×1.5, ×2. Tope de 300 pruebas.
+- **Las señales:** las del motor de la cocina en la fase 1 entera, sobre las mismas velas que mide el barrido (las del probador, con su calentamiento): las de «Probar», sin entrada ni salida. Se miden como el barrido de siempre (+2 ATR antes que −2 ATR, contra las velas de su trimestre y lado, por los dos primeros tramos del embudo, sin la puerta).
+- **La nota de cada fila:** lo que el bloque deja contra lo que quita, en errores (el peor de los dos tramos, cero si van en sentidos contrarios). Sumando, «lo que quita» son las señales de la estrategia sola que el bloque saca; como gatillo, las del bloque sin el contexto ni la zona. Se juzga con `minSignals` señales que deja y 20 que quita (`MIN_DROPPED`) en cada tramo. El umbral, el de siempre por número de pruebas. Sin contexto ni zona (una nueva vacía) no hay referencia: la nota es la de siempre, contra su control.
+- **Repetidas:** dos pruebas con las mismas señales en todas las monedas (un estado en el contexto y dentro del paso suele dar lo mismo) cuentan una vez; la tabla lo dice.
+- **«Abrir en «Armar»»** en el detalle de cada fila: la estrategia con ese bloque, para mirarla, probarla o guardarla como versión.
+- **«Sin gasto»** (el botón del backtesting global, también en el barrido de siempre): el barrido queda marcado (`free`) y no suma a la cuenta de pruebas de los demás (`history()["tests"]`).
+- **Costo:** en 4h, la primera vez cada moneda arma su fase (unos 30 s); después, 1.5 s por moneda y unos 0.05 s por prueba.
+
+**Probado** el 03/12 en una copia aislada (backend 9350 y página 9351, el registro y las estrategias en el scratchpad): las 7 de siempre, fase 1, sin la puerta. **Ningún bloque pasa su umbral:**
+
+| Base | Pruebas (repetidas) | Juzgadas | Umbral | Pasan ±2 (azar) | Lo más alto | Tiempo |
+|---|---|---|---|---|---|---|
+| T02 (4h), sumando | 86 (9) | 43 | 1.98 | 1 (2.0) | cruce de las EMA 20 y 50 en el paso, 0.40 | 121 s |
+| T03 (4h), sumando | 82 (11) | 26 | 1.87 | 0 (1.2) | cruce de las EMA 20 y 50 en el contexto, 0.77 | 15 s |
+| T04 (4h), sumando | 84 (8) | 25 | 1.86 | 0 (1.1) | esfuerzo con resultado (VPA) en el contexto, 0.63 | 11 s |
+| T13 (1h), sumando en el contexto | 41 | 18 | 1.78 | 2 (0.8) | medidor VPA, 1.26 (con los dos tramos juntos, +13.8 puntos, t 2.2) | 271 s |
+| T04, cada bloque como gatillo | 35 | 16 | 1.76 | 1 (0.7) | ninguno: los dos tramos van en sentidos contrarios | 9 s |
+| Nueva: EMA 200 a favor y cerca de un FVG (4h), como gatillo | 37 | 16 | 1.76 | 3 (0.7) | ninguno, igual | 9 s |
+
+Las de 4h usaron Williams, SMC, VPA, velas y volumen, FVG/cajas y EMA (sin order flow), en el contexto y dentro del paso, a favor y de fábrica. Lo de T13 (el medidor VPA como filtro) es una pista para la búsqueda, no un resultado. El tiempo largo de T02 y T13 es la primera vez de cada moneda en su marco.
+
+### El informe nuevo, del barrido y de la búsqueda (03/12)
+
+Pedido del usuario: un informe «más fácil de entender, visualmente atractivo e intuitivo». Vio tres prototipos en un lienzo (https://claude.ai/artifact/Pw9mzBmjyCZVgTZpuHcWiD: A veredicto en palabras, B mapa de puntos, C recorrido en pasos), pidió combinarlos sin información redundante (D) y lo eligió. Además: «dejemos al final el listado de las otras mejores y que se puedan seleccionar cada una y nos muestre su análisis completo».
+
+- **Piezas comunes** (`ReportParts.jsx`), con los colores del estilo (`THEME`):
+  - `Verdict`: la respuesta en una frase;
+  - `Questions` y `Question`: preguntas numeradas con un gráfico cada una (`Bars`, `Waffle`, `LuckStrip`: las notas contra la franja de la suerte);
+  - `DotMap`: una fila por prueba, con el tramo 1 (punto lleno) y el tramo 2 (vacío) unidos por un trazo verde, rojo o gris según vayan a favor, en contra o se contradigan, y la nota contra el umbral; un clic elige la fila;
+  - `Scatter`: búsqueda contra validación (o puerta), con los márgenes en cruz y la línea de lo que gana la mejor por suerte;
+  - `NextStep`, `Heading` y `PickList`: la lista de las mejores para elegir.
+- **El barrido con la cocina** (`KitchenResult`) y **el de siempre** (`ElementsResult` en `SweepTab.jsx`), en el mismo orden:
+  1. la respuesta;
+  2. las preguntas (con la cocina sumando: ¿la estrategia sola tiene ventaja?; ¿cuántas pruebas cuentan?; ¿alguna le gana a la suerte?; en el de siempre, además, ¿cuántas van en el mismo sentido?);
+  3. el mapa de las pruebas juzgadas, con la ficha en palabras de la elegida al lado (`kitchenReading`) y, las que no se juzgan, en una línea;
+  4. qué hacer ahora;
+  5. **«Análisis completo»:** las 12 mejores para elegir y, de la elegida, la tabla por tramo, las distancias y los plazos de 6 a 48 velas (`HorizonTable`).
+
+  En el de siempre, la casilla de cada fila del mapa la marca para las parejas, que quedan al final («Siguiente paso: las parejas»).
+- **La búsqueda** (`SearchSummary` en `RuleSearchTab.jsx`): la respuesta («1 regla de 265 merece la fase 2»), el embudo (probadas, con trades suficientes, finalistas, candidatas), el gráfico de búsqueda contra validación con una tarjeta por finalista (su etiqueta por el veredicto, `verdictKind`, y una frase con sus cifras) y qué hacer. Al final, **«Análisis completo»**: la lista de las finalistas (y la base, con una búsqueda desde la cocina) y el análisis de siempre de la elegida, solo de ella; de fábrica, la primera candidata. «Cómo se juzgó» (el umbral de suerte y la puerta) y «Mejores en el tramo de búsqueda» quedan debajo.
+- Basta recargar la página: el backend no cambió.
+- **Visto en pantalla** en una copia aislada a 1366×768, con copias del barrido de T13, de un barrido de elementos de 45m y de la búsqueda del 23/11 del usuario. No en los estilos oscuros ni en Electron.
+
 ### Pruebas
+
+`tests/test_sweep_kitchen.py` (7): las pruebas que arma sumando (lugares, sentidos, multiplicadores, sin repetir un bloque de la estrategia) y como gatillo, una estrategia nueva, los topes y la zona fija, el barrido sumando (lo que deja más lo que quita es la estrategia sola en el contexto) y las repetidas, como gatillo y «Sin gasto».
 
 `tests/test_signal_sweep.py` (11): las familias y las parejas dentro de una o entre dos, excursiones y quién llega primero, el control por trimestre, una señal con ventaja contra una al azar y una invertida, un mercado que solo sube, cada señal en su tramo y la puerta sin mirar, pocas señales y tramos opuestos, el umbral, las parejas, las señales iguales a las del probador, y la corrida guardada. La pestaña se vio en una página de prueba con un barrido real de 4 horas (reparto, tabla, detalle y parejas). El usuario la corrió después dentro del backtesting global en 4 horas, con el mismo resultado. Las familias no se vieron en pantalla: la pestaña compila.
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '../../config.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 import { TF_LABEL, describeRule, fmtR } from './ruleTester.js';
+import { tones, Verdict, Scatter, Badge, NextStep, Heading, PickList, Num as ReportNum } from './ReportParts.jsx';
 import { elementLabel, elementLabels } from './elementLabels.js';
 
 /**
@@ -94,6 +95,95 @@ const Num = ({ value, onChange, min, max, step = 1, disabled }) => (
 const Check = ({ checked, onChange, children, title, disabled }) => (
   <label title={title}><input type="checkbox" checked={!!checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />{children}</label>
 );
+// La etiqueta y el color de una finalista, por su veredicto
+const verdictKind = (f) => {
+  const text = f.verdict || '';
+  if (f.candidate || /^Pasa la puerta$/.test(text)) return ['good', f.candidate ? 'Candidata a la fase 2' : 'Pasa la puerta', '#1F6B57'];
+  if (/frágil/i.test(text)) return ['warn', 'Frágil', '#A15C00'];
+  if (/descartar/i.test(text)) return ['bad', 'Descartar', '#C2410C'];
+  return ['none', 'Sin juzgar', '#8A8478'];
+};
+
+/** El resumen del informe (el prototipo D): la respuesta, el embudo, búsqueda contra validación con las tarjetas, y qué hacer */
+function SearchSummary({ report, cfg, picked, onPick, describe }) {
+  const t = tones();
+  const fins = report.finalists || [];
+  const cands = fins.filter(f => verdictKind(f)[0] === 'good');
+  const gate = !!report.funnel;
+  const place = gate ? 'la puerta' : 'la validación';
+  const luck = report.testedBefore > 0 && report.luckAllR != null ? report.luckAllR : report.luckR;
+  const looked = fins.filter(f => !f.hold?.pending);
+  const points = looked.map((f, i) => ({ id: f.key, label: String(fins.indexOf(f) + 1), x: f.train?.edge ?? 0, y: f.hold?.edge ?? 0,
+    mx: f.train?.se ? 1.96 * f.train.se : 0, my: f.hold?.se ? 1.96 * f.hold.se : 0, color: verdictKind(f)[2], title: describe(f) }));
+  if (report.base && !report.base.hold?.pending && report.base.train) {
+    points.push({ id: 'base', label: 'B', x: report.base.train.edge ?? 0, y: report.base.hold?.edge ?? 0, mx: report.base.train.se ? 1.96 * report.base.train.se : 0,
+      my: report.base.hold?.se ? 1.96 * report.base.hold.se : 0, color: '#6B665D', title: 'La estrategia tal como está' });
+  }
+  const sentence = (f) => {
+    const n = (seg) => f[seg]?.n ?? 0;
+    const e = (seg) => fmtR(f[seg]?.edge, 2);
+    const m = (seg) => (f[seg]?.se ? `±${(1.96 * f[seg].se).toFixed(2)}` : '');
+    if (f.hold?.pending) return `${e('train')} R sobre el azar en la búsqueda (${n('train')} trades). No miró ${place}.`;
+    return `${e('train')} R sobre el azar en la búsqueda (${n('train')} trades, ${m('train')}) y ${e('hold')} en ${place} (${n('hold')}, ${m('hold')}). ${f.neighborsUp} de ${f.neighbors?.length ?? 0} vecinas ganan.`;
+  };
+  const steps = [
+    { n: report.tested, text: 'reglas probadas' },
+    { n: report.qualified, text: 'con trades suficientes' },
+    { n: gate ? report.gate?.looked ?? fins.length : fins.length, text: gate ? 'finalistas miraron la puerta' : 'finalistas a la validación' },
+    { n: cands.length, text: gate ? 'pasan la puerta' : 'candidatas a la fase 2', on: true }
+  ];
+  const title = cands.length ? `${cands.length === 1 ? '1 regla' : `${cands.length} reglas`} de ${report.tested} merece${cands.length === 1 ? '' : 'n'} la fase 2`
+    : `Ninguna de las ${report.tested} reglas merece la fase 2`;
+  return (
+    <>
+      <Verdict good={cands.length > 0} title={title}>
+        {cands.length ? `Ganan en la búsqueda y en ${place}${gate ? '' : ', y sus vecinas aguantan'}. Con ${report.tested} reglas probadas, la mejor gana ${fmtR(luck, 2)} R por pura suerte.`
+          : fins.length ? `Ninguna finalista aguanta en ${place}.` : 'Ninguna regla llegó a finalista.'}
+      </Verdict>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', border: `1px solid ${t.line}`, borderRadius: 10, overflow: 'hidden', marginBottom: 10 }}>
+        {steps.map((s, i) => (
+          <div key={i} style={{ padding: '10px 12px', borderLeft: i ? `1px solid ${t.line}` : 'none', background: s.on && s.n ? t.accentSoft : undefined }}>
+            <div style={{ fontSize: 20, fontWeight: 700, color: s.on && s.n ? t.accent : t.ink }}>{s.n ?? '—'}</div>
+            <div style={{ fontSize: 11, lineHeight: 1.35, color: t.muted }}>{s.text}</div>
+          </div>
+        ))}
+      </div>
+      {fins.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+          {points.length > 0 && (
+            <div style={{ flex: '1 1 300px', minWidth: 0 }}>
+              <Heading sub={`A la derecha, ganó en la búsqueda; arriba, en ${place}. Las cruces son su margen. Un clic la elige.`}>¿Siguen ganando con datos nuevos?</Heading>
+              <Scatter points={points} luck={luck} picked={picked} onPick={onPick} xLabel="búsqueda (R)" yLabel={`ganó en ${place}`} />
+            </div>
+          )}
+          <div style={{ flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {fins.map((f, i) => {
+              const [kind, badge, color] = verdictKind(f);
+              const on = f.key === picked;
+              return (
+                <button key={f.key} type="button" onClick={() => onPick(f.key)}
+                  style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'flex-start', border: `1px solid ${on ? t.accent : t.line}`, borderRadius: 10, padding: '10px 12px', background: on ? t.accentSoft : undefined }}>
+                  <ReportNum color={color}>{i + 1}</ReportNum>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                    <b style={{ fontSize: 13, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={describe(f)}>{describe(f)}</b>
+                    <span><Badge kind={kind}>{badge}</Badge></span>
+                    <span style={{ fontSize: 12, lineHeight: 1.45, color: t.muted }}>{sentence(f)}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <NextStep>
+        {cands.length ? `Lleva a la fase 2 solo ${cands.length === 1 ? 'la candidata' : 'dos o tres de las candidatas'}, elegidas ahora y sin ajustarlas después. Con ventajas chicas, la comisión y el deslizamiento se las pueden comer.`
+          : fins.length ? 'Ninguna merece la fase 2. Prueba otros elementos, otro marco o una búsqueda desde una estrategia de la cocina.'
+            : 'No hubo finalistas: baja el mínimo de trades o prueba otros elementos.'}
+      </NextStep>
+    </>
+  );
+}
+
 const STATE = { running: 'corriendo', done: 'terminada', stopped: 'detenida', error: 'con error' };
 const date = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
@@ -213,6 +303,14 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
 
   const running = data?.state === 'running';
   const report = data?.report;
+  // El informe (03/12): la finalista cuyo análisis completo se ve; de fábrica, la primera candidata o la primera finalista
+  const [shownKeyRaw, setShownKey] = useState(null);
+  const finalistKeys = (report?.finalists || []).map(f => f.key).concat(report?.base ? ['base'] : []);
+  const shownKey = finalistKeys.includes(shownKeyRaw) ? shownKeyRaw
+    : ((report?.finalists || []).find(f => f.candidate || /^Pasa la puerta$/.test(f.verdict)) || report?.finalists?.[0])?.key || (report?.base ? 'base' : null);
+  const describeFinalist = (f) => (f.changes ? (f.changes.length ? f.changes.join(' · ') : 'La estrategia tal como está') : describeRule(f.rule));
+  const pickItems = [...(report?.finalists || []).map((f, i) => ({ key: f.key, num: i + 1, name: describeFinalist(f), color: verdictKind(f)[2], title: f.verdict })),
+    ...(report?.base ? [{ key: 'base', num: 'B', name: 'La estrategia tal como está', color: '#6B665D' }] : [])];
   const cfg = data?.config;
   const job = data?.job;
   const pct = job?.total ? Math.round(100 * job.done / job.total) : 0;
@@ -478,33 +576,10 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
       {report && (
         <div className="rt-group">
           <h4>Resultado</h4>
-          <div className="rt-note">
-            De <b>{report.tested}</b> reglas probadas, {report.qualified} llegaron al mínimo de trades. Entre tantas, una regla sin ventaja puede
-            verse hasta <b>{fmtR(report.luckR)}</b> R sobre los controles por pura suerte: una ventaja menor que eso en el tramo de búsqueda no dice nada.
-          </div>
-          {report.funnel ? (
-            <>
-              <div className="rt-note" style={{ marginTop: 4 }}>
-                Por tramo, ese umbral de suerte es de {fmtR(report.luckParts?.a)} R en el primero y {fmtR(report.luckParts?.b)} R en el segundo.
-                {report.testedBefore > 0 && <> Contando las <b>{report.testedBefore.toLocaleString('es-CO')}</b> reglas de las búsquedas anteriores, sube a <b>{fmtR(report.luckAllR)}</b> R.</>}
-              </div>
-              <div className="rt-note" style={{ marginTop: 4 }}>
-                {report.gate.free && <b>Sin gasto de las fases: el margen cuenta solo las miradas de esta búsqueda. </b>}
-                <b>La puerta</b> (el tercer tramo, que la búsqueda no miró): la vieron {report.gate.looked} finalistas de un cupo de {report.gate.quota} (solo las que ganaron en sus dos tramos)
-                {report.gate.before > 0 && <>, y antes {report.gate.before} de otras búsquedas con el mismo corte</>}. Con {report.gate.looks} miradas, ganar
-                con margen pide {report.gate.z} errores en vez de 1.64. Pasaron {report.gate.passed}, {report.gate.strong} de ellas con ese margen;
-                a la fase 2 van a lo sumo {report.gate.phase2Quota}.
-              </div>
-            </>
-          ) : (
-          <div className="rt-note" style={{ marginTop: 4 }}>
-            En la validación, el 10% con mejor aptitud ({report.topCount} reglas) dio <R value={report.topHoldEdge} /> R sobre los controles, contra
-            {' '}<R value={report.allHoldEdge} /> R de todas. Si las mejores no superan al resto en la validación, la búsqueda eligió suerte.
-            {report.spearman != null && <> Correlación por rangos entre búsqueda y validación: {report.spearman} ({report.pairs} reglas); alta no significa
-              ventaja, porque las reglas que pierden suelen perder en los dos tramos.</>}
-          </div>
-          )}
-          {report.base && (
+          <SearchSummary report={report} cfg={cfg} picked={shownKey} onPick={setShownKey} describe={describeFinalist} />
+          <Heading sub="Elige una de las mejores, en la lista o en el gráfico, para ver su análisis completo.">Análisis completo</Heading>
+          {pickItems.length > 0 && <PickList items={pickItems} picked={shownKey} onPick={setShownKey} />}
+          {report.base && shownKey === 'base' && (
             <div style={{ borderTop: '1px solid var(--t-line, #ddd)', padding: '6px 0', marginTop: 6 }}>
               <div><b>La estrategia tal como está</b> ({kitchenTitle(cfg.kitchen)}), para comparar{report.base.finalist ? ': además fue finalista' : ''}</div>
               <table className="rt-table">
@@ -520,13 +595,12 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
               <div className="rt-note">Aptitud <R value={report.base.fitness} />. {report.funnel ? 'Mirar la puerta con la base cuenta como una mirada más.' : ''}</div>
             </div>
           )}
-          <h4 style={{ marginTop: 8 }}>Finalistas</h4>
           {!report.finalists.length && (report.funnel
             ? <div className="rt-note">Ninguna regla ganó en sus dos tramos{report.gate?.best != null ? <> (la mejor aptitud fue <R value={report.gate.best} />)</> : null}: nadie miró la puerta, y no se gastó.</div>
             : <div className="rt-note">Ninguna regla llegó al mínimo de trades.</div>)}
-          {report.finalists.map((f, i) => (
+          {report.finalists.map((f, i) => (f.key !== shownKey ? null : (
             <div key={f.key} style={{ borderTop: "1px solid var(--t-line, #ddd)", padding: "6px 0", marginBottom: 4 }}>
-              <div><b>{i + 1}.</b> {f.changes ? (f.changes.length ? f.changes.join(' · ') : 'La estrategia tal como está') : describeRule(f.rule)}</div>
+              <div><b>{i + 1}.</b> {describeFinalist(f)}</div>
               <div className={f.candidate ? 'rt-warn' : 'rt-note'} style={{ margin: '4px 0' }}><b>{f.verdict}</b></div>
               <table className="rt-table">
                 <thead><tr><th></th><th>Trades</th><th>R medio</th>
@@ -621,7 +695,34 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
               </button>
               )}
             </div>
-          ))}
+          )))}
+          <Heading>Cómo se juzgó</Heading>
+          <div className="rt-note">
+            De <b>{report.tested}</b> reglas probadas, {report.qualified} llegaron al mínimo de trades. Entre tantas, una regla sin ventaja puede
+            verse hasta <b>{fmtR(report.luckR)}</b> R sobre los controles por pura suerte: una ventaja menor que eso en el tramo de búsqueda no dice nada.
+          </div>
+          {report.funnel ? (
+            <>
+              <div className="rt-note" style={{ marginTop: 4 }}>
+                Por tramo, ese umbral de suerte es de {fmtR(report.luckParts?.a)} R en el primero y {fmtR(report.luckParts?.b)} R en el segundo.
+                {report.testedBefore > 0 && <> Contando las <b>{report.testedBefore.toLocaleString('es-CO')}</b> reglas de las búsquedas anteriores, sube a <b>{fmtR(report.luckAllR)}</b> R.</>}
+              </div>
+              <div className="rt-note" style={{ marginTop: 4 }}>
+                {report.gate.free && <b>Sin gasto de las fases: el margen cuenta solo las miradas de esta búsqueda. </b>}
+                <b>La puerta</b> (el tercer tramo, que la búsqueda no miró): la vieron {report.gate.looked} finalistas de un cupo de {report.gate.quota} (solo las que ganaron en sus dos tramos)
+                {report.gate.before > 0 && <>, y antes {report.gate.before} de otras búsquedas con el mismo corte</>}. Con {report.gate.looks} miradas, ganar
+                con margen pide {report.gate.z} errores en vez de 1.64. Pasaron {report.gate.passed}, {report.gate.strong} de ellas con ese margen;
+                a la fase 2 van a lo sumo {report.gate.phase2Quota}.
+              </div>
+            </>
+          ) : (
+          <div className="rt-note" style={{ marginTop: 4 }}>
+            En la validación, el 10% con mejor aptitud ({report.topCount} reglas) dio <R value={report.topHoldEdge} /> R sobre los controles, contra
+            {' '}<R value={report.allHoldEdge} /> R de todas. Si las mejores no superan al resto en la validación, la búsqueda eligió suerte.
+            {report.spearman != null && <> Correlación por rangos entre búsqueda y validación: {report.spearman} ({report.pairs} reglas); alta no significa
+              ventaja, porque las reglas que pierden suelen perder en los dos tramos.</>}
+          </div>
+          )}
           <div className="rt-note">
             Una candidata se corre en la pestaña «Avanzado» con "Correr en todas las monedas" en la fase 1 y, si te convence, en la fase 2. Lleva a la
             fase 2 solo dos o tres, elegidas ahora y sin ajustarlas después: cada regla que pasa por ahí la gasta un poco.
