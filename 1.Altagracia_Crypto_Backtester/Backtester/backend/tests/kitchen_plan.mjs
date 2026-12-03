@@ -5,4 +5,4 @@ import { readFileSync } from 'node:fs';
 import { signalPlan } from '../../frontend/src/components/kitchen/kitchenDoc.js';
 
 const cases = JSON.parse(readFileSync(0, 'utf-8') || '[]');
-process.stdout.write(JSON.stringify(cases.map(({ exit, signal, candle, entry }) => signalPlan(exit, { signal, candle, entry }))));
+process.stdout.write(JSON.stringify(cases.map(({ exit, signal, candle, entry, fee }) => signalPlan(exit, { signal, candle, entry, fee: fee ?? 0 }))));

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import OrderConfirmationModal from './OrderConfirmationModal';
 import AnalysisLevels from './AnalysisLevels';
-import { autoOrderType, orderEntry, orderPreview, orderQuantity, priceAtPercent } from './orderPlan.js';
+import { FEE_TAKER, autoOrderType, entryFeeFor, orderEntry, orderPreview, orderQuantity, priceAtPercent } from './orderPlan.js';
 import { blindScale, maskPrice, priceLabel, pricesHidden } from './blindClock.js';
 
 const SIZE_MODE_KEY = 'backtesting_order_size_mode';
@@ -81,9 +81,10 @@ const TradingControls = ({ symbol, orderManager, currentPrice, currentTime, char
     mode: sizeMode,
     amount: parseFloat(sizeMode === 'risk' ? riskUSDT : quantityUSDT),
     entry: fillPrice,
-    stopLoss
+    stopLoss,
+    entryFee: entryFeeFor(finalType)
   });
-  const preview = orderPreview({ quantity, entry: fillPrice, stopLoss, takeProfit });
+  const preview = orderPreview({ quantity, entry: fillPrice, stopLoss, takeProfit, entryFee: entryFeeFor(finalType), exitFee: FEE_TAKER });
 
   const changeSizeMode = (mode) => {
     setSizeMode(mode);

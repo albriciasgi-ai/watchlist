@@ -193,6 +193,7 @@ try:
         got = run(auto.on_signal(signal(3, **more)))
         check(name, got["status"] == "skipped" and word in got["why"] and len(bot.trades()) == before, str(got))
 
+    skipped("largo y corto en la misma vela no abren ninguno, como la cocina", "misma vela", both=True)
     skipped("una senal que llega una vela tarde solo avisa", "tarde", late=1)
     skipped("una que se anota mucho despues del cierre, tambien", "tarde", delay_ms=91_000)
     skipped("con un hueco en las velas solo avisa", "hueco", gap=True)
@@ -358,7 +359,7 @@ try:
           len(kany_b) >= 2 and all(s.get("both") for s in kany_b) and {s["side"] for s in kany_b} == {1, -1}
           and all(act(s) and act(s)["status"] == "skipped" and "misma vela" in act(s)["why"] for s in kany_b)
           and not any(o["pattern"].startswith("Cualquier lado") for o in trades_b), f"{len(kany_b)} senales")
-    check("las de un solo lado no llevan `both`", all("both" not in s for s in kvol_b))
+    check("las de un solo lado llevan `both` en falso", all(s.get("both") is False for s in kvol_b))
     auto.set_ticket(TICKET)
     auto.set_ticket({**TICKET, "symbol": "ETHUSDT"})
 

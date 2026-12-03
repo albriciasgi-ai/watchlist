@@ -271,8 +271,8 @@ test('lo que se hizo con una señal de la automática, y los frenos que son la r
   assert.deepEqual([ticketReal.kind, ticketReal.text], ['warned', 'el bot no dice cuál es su cuenta activa: la central solo opera en Demo']);
   assert.equal(of({ status: 'skipped', why: 'la cuenta activa de Alpaca es live y la central solo opera en paper: live se permite en el tablero' }).kind, 'warned');
   assert.equal(of({ status: 'skipped', why: 'ya hay una posicion en esa moneda' }).kind, 'braked');   // Un freno sigue siendo un freno
-  const pair = of({ status: 'skipped', why: 'senal de largo y de corto en la misma vela: no abrio ninguna' });
-  assert.deepEqual([pair.kind, pair.pill, pair.text], ['warned', 'SOLO AVISÓ', 'señal de largo y de corto en la misma vela: no abrió ninguna']);
+  const pair = of({ status: 'skipped', why: 'largo y corto en la misma vela: no abre ninguno' });
+  assert.deepEqual([pair.kind, pair.pill, pair.text], ['warned', 'SOLO AVISÓ', 'largo y corto en la misma vela: no abre ninguno']);
   assert.equal(whyText('la version armada ya no esta guardada: sin su salida'), 'la versión armada ya no está guardada: sin su salida');
   assert.equal(whyText('el bot no dice cual es la cuenta activa de Alpaca: la central solo opera en paper'),
     'el bot no dice cuál es la cuenta activa de Alpaca: la central solo opera en paper');

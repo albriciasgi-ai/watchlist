@@ -71,7 +71,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
    - en la tarjeta de la semiautomática, un enlace dice «solo Demo», «cuenta Real: solo avisa», «Real permitido» u «operando en Real», y lo cambia con su confirmación;
    - en el tablero y al armar, un aviso de las monedas con ticket o en automática que el bot no opera, con «Agregarlas al bot…»;
    - los textos de armar, del ticket, de la automática y del detalle del mapa dicen la regla de la cuenta.
-4. **Pruebas:** `kitchen_auto_checks.py` suma 8 (88) y `central.test.mjs` 2 (17); `centralboard.test.mjs` (14), al día. Pasan `kitchen_checks.py` (54), `central_stock_checks.py` (22), `stock_exec_checks.py` (53) y `run_checks.py` (55), y la página se arma.
+4. **Pruebas:** `kitchen_auto_checks.py` suma 8 (89, con la de la misma vela que trajo main) y `central.test.mjs` 2 (17); `centralboard.test.mjs` (14), al día. Pasan `kitchen_checks.py` (55), `central_stock_checks.py` (22), `stock_exec_checks.py` (53) y `run_checks.py` (55), y la página se arma.
 
 **IMPORTANTE:**
 - **Pasar a Real, el día que se quiera:**
@@ -109,7 +109,7 @@ Ese día el usuario ya operaba en Demo con la semiautomática y las estrategias 
 **Cambios:**
 1. **Suite, servidor** (`kitchen_auto.py`): un interruptor por estrategia armada. Cada señal, en cualquiera de sus monedas, sale sin ticket con la salida de la versión armada, la misma que juzga el backtesting global. Un ticket manda en su moneda. Usa los mismos frenos, el mismo tope del día y el interruptor general. Encenderla pide `ARMAR_AUTOMATICA`.
 2. **Solo en Demo:** con una cuenta Real, o si el bot no dice cuál está activa, la señal solo avisa. En acciones con el bot, solo paper. Desde la tarde, salvo con el permiso de Real del tablero (entrada de arriba).
-3. **Largo y corto en la misma vela no abren ninguno,** con ticket o en automática (`kitchen_watch.both_sides`), como el backtesting global y App 1. Antes la semiautomática abría el largo.
+3. **Largo y corto en la misma vela no abren ninguno,** con ticket o en automática (`both` en la señal del vigilante), como el backtesting global y App 1. Antes la semiautomática abría el largo.
 4. **Página:**
    - el paso «Automática» al armar, con su salida en palabras y su confirmación;
    - la etiqueta en la tarjeta, en el tablero, en el detalle del mapa y en las señales;
@@ -129,6 +129,30 @@ Ese día el usuario ya operaba en Demo con la semiautomática y las estrategias 
 - **Decidido por mí, por confirmar:** solo en Demo (después, salvo con el permiso de Real); un ticket manda sobre la automática; al armar, automática o el mismo ticket en todas las monedas; la automática cuelga del interruptor general.
 
 **Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo", "La automática (paso 5, 02/12)", y `docs/PLAN_CENTRAL_ESTRATEGIAS.md`
+
+---
+
+### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: Lo Decidido tras las 50 Estrategias de la Cocina
+
+**Pedido:** las respuestas del usuario a lo que las pruebas dejaron para decidir: «1. guardar las zonas por moneda y marco 2. que todas incluyan las comisiones 3. que sean 30 4. que sea más lenta, sólo para esas que tienen el swing 5. No se qué decidir, qué sugieres?».
+
+**Cambios:**
+1. **Zonas por moneda y marco** (`kitchen.py`): los soportes y resistencias, los FVG y los order blocks salen de la historia de la moneda (las velas del caché de App 1), por tramos fijos que comparten los pedidos. Ya no dependen de cuántas velas trae el pedido. Sin historia que llegue a la última vela (la suite en vivo), como antes.
+2. **Comisiones en el tamaño por riesgo** (`orderPlan.js`): la de entrada (0.02 % en una limit, 0.055 % en las demás) y la de salida en el stop. En el panel de trading de App 1 y de la suite, la orden de una señal, las estrategias armadas, el backtesting global y el R de «Comparar». Lo que se ve («pierde», «gana») también.
+3. **31 días en 1m:** la cocina calienta con 44,640 velas.
+4. **El Swing:** ya detenía el reloj solo en las estrategias que lo leen; no cambió.
+5. **El caché de las fases, sin choques:** al probar una de las estrategias de prueba en BTC 15m, todas las pestañas del backtesting global decían «PermissionError: [WinError 32]». Dos pedidos armaban la misma fase a la vez; ahora uno espera al otro y el guardado no choca (`rule_tester.save_npz`, `path_lock`).
+6. **Las filas del trade elegido, como en la cocina:** con una estrategia de la cocina, una fila por capa con su color, solo donde se cumple, y debajo de las velas sin taparlas (la escala les deja lugar, también en la cocina y en la suite).
+7. **La semiautomática de la suite** (el usuario, tras la sugerencia: «Sí, que no abra»): con largo y corto en la misma vela no abre ninguno, como la cocina y el global (`both` en la señal del vigilante).
+8. **Pruebas:** `test_cache_save.py` (3), `ruletester.test.mjs` (22); `test_kitchen.py` suma 3 y cambia una (74), `orders.test.mjs`, `kitchen.test.mjs` y `semmap.test.mjs` al día; `kitchen_checks.py` (55) y `kitchen_auto_checks.py` (49).
+
+**IMPORTANTE:**
+- Basta reiniciar el backend de App 1 (se recarga solo) y recargar su página; la suite se reinicia sola al abrirla.
+- **Medido con las velas reales:** T17 (BTC 4h) da 67 señales con 300 o 2,000 velas hacia atrás, y T14 en ETH, 131 con 840 o 3,000. El primer pedido de cada marco lee el archivo de velas (unos 5 s).
+- **Cambia el tamaño de las órdenes** por riesgo: un poco menor, porque el riesgo incluye las comisiones.
+- **Sin ver en pantalla:** compila y las pruebas pasan.
+
+**Ver:** `docs/PRUEBAS_COCINA.md`, "Lo decidido tras las 50 (02/12)", y `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, "Lo decidido tras las 50 estrategias (02/12)"
 
 ---
 
@@ -152,7 +176,7 @@ Ese día el usuario ya operaba en Demo con la semiautomática y las estrategias 
 
 ---
 
-### App 1 - 2 Diciembre 2026: Pruebas a Fondo de la Cocina, Tanda 1, y lo que Corrigió
+### App 1 - 2 Diciembre 2026: Pruebas a Fondo de la Cocina, las 50 Estrategias y lo que Corrigieron
 
 **Pedido:** «crea 50 estrategias diferentes para utilizar los diferentes elementos de la cocina [...] y corre la reproducción», de a 4, armadas a la vez, empezando por las que dieron buenos resultados en el backtesting global; dejarlas en el registro de App 1 para abrirlas y simularlas él. Tras la tanda 1: «sí, arregla todos y une a main para seguir con la siguiente tanda».
 
@@ -171,6 +195,8 @@ Ese día el usuario ya operaba en Demo con la semiautomática y las estrategias 
    - largo y corto en la misma vela no abren ninguno, como el backtesting global (H19): la cocina abría el largo y no anotaba el corto;
    - una estrategia armada que lee una serie del gráfico con su indicador apagado lo avisa bajo lo armado;
    - al encender o apagar un indicador, las armadas que leen series del gráfico vuelven a pedir: antes seguían sin la serie hasta agotar lo adelantado.
+10. **Tandas 5 a 7 (T17 a T28):** «Solo avisa», monto fijo, el contexto en la señal, order flow en 5m y las series del gráfico, todas iguales al motor. Corregido: una estrategia que no se adelanta (marcas del Swing) veía su señal una vela tarde, y la reproducción retenida se veía en pausa pero seguía sola. Para decidir: las zonas viejas que conoce la cocina dependen de cuántas velas lleva el pedido, y con stops cortos el tamaño por riesgo no cuenta las comisiones (en 5m, una pérdida es de 2.4R).
+11. **Tandas 8 a 13 (T29 a T50):** 1h, 4h, 15m y 5m en otros periodos de 2026, y la tanda 13 en ETH (con dos de BTC armadas allí). Todas iguales al motor, sin arreglos nuevos. El resumen de las 50, con lo corregido y lo que queda para decidir, está al final de `docs/PRUEBAS_COCINA.md`.
 6. **Tanda 1** (T01 a T04, las cuatro mejores del backtesting global, BTC 4h): cada corredor vio exactamente las señales del motor y cada una abrió un trade o encontró la posición ocupada. En el registro de App 1 del usuario como «T01…» a «T04…».
 
 **IMPORTANTE:**

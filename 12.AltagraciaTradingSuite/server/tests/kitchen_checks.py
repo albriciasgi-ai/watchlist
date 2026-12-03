@@ -164,6 +164,9 @@ try:
         want |= {(symbol, t, side) for t, side in engine_signals(symbol, doc_of(2.0), 1120, 121) if t + M15 > START + 1000 * M15 + 5000}
     check("vela a vela anota las senales que el motor da de una sola vez", got == want and len(want) > 10, f"{len(got)} contra {len(want)}")
     check("cada senal una sola vez", len(watch.log(limit=5000)) == len(got) == len(heard))
+    pairs = {(sym, t) for sym, t, side in got if (sym, t, -side) in got}
+    check("una senal dice si la misma vela dio largo y corto (02/12)",
+          all(s["both"] == ((s["symbol"], s["t"]) in pairs) for s in watch.log(limit=5000)), f"{len(pairs)} velas dobles")
     check("ninguna senal es anterior a armar", min(s["known_at"] for s in watch.log(limit=5000)) > START + 1000 * M15 + 5000)
     check("cada una se anota al cerrar su vela, sin atraso", all(s["known_at"] == s["t"] + M15 and s["late"] == 0 and s["delay_ms"] == 5000
                                                                 for s in watch.log(limit=5000)))

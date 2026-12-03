@@ -1,5 +1,6 @@
 // Probador de reglas del Observador: la regla de la ventana, su forma para el backend y las reglas guardadas.
 // Uso: node tests/ruletester.test.mjs
+import { TONES } from '../src/components/kitchen/kitchenDoc.js';
 import assert from 'node:assert/strict';
 import {
   defaultRule, deleteRule, describeRule, fromBackendRule, isRuleTester, loadSavedRules, ruleTesterUrl, saveRule,
@@ -166,6 +167,25 @@ test('lo que usó la regla en el trade elegido pasa al gráfico: líneas, elemen
   assert.deepEqual(skippedSignals(context).map(s => s.what), ['filtro de CVD u OI']);
   assert.deepEqual(contextBands({ success: false }), []);
   assert.deepEqual(contextBands(null), []);
+});
+
+test('las filas de una estrategia de la cocina en el trade elegido van como en la cocina: una por capa, su color y solo donde se cumple', () => {
+  const H = 3600000;
+  const rows = [
+    { key: 'kctx', label: 'Capa 1 · Contexto', items: [[0, 1], [H, 0], [2 * H, 1]], kitchen: true },
+    { key: 'kzone', label: 'Capa 2 · Zona', items: [[0, 0]], kitchen: true },
+    { key: 'kstep0', label: 'Paso 1 (encadenado con lo anterior)', items: [[H, 1]], kitchen: true },
+    { key: 'kb:g0b0', label: 'Barra divergente', items: [[2 * H, 1], [3 * H, 0]], kitchen: true }
+  ];
+  const signals = [{ t: 2 * H, dir: 1, what: 'trade', n: 1 }, { t: 3 * H, dir: 1, what: 'posición abierta' }];
+  const ticks = contextBands({ success: true, tf: 60, rows, signals }).filter(b => b.kind === 'ticks');
+  assert.deepEqual(ticks.map(b => b.label), ['Contexto', 'Zona', 'Paso 1', 'Señal'], 'cada bloque va en el cuadro de la señal, no en una fila');
+  assert.deepEqual(ticks.map(b => b.tone), [TONES.context, TONES.zone, TONES.step, TONES.signal]);
+  assert.deepEqual(ticks[0].items, [[0, 1], [2 * H, 1]], 'donde no se cumple no se pinta');
+  assert.deepEqual(ticks[1].items, []);
+  assert.deepEqual(ticks[3].items, [[2 * H, 1], [3 * H, 2]], 'la señal del trade fuerte y las demás claras');
+  const rule = contextBands({ success: true, tf: 60, rows: [{ key: 'oi', label: 'OI sube', items: [[0, 1], [H, 0]] }], signals: [] }).filter(b => b.kind === 'ticks');
+  assert.deepEqual(rule.map(b => [b.label, b.tone, b.items]), [['OI sube', undefined, [[0, 1], [H, 0]]]], 'los filtros de una regla siguen en verde y rojo');
 });
 
 test('cada condición de la regla al cerrar la vela de la señal: elementos que dispararon y filtros con su valor', () => {

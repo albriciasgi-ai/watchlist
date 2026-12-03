@@ -4,6 +4,7 @@
 // y dashboard reciben la vista de una cuenta (`accountView`), que se comporta como un OrderManager con solo sus órdenes
 // y el mismo saldo de inicio. Una sesión guardada antes no trae cuentas: todo es «Manual».
 import OrderManager from './OrderManager.js';
+import { FEE_TAKER, entryFeeFor } from './orderPlan.js';
 
 export const MANUAL = 'manual';
 const DRAFT = 'k:borrador';
@@ -107,7 +108,10 @@ export function accountSummary(manager, id) {
 /** El R de un trade cerrado: su resultado sobre lo que arriesgaba al entrar (entrada contra stop). null sin stop */
 export function tradeR(order) {
   const entry = Number(order?.executedPrice || order?.entryPrice);
-  const risk = Math.abs(entry - Number(order?.stopLoss)) * Number(order?.quantity);
+  const stop = Number(order?.stopLoss);
+  // Lo arriesgado incluye las comisiones de entrada y de salida en el stop (02/12), como el tamaño por riesgo: una
+  // pérdida en el stop es −1 R
+  const risk = (Math.abs(entry - stop) + entry * entryFeeFor(order?.type) + stop * FEE_TAKER) * Number(order?.quantity);
   return risk > 0 && Number.isFinite(order?.pnl) ? order.pnl / risk : null;
 }
 

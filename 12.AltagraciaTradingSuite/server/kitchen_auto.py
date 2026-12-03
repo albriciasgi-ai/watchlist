@@ -266,10 +266,12 @@ class KitchenAuto:
             return skip("el ticket esta apagado")
         if not self.config["enabled"]:
             return skip("la semiautomatica esta apagada")
+        if signal.get("both"):
+            # Como la cocina y el backtesting global (H19): la vela no dice hacia donde va, y no se abre ninguno (02/12),
+            # ni con ticket ni en automatica
+            return skip("largo y corto en la misma vela: no abre ninguno")
         if ticket is not None and ticket["sides"] not in ("both", side):
             return skip(f"el ticket solo opera {'largos' if ticket['sides'] == 'long' else 'cortos'}")
-        if signal.get("both"):
-            return skip("senal de largo y de corto en la misma vela: no abrio ninguna")
         if signal.get("late") or signal.get("delay_ms", 0) > self.config["late_s"] * 1000:
             return skip("la senal llego tarde")
         if signal.get("gap"):

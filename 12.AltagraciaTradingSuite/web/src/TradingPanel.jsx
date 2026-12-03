@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onPick, readPick } from './ladderPick.js';
-import { orderPreview, orderQuantity, priceAtPercent, AUTO_ENTRY_DISTANCE } from '@app1/components/backtesting/orderPlan.js';
+import { FEE_TAKER, entryFeeFor, orderPreview, orderQuantity, priceAtPercent, AUTO_ENTRY_DISTANCE } from '@app1/components/backtesting/orderPlan.js';
 import AnalysisLevels from '@app1/components/backtesting/AnalysisLevels.jsx';
 import { chosenLabel, knownLevels } from '@app1/components/indicators/analysisLevels.js';
 import { getJson, postJson } from './api.js';
@@ -179,9 +179,10 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
   const stop = usingBox ? box.slPrice : priceAtPercent(refPrice, side, slPct, false);
   const target = usingBox ? box.tpPrice : priceAtPercent(refPrice, side, tpPct, true);
   const amount = parseFloat(size.mode === 'risk' ? size.risk : size.fixed);
-  const rawQty = refPrice > 0 ? orderQuantity({ mode: size.mode, amount, entry: refPrice, stopLoss: stop }) : 0;
+  const entryFee = entryFeeFor(finalType);   // Con las comisiones (02/12), como el ticket de la semiautomática
+  const rawQty = refPrice > 0 ? orderQuantity({ mode: size.mode, amount, entry: refPrice, stopLoss: stop, entryFee }) : 0;
   const quantity = floorTo(rawQty, step);
-  const preview = orderPreview({ quantity, entry: refPrice || 0, stopLoss: stop, takeProfit: target });
+  const preview = orderPreview({ quantity, entry: refPrice || 0, stopLoss: stop, takeProfit: target, entryFee, exitFee: FEE_TAKER });
 
   const blocked = (() => {
     if (!status) return 'El bot no responde';

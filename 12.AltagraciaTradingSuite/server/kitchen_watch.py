@@ -94,15 +94,6 @@ def has_gap(rows: list, step: int, last: int = GAP_BARS) -> bool:
     return any(b["timestamp"] - a["timestamp"] != step for a, b in zip(tail, tail[1:]))
 
 
-def both_sides(signals: list) -> set:
-    """Las velas con senal de largo y de corto a la vez (02/12/2026). Cada senal se anota igual, con `both`, y la
-    semiautomatica y la automatica no abren ninguna de las dos: como el backtesting global (H19) y la cocina de App 1."""
-    seen = {}
-    for s in signals:
-        seen.setdefault(s["t"], set()).add(s["side"])
-    return {t for t, sides in seen.items() if len(sides) > 1}
-
-
 class KitchenWatch:
     def __init__(self, folder: Path, symbols_source=None, fetch_full=None, fetch_recent=None, now=None, flow_until=None,
                  store=kitchen_store, page_source=None, stocks=None):
@@ -444,11 +435,10 @@ class KitchenWatch:
             gap = has_gap(rows, step)
             if closed > st["cut"]:
                 since = self._since(entry, symbol)
-                both = both_sides(out["signals"])
                 for sig in out["signals"]:
                     known = sig["t"] + step
                     if st["cut"] < known <= closed and known > since:
-                        await self._record(entry, symbol, sig, known, closed, step, gap, flow_late, out, st, both=sig["t"] in both)
+                        await self._record(entry, symbol, sig, known, closed, step, gap, flow_late, out, st)
                 st["cut"] = closed
             st.update(now=out, waiting=None, wait_from=None, gap=gap, flow_late=flow_late, last_check=now, error=None, page_errors=page_errors)
             st["checks"] += 1
@@ -505,12 +495,10 @@ class KitchenWatch:
                 st["waiting"] = "el order flow (leyendo los trades)"
                 return True
             if closed > st["cut"]:
-                both = both_sides(out["signals"])
                 for sig in out["signals"]:
                     known = sig["t"] + step
                     if st["cut"] < known <= closed and known > since:
-                        await self._record(entry, symbol, sig, known, closed, step, False, flow_late, out, st, now=clock,
-                                           both=sig["t"] in both)
+                        await self._record(entry, symbol, sig, known, closed, step, False, flow_late, out, st, now=clock)
                 st["cut"] = closed
             st.update(now=out, waiting=None, wait_from=None, gap=False, flow_late=flow_late, last_check=self._now(), error=None,
                       page_errors=page_errors)
@@ -540,7 +528,7 @@ class KitchenWatch:
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, separators=(",", ":"), ensure_ascii=False) + "\n")
 
-    async def _record(self, entry, symbol, sig, known, closed, step, gap, flow_late, out, st, now=None, both=False):
+    async def _record(self, entry, symbol, sig, known, closed, step, gap, flow_late, out, st, now=None):
         key = signal_key(entry["strategy"], entry["v"], symbol, entry["tf"], sig["t"], sig["side"])
         if key in self._keys:
             return
@@ -553,9 +541,10 @@ class KitchenWatch:
                   "close": sig["close"], "high": sig["high"], "low": sig["low"], "atr": sig["atr"], "zone": sig["zone"],
                   "swing": sig.get("swing"), "market": "stocks" if stock else "crypto",
                   "unavailable": len(out["unavailable"]),
+                  # Largo y corto en la misma vela (02/12): ni el ticket ni la automatica abren ninguno, como la cocina y el
+                  # backtesting global (H19)
+                  "both": any(o["t"] == sig["t"] and o["side"] != sig["side"] for o in out["signals"]),
                   "text": f"Señal de {SIDE_NAME[sig['side']]} · {entry['name']} v{entry['v']} · {symbol} {entry['tf']}"}
-        if both:
-            signal["both"] = True        # la misma vela dio tambien la del otro lado: ninguna abre (02/12)
         path = self._day_file(known)
         self._append(path, signal)      # primero se anota: pase lo que pase despues, la senal no se repite
         self._remember(key)

@@ -158,3 +158,227 @@ Dos meses de una moneda: no dicen nada de la ventaja de cada una.
    - **Frente al backtesting global:** el global arma la fase entera y conoce todas las zonas, así que una estrategia con zonas puede dar más señales allí que en la simulación.
 
    Una salida sería una memoria de zonas por moneda y marco que no dependa de dónde empieza el pedido. No se cambió.
+
+## Tanda 6: 5 minutos, order flow fino
+
+| | Estrategia | Contexto y zona | Gatillo | Salida |
+|---|---|---|---|---|
+| T21 | Delta extremo | CVD de 20 velas a favor | delta extremo o mínimo/máximo delta chico (cualquiera, en 2 velas) | stop 1 ATR, 1.5R |
+| T22 | Órdenes reales | cerca de un FVG (0.5 ATR) | barrido real u orden grande | stop en la zona, 2R |
+| T23 | Absorción | cerca de una zona de liquidaciones | absorción o Exhaustion Print (en 3 velas) | stop en el swing, tope de 3 ATR, 2R |
+| T24 | Divergencias y la tabla de la vela | — | divergencia de delta o de precio → en la misma vela o hasta 3 después, máximo delta de la vela de 2 veces lo típico | stop detrás de la vela, 2R |
+
+**Referencia (10 al 20/01/2026, desde las 05:00 UTC, el comienzo de la simulación):** T21 235 señales, T22 36, T23 17 y T24 119.
+
+**Reproducción, las cuatro armadas a la vez:** las cuatro dieron exactamente las señales del motor, con los Elementos OF de 5 minutos leídos del almacén en segundo plano. Las 300 órdenes entraron a mercado, ninguna tarde.
+
+| | Trades | Acierto | P&L | Pérdida media | Ganancia media | Stop medio |
+|---|---|---|---|---|---|---|
+| T21 | 179 | 22 % | −3,064.08 | −23.62 | +6.22 | 0.096 % |
+| T22 | 15 + 1 abierta | 27 % | −98.07 | −14.83 | +16.25 | 0.344 % |
+| T23 | 14 | 36 % | −61.17 | −15.81 | +16.23 | 0.306 % |
+| T24 | 91 | 20 % | −1,711.69 | −26.28 | +11.47 | 0.128 % |
+
+### Hallado
+
+1. **Para decidir: con stops cortos, el tamaño por riesgo no cuenta las comisiones.** En 5 minutos el stop de 1 ATR queda a 0.1 % del precio. Arriesgar 10 USDT da una posición de unos 10,400 USDT, y la comisión taker de entrada y salida (0.055 % por lado) suma unos 11 USDT. Así un trade perdedor de T21 pierde 23.62 en promedio (2.4R) y uno ganador gana 6.22 de los 15 de su objetivo. El 02/12 la suite ya cambió esto en el ticket de la semiautomática, a pedido tuyo (`signal_plan(..., fee=)`); la cocina, la simulación manual y el backtesting global siguen sin contarlas, a propósito. Lo mismo se vio en la tanda 2 (punto 3) y en «Comparar» (una pérdida en el stop mínimo da −1.6 R).
+
+## Tanda 7: 15 minutos, series que calcula el gráfico
+
+| | Estrategia | Serie del gráfico | Gatillo | Salida |
+|---|---|---|---|---|
+| T25 | Interés abierto | histograma (muy grande, 3 veces lo típico) y flow (gira) | uno de los dos → en la misma vela o hasta 4 después, volumen alto | stop 1.5 ATR, 2R |
+| T26 | CVD | contexto: el CVD sobre cero | impulso de 2 ATR | stop detrás de la vela, 2R |
+| T27 | Swing | la marca del Swing Detector | la marca → cruce de la EMA 20 (hasta 6 velas) | stop en el swing, 2R |
+| T28 | Bandas del VWAP | cruza la banda superior 1 o rebota en la inferior 1 | cualquiera, en 2 velas | stop detrás de la vela, 2R |
+
+**Referencia (01 al 21/02/2026):** se calcula en la página (`getKitchenSeries` y un solo pedido), al final de la reproducción. Antes, el Swing solo conoce sus marcas hasta la hora simulada: calculada al comienzo daba 1 señal.
+
+**Reproducción, las cuatro armadas a la vez** (la segunda corrida; el CVD, el VWAP y el Swing se encendieron el 01/02 a las 19:15 UTC, con las cuatro ya armadas): T25, T26 y T27 dieron exactamente las del motor (275, 42 y 108), y T28 446 menos las 5 velas con largo y corto a la vez. Todas las órdenes a mercado, ninguna tarde.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T25 | 71 + 1 abierta | 31 % | −145.67 | 275 (203 con la posición ocupada) |
+| T26 | 33 | 42 % | +32.48 | 42 desde las 19:15 (9 ocupada) |
+| T27 | 27 + 1 abierta | 30 % | −56.19 | 108 (80 ocupada) |
+| T28 | 128 | 31 % | −437.23 | 441 velas (309 ocupada, 5 con largo y corto) |
+
+### Hallado y corregido
+
+1. **Una estrategia que no se adelanta veía sus señales una vela tarde.** Una que lee marcas del gráfico (el Swing) se calcula vela por vela. Cuando lo calculado llegaba justo a la última vela cerrada, el reloj no paraba en el cierre de la vela en curso: pasaba de largo y la señal se veía después. En la primera corrida, T27 tuvo 11 órdenes tarde y 3 señales perdidas. Ahora, si lo calculado no llega a la vela en curso, el reloj se detiene en su cierre y espera la respuesta (`nextStop`). Con eso T27 no tuvo ninguna tarde. Es más lento: con una estrategia así armada, la reproducción para en cada vela.
+2. **Retenida esperando un cálculo, la reproducción se veía en pausa pero seguía sola.** Mientras el reloj esperaba a una estrategia, la pantalla mostraba «Reproducir». Al llegar la respuesta seguía sola, y no había un «Pausa» que lo evitara. Ahora, retenida, se ve reproduciendo: «Pausa» la detiene y no sigue sola (probado cuatro veces con T27). Mientras espera, los pedidos no se espacian como al reproducir.
+
+## Tanda 8: 1 hora, junio y julio de 2026
+
+| | Estrategia | Contexto y zona | Gatillo | Salida |
+|---|---|---|---|---|
+| T29 | Volumen de Respuesta | lejos de la EMA 50 (2 ATR), en contra | rombo (giro) o flecha (cualquiera, en 2 velas) | stop detrás de la vela, 2R |
+| T30 | Alligator dormido | el Alligator dormido | ruptura de caja | stop 1.5 ATR, 3R |
+| T31 | Cruce de EMA y medidor VPA | — | cruce de las EMA 50 y 200, el medidor gira o cruza el umbral (cualquiera) | stop en el swing, 2R |
+| T32 | Zona mirada en la señal | en una zona de liquidaciones, mirada en la señal | barrido de iguales, martillo o envolvente | stop en la zona, 2R |
+
+**Referencia (01/06 al 01/08/2026, desde las 05:00 UTC):** T29 22 señales, T30 23, T31 83 y T32 60.
+
+**Reproducción, las cuatro armadas a la vez:** exactamente las señales del motor. Las 97 órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T29 | 13 | 23 % | −49.82 | 22 (9 con la posición ocupada) |
+| T30 | 18 | 22 % | −42.00 | 23 (5) |
+| T31 | 14 | 43 % | +22.66 | 83 (69) |
+| T32 | 52 | 27 % | −282.55 | 60 (8) |
+
+## Tanda 9: 4 horas, abril a julio de 2026
+
+| | Estrategia | Lo que prueba | Gatillo | Salida |
+|---|---|---|---|---|
+| T33 | Martillo o doji | parámetros de los patrones: sin tendencia previa, tamaño 0.3 ATR | martillo o doji (cualquiera, en 2 velas) | stop detrás de la vela, 2.5R |
+| T34 | Canal gaussiano | otros valores: 100 velas, 3 polos, 2 de ancho | el canal | stop en el swing **sin tope** (0), 2R |
+| T35 | Open POC o VA abandonada | Open POC sin filtro de volumen; objetivo a 1R | cualquiera, en 2 velas | stop 1.5 ATR, 1R |
+| T36 | Valor y POC | contexto: EMA 20, 50 y 200 ordenadas | POC alineado, slingshot o delta breakout | stop detrás de la vela, 2R |
+
+**Referencia (01/04 al 01/08/2026, desde las 05:00 UTC):** T33 8 señales, T34 38, T35 80 y T36 38.
+
+**Reproducción, las cuatro armadas a la vez:** exactamente las señales del motor. Las 106 órdenes, a mercado y ninguna tarde. Sin arreglos. El stop del swing sin tope llegó a 9.05 % del precio en T34, como se pidió con 0.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T33 | 6 + 1 abierta | 43 % | +29.46 | 8 (1 con la posición ocupada) |
+| T34 | 6 + 1 abierta | 29 % | −1.16 | 38 (31) |
+| T35 | 63 + 1 abierta | 52 % | −11.29 | 80 (16) |
+| T36 | 28 | 32 % | −47.96 | 38 (10) |
+
+**De la referencia, no de la app:** la primera referencia de T36 daba una señal más (09/04 12:00). La daba solo con 300 velas de 4h hacia atrás, que no bastan para asentar la EMA 200 del contexto; con 1,000 o más, no. El corredor manda las 1,000 velas recorridas más su calentamiento, así que su última vela tiene historia de sobra. Desde aquí las referencias de 1h y 4h van con 1,300 velas hacia atrás.
+
+## Tanda 10: 15 minutos, del 01 al 21/03/2026; cómo se combinan los pasos
+
+| | Estrategia | Lo que prueba | Salida |
+|---|---|---|---|
+| T37 | Solo cortos, cuatro pasos | el paso 1 con «al menos 2 de 3» (volumen alto, envolvente, esfuerzo sin resultado); luego cruce de la EMA 20, impulso y volumen alto, cada uno después del anterior | stop detrás de la vela, 2R |
+| T38 | Solo largos, tres pasos | los pasos «en cualquier orden»: FVG nuevo, volumen alto y rebote en la EMA 50 | stop 1.5 ATR, 2R |
+| T39 | Sale de un order block a favor | «sale de» una zona de order blocks, a favor; volumen alto o impulso | stop en el swing, 2R |
+| T40 | Rechazo en un FVG | el stop en la zona sin tope (0) y 4R; rechazo → en la misma vela o hasta 4 después, envolvente, martillo o volumen alto | stop en la zona, 4R |
+
+**Referencia (desde las 05:00 UTC del 01/03):** T37 2 señales, T38 42, T39 91 y T40 69.
+
+**Reproducción, las cuatro armadas a la vez:** exactamente las señales del motor. Las 77 órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T37 | 1 | 100 % | +17.40 | 2 (1 con la posición ocupada) |
+| T38 | 22 + 1 abierta | 32 % | −47.02 | 42 (19) |
+| T39 | 38 + 1 abierta | 39 % | +5.38 | 91 (52) |
+| T40 | 13 + 1 abierta | 23 % | −0.74 | 69 (55) |
+
+## Tanda 11: 1 hora, septiembre y octubre de 2026; los elementos de VPA y order flow que faltaban
+
+| | Estrategia | Contexto | Gatillo (cualquiera, en 2 velas) | Salida |
+|---|---|---|---|---|
+| T41 | VPA | — | ruptura sin volumen, retroceso sin volumen, frenado o estrella | stop detrás de la vela, 2R |
+| T42 | Order flow | del lado de la EMA 50 | sequencing o vertical liquidity | stop 1.5 ATR, 2R |
+| T43 | Order flow | — | inverse imbalance, thin print sin filtro de volumen o zero print | stop en el swing, 2R |
+| T44 | Order flow | viene de un tramo de 3 ATR en contra | delta tail, retail suck o acumulación/distribución | stop detrás de la vela, 2R |
+
+**Referencia (desde las 05:00 UTC del 01/09):** T41 16 señales, T42 67, T43 56 y T44 37.
+
+**Reproducción, las cuatro armadas a la vez:** las mismas señales del motor (en número, primera y última). Las 111 órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T41 | 12 | 25 % | −84.27 | 16 (4 con la posición ocupada) |
+| T42 | 43 + 1 abierta | 30 % | −105.13 | 67 (23) |
+| T43 | 24 + 1 abierta | 36 % | +4.25 | 56 (31) |
+| T44 | 30 | 20 % | −223.10 | 37 (7) |
+
+## Tanda 12: 5 minutos, del 05 al 12/10/2026; los últimos elementos de order flow
+
+| | Estrategia | Gatillo | Salida |
+|---|---|---|---|
+| T45 | Mínimo/máximo delta chico y volumen alto | los dos («todos»), en 2 velas | stop 2 ATR, 2R |
+| T46 | Imbalance reload, reversal o volume decline | cualquiera, con filtro de volumen de 1.5 | stop 2 ATR, 1.5R |
+| T47 | Orderflows gap, slingshot o POC wave | cualquiera | stop en el swing, tope de 4 ATR, 2R |
+| T48 | Δ/Vol extremo o rechazo | contexto: delta de la vela a favor, 10 % del volumen o más; zona: soportes y resistencias | stop en la zona, 2R |
+
+**Referencia (desde las 05:00 UTC del 05/10):** T45 24 señales (25 con más historia, abajo), T46 351, T47 329 y T48 83.
+
+**Reproducción, las cuatro armadas a la vez:** las señales del motor. T46 tuvo 33 velas con largo y corto a la vez, y T47 2: cada una cuenta una vez y no abre (tanda 4). Todas las órdenes, a mercado y ninguna tarde. Sin arreglos.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T45 | 16 | 38 % | −67.56 | 25 (9 con la posición ocupada) |
+| T46 | 96 | 37 % | −670.81 | 351 (189 ocupada, 33 velas con largo y corto) |
+| T47 | 67 | 31 % | −624.41 | 329 (258 ocupada, 2 velas con largo y corto) |
+| T48 | 68 | 24 % | −1,575.30 | 83 (15 ocupada) |
+
+**De la referencia, no de la app:** T45 vio una señal más que la referencia (06/10 02:20). «Volumen alto para su hora» compara con la misma hora de los 30 días anteriores, y en 5m la referencia de 8,000 velas no llega a 30 días; con 9,000, da esa señal. El corredor manda más velas.
+
+**Para tener en cuenta:** en 1 minuto, el calentamiento de la cocina se corta en 8,000 velas (unos 5.5 días), así que «volumen alto para su hora» no tiene sus 30 días. No se probó en 1m.
+
+## Tanda 13: ETH, 1 hora, julio y agosto de 2026; otra moneda
+
+| | Estrategia | Lo que prueba |
+|---|---|---|
+| T49 | Completa: EMA 200 y CVD a favor; cerca de un FVG o un order block; toca o rechaza → al menos 2 de volumen alto, envolvente y ruptura con volumen → cruce de la EMA 20 | dos bloques de contexto, dos tipos de zona, tres pasos con modos distintos, stop en el swing con tope de 4 ATR y monto fijo de 300 USDT |
+| T50 | Solo largos: EMA ordenadas; sale de un soporte a favor con impulso o ruptura de caja | — |
+| T03 | La de la tanda 1 (B1, 4h), armada en ETH | una estrategia guardada en BTC, usada en otra moneda |
+| T14 | La de la tanda 4 (order flow cerca de un order block, 1h), en ETH | lo mismo, con el almacén de trades de ETH |
+
+**Referencia (desde las 05:00 UTC del 01/07):** T49 3 señales, T50 2, T03 8 y T14 130.
+
+**Reproducción, las cuatro armadas a la vez en ETH:** T49, T50 y T03 dieron exactamente las del motor; la orden de T49 fue de 300 USDT. A T14 le faltaron 6 cortos del 19 al 21/08 (124 de 130): la referencia los da con 3,000 velas de historia y no con 1,700, como el corredor. Un order block bajista de hace más de 70 días seguía vigente (el punto 1 de la tanda 5). Todas las órdenes, a mercado y ninguna tarde.
+
+| | Trades | Acierto | P&L | Señales |
+|---|---|---|---|---|
+| T49 | 1 | 0 % | −12.15 | 3 (2 con la posición ocupada) |
+| T50 | 2 | 0 % | −21.25 | 2 |
+| T03 (ETH) | 7 | 43 % | +14.70 | 8 (1) |
+| T14 (ETH) | 24 + 1 abierta | 38 % | +10.81 | 124 (99) |
+
+Las velas de ETH de la copia aislada se copiaron de la caché de App 1 (solo leyéndola): bajarlas de Bybit tardaba cerca de una hora.
+
+## Resumen de las 50
+
+**Lo que se probó:** 50 estrategias (T01 a T50) en 13 tandas, armadas de a 4 en la simulación manual de App 1, en 5m, 15m, 1h y 4h, en BTC y en ETH, de 2025-11 a 2026-10:
+- **Capas:** contexto (también mirado en la señal), zonas de los cuatro tipos y relaciones «cerca», «toca» y «sale de», y de 1 a 4 pasos con «todos», «al menos N», «cualquiera», «después», «a la vez» y «en cualquier orden».
+- **Elementos:** casi todos los del catálogo: patrones, cajas, impulso, FVG, Williams, SMC, VPA, Volumen de Respuesta, canal gaussiano, los 30 Elementos OF, delta, CVD, la tabla de la vela y las series del gráfico (VWAP y sus bandas, interés abierto, CVD, Swing).
+- **Salidas:** los cuatro stops (con y sin tope), objetivo de 1R a 4R, por riesgo y por monto fijo, y «Automática» y «Solo avisa».
+
+En cada tanda, lo que vio cada estrategia se comparó señal por señal con un solo pedido al motor sobre todo el periodo.
+
+**Resultado:** con los arreglos, las 50 vieron las señales del motor. Las únicas diferencias que quedan vienen de cuánta historia lleva el pedido: las zonas muy viejas (punto 1 de abajo).
+
+**Corregido en las pruebas** (en main):
+1. La orden automática de una señal entraba limit o stop con el precio viejo de la pantalla; ahora entra a mercado con el de la hora del reloj (tanda 1).
+2. El «Profit Factor» de Métricas y del dashboard era la razón de promedios; ahora es la ganancia total entre la pérdida total (tanda 1).
+3. «Comparar», la barra de cuentas y la cantidad del Historial (tanda 1).
+4. Tope en ATR del stop en el swing o en la zona, 5 de fábrica (tanda 2, decidido por ti).
+5. Una señal vista tarde quedaba como una limit lejos del precio y la cuenta ocupada (tanda 3).
+6. Las zonas de liquidaciones solo existían en las últimas 1,300 velas del pedido (tanda 3).
+7. El reloj espera a que cada estrategia armada tenga lo calculado para la vela de ahora; antes su primera señal se veía tarde o se perdía (tanda 3), y una que no se adelanta veía cada señal una vela tarde (tanda 7).
+8. Largo y corto en la misma vela no abren ninguno, como en el backtesting global (tanda 4).
+9. Una estrategia que lee el gráfico avisa si su indicador está apagado y vuelve a pedir al encenderlo (tanda 4).
+10. Retenida esperando un cálculo, la reproducción se veía en pausa pero seguía sola; ahora se ve reproduciendo y «Pausa» la detiene (tanda 7).
+
+**Para decidir:**
+1. **Las zonas viejas dependen de cuánta historia lleva el pedido.** La cocina conoce las zonas nacidas en las velas que recibe. Un FVG o un order block de hace meses que sigue vigente cuenta o no según dónde empieza el pedido. Pasó en la tanda 5 (T17, 6 señales de más) y en la 13 (T14 en ETH, 6 de menos). El backtesting global, que arma la fase entera, sí los conoce todos. Una salida: una memoria de zonas por moneda y marco que no dependa del pedido.
+2. **El tamaño por riesgo no cuenta las comisiones.** Con stops cortos (5m, o detrás de la vela) una pérdida es de 2 a 2.6R y una ganancia de 2R queda en 0.6 a 1.1R (tanda 6). La semiautomática de la suite ya las cuenta desde el 02/12; la cocina, la simulación manual y el backtesting global no.
+3. **En 1 minuto, el calentamiento de la cocina se corta en 8,000 velas (5.5 días)**, y «volumen alto para su hora» pide 30 días (tanda 12). No se probó en 1m.
+4. **Una estrategia que lee marcas del gráfico (el Swing) detiene la reproducción en cada vela**, para no ver tarde sus señales (tanda 7). Es correcto, pero a 50000x esas estrategias van unas 5 veces más lento.
+5. **La semiautomática de la suite atiende largo y corto de la misma vela por separado** (tanda 4); la cocina ahora no abre ninguno.
+
+**Las estrategias** están en tu registro de App 1 como «T01 …» a «T50 …», para abrirlas y simularlas.
+
+## Lo decidido tras las 50 (02/12)
+
+El usuario respondió los cinco puntos «para decidir»:
+
+1. **«Guardar las zonas por moneda y marco».** Hecho. Los soportes y resistencias, los FVG y los order blocks salen de la historia de la moneda (las velas del caché de App 1), armados por tramos fijos de 24,000 velas que terminan en bloques de 4,000. Todos los pedidos cuya última vela cae en el mismo bloque usan el mismo tramo, y lo recortan a sus velas.
+   - **Sin futuro:** una zona cuenta desde que se conoce y termina en la vela que la rompe, así que armada con velas de más y recortada es la misma. La prueba compara un pedido de 700 velas, uno de 1,700 y la historia entera hasta la última vela: las tres dan las mismas zonas.
+   - **Con los datos reales** (velas del caché de la copia aislada): T17 da 67 señales con 300 o con 2,000 velas de 4h hacia atrás, y T14 en ETH, 131 con 840 o con 3,000. Antes cambiaban con eso (59 contra 65, y 124 contra 130).
+   - **Si la historia no llega a la última vela del pedido, o sus velas no son las mismas,** se arman con las velas del pedido, como antes. Es el caso de la suite en vivo. Las zonas de liquidaciones ya cubrían todo lo recorrido (tanda 3).
+   - **Costo:** el primer pedido de cada marco lee el archivo de velas (unos 5 s); armar las zonas del tramo, de 0.5 a 1.2 s; los siguientes pedidos, 0.01 a 0.03 s.
+2. **«Que todas incluyan las comisiones».** Hecho. El tamaño por riesgo cuenta la comisión de entrada (0.02 % maker en una limit, 0.055 % taker en las demás) y la de salida en el stop (taker). Así lo hacen el panel de trading de App 1 y de la suite, la orden de una señal de la cocina, las estrategias armadas, el backtesting global y el R de «Comparar». Lo que se ve («pierde», «gana») también las incluye.
+3. **«Que sean 30».** Hecho. En 1m la cocina calienta con 44,640 velas (31 días) y el motor acepta 48,000 por pedido. En los demás marcos, lo mismo de antes.
+4. **«Que sea más lenta, solo para esas que tienen el swing».** Ya era así: solo las estrategias que leen una marca del gráfico detienen el reloj en cada vela.
+5. **La semiautomática con largo y corto en la misma vela:** el usuario pidió una sugerencia; se le propuso que no abra ninguno, como la cocina y el backtesting global, y dijo «Sí, que no abra». Hecho: el vigilante marca cada señal con `both` y la semiautomática la deja en «solo avisó». Pruebas: `kitchen_checks.py` (55) y `kitchen_auto_checks.py` (49).
+

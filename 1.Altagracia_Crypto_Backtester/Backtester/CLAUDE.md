@@ -1401,9 +1401,33 @@ Pedido del usuario: 50 estrategias de la cocina, de a 4 armadas a la vez en la r
   - **Al cambiar los indicadores** (`indicatorsKey` en `BacktestingApp`), las armadas con series del gráfico (`runner.keys`) llaman a `invalidate()`, que ahora también deja reintentar a una armada (`retryLack`) hasta que llega la serie, con el tope de `LACK_TRIES`.
   - Pruebas: `runner.test.mjs` suma 1 (14) y `kitchen.test.mjs` cambia la de dos señales en una vela.
   - **Visto en pantalla** (BTC 1h, 01/01 al 01/03, el VWAP encendido el 06/01 con la reproducción andando): T13 y T14 exactas (7 y 108), T15 con sus 9 velas de largo y corto anotadas, T16 con exactamente las 73 señales desde que se encendió el VWAP, y el aviso con el VWAP apagado.
+- **Tras la tanda 7 (T25 a T28, 15m, series del gráfico):**
+  - `nextStop`: si lo calculado no llega a la vela en curso (`result.endTime < last + tfMs`, una estrategia que lee marcas no se adelanta), el reloj se detiene en su cierre y `waiting` lo retiene hasta la respuesta. Antes pasaba de largo y la señal se veía una vela tarde (T27: 11 órdenes tarde).
+  - `kitchenPlay`, retenido, pone `isPlaying` en verdadero: se ve reproduciendo y «Pausa» (`handlePause`, que suelta `kitchenHoldRef`) lo detiene. Los corredores reciben `playing` falso mientras esperan, para no espaciar sus pedidos.
+  - Prueba: `runner.test.mjs`, la parada sin adelanto.
 - Pruebas: `blind.test.mjs` suma un caso y `journalExcel.test.mjs` de la suite sigue en 12. Tanda 2 en `docs/PRUEBAS_COCINA.md`.
 
 **Visto en pantalla** el 02/12 (copia aislada, T03 y T04 armadas en automático, BTC 4h del 01/01 al 06/02/2026): la barra con «Manual», T04 y T03; T03 con Profit Factor 2.84 (95.89 ÷ 33.77) y «Ratio» 1.70x; «9 (1 sin abrir)» en «Comparar»; cantidades como 0.00566492.
+
+### Lo decidido tras las 50 estrategias (02/12)
+
+El usuario respondió lo que las pruebas dejaron para decidir (`docs/PRUEBAS_COCINA.md`, al final).
+
+- **Zonas por moneda y marco** (`kitchen.py`: `Facts._history`, `_history_zones`, `HISTORY_*`): los soportes y resistencias, los FVG y los order blocks salen de la historia de la moneda (`rule_tester.candle_bars`, el caché de App 1; `HISTORY_SOURCE` en las pruebas).
+  - Un tramo de `HISTORY_SPAN` (24,000) velas que termina en el bloque de `HISTORY_BLOCK` (4,000) donde cae la última vela del pedido (o empieza antes, si el pedido empieza antes). Es un `Facts` con `is_history`, guardado en `_history` (hasta `HISTORY_KEEP`, 6), con los ajustes del pedido (`session`) al armar cada tipo.
+  - Sus zonas se llevan al pedido por posición: las nacidas después de la última vela no están, las que nacen antes empiezan en la primera, y los bordes que cambian vela a vela (y el `edge` de un nivel) se recortan.
+  - Sin futuro: armadas con velas de más y recortadas son las mismas (las zonas no miran a la derecha).
+  - Se arman con las velas del pedido, como antes, si la historia no llega a la última vela o sus velas no son las mismas (horas y precios), y en la fase entera del backtesting global (`full`), que ya las tiene todas. Las de liquidaciones no cambian.
+  - Pruebas: `test_las_zonas_salen_de_la_historia_y_no_dependen_de_cuantas_velas_trae_el_pedido`, `test_sin_historia_que_cubra_el_pedido_o_con_otras_velas_se_arman_con_las_del_pedido` y `test_los_pedidos_cuya_ultima_vela_cae_en_el_mismo_bloque_comparten_el_tramo`.
+  - Medido con las velas reales (BTC 4h, 1h y 15m; ETH 1h): leer el archivo de un marco, unos 5 s la primera vez; las zonas del tramo, de 0.5 a 1.2 s; los pedidos siguientes, 0.01 a 0.03 s. T17 (BTC 4h) da 67 señales con 300 o 2,000 velas hacia atrás, y T14 en ETH (1h), 131 con 840 o 3,000.
+- **Comisiones en el tamaño por riesgo** (`orderPlan.js`: `FEE_MAKER`, `FEE_TAKER`, `entryFeeFor`): `orderQuantity` divide lo arriesgado por la distancia al stop más la comisión de entrada (maker en una limit, taker en las demás) y la de salida en el stop (taker). `orderPreview` cuenta las dos en lo que pierde y gana. Lo usan el panel de trading (`TradingControls`), la orden de una señal (`kitchenOrder`), `signalPlan` (y `signal_plan` del motor, con `fee`), el R de `tradeR` y el panel de trading de la suite.
+- **31 días en 1m:** `LEAD_BARS['1m']` = 44,640 y `MAX_BARS` del motor, 48,000.
+- **El Swing más lento:** ya era así; no cambió.
+- **Las filas del trade elegido, como en la cocina** (02/12, pedido del usuario: «quedan encima de la acción del precio y saturan el gráfico [...] que quede igual» a la app 12):
+  - con una estrategia de la cocina, una fila por capa (Contexto, Zona, cada paso y la Señal), con el color de su capa (`TONES`) donde se cumple y nada donde no (`ruleTester.kitchenRows`). Cada bloque queda en el cuadro de la vela de la señal, no en una fila. Las de los filtros de una regla siguen en verde y rojo;
+  - `MiniChart` deja abajo el lugar de las filas (las `ticks` de `getTradeBands`, `TRADE_ROW_PX` cada una, más los triángulos): la escala baja su mínimo para que las velas no queden debajo. Vale para todo lo que dibuja filas: el trade elegido, la cocina de App 1 y de la suite, la tira de señales y el 2.º gráfico.
+  - Pruebas: `ruletester.test.mjs` (22). Visto en pantalla en una copia aislada con T05 (BTC 1h, fase 1).
+- **El caché de las fases, sin choques** (02/12, lo vio el usuario al probar una estrategia de la cocina en BTC 15m: «PermissionError: [WinError 32]» en todas las pestañas): dos pedidos armaban a la vez la misma fase y escribían el mismo temporal mientras el otro lo cambiaba de nombre. Ahora `rule_tester.path_lock(path)` deja armar cada archivo a uno solo (el segundo espera y lee lo que dejó el primero), en `detect_span` y en el order flow de la cocina (`kitchen_tester._detect_flow`), y `rule_tester.save_npz` escribe un temporal propio y reintenta el cambio de nombre si Windows tiene el archivo abierto. Pruebas: `tests/test_cache_save.py` (3).
 
 ### En el backtesting global (etapa 1, 29/11)
 
