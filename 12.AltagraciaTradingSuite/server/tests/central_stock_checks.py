@@ -78,7 +78,9 @@ async def stock_rows(symbol, tf):
     return [dict(b) for b in BARS if b["timestamp"] + M15 <= CLOCK[0]]
 
 STOCKS = {"ok": lambda s: s in ("AAPL", "KO"), "clock": lambda: CLOCK[0], "rows": stock_rows, "flow_until": lambda s: None}
-DOC = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}], "win": 3}],
+# Volumen alto a favor (el lado es el color de la vela): una señal por vela. Sin importar el color daría largo y corto en
+# cada una, y desde el 02/12 ninguna de las dos abre (como el backtesting global)
+DOC = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "favor"}}], "win": 3}],
        "links": [], "exit": {"rr": 2}}
 kitchen_store.upsert({"id": "volacc", "name": "Volumen alto", "symbol": "AAPL", "tf": "15m", "versions": [{"v": 1, "at": 1, "doc": DOC}]})
 
@@ -173,7 +175,8 @@ auto = ka.KitchenAuto(TMP / "k", watch, bot, lambda s: 0, now=lambda: CLOCK[0] +
 auto.config["enabled"] = True
 auto.set_ticket({"arm": entry["id"], "symbol": "AAPL", "sides": "both", "stop": "atr", "sizeMode": "risk", "atr": 1.5,
                  "buf": 0.1, "rr": 2, "amount": 50})
-sig = dict(got[-1], close=BARS[1500]["close"], late=0, delay_ms=1000, unavailable=0, atr=0.5)
+sig = dict(got[-1], close=BARS[1500]["close"], late=0, delay_ms=1000, unavailable=0, atr=0.5,
+           both=False)   # con «volumen alto» en los dos lados cada senal sale doble, y desde el 02/12 esas no abren
 out = run(auto.on_signal(sig))
 p = sim.placed[-1] if sim.placed else {}
 check("la señal de una acción va al simulador: a mercado, en acciones enteras, con stop, objetivo y origen CENTRAL",

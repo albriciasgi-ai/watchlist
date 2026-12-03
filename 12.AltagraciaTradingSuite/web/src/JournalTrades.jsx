@@ -5,8 +5,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { roleLabel } from '@app1/components/indicators/analysisLevels.js';
 import { closeReason } from './journalStats.js';
-import { excursion, listGroups, matchesQuery, tradeTimeline } from './journalView.js';
-import { MeasuresTable, ReadingTable, levelPrice } from './JournalParts.jsx';
+import { SHEET_DEFAULT, SHEET_KEY, clampSheet, excursion, listGroups, matchesQuery, tradeTimeline } from './journalView.js';
+import { MeasuresTable, ReadingTable, TrajectoryChart, levelPrice } from './JournalParts.jsx';
+import JournalStrategy from './JournalStrategy.jsx';
 import { tickFor } from './botBook.js';
 import { accountInfo, clockText, durationText, fixed, num, priceText, rText, sideSign, signed, tone, weekdayOf } from './ux.js';
 import { EmptyState, OriginTag, Pill, SidePill } from './uxParts.jsx';
@@ -82,7 +83,7 @@ function TradeRow({ t, position, selected, now, onClick }) {
 const LIST_FILTERS = [['all', 'Todos'], ['open', 'Abiertos'], ['win', 'Ganadores'], ['loss', 'Perdedores']];
 
 /** La ficha de un trade, a la derecha de la lista */
-function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, onShowTrade, onRemoveImage, onSaveNote }) {
+function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, onShowTrade, onRemoveImage, onSaveNote, width }) {
   const [tab, setTab] = useState('resumen');
   const [note, setNote] = useState('');
   useEffect(() => setTab('resumen'), [t.trade_id]);
@@ -93,11 +94,11 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
   const timeline = useMemo(() => tradeTimeline(t), [t]);
   const ex = excursion(t, measures);
   const tabs = [
-    ['resumen', 'Resumen'], ['imagenes', `Imágenes ${images.length}`], ['regla', 'Regla del laboratorio'],
+    ['resumen', 'Resumen'], ['imagenes', `Imágenes ${images.length}`], ['estrategia', 'Estrategia'], ['regla', 'Regla del laboratorio'],
     ['medidas', 'Medidas'], ['notas', `Notas ${(t.notes || []).length}`],
   ];
   return (
-    <aside className="ux-card ux-sheet" aria-label="Ficha del trade">
+    <aside className="ux-card ux-sheet" aria-label="Ficha del trade" style={{ width }}>
       <div className="ux-sheet-head">
         <div className="ux-row ux-gap-6">
           <span className="ux-sheet-symbol">{t.symbol}</span><SidePill side={t.side} />
@@ -129,7 +130,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
           {gap ? <><br />Al TP {gap.tp === null ? 'sin TP' : `${fixed(gap.tp)}%`} · al SL {gap.sl === null ? <span className="ux-down">sin SL</span> : `${fixed(gap.sl)}%`} · precio marca {price(t.symbol, gap.mark)}</> : null}
         </div>
       </div>
-      <div className="ux-sheet-tabs" role="tablist" aria-label="Partes de la ficha">
+      <div className="ux-sheet-tabs" role="tablist" aria-label="Partes de la ficha" style={{ flexWrap: 'wrap' }}>
         {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{text}</button>)}
       </div>
       <div className="ux-sheet-body">
@@ -156,6 +157,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
                 </div>
               </div>
             ) : <div className="ux-small ux-muted">{measures ? 'Sin el recorrido: las medidas no lo trajeron.' : 'Calculando el recorrido (lo máximo a favor y en contra)…'}</div>}
+            {measures?.trajectory?.path && <TrajectoryChart trajectory={measures.trajectory} />}
             <div className="ux-col">
               <span className="ux-small ux-strong ux-mb-4">Línea de tiempo</span>
               {timeline.map((item, i) => (
@@ -218,6 +220,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
             </div>
           ) : <EmptyState icon={IconImage} compact title="Sin imágenes" text="La pestaña 1 toma las de la decisión, la apertura, el cierre y 10 velas después. Las del análisis post-trade se guardan desde el gráfico." />
         )}
+        {tab === 'estrategia' && <JournalStrategy trade={t} />}
         {tab === 'regla' && <ReadingTable data={reading} trade={t} />}
         {tab === 'medidas' && <MeasuresTable data={measures} catalog={catalog} />}
         {tab === 'notas' && (
@@ -244,6 +247,52 @@ export default function JournalTrades({
   const [noSl, setNoSl] = useState(false);
   const [query, setQuery] = useState('');
   const listRef = useRef(null);
+  // Ancho de la ficha, arrastrando su borde
+  const boxRef = useRef(null);
+  const [boxWidth, setBoxWidth] = useState(0);
+  const [wanted, setWanted] = useState(() => { try { return Number(localStorage.getItem(SHEET_KEY)) || SHEET_DEFAULT; } catch { return SHEET_DEFAULT; } });
+  const [hot, setHot] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof ResizeObserver === 'undefined') return undefined;
+    const watch = new ResizeObserver(() => setBoxWidth(box.clientWidth));
+    watch.observe(box);
+    setBoxWidth(box.clientWidth);
+    return () => watch.disconnect();
+  }, []);
+  // El ancho de la lista y la ficha: el del contenedor sin su relleno (16 px por lado) ni el espacio entre ellas
+  const width = clampSheet(wanted, boxWidth ? boxWidth - 32 - 12 : Infinity);
+  const saveWidth = (w) => {
+    setWanted(w);
+    try { localStorage.setItem(SHEET_KEY, String(Math.round(w))); } catch { /* sin almacenamiento, vale hasta recargar */ }
+  };
+  const startDrag = (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    // Con el puntero capturado, el arrastre sigue aunque el mouse salga de la ventana
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* sin captura, valen los avisos de la ventana */ }
+    const startX = event.clientX;
+    const startW = width;
+    const total = boxWidth ? boxWidth - 32 - 12 : Infinity;
+    let last = startW;
+    setDragging(true);
+    const move = (e) => { last = clampSheet(startW - (e.clientX - startX), total); setWanted(last); };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      setDragging(false);
+      saveWidth(last);
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
   const positionOf = (t) => live[`${t.symbol}:${t.side}`];
   const counts = useMemo(() => ({
     all: trades.length,
@@ -264,7 +313,7 @@ export default function JournalTrades({
     row?.scrollIntoView({ block: 'center' });
   }, [focusScroll, selectedId, groups.length]);
   return (
-    <div className="ux-scroll ux-trades">
+    <div className="ux-scroll ux-trades" ref={boxRef}>
       <section className="ux-card ux-trades-list" aria-label="Lista de trades">
         <div className="ux-trades-tools">
           <div className="ux-segmented ux-segmented-sm">
@@ -306,12 +355,19 @@ export default function JournalTrades({
           «Anterior»: ya estaba abierta cuando empezó el journal. «Externa»: no la abrió el bot.
         </div>
       </section>
+      <div role="separator" aria-orientation="vertical" aria-label="Ancho de la ficha" title="Arrastra para cambiar el ancho de la ficha · doble clic: el de siempre"
+        onPointerDown={startDrag} onDoubleClick={() => saveWidth(SHEET_DEFAULT)}
+        onPointerEnter={() => setHot(true)} onPointerLeave={() => setHot(false)}
+        style={{ flex: '0 0 8px', margin: '0 -10px', cursor: 'col-resize', display: 'flex', justifyContent: 'center', touchAction: 'none', zIndex: 1 }}>
+        <span style={{ width: 2, borderRadius: 1, background: dragging || hot ? 'var(--ux-accent)' : 'transparent' }} />
+      </div>
       {selected ? (
         <TradeSheet t={selected} position={positionOf(selected)} measures={measures[selected.trade_id]} reading={readings[selected.trade_id]} catalog={catalog}
-          busy={busy} onClose={() => onSelect(null)} onShowTrade={onShowTrade} onRemoveImage={(img) => onRemoveImage(selected, img)} onSaveNote={(text) => onSaveNote(selected, text)} />
+          busy={busy} onClose={() => onSelect(null)} onShowTrade={onShowTrade} onRemoveImage={(img) => onRemoveImage(selected, img)} onSaveNote={(text) => onSaveNote(selected, text)}
+          width={width} />
       ) : (
-        <aside className="ux-card ux-sheet ux-sheet-empty">
-          <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí: el recorrido, la línea de tiempo con sus imágenes, la regla del laboratorio, las medidas y las notas." />
+        <aside className="ux-card ux-sheet ux-sheet-empty" style={{ width }}>
+          <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí: el recorrido, la línea de tiempo con sus imágenes, lo que decía la estrategia, la regla del laboratorio, las medidas y las notas." />
         </aside>
       )}
     </div>

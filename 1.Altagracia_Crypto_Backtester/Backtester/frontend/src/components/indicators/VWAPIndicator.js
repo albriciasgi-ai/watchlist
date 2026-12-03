@@ -28,6 +28,88 @@ const VOLATILITY_DEFAULTS = {
 // Los mismos marcos con el código de Bybit
 const INTERVAL_NAMES = { '1': '1m', '5': '5m', '15': '15m', '60': '1h', '240': '4h' };
 
+// Ajustes guardados (02/12/2026). Antes nada guardaba lo elegido en el modal: cada gráfico (los cinco marcos, al
+// recargar, al cambiar de moneda) nacía con el VWAP de sesión. Ahora se guardan por moneda en `vwap_settings_{símbolo}`
+// y pasan al instante a los gráficos abiertos de esa moneda en la página. Los umbrales de volatilidad se calibran por
+// marco: se guardan aparte, por marco (`byInterval`)
+export const VWAP_TYPES = ['session', 'rolling', 'anchored'];
+export const DEFAULT_VWAP_TYPE = 'rolling';
+export const DEFAULT_ROLLING_PERIOD = 200;
+const SETTINGS_KEY = 'vwap_settings_';
+const SETTINGS_EVENT = 'app1-vwap-settings';
+// «Aplicar a todas las monedas» del modal (03/12/2026): se guarda aparte, con su hora. Lo más reciente manda: lo de
+// todas sobre lo que una moneda tenía de antes, y lo que se cambie después en una moneda sobre lo de todas
+const ALL_SYMBOLS = '*';
+const ALL_KEY = SETTINGS_KEY + '_todas';
+const SHARED_KEYS = [
+  'vwapType', 'resetHour', 'anchorTimestamp', 'rollingPeriod', 'showBands', 'bandMultipliers', 'applyCryptoAdjustment',
+  'vwapColor', 'vwapLineWidth', 'bandLineWidth', 'bandColors', 'showBandWidth', 'showBBWP', 'showTTMSqueeze',
+  'bbwpLookback', 'bbwpThresholds', 'ttmATRLength', 'volatilityBarHeight'
+];
+const TIMEFRAME_KEYS = ['bandWidthThresholds', 'ttmATRMultiplier', 'minSessionCandles'];
+const tfName = (interval) => INTERVAL_NAMES[interval] || String(interval);
+
+const pick = (source, keys) => {
+  const out = {};
+  keys.forEach(key => { if (source?.[key] !== undefined) out[key] = source[key]; });
+  return out;
+};
+
+function readKey(key) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    return saved && typeof saved === 'object' ? saved : {};
+  } catch {
+    return {};
+  }
+}
+const readSaved = (symbol) => readKey(SETTINGS_KEY + symbol);
+
+// Una hora que nunca repite ni retrocede: dos guardados en el mismo milisegundo quedan en orden
+let lastStamp = 0;
+const stamp = () => (lastStamp = Math.max(Date.now(), lastStamp + 1));
+
+/** Lo guardado de una moneda para un marco, sobre lo de todas las monedas; sin nada guardado, {} (el de fábrica) */
+export function loadVWAPSettings(symbol, interval) {
+  if (!symbol) return {};
+  const saved = readSaved(symbol);
+  const all = readKey(ALL_KEY);
+  const own = pick(saved, SHARED_KEYS);
+  const common = pick(all, SHARED_KEYS);
+  const shared = (Number(all.at) || 0) > (Number(saved.at) || 0) ? { ...own, ...common } : { ...common, ...own };
+  const out = { ...shared, ...pick(saved.byInterval?.[tfName(interval)], TIMEFRAME_KEYS) };
+  if (!VWAP_TYPES.includes(out.vwapType)) delete out.vwapType;
+  return out;
+}
+
+export function saveVWAPSettings(symbol, interval, config) {
+  if (!symbol) return;
+  try {
+    const saved = readSaved(symbol);
+    const byInterval = { ...(saved.byInterval || {}) };
+    const own = pick(config, TIMEFRAME_KEYS);
+    if (Object.keys(own).length) byInterval[tfName(interval)] = { ...(byInterval[tfName(interval)] || {}), ...own };
+    localStorage.setItem(SETTINGS_KEY + symbol, JSON.stringify({
+      ...pick(saved, SHARED_KEYS), ...pick(config, SHARED_KEYS), byInterval, at: stamp()
+    }));
+  } catch {
+    // Sin almacenamiento los ajustes siguen vigentes hasta recargar
+  }
+}
+
+/** «Aplicar a todas las monedas»: vale para cada moneda (también las que ya tenían lo suyo) y llega a los gráficos abiertos */
+export function saveVWAPForAll(config) {
+  const shared = pick(config, SHARED_KEYS);
+  try {
+    localStorage.setItem(ALL_KEY, JSON.stringify({ ...pick(readKey(ALL_KEY), SHARED_KEYS), ...shared, at: stamp() }));
+  } catch {
+    // Sin almacenamiento solo cambian los gráficos abiertos
+  }
+  if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: { symbol: ALL_SYMBOLS, config: shared, source: null } }));
+  }
+}
+
 // Otro marco usa los umbrales de 15m, el Keltner clásico y solo deja sin leer la primera vela
 export function volatilityDefaults(interval) {
   const values = VOLATILITY_DEFAULTS[INTERVAL_NAMES[interval] || interval]
@@ -39,16 +121,18 @@ class VWAPIndicator extends IndicatorBase {
   constructor(symbol, interval, days = 7, config = {}) {
     super(symbol, interval, days);
     this.name = "VWAP";
+    // Lo guardado de la moneda; lo que llega en `config` manda
+    config = { ...loadVWAPSettings(symbol, interval), ...config };
     this.height = 0; // VWAP se dibuja sobre el gráfico principal, no necesita espacio separado
 
     // 🎯 CRÍTICO: Modo backtesting - deshabilita auto-refresh
     this.backtestingMode = config.backtestingMode || false;
 
     // Configuration
-    this.vwapType = config.vwapType || 'session';
+    this.vwapType = VWAP_TYPES.includes(config.vwapType) ? config.vwapType : DEFAULT_VWAP_TYPE;
     this.resetHour = config.resetHour || 0;
     this.anchorTimestamp = config.anchorTimestamp || null;
-    this.rollingPeriod = config.rollingPeriod || 20;
+    this.rollingPeriod = config.rollingPeriod || DEFAULT_ROLLING_PERIOD;
     this.showBands = config.showBands !== undefined ? config.showBands : true;
     this.bandMultipliers = config.bandMultipliers || [1.0, 2.0, 3.0];
     this.applyCryptoAdjustment = config.applyCryptoAdjustment !== undefined ? config.applyCryptoAdjustment : true;
@@ -117,6 +201,15 @@ class VWAPIndicator extends IndicatorBase {
     // cinco marcos de cada moneda, también con otro módulo a la vista, y el cálculo llenaba el servidor
     this._liveActive = true;
     this._lastFetchAt = 0;
+
+    // Un cambio en el modal de otro gráfico de esta moneda (otro marco) llega aquí
+    this._onSavedSettings = (event) => {
+      const detail = event?.detail;
+      if (!detail || detail.source === this || this._disposed) return;
+      if (detail.symbol !== this.symbol && detail.symbol !== ALL_SYMBOLS) return;
+      this._setConfig(pick(detail.config, SHARED_KEYS));
+    };
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener(SETTINGS_EVENT, this._onSavedSettings);
   }
 
   async fetchData() {
@@ -231,6 +324,7 @@ class VWAPIndicator extends IndicatorBase {
   dispose() {
     this._disposed = true;
     this.stopAutoRefresh();
+    if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener(SETTINGS_EVENT, this._onSavedSettings);
   }
 
   setEnabled(enabled) {
@@ -1500,8 +1594,19 @@ class VWAPIndicator extends IndicatorBase {
     };
   }
 
+  // Lo que se elige en el modal: queda guardado para la moneda y pasa a los demás gráficos de ella en la página
   applyConfig(config) {
-    if (config.vwapType !== undefined) this.vwapType = config.vwapType;
+    if (!config || typeof config !== 'object') return;
+    this._setConfig(config);
+    saveVWAPSettings(this.symbol, this.interval, config);
+    if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: { symbol: this.symbol, config: pick(config, SHARED_KEYS), source: this } }));
+    }
+  }
+
+  _setConfig(config) {
+    const before = JSON.stringify(this.getConfig());
+    if (VWAP_TYPES.includes(config.vwapType)) this.vwapType = config.vwapType;
     if (config.resetHour !== undefined) this.resetHour = config.resetHour;
     if (config.anchorTimestamp !== undefined) this.anchorTimestamp = config.anchorTimestamp;
     if (config.rollingPeriod !== undefined) this.rollingPeriod = config.rollingPeriod;
@@ -1522,6 +1627,17 @@ class VWAPIndicator extends IndicatorBase {
     if (config.ttmATRMultiplier !== undefined) this.ttmATRMultiplier = config.ttmATRMultiplier;
     if (config.minSessionCandles !== undefined) this.minSessionCandles = config.minSessionCandles;
     if (config.volatilityBarHeight !== undefined) this.volatilityBarHeight = config.volatilityBarHeight;
+
+    if (JSON.stringify(this.getConfig()) === before) return;
+    // Se vuelve a calcular con las velas en el próximo dibujo. En vivo, además, se pide otra vez al servidor: a la vista
+    // en el acto, y un gráfico oculto al volver a verse (setLiveActive)
+    this._lastCalculatedLength = 0;
+    this._calculationValid = false;
+    this._formingKey = null;
+    if (!this.backtestingMode && this.enabled && !this._disposed && !this.loading) {
+      if (this._liveActive) this.fetchData();
+      else this._lastFetchAt = 1;
+    }
   }
 
   // 🎯 FIX: Sobrescribir getHeight para retornar espacio cuando las barras de volatilidad están habilitadas

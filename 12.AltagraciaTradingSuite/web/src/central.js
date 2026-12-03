@@ -133,7 +133,7 @@ export const sortRows = (rows) => [...(rows || [])].sort((a, b) => (b.rank ?? -1
 export function actionText(signal) {
   const action = (signal.actions || []).find(item => item.kind === 'auto') || null;
   if (!action) return 'solo se registró';
-  if (action.status === 'sent') return `orden enviada al bot${action.order_id ? ` (${action.order_id})` : ''}`;
+  if (action.status === 'sent') return `orden enviada al bot${action.via === 'auto' ? ' por la automática' : ''}${action.order_id ? ` (${action.order_id})` : ''}`;
   if (action.status === 'unknown') return `orden sin confirmar: revisa Bybit antes de reintentar (${action.why || 'sin respuesta'})`;
   if (action.status === 'failed') return `el bot no la aceptó: ${action.why || 'sin motivo'}`;
   return `solo avisó: ${action.why || 'sin ticket'}`;
@@ -159,6 +159,97 @@ export function ticketText(ticket) {
 
 /** El ticket de una estrategia armada en una moneda, si lo hay */
 export const ticketOf = (tickets, arm, symbol) => (tickets || []).find(ticket => ticket.arm === arm && ticket.symbol === symbol) || null;
+
+// ---------- La automática (02/12) ----------
+
+/** La automática de una estrategia armada, si está encendida: cada señal sale con la salida de su versión */
+export const automaticOf = (list, arm) => (list || []).find(item => item.arm === arm && item.on) || null;
+
+/**
+ * La salida de una versión como la dice un ticket (para leerla con ticketText): sus lados son los de la estrategia, y el
+ * tamaño, el stop y el objetivo, los de su capa «Salida»
+ */
+export const exitTicket = (exit, side = 'both') => ({ ...ticketFromExit(exit), sides: ['long', 'short'].includes(side) ? side : 'both' });
+
+// ---------- Demo o Real (02/12) ----------
+// Sin el permiso de Real (`config.real` de la semiautomática, apagado de fábrica), la central solo envía con una cuenta
+// de práctica activa en el bot (Demo de Bybit, paper de Alpaca), con tickets o en automática; con él, con la que esté
+// activa. Pasar de Demo a Real es activar la cuenta Real en el bot (Bot › Configuración › Cuentas) con el permiso
+// encendido: las estrategias, los tickets y la automática no se tocan
+
+/** La regla de la cuenta en una línea, para los planes y las confirmaciones. account: accountInfo de la cuenta activa */
+export function accountRule(real, account = null) {
+  if (real) return 'Real permitido en el tablero: las órdenes van a la cuenta activa del bot, sea Demo o Real.';
+  const now = account?.known && account.real ? ' Hoy la cuenta activa es Real: sus señales solo avisarán.' : '';
+  return `Solo con una cuenta Demo de Bybit (o paper de Alpaca): con la cuenta Real activa, las señales solo avisan, salvo que permitas Real en el tablero.${now}`;
+}
+
+/** La misma regla, corta (las etiquetas y lo que sale al pasar el mouse) */
+export const accountShort = (real) => (real ? 'En la cuenta activa del bot, Demo o Real (Real permitido).'
+  : 'Solo con una cuenta Demo de Bybit, salvo que permitas Real en el tablero.');
+
+/**
+ * El enlace de la tarjeta de la semiautomática: { text, tone, title }. tone: '' (como un enlace), 'warn' o 'down'.
+ * account: accountInfo de la cuenta activa del bot
+ */
+export function realLink(real, account = null) {
+  const active = account?.known ? (account.real ? 'Real' : account.label === 'TESTNET' ? 'Testnet' : 'Demo') : null;
+  if (real) {
+    return active === 'Real'
+      ? { text: 'operando en Real', tone: 'down', title: 'La central envía a la cuenta Real activa del bot: dinero real. Clic para volver a solo Demo' }
+      : { text: 'Real permitido', tone: 'warn', title: `La central envía a la cuenta activa del bot, sea Demo o Real${active ? ` (ahora, ${active})` : ''}. Clic para volver a solo Demo` };
+  }
+  return active === 'Real'
+    ? { text: 'cuenta Real: solo avisa', tone: 'warn', title: 'La cuenta activa del bot es Real y la central solo envía con Demo: las señales solo avisan. Clic para permitir Real' }
+    : { text: 'solo Demo', tone: '', title: 'La central solo envía con una cuenta Demo activa en el bot. Clic para permitir también Real' };
+}
+
+// ---------- Las monedas del bot (02/12) ----------
+// El bot rechaza la orden de una moneda que no tiene configurada (404) o que tiene «Desactivada» o del otro lado (403):
+// la central avisa antes y deja agregarlas (CentralParts.addCoinsToBot). Las acciones no cuentan: van al simulador o a
+// Alpaca, que no usan esta configuración
+
+/** Una moneda de Bybit: las acciones del registro no llevan USDT */
+const isCrypto = (symbol) => /USDT$/.test(String(symbol || ''));
+
+/**
+ * Lo que le falta al bot para operar una moneda: null, o { symbol, why: 'missing' | 'off' | 'side', dir }. sides: los
+ * lados que pediría ('both', 'long' o 'short'); coins: las monedas configuradas en el bot; directions: { SIMBOLO: 'BOTH'… }
+ */
+export function botGap(symbol, sides, coins, directions) {
+  if (!isCrypto(symbol) || !Array.isArray(coins)) return null;
+  const known = coins.includes(symbol);
+  const dir = directions?.[symbol] || 'DISABLED';
+  if (known && (dir === 'BOTH' || (dir === 'LONG' && sides === 'long') || (dir === 'SHORT' && sides === 'short'))) return null;
+  return { symbol, why: !known ? 'missing' : dir === 'DISABLED' ? 'off' : 'side', dir };
+}
+
+/**
+ * Las monedas con un ticket listo, o de una estrategia en automática sin ticket en esa moneda, que el bot no opera: sus
+ * órdenes se rechazarían. pairs: [{ arm, symbol }] (lo armado, una vez por moneda). coins null (el bot sin leer): ninguna
+ */
+export function botGaps(pairs, tickets, automatic, coins, directions) {
+  const out = new Map();
+  for (const { arm, symbol } of pairs || []) {
+    if (out.has(symbol)) continue;
+    const ticket = ticketOf(tickets, arm, symbol);
+    if (!(ticket ? ticket.on : automaticOf(automatic, arm))) continue;
+    const gap = botGap(symbol, ticket ? ticket.sides : 'both', coins, directions);
+    if (gap) out.set(symbol, gap);
+  }
+  return [...out.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
+}
+
+/** Las monedas de una lista que el bot no opera con esos lados (al armar con ticket o en automática) */
+export const chosenGaps = (symbols, sides, coins, directions) =>
+  [...new Set(symbols || [])].map(symbol => botGap(symbol, sides, coins, directions)).filter(Boolean).sort((a, b) => a.symbol.localeCompare(b.symbol));
+
+/** Las monedas que le faltan al bot, en palabras: «ANIME (sin configurar), BNB (solo largos)» */
+export function gapsText(gaps, max = 6) {
+  const word = (g) => (g.why === 'missing' ? 'sin configurar' : g.why === 'off' ? 'desactivada' : g.dir === 'LONG' ? 'solo largos' : 'solo cortos');
+  const list = (gaps || []).map(g => `${g.symbol.replace(/USDT$/, '')} (${word(g)})`);
+  return list.length > max ? `${list.slice(0, max).join(', ')} y ${list.length - max} más` : list.join(', ');
+}
 
 /** Un ticket nuevo parte de la capa «Salida» de la estrategia guardada, si la trae */
 export function ticketFromExit(exit) {

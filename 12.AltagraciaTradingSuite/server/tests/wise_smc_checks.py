@@ -238,7 +238,7 @@ try:
     check("con pocas velas, vacias", all(v is None for v in wm.frame_measures(f4, "4h", ROWS[30]["timestamp"], 1, None).values()))
     keys = {item["key"] for item in journal_measures.catalog() if item["group"] == "Williams y SMC"}
     check("doce medidas en el grupo Williams y SMC del journal", len(keys) == 12 and keys == {k for k, _ in wm.CATALOG})
-    check("el journal vuelve a calcular las guardadas", journal_measures.MEASURES_VERSION == 3)
+    check("el journal vuelve a calcular las guardadas", journal_measures.MEASURES_VERSION >= 3)
 
     # --- rutas ---
     with TestClient(main.app, base_url="http://127.0.0.1:13000") as client:   # con el arranque (y el cliente de Bybit) de main

@@ -1,14 +1,17 @@
 # Plan: central de estrategias
 
-Estado al 26/11/2026: concepto, cuatro prototipos y **los pasos 1.1 y 1.2 construidos en App 1**:
-- el 1.1, la pestaña «Cocina» de la simulación manual, con sus fichas con imágenes (sección 5, «El paso 1.1, construido»), y el botón «Una vela más». Está en main desde el PR #77 (9b136091);
-- el 1.2, las zonas (también los niveles de un VP fijo) y los bloques de order flow (sección 5, «El paso 1.2, construido»). Está en main desde el PR #79 (77578c57).
+Estado al 02/12/2026:
+- **Etapa 1, en App 1 y en main:**
+  - el 1.1, la pestaña «Cocina» de la simulación manual, con sus fichas con imágenes y el botón «Una vela más» (sección 5, «El paso 1.1, construido»; PR #77, 9b136091);
+  - el 1.2, las zonas (también los niveles de un VP fijo) y los bloques de order flow (sección 5, «El paso 1.2, construido»; PR #79, 77578c57);
+  - del 1.3 (27/11), los avisos al reproducir, la caja TP/SL de la señal y la orden, preguntando o sola (sección 5, «El paso 1.3, construido»; PR #87). Falta «Mis casos», que queda por decidir (sección 7, punto 1);
+  - el 1.4 lo reemplazó «La cocina en el backtesting global», con su etapa 1 desde el 30/11 (PR #94).
+- **La central en la suite (etapa 3 adelantada):**
+  - los pasos 1 a 4 (estrategias en disco, vigilante en el servidor, cocina y semáforos en la suite y semiautomática con ticket), en main desde el 28/11 (PR #89);
+  - el paso 5, la automática con la capa «Salida», construido el 02/12 (sección 5, «El paso 5, la automática, construido»), y el mismo día, pasar de Demo a Real sin tocar el código (sección 5, «Demo o Real»).
+- **Pruebas a fondo de la cocina** (desde el 02/12): 50 estrategias, de a 4, con sus arreglos (`docs/PRUEBAS_COCINA.md`).
 
-- del 1.3 (27/11), los avisos al reproducir, la caja TP/SL de la señal y la orden, preguntando o sola (sección 5, «El paso 1.3, construido»). Falta «Mis casos».
-
-- **La central en la suite, pasos 1 a 4 (28/11):** estrategias en disco, vigilante en el servidor, cocina y semáforos en la suite y semiautomática con ticket, apagada de fábrica (sección 5, «Etapa 3 adelantada»). En la rama de la sesión, sin unir a main.
-
-Sigue el 1.4: el paso al backtesting global. Después, la automática con la capa «Salida».
+Lo que sigue lo decide el usuario: «Mis casos»; la etapa 2 de la cocina en el backtesting global (los filtros, entradas, salidas y elementos que faltan, y abrir las reglas del historial); y las mejoras de la etapa 4.
 
 ---
 
@@ -383,7 +386,7 @@ El usuario decidió adelantar el vivo: llevar la cocina a la suite antes del pas
 | 2 | La cocina en la suite: la misma pestaña y las mismas filas, en vivo, con armar y desarmar |
 | 3 | Pestaña «Semáforos» (contexto, zona, gatillo) y avisos de Windows y del celular |
 | 4 | Semiautomática: el ticket que deja listo el usuario se envía al bot cuando llega la señal, con sus frenos |
-| 5 (después del 1.4) | Automática, con la capa «Salida» |
+| 5 (hecho el 02/12, tras el 1.4) | Automática, con la capa «Salida» |
 
 **Reglas del vigilante:**
 - una señal tiene clave única (estrategia, versión, moneda, marco, vela y lado); un reinicio no la repite ni dispara señales viejas; lo anterior a armar no cuenta;
@@ -407,8 +410,32 @@ El usuario decidió adelantar el vivo: llevar la cocina a la suite antes del pas
 **Lo que falta:**
 - ~~calcular en el servidor lo que hoy solo calcula la página~~: hecho el mismo 28/11, a pedido del usuario (`kitchen_page.py`: VWAP, interés abierto, CVD, delta y Swing, con prueba de paridad contra la página). El delta es el estimado de las velas;
 - probar el order flow en vivo con trades reales y medir el costo con muchas monedas en marcos cortos;
-- la semiautomática contra el bot real en una cuenta Demo;
+- ~~la semiautomática contra el bot real en una cuenta Demo~~: en uso desde el 02/12 con las estrategias de las pruebas de App 1 (T04 a T08), con 29 tickets;
 - ver en pantalla una orden, el aviso de Windows, el celular y Electron.
+
+### El paso 5, la automática, construido (02/12)
+
+Pedido del usuario: seguir el plan desde donde iba. Lo siguiente que no esperaba una decisión suya era este paso. Ese día ya operaba en Demo con la semiautomática, con las estrategias de las pruebas de App 1: T04 a T08, armadas en 5 a 12 monedas, con 29 tickets copiados a mano de la salida de cada una (y T05 sin ninguno: solo avisaba).
+
+**Qué quedó** (`12.AltagraciaTradingSuite/CLAUDE.md`, «Central de estrategias en vivo», «La automática (paso 5)»):
+- **un interruptor por estrategia armada:** cada señal, en cualquiera de sus monedas, sale con la capa «Salida» de la versión armada (stop, objetivo y tamaño), la misma que juzga el backtesting global. Sin un ticket por moneda;
+- **un ticket manda en su moneda:** con su propia salida, o apagado, sin orden ahí;
+- **lo demás es de la semiautomática:** el interruptor general, sus frenos, el tope del día, el origen `CENTRAL` y la clave de la señal;
+- **solo con una cuenta de práctica:** Demo o testnet de Bybit; paper de Alpaca si las acciones van al bot. Con una cuenta Real, o sin saber cuál está activa, sus señales solo avisan (desde la tarde, salvo con el permiso de Real: abajo). Encenderla pide `ARMAR_AUTOMATICA`;
+- **largo y corto en la misma vela no abren ninguno,** con ticket o en automática, como el backtesting global (H19) y la cocina de App 1 tras la tanda 4 de las pruebas.
+
+**Decidido por mí, por confirmar con el usuario:** solo en Demo (`AUTO_REAL` en `kitchen_auto.py`; desde la tarde, el permiso de Real); un ticket manda sobre la automática en su moneda; en el panel de armar, la automática y «el mismo ticket en todas sus monedas» se excluyen; la automática cuelga del mismo interruptor general («Semiautomática»).
+
+### Demo o Real (02/12)
+
+Pedido del usuario: «dejemos hecho todo lo de hacer los trades automáticos en cuenta real. Quiero poder simplemente cambiar fácilmente de demo a real en un futuro, que no tengamos que codificar nuevamente».
+
+**Qué quedó** (`12.AltagraciaTradingSuite/CLAUDE.md`, «Central de estrategias en vivo», «Demo o Real (02/12)»):
+- **el permiso de operar en Real,** en el tablero de los Semáforos (tarjeta «Semiautomática»), apagado de fábrica: sin él, la central (tickets y automática) solo envía con una cuenta Demo activa en el bot; con él, con la cuenta activa. Permitirlo pide `OPERAR_EN_REAL`;
+- **pasar a Real** es agregar la cuenta Real en el bot, activarla con «Usar esta…» y permitir Real; volver, activar la Demo. Las estrategias, los tickets y la automática no se tocan;
+- **las monedas que el bot no opera** (sin configurar, desactivadas o de un solo lado): el tablero y el panel de armar las avisan, con «Agregarlas al bot…». Ese día se agregaron al bot las 13 monedas de tickets que le faltaban.
+
+**Decidido por mí, por confirmar con el usuario:** el ticket también queda bajo el permiso; un solo permiso para toda la central; una moneda agregada desde aquí lleva 10 USDT, 1 %, 2 % y 10x.
 
 ### Etapa 4. Mejoras
 
@@ -438,7 +465,7 @@ Reglas:
 
 ## 7. Decisiones pendientes
 
-1. ~~Si se construye el paso 1.1 en App 1~~: construido el 26/11, y el 1.2 el mismo día. El 1.3 (avisos, caja y orden) se construyó el 27/11, a pedido del usuario. El 1.4 lo reemplazó «La cocina en el backtesting global», con su etapa 1 el 29/11. Queda decidir si «Mis casos» hace falta.
+1. ~~Si se construye el paso 1.1 en App 1~~: construido el 26/11, y el 1.2 el mismo día. El 1.3 (avisos, caja y orden) se construyó el 27/11, a pedido del usuario. El 1.4 lo reemplazó «La cocina en el backtesting global», con su etapa 1 el 29/11. La automática de la suite (paso 5 de la etapa 3 adelantada), el 02/12. Queda decidir si «Mis casos» hace falta, y qué sigue de la cocina en el backtesting global.
 2. ~~Tres columnas como el prototipo 2~~: decidido el 26/11, no. Queda el gráfico grande y el panel a la derecha.
 3. Qué marcas vienen encendidas, y si las de order flow se eligen por elemento, como en el modal de Elementos OF.
 4. En App 1, las marcas son las que ya dibuja cada indicador encendido (decidido el 26/11, punto 15 de la sección 2). Hacerlas elegibles toca `MiniChart` y los indicadores, como «Incluir en el análisis». Queda por decidir cómo se ve un bloque cuyo indicador está apagado. Propuesta: la cocina lo enciende mientras el bloque esté en la estrategia, como hace el trade elegido del backtesting global con los indicadores de su regla. En el paso 1.1 no se hizo: el elemento se elige por su vela y se ve en su fila bajo las velas.

@@ -180,6 +180,45 @@ try:
     day_files = sorted(p.name for p in (TMP / "k1" / "signals").glob("*.jsonl"))
     check("el registro va por dia en que se supo", len(day_files) >= 1 and all(len(n) == 16 for n in day_files))
 
+    # --- la lectura de cada senal, para el journal (02/12) ---
+    readings = {}
+    for path in (TMP / "k1" / "readings").glob("*.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            readings[row["key"]] = row
+    logged_all = watch.log(limit=5000)
+    check("cada senal anota la lectura de su estrategia, aparte", set(readings) == {s["key"] for s in logged_all}
+          and all("state" not in s for s in logged_all))
+    check("la lectura es del lado de la senal, en su vela, con su tira",
+          all(readings[s["key"]]["state"]["side"] == s["side"] and readings[s["key"]]["state"]["signal"]
+              and readings[s["key"]]["sig_t"] == s["t"] == readings[s["key"]]["t"] and readings[s["key"]]["bars_after"] == 0
+              and readings[s["key"]]["state"]["trail"]["sig"][-1] == "1" for s in logged_all))
+    check("y dice cada bloque: el del paso se cumplio en esa vela",
+          all(readings[s["key"]]["state"]["blocks"] == {"g": 0} for s in logged_all))
+    one = btc[0]
+    watch._append(watch._day_file(one["known_at"], "actions"), {"key": one["key"], "kind": "auto", "status": "sent", "order_id": "OID-1"})
+    found = watch.order_reading("OID-1", None, one["known_at"] + 60_000)
+    check("la orden de la semiautomatica lleva a su senal y a su lectura",
+          found and found["signal"]["key"] == one["key"] and found["reading"]["key"] == one["key"] and found["action"]["order_id"] == "OID-1")
+    check("una orden que no salio de la semiautomatica no tiene lectura", watch.order_reading("OTRA", None, one["known_at"]) is None)
+    last_close = START + 1120 * M15
+    snap = watch.snapshot("BTCUSDT", last_close + 1000, "Buy")
+    check("al decidir una orden manual, el estado de cada estrategia armada en esa moneda, del lado de la orden",
+          len(snap) == 1 and snap[0]["t"] == START + 1119 * M15 and snap[0]["state"]["side"] == 1 and snap[0]["state"].get("trail")
+          and snap[0]["other"]["side"] == -1)
+    before_close = watch.snapshot("BTCUSDT", last_close - 1, "Sell")
+    check("nunca una vela que cerro despues de decidir: toma la anterior",
+          len(before_close) == 1 and before_close[0]["t"] == START + 1118 * M15 and before_close[0]["state"]["side"] == -1)
+    check("una moneda sin estrategias armadas no trae nada", watch.snapshot("SOLUSDT", last_close + 1000, "Buy") == [])
+    check("la foto dice si el lado es el de la orden", snap[0]["same_side"] is True and before_close[0]["same_side"] is True)
+    st_btc = watch._state[("kvol-v1-15m", "BTCUSDT")]
+    saved_now = st_btc["now"]
+    st_btc["now"] = {**saved_now, "sides": [x for x in saved_now["sides"] if x["side"] == 1]}   # como una de solo largos
+    one_side = watch.snapshot("BTCUSDT", last_close + 1000, "Sell")
+    st_btc["now"] = saved_now
+    check("una estrategia de solo largos ante un corto da su lado y dice que no es el de la orden",
+          one_side[0]["state"]["side"] == 1 and one_side[0]["same_side"] is False and one_side[0]["other"] is None)
+
     # --- el estado ---
     rows = watch.state()
     check("el estado trae una fila por estrategia, moneda y lado", len(rows) == 4 and {r["side"] for r in rows} == {1, -1}

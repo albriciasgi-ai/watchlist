@@ -4,7 +4,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EXIT_LIMITS } from '@app1/components/kitchen/kitchenDoc.js';
 import { postJson } from './api.js';
-import { TICKET_DEFAULT, sideText, ticketFromExit, ticketText } from './central.js';
+import { TICKET_DEFAULT, accountRule, gapsText, sideText, ticketFromExit, ticketText } from './central.js';
 import { closeText, signalAction } from './centralBoard.js';
 import { accountInfo, clockText } from './ux.js';
 import { bookAccount } from './botBook.js';
@@ -194,8 +194,8 @@ export function TicketForm({ form, onChange }) {
   );
 }
 
-/** Lo que pasa con un ticket listo, para leerlo antes de guardarlo */
-export function TicketPlan({ form, autoOn, coins = 1 }) {
+/** Lo que pasa con un ticket listo, para leerlo antes de guardarlo. real: el permiso de operar en Real (02/12) */
+export function TicketPlan({ form, autoOn, coins = 1, real = false }) {
   const account = accountInfo(bookAccount());
   return (
     <div className="ux-plan">
@@ -205,18 +205,20 @@ export function TicketPlan({ form, autoOn, coins = 1 }) {
         que pase los frenos envía sola una orden a mercado{coins > 1 ? ` (en cualquiera de sus ${coins} monedas)` : ''} a{' '}
         {account.known ? <b className={account.real ? 'ux-text-real' : 'ux-text-demo'}>{account.label}{account.name ? ` · ${account.name}` : ''}</b> : 'la cuenta activa del bot'},
         con este stop y este objetivo.</span>
+      <span>• {accountRule(real, account)}</span>
       {!autoOn && <span>• La semiautomática está apagada: nada se envía hasta encenderla en el tablero.</span>}
       <span>• Vale hasta que lo quites. Ninguna estrategia ha pasado las tres fases del backtesting global.</span>
     </div>
   );
 }
 
-/** Pide confirmar un ticket listo (puede mover dinero) */
-export const confirmTicket = (title, subject, form, coins = 1) => confirmAction({
+/** Pide confirmar un ticket listo (puede mover dinero). real: el permiso de operar en Real (02/12) */
+export const confirmTicket = (title, subject, form, coins = 1, real = false) => confirmAction({
   title, subject, tone: 'warn', withAccount: true, confirmLabel: coins > 1 ? `Dejar listos ${coins} tickets` : 'Dejar listo',
   lines: [
     `${ticketText(form)}.`,
     `Con la semiautomática encendida, cada señal que pase los frenos envía SOLA una orden a mercado al bot${coins > 1 ? `, en cualquiera de sus ${coins} monedas` : ''}, en la cuenta activa.`,
+    accountRule(real, accountInfo(bookAccount())),
     'Vale hasta que lo quites. Ninguna estrategia ha pasado las tres fases del backtesting global.',
   ],
 });
@@ -226,8 +228,105 @@ export async function saveTicket(arm, symbol, form, on = true) {
   return postJson('/api/central/auto/ticket', { ...TICKET_DEFAULT, ...form, arm, symbol, on, ...(on ? { confirm: CONFIRM } : {}) });
 }
 
-/** El cajón del ticket de una estrategia armada en una moneda (desde el tablero) */
-export function TicketDrawer({ target, ticket, exit, side, autoOn, onClose, onSaved }) {
+// ---------- La automática (02/12) ----------
+export const CONFIRM_AUTO = 'ARMAR_AUTOMATICA';
+
+/**
+ * Pide confirmar la automática de una estrategia armada (mueve dinero en todas sus monedas). exitText: su salida en
+ * palabras; keep: las monedas que tienen ticket y siguen con él; autoOn: el interruptor general; real: el permiso de
+ * operar en Real
+ */
+export const confirmAutomatic = ({ title = 'Encender la automática', subject, v, exitText, coins = 1, keep = 0, autoOn = true, real = false }) => confirmAction({
+  title, subject, tone: 'warn', withAccount: true, confirmLabel: 'Encender la automática',
+  lines: [
+    `Con la salida de la versión ${v}: ${exitText}.`,
+    `Cada señal que pase los frenos envía SOLA una orden a mercado al bot${coins > 1 ? `, en cualquiera de sus ${coins} monedas` : ''}, en la cuenta activa.`,
+    accountRule(real, accountInfo(bookAccount())),
+    keep > 0 ? `${keep === 1 ? 'La moneda con ticket sigue con su ticket' : `Las ${keep} monedas con ticket siguen con su ticket`}: quítalo para que use la salida de la estrategia.` : '',
+    autoOn ? '' : 'El interruptor general (la semiautomática) está apagado: nada se envía hasta encenderlo en el tablero.',
+    'Vale hasta que la apagues. Ninguna estrategia ha pasado las tres fases del backtesting global.',
+  ],
+});
+
+/** Enciende (con la palabra) o apaga la automática de una estrategia armada */
+export async function saveAutomatic(arm, on = true) {
+  return postJson('/api/central/auto/strategy', { arm, on, ...(on ? { confirm: CONFIRM_AUTO } : {}) });
+}
+
+// ---------- Demo o Real y las monedas del bot (02/12) ----------
+export const CONFIRM_REAL = 'OPERAR_EN_REAL';
+const CONFIG_WORD = 'CAMBIAR_CONFIG';
+// Lo que se pone al agregar una moneda al bot desde aquí. Las órdenes de la central llevan su cantidad, su stop y su
+// objetivo: del bot solo cuentan el apalancamiento (lo fija en Bybit con la primera orden) y los lados permitidos
+export const BOT_COIN = { risk: 10, slPct: 1, tpPct: 2, lev: 10 };
+
+/**
+ * Agrega al bot las monedas que le faltan (sin configurar, con «Ambos lados») y deja con «Ambos lados» las desactivadas
+ * o de un solo lado, con su confirmación. gaps: los de central.botGaps o chosenGaps. Devuelve true si cambió algo
+ */
+export async function addCoinsToBot(gaps) {
+  const list = (gaps || []).filter(g => g?.symbol);
+  if (!list.length) return false;
+  const missing = list.filter(g => g.why === 'missing');
+  const sided = list.filter(g => g.why !== 'missing');
+  const names = (list_) => list_.map(g => g.symbol.replace(/USDT$/, '')).join(', ');
+  const ok = await confirmAction({
+    title: missing.length ? 'Agregar las monedas al bot' : 'Operar las monedas en el bot', tone: 'warn', account: false,
+    confirmLabel: missing.length && !sided.length ? `Agregar ${missing.length === 1 ? 'la moneda' : `las ${missing.length}`}` : 'Guardar en el bot',
+    lines: [
+      missing.length ? `Agrega ${names(missing)} con apalancamiento ${BOT_COIN.lev}x y «Ambos lados».` : '',
+      sided.length ? `${gapsText(sided, 12)} ${sided.length === 1 ? 'pasa' : 'pasan'} a «Ambos lados».` : '',
+      `Las órdenes de la central llevan su cantidad, su stop y su objetivo: el riesgo, el stop y el objetivo de la moneda en el bot (${BOT_COIN.risk} USDT, ${BOT_COIN.slPct}% y ${BOT_COIN.tpPct}%) son para las alertas de otras apps. Se cambian en Bot › Configuración › Monedas.`,
+      'El apalancamiento lo fija el bot en Bybit con la primera orden de cada moneda, en la cuenta activa.',
+    ],
+  });
+  if (!ok) return false;
+  const failed = [];
+  let done = 0;
+  for (const gap of list) {
+    try {
+      if (gap.why === 'missing') {
+        await postJson('/api/bot/config/add', {
+          symbol: gap.symbol, risk_amount: BOT_COIN.risk, stop_loss_percent: BOT_COIN.slPct / 100, take_profit_percent: BOT_COIN.tpPct / 100,
+          leverage: BOT_COIN.lev, confirm: CONFIG_WORD,
+        });
+      }
+      await postJson('/api/bot/directions/update', { symbol: gap.symbol, direction: 'BOTH', confirm: CONFIG_WORD });
+      done += 1;
+    } catch (error) {
+      failed.push(`${gap.symbol}: ${error.message}`);
+    }
+  }
+  notify({ tone: failed.length ? 'bad' : 'ok', title: failed.length ? `En el bot: ${done} de ${list.length}` : `${done === 1 ? 'La moneda queda' : `Las ${done} monedas quedan`} en el bot con «Ambos lados»`,
+    text: failed.length ? `No se pudo: ${failed[0]}${failed.length > 1 ? ` (y ${failed.length - 1} más)` : ''}.` : '', ms: failed.length ? 12000 : 6000 });
+  return done > 0;
+}
+
+/** El aviso de las monedas que el bot no opera, con el botón para agregarlas. Nada si no falta ninguna */
+export function BotGapsNote({ gaps, what = 'Con ticket o en automática', onDone, style }) {
+  const [busy, setBusy] = useState(false);
+  if (!gaps?.length) return null;
+  const add = async () => {
+    setBusy(true);
+    try {
+      if (await addCoinsToBot(gaps)) onDone?.();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="ux-row ux-gap-8 ux-wrap ux-small" role="status" style={style}>
+      <span className="ux-warn-text" style={{ whiteSpace: 'normal' }}>
+        ⚠ {what}, el bot no opera {gapsText(gaps)}: {gaps.length === 1 ? 'sus órdenes' : 'las órdenes de esas monedas'} se rechazarían.
+      </span>
+      <button type="button" className="ux-btn ux-btn-xs" disabled={busy} onClick={add}
+        title="Las agrega al bot con «Ambos lados» (o les da «Ambos lados»), con su confirmación">Agregarlas al bot…</button>
+    </span>
+  );
+}
+
+/** El cajón del ticket de una estrategia armada en una moneda (desde el tablero). real: el permiso de operar en Real */
+export function TicketDrawer({ target, ticket, exit, side, autoOn, real = false, onClose, onSaved }) {
   const [form, setForm] = useState(() => ({ ...(ticket ? { ...ticket } : blankTicket(exit, side)) }));
   const [busy, setBusy] = useState(false);
   const problem = ticketProblem(form);
@@ -245,7 +344,7 @@ export function TicketDrawer({ target, ticket, exit, side, autoOn, onClose, onSa
     }
   };
   const ready = async () => {
-    if (!(await confirmTicket(ticket?.on ? 'Cambiar el ticket' : 'Dejar listo el ticket', subject, form))) return;
+    if (!(await confirmTicket(ticket?.on ? 'Cambiar el ticket' : 'Dejar listo el ticket', subject, form, 1, real))) return;
     run(() => saveTicket(target.arm, target.symbol, form, true), `Ticket listo: ${target.symbol}`);
   };
   const off = () => run(() => saveTicket(target.arm, target.symbol, form, false), `Ticket guardado apagado: ${target.symbol}`);
@@ -270,7 +369,7 @@ export function TicketDrawer({ target, ticket, exit, side, autoOn, onClose, onSa
         {ticket ? ` Ahora está ${ticket.on ? 'listo' : 'apagado'}.` : ' Parte de la salida que guardaste en la cocina.'}
       </span>
       <TicketForm form={form} onChange={setForm} />
-      {problem ? <span className="ux-small ux-down">{problem}</span> : <TicketPlan form={form} autoOn={autoOn} />}
+      {problem ? <span className="ux-small ux-down">{problem}</span> : <TicketPlan form={form} autoOn={autoOn} real={real} />}
     </Drawer>
   );
 }

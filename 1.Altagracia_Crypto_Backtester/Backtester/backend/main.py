@@ -25,6 +25,7 @@ import rule_tester
 import rule_frequency
 import signal_sweep
 import rule_search
+import search_kitchen
 import regime_detectors
 import box_elements
 import fvg_swing
@@ -4070,6 +4071,26 @@ async def search_stop(request: Request, search_id: str):
 async def search_list(request: Request):
     return {"success": True, "searches": await run_in_threadpool(rule_search.history),
             "codes": list(rule_tester.CANDLE_CODES), "tfs": list(rule_search.SEARCH_TFS)}
+
+
+@app.post("/api/search/kitchen-genes")
+@limiter.limit("120/minute")
+async def search_kitchen_genes(request: Request):
+    """Desde una estrategia de la cocina (02/12): lo que la búsqueda puede variar (body: id, v, parts)."""
+    body = await request.json()
+    try:
+        return {"success": True, **await run_in_threadpool(search_kitchen.preview, body if isinstance(body, dict) else {})}
+    except (ValueError, OSError) as error:
+        return {"success": False, "message": str(error)}
+
+
+@app.post("/api/search/{search_id}/save-version")
+@limiter.limit("30/minute")
+async def search_save_version(request: Request, search_id: str):
+    """Desde una estrategia de la cocina: una candidata como versión nueva de la estrategia de la base (body: key)."""
+    body = await request.json()
+    key = str((body or {}).get("key") or "")[:40]
+    return await run_in_threadpool(rule_search.save_candidate, sanitize_filename(search_id), key)
 
 
 @app.get("/api/search/{search_id}")

@@ -18,7 +18,8 @@ import { howText, signalAction } from './centralBoard.js';
 import {
   SEM_LEGEND, candleTip, detailChart, semHint, semLabel, semMarks, semTrail, sideArrow, ticketAllows, tileTitle, trailCols, trailTip,
 } from './semMap.js';
-import { clockText } from './ux.js';
+import { accountInfo, clockText } from './ux.js';
+import { bookAccount } from './botBook.js';
 import { priceShort, tileLayout } from './watchMap.js';
 
 const GAP = 6;
@@ -282,16 +283,24 @@ function DetailChart({ row, order, onOpen }) {
 
 /**
  * El detalle del cuadro elegido: la estrategia, sus velas con la zona y «Si se da», cada capa con su luz, el ticket y las
- * acciones, y las demás estrategias de esa moneda. plan: { text, order } de «Si se da» (order: lo que da signalPlan)
+ * acciones, y las demás estrategias de esa moneda. plan: { text, order } de «Si se da» (order: lo que da signalPlan).
+ * real: el permiso de operar en Real (02/12): sin él, con la cuenta Real activa en el bot, la señal solo avisa
  */
-export function SemDetail({ tile, item, ticket, autoOn, plan, closeIn, onSelect, onClose, actions }) {
+export function SemDetail({ tile, item, ticket, automatic = false, autoOn, real = false, plan, closeIn, onSelect, onClose, actions }) {
   const r = item.row;
   const marks = semMarks(r);
   const others = tile.items.filter(i => i.key !== item.key);
   const sideOk = ticketAllows(ticket, r.side);
-  const ticketLine = !ticket ? 'Sin ticket: si llega la señal, solo avisa.'
+  // La automática (02/12): sin ticket en esta moneda, la señal sale sola con la salida de la estrategia. Sin el permiso
+  // de Real, con la cuenta Real activa en el bot, ni el ticket ni la automática envían
+  const account = accountInfo(bookAccount());
+  const held = !autoOn ? ' La semiautomática está apagada: solo avisa.'
+    : !real && account.known && account.real ? ' La cuenta activa del bot es Real y Real no está permitido: solo avisa.' : '';
+  const ticketLine = !ticket ? (automatic
+    ? `Automática: si llega la señal, sale sola con la salida de la estrategia${real ? '' : ' (solo en una cuenta Demo)'}.${held}`
+    : 'Sin ticket: si llega la señal, solo avisa.')
     : !sideOk ? `El ticket solo opera ${ticket.sides === 'long' ? 'largos' : 'cortos'}: una señal de ${sideText(r.side)} solo avisa.`
-      : ticket.on ? `Ticket listo: ${ticketText(ticket)}.${autoOn ? '' : ' La semiautomática está apagada: solo avisa.'}`
+      : ticket.on ? `Ticket listo: ${ticketText(ticket)}.${held}`
         : 'Ticket apagado: si llega la señal, solo avisa.';
   const signalState = r.signal || item.stage === 'fired' ? 'on' : r.near ? 'near' : 'off';
   return (
@@ -330,7 +339,7 @@ export function SemDetail({ tile, item, ticket, autoOn, plan, closeIn, onSelect,
         {item.recent && <SignalDone recent={item.recent} />}
         {item.stage !== 'signal' && plan?.text && <div className="sem-plan"><b>Si se da:</b> {plan.text}</div>}
         <div className="sem-ticket">
-          <span className={`ux-dot ${ticket?.on && sideOk ? 'ux-dot-ok' : ''}`} />
+          <span className={`ux-dot ${(ticket?.on && sideOk) || (!ticket && automatic) ? 'ux-dot-ok' : ''}`} />
           <span className="ux-small ux-grow">{ticketLine}</span>
           {!ticket ? <button type="button" className="ux-link ux-small" onClick={actions.onTicket}>Poner un ticket…</button>
             : !ticket.on ? <button type="button" className="ux-link ux-small" onClick={actions.onTicketOn}>Encender el ticket…</button>
@@ -341,7 +350,8 @@ export function SemDetail({ tile, item, ticket, autoOn, plan, closeIn, onSelect,
           <button type="button" className="ux-btn ux-btn-sm" onClick={actions.onChart} title={`${r.symbol} en ${r.tf}, en esta pestaña`}>Abrir en el gráfico</button>
           <span className="ux-grow" />
           <RowMenu items={[
-            { label: ticket ? 'Editar el ticket…' : 'Poner un ticket…', text: ticket ? ticketText(ticket) : 'La orden que sale con una señal, si la semiautomática está encendida', onClick: actions.onTicket },
+            { label: ticket ? 'Editar el ticket…' : 'Poner un ticket…', text: ticket ? ticketText(ticket)
+              : automatic ? 'En esta moneda, el ticket manda sobre la automática' : 'La orden que sale con una señal, si la semiautomática está encendida', onClick: actions.onTicket },
             ticket && (ticket.on ? { label: 'Apagar el ticket', text: 'Queda escrito: sus señales solo avisan', onClick: actions.onTicketOff }
               : { label: 'Encender el ticket…', text: 'Vuelve a quedar listo', onClick: actions.onTicketOn }),
             ticket && { label: 'Quitar el ticket', danger: true, onClick: actions.onTicketDrop },

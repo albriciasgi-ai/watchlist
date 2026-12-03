@@ -65,6 +65,9 @@ class JournalStore:
         self.measures_dir = self.base / "measures"
         self.readings_dir = self.base / "readings"
         self.analysis_dir = self.base / "analysis"
+        # Lo que decian las estrategias armadas de la central al decidir una orden manual (02/12/2026): una linea por
+        # decision, aparte de contexts.jsonl para no agrandar lo que se une a cada trade
+        self.central_file = self.base / "central.jsonl"
         self._cache: Optional[List[Dict[str, Any]]] = None
         self._cache_key = None
 
@@ -322,6 +325,28 @@ class JournalStore:
 
     def readings_put(self, trade_id: str, data: Dict[str, Any]) -> None:
         self._cache_put(self.readings_dir, trade_id, data)
+
+    # Las estrategias de la central al decidir (02/12/2026)
+    def central_put(self, decision: Dict[str, Any], items: List[Dict[str, Any]]) -> None:
+        self.base.mkdir(parents=True, exist_ok=True)
+        row = {"symbol": decision["symbol"], "side": decision["side"], "at": decision["at"], "saved_at": decision["saved_at"],
+               "items": items}
+        with open(self.central_file, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def central_get(self, decision: Optional[Dict[str, Any]]) -> Optional[List[Dict[str, Any]]]:
+        """Lo anotado con esa decision (misma moneda, lado y hora de guardado), o None."""
+        if not decision or not self.central_file.exists():
+            return None
+        found = None
+        for line in self.central_file.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if (row.get("symbol"), row.get("side"), row.get("saved_at")) == (decision.get("symbol"), decision.get("side"), decision.get("saved_at")):
+                found = row.get("items")
+        return found
 
     # Analisis post-trade (13/11/2026): lo dibujado sobre el trade desde "Ver en el grafico". Es una capa aparte: el
     # grafico la muestra en lugar de los dibujos de la moneda mientras dura el analisis, y se puede seguir editando

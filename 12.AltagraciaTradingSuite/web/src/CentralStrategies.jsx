@@ -1,14 +1,15 @@
 // Semáforos › Estrategias (29/11/2026, fase 4 del rediseño): las estrategias guardadas como tarjetas, con lo armado,
 // sus tickets y sus señales de 7 días, y el panel para armar, cambiar lo armado o desarmar en un solo lugar. Guardar
-// se hace en la pestaña «Cocina» del gráfico; armar no envía órdenes (las envía la semiautomática con un ticket listo).
+// se hace en la pestaña «Cocina» del gráfico; armar no envía órdenes (las envía la semiautomática con un ticket listo,
+// o la automática de la estrategia, desde el 02/12, con la salida de su versión).
 import React, { useMemo, useState } from 'react';
 import { allBlocksOf, normalizeDoc, phrase } from '@app1/components/kitchen/kitchenDoc.js';
 import { pageSource } from '@app1/components/kitchen/kitchenCatalog.js';
 import CoinPicker, { MAX_COINS } from './CoinPicker.jsx';
 import { postJson } from './api.js';
-import { LIVE_TFS, ticketText } from './central.js';
+import { LIVE_TFS, accountShort, automaticOf, chosenGaps, exitTicket, ticketText } from './central.js';
 import { armPlan, coinsText } from './centralBoard.js';
-import { DayBars, TicketForm, blankTicket, confirmTicket, saveTicket, ticketProblem } from './CentralParts.jsx';
+import { BotGapsNote, DayBars, TicketForm, blankTicket, confirmAutomatic, confirmTicket, saveAutomatic, saveTicket, ticketProblem } from './CentralParts.jsx';
 import { accountInfo, clockText, dayMonth, priceText, shortDate } from './ux.js';
 import { bookAccount } from './botBook.js';
 import { confirmAction, notify } from './uxDialogs.jsx';
@@ -39,8 +40,10 @@ const readsOf = (doc) => {
   }
 };
 const armWord = (arm, suiteCount) => `v${arm.v} · ${arm.tf} · ${coinsText(arm.symbols, suiteCount)} · desde el ${dayMonth(arm.armed_at)}`;
+/** La salida de una versión en palabras, como la dice un ticket (los lados son los de la estrategia) */
+const exitWords = (doc) => ticketText(exitTicket(doc?.exit, doc?.side));
 
-function StrategyCard({ card, tickets, suiteCount, open, onView, onArm, onEdit, onDisarm }) {
+function StrategyCard({ card, tickets, automatic, suiteCount, real = false, open, onView, onArm, onEdit, onDisarm }) {
   const { item, arms } = card;
   const armedV = arms[0]?.v;
   const doc = docOf(item, armedV ?? card.last);
@@ -60,13 +63,19 @@ function StrategyCard({ card, tickets, suiteCount, open, onView, onArm, onEdit, 
           const own = ticketsOf(arm);
           const on = own.filter(t => t.on).length;
           const off = own.length - on;
+          const auto = automaticOf(automatic, arm.id);
           return (
             <span key={arm.id} className="ux-row ux-gap-6 ux-wrap">
               <span className="ux-chip-box" title={`Armada el ${shortDate(arm.armed_at)}`}>
                 {armWord(arm, suiteCount)}
                 {arms.length > 1 && <button type="button" className="ux-chip-x" aria-label="Desarmar esta" title="Desarmar esta" onClick={() => onDisarm([arm])}>×</button>}
               </span>
-              {own.length === 0 && <span className="ux-chip-box warn">sin tickets: solo avisa</span>}
+              {auto && (
+                <span className="ux-chip-box up" title={`Cada señal sale sola con la salida de la versión ${arm.v}: ${exitWords(docOf(item, arm.v))}. ${accountShort(real)}${own.length ? ' Las monedas con ticket siguen con su ticket.' : ''}`}>
+                  automática · su salida
+                </span>
+              )}
+              {!auto && own.length === 0 && <span className="ux-chip-box warn">sin tickets: solo avisa</span>}
               {on > 0 && <span className="ux-chip-box up" title={own.filter(t => t.on).map(t => `${t.symbol}: ${ticketText(t)}`).join('\n')}>{on === 1 ? '1 ticket listo' : `${on} tickets listos`}</span>}
               {off > 0 && <span className="ux-chip-box">{off === 1 ? '1 ticket apagado' : `${off} tickets apagados`}</span>}
             </span>
@@ -100,15 +109,20 @@ function StrategyCard({ card, tickets, suiteCount, open, onView, onArm, onEdit, 
   );
 }
 
-/** El panel para armar o cambiar lo armado: versión, marco, monedas, ajustes y el ticket opcional */
-function ArmPanel({ card, arm, tickets, suiteSymbols, autoOn, onClose, onDone, onOpenKitchen }) {
+/**
+ * El panel para armar o cambiar lo armado: versión, marco, monedas, ajustes, la automática y el ticket opcional. real: el
+ * permiso de operar en Real; bot: { coins, directions } del bot, para avisar las monedas que no opera (02/12)
+ */
+function ArmPanel({ card, arm, tickets, automatic, suiteSymbols, autoOn, real = false, bot = null, onClose, onDone, onBotChanged, onOpenKitchen }) {
   const { item } = card;
+  const wasAuto = !!(arm && automaticOf(automatic, arm.id));
   const [form, setForm] = useState(() => {
     const v = arm?.v ?? card.last;
     const tf = arm?.tf ?? (LIVE_TFS.includes(item.tf) ? item.tf : '15m');
     const scope = !arm ? 'one' : arm.symbols === 'all' ? 'all' : arm.symbols.length === 1 && arm.symbols[0] === item.symbol ? 'one' : 'pick';
     const doc = docOf(item, v);
-    return { v, tf, scope, coins: arm && arm.symbols !== 'all' ? arm.symbols : [item.symbol], ticketOn: false, ticket: blankTicket(doc?.exit, doc?.side), replace: true };
+    return { v, tf, scope, coins: arm && arm.symbols !== 'all' ? arm.symbols : [item.symbol], ticketOn: false, ticket: blankTicket(doc?.exit, doc?.side), replace: true,
+      autoOn: wasAuto };
   });
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -121,17 +135,29 @@ function ArmPanel({ card, arm, tickets, suiteSymbols, autoOn, onClose, onDone, o
   const own = arm ? (tickets || []).filter(t => t.arm === arm.id) : [];
   const keep = arm && !changed ? own.filter(t => coins.includes(t.symbol)).length : 0;
   const replaced = changed && form.replace ? { v: arm.v, tf: arm.tf, tickets: own.length } : null;
+  // La automática (02/12): un ticket en todas sus monedas la vuelve inútil, así que el panel deja una de las dos. Se
+  // enciende (con su palabra) si es nueva para lo que queda armado; se apaga si estaba y ya no se quiere
+  const sameArm = !!arm && !changed;
+  const autoTurnOn = form.autoOn && !form.ticketOn && !(wasAuto && sameArm);
+  const autoTurnOff = !form.autoOn && wasAuto && sameArm;
+  const exitText = exitWords(doc);
   const problem = form.scope === 'pick' && !form.coins.length ? 'Elige al menos una moneda.'
     : form.ticketOn ? ticketProblem(form.ticket) : null;
-  const plan = armPlan({ v: form.v, tf: form.tf, symbols, suiteCount: suiteSymbols.length, ticket: form.ticketOn ? form.ticket : null,
-    tickets: own.length, keep, autoOn, replaced });
   const account = accountInfo(bookAccount());
+  const plan = armPlan({ v: form.v, tf: form.tf, symbols, suiteCount: suiteSymbols.length, ticket: form.ticketOn ? form.ticket : null,
+    tickets: own.length, keep, autoOn, replaced, automatic: form.autoOn && !form.ticketOn ? exitText : null, real, account });
+  // Las monedas que el bot no opera (02/12): con un ticket o en automática, sus órdenes se rechazarían
+  const gapSides = form.ticketOn ? form.ticket.sides : ['long', 'short'].includes(doc?.side) ? doc.side : 'both';
+  const gaps = form.ticketOn || form.autoOn ? chosenGaps(coins, gapSides, bot?.coins, bot?.directions) : [];
   const versionText = (version) => `v${version.v}${version.at ? ` · guardada el ${dayMonth(version.at)} a las ${clockText(version.at)}` : ''}`;
 
   const submit = async () => {
     if (problem) return;
     if (form.ticketOn) {
-      if (!(await confirmTicket('Armar y dejar el ticket listo', `«${item.name}» v${form.v} · ${form.tf}`, form.ticket, coins.length))) return;
+      if (!(await confirmTicket('Armar y dejar el ticket listo', `«${item.name}» v${form.v} · ${form.tf}`, form.ticket, coins.length, real))) return;
+    } else if (autoTurnOn) {
+      if (!(await confirmAutomatic({ title: arm ? 'Cambiar y encender la automática' : 'Armar en automática', subject: `«${item.name}» v${form.v} · ${form.tf}`,
+        v: form.v, exitText, coins: coins.length, keep, autoOn, real }))) return;
     } else if (replaced) {
       const ok = await confirmAction({ title: 'Cambiar lo armado', subject: `«${item.name}»`, tone: 'warn', confirmLabel: 'Cambiar',
         before: `v${arm.v} · ${arm.tf}`, after: `v${form.v} · ${form.tf}`, lines: plan.map(l => l.text) });
@@ -154,9 +180,19 @@ function ArmPanel({ card, arm, tickets, suiteSymbols, autoOn, onClose, onDone, o
           }
         }
       }
+      let autoText = '';
+      if (autoTurnOn || autoTurnOff) {
+        try {
+          await saveAutomatic(id, autoTurnOn);
+          autoText = autoTurnOn ? 'Automática encendida: sus señales salen solas con la salida de la versión.' : 'Automática apagada.';
+        } catch (error) {
+          failed.push(`la automática: ${error.message}`);
+        }
+      }
       notify({ tone: failed.length ? 'bad' : 'ok', title: `${arm ? 'Cambiada' : 'Armada'} «${item.name}» v${form.v} en ${form.tf}`,
         text: [`${coinsText(symbols, suiteSymbols.length)}. Cuenta desde la próxima vela que cierre.`,
-          form.ticketOn ? `${ready === 1 ? '1 ticket listo' : `${ready} tickets listos`}${failed.length ? `; no se pudieron ${failed.length}: ${failed[0]}` : ''}.` : ''].filter(Boolean).join(' '),
+          form.ticketOn ? `${ready === 1 ? '1 ticket listo' : `${ready} tickets listos`}.` : '', autoText,
+          failed.length ? `No se pudo: ${failed[0]}${failed.length > 1 ? ` (y ${failed.length - 1} más)` : ''}.` : ''].filter(Boolean).join(' '),
         ms: failed.length ? 12000 : 6000 });
       onDone();
     } catch (error) {
@@ -243,12 +279,29 @@ function ArmPanel({ card, arm, tickets, suiteSymbols, autoOn, onClose, onDone, o
         <div className="ux-arm-step"><span className="ux-step-no">5</span>
           <div className="ux-col">
             <span className="ux-row ux-gap-8">
+              <b>Automática</b><span className="ux-small ux-muted">con la salida de la estrategia</span><span className="ux-grow" />
+              <button type="button" className={`ux-switch ${form.autoOn && !form.ticketOn ? 'on' : ''}`} role="switch" aria-checked={form.autoOn && !form.ticketOn}
+                aria-label="Automática con la salida de la estrategia"
+                onClick={() => set(form.autoOn && !form.ticketOn ? { autoOn: false } : { autoOn: true, ticketOn: false })}><span /></button>
+            </span>
+            <span className="ux-small ux-muted">
+              {form.autoOn && !form.ticketOn
+                ? `Cada señal, en cualquiera de sus monedas, envía sola una orden con la salida de la versión ${form.v}: ${exitText}. Una moneda con ticket sigue con su ticket. ${accountShort(real)}`
+                : `Sin ticket por moneda: cada señal sale con la salida que guardaste en la cocina, la misma que juzga el backtesting global. ${accountShort(real)}`}
+            </span>
+          </div>
+        </div>
+        <div className="ux-arm-step"><span className="ux-step-no">6</span>
+          <div className="ux-col">
+            <span className="ux-row ux-gap-8">
               <b>Ticket para la semiautomática</b><span className="ux-small ux-muted">opcional</span><span className="ux-grow" />
               <button type="button" className={`ux-switch ${form.ticketOn ? 'on' : ''}`} role="switch" aria-checked={form.ticketOn}
-                aria-label="Dejar un ticket listo" onClick={() => set({ ticketOn: !form.ticketOn })}><span /></button>
+                aria-label="Dejar un ticket listo" onClick={() => set(form.ticketOn ? { ticketOn: false } : { ticketOn: true, autoOn: false })}><span /></button>
             </span>
             {form.ticketOn ? <TicketForm form={form.ticket} onChange={ticket => set({ ticket })} />
-              : <span className="ux-small ux-muted">{own.length ? `Tiene ${own.length === 1 ? '1 ticket' : `${own.length} tickets`}: ${keep ? 'se conservan en las monedas que siguen' : changed && form.replace ? 'se quitan con lo armado antes' : 'quedan como están'}. Enciéndelo para poner el mismo en todas sus monedas.` : 'Sin ticket, sus señales solo avisan. Se puede poner después, moneda por moneda, desde el tablero.'}</span>}
+              : <span className="ux-small ux-muted">{own.length ? `Tiene ${own.length === 1 ? '1 ticket' : `${own.length} tickets`}: ${keep ? 'se conservan en las monedas que siguen' : changed && form.replace ? 'se quitan con lo armado antes' : 'quedan como están'}. Enciéndelo para poner el mismo en todas sus monedas.`
+                : form.autoOn ? 'Con la automática no hace falta: un ticket solo cambia la orden de su moneda. Se pone después, moneda por moneda, desde el tablero.'
+                  : 'Sin ticket, sus señales solo avisan. Se puede poner después, moneda por moneda, desde el tablero.'}</span>}
           </div>
         </div>
         <div className="ux-plan">
@@ -257,12 +310,14 @@ function ArmPanel({ card, arm, tickets, suiteSymbols, autoOn, onClose, onDone, o
             <span key={i}>• {line.text}{line.account && (<>{' '}{account.known ? <b className={account.real ? 'ux-text-real' : 'ux-text-demo'}>{account.label}{account.name ? ` · ${account.name}` : ''}</b> : 'la cuenta activa del bot'}.</>)}</span>
           ))}
         </div>
+        <BotGapsNote gaps={gaps} what={form.ticketOn ? 'Con el ticket' : 'En automática'} onDone={onBotChanged} />
         {problem && <span className="ux-small ux-down">{problem}</span>}
       </div>
       <div className="ux-editor-foot">
         <button type="button" className="ux-btn" onClick={onClose}>Cancelar</button>
         <button type="button" className="ux-btn ux-btn-primary" disabled={busy || !!problem} onClick={submit}>
-          {form.ticketOn ? 'Armar y dejar el ticket listo…' : arm ? (replaced ? 'Cambiar…' : 'Guardar los cambios') : 'Armar'}
+          {form.ticketOn ? 'Armar y dejar el ticket listo…' : autoTurnOn ? (arm ? 'Guardar y encender la automática…' : 'Armar en automática…')
+            : arm ? (replaced ? 'Cambiar…' : 'Guardar los cambios') : 'Armar'}
         </button>
       </div>
     </aside>
@@ -273,20 +328,22 @@ function ArmPanel({ card, arm, tickets, suiteSymbols, autoOn, onClose, onDone, o
 export function ExplainCard({ onNewInKitchen }) {
   return (
     <aside className="ux-card ux-section ux-arm-help" aria-label="Qué es cada cosa">
-      <h2 className="ux-h2">Guardar, armar, ticket y semiautomática</h2>
+      <h2 className="ux-h2">Guardar, armar, ticket, automática y semiautomática</h2>
       <div className="ux-explain ux-muted">
         <span><b>Guardar</b> (en la pestaña «Cocina» del gráfico) solo deja escrita la estrategia: nadie la mira.</span>
         <span><b>Armar</b> es pedirle al servidor que la vigile: al cierre de cada vela evalúa esa versión exacta, en el marco y las monedas que elijas, pinta su semáforo en el tablero y anota y avisa cada señal. Armar no envía órdenes.</span>
         <span><b>Desarmar</b> es dejar de vigilarla: sale del tablero y ya no da señales. La estrategia sigue guardada.</span>
-        <span><b>Ticket</b> es la orden que quieres que salga si esa estrategia da señal en esa moneda: qué lados opera, el tamaño, el stop y el objetivo. Sin ticket, una señal solo avisa.</span>
-        <span><b>Semiautomática</b> es el interruptor general, en el tablero. Encendida, una señal con su ticket listo que pase los frenos envía sola esa orden al bot. Apagada (como viene), nada se envía aunque haya tickets.</span>
+        <span><b>Ticket</b> es la orden que quieres que salga si esa estrategia da señal en esa moneda: qué lados opera, el tamaño, el stop y el objetivo. Sin ticket ni automática, una señal solo avisa.</span>
+        <span><b>Automática</b> es un interruptor por estrategia armada: cada señal, en cualquiera de sus monedas, sale con la salida que guardaste en la cocina (la que juzga el backtesting global). Una moneda con ticket sigue con su ticket.</span>
+        <span><b>Semiautomática</b> es el interruptor general, en el tablero. Encendida, una señal con su ticket listo, o de una estrategia en automática, que pase los frenos envía sola esa orden al bot. Apagada (como viene), nada se envía.</span>
+        <span><b>Demo o Real:</b> la central solo envía con una cuenta Demo activa en el bot. Para operar en Real, activa tu cuenta Real en Bot › Configuración › Cuentas y permite Real en el tablero, en la tarjeta de la semiautomática. Para volver, activa la Demo.</span>
       </div>
       <button type="button" className="ux-btn ux-btn-sm ux-self-start" onClick={onNewInKitchen}><IconPlus size={12} />Nueva en la Cocina</button>
     </aside>
   );
 }
 
-export default function CentralStrategies({ loaded = true, cards, tickets, suiteSymbols, autoOn, onChanged, onView, onNewInKitchen }) {
+export default function CentralStrategies({ loaded = true, cards, tickets, automatic = [], suiteSymbols, autoOn, real = false, bot = null, onChanged, onBotChanged, onView, onNewInKitchen }) {
   const [show, setShow] = useState('all');
   const [panel, setPanel] = useState(null);   // { id, armId }: la estrategia del panel y lo armado que se cambia
   const armedCount = cards.filter(c => c.arms.length).length;
@@ -297,10 +354,11 @@ export default function CentralStrategies({ loaded = true, cards, tickets, suite
 
   const disarm = async (card, arms) => {
     const own = (tickets || []).filter(t => arms.some(a => a.id === t.arm)).length;
+    const autos = arms.filter(a => automaticOf(automatic, a.id)).length;
     const ok = await confirmAction({
       title: arms.length === 1 ? 'Desarmar' : `Desarmar las ${arms.length}`, subject: `«${card.item.name}»`, tone: 'danger', danger: true, confirmLabel: 'Desarmar',
       lines: [...arms.map(a => `Deja de vigilar ${armWord(a, suiteSymbols.length)}.`), own ? `${own === 1 ? 'Su ticket se quita' : `Sus ${own} tickets se quitan`}.` : '',
-        'La estrategia sigue guardada: se vuelve a armar cuando quieras.'],
+        autos ? 'Su automática se apaga.' : '', 'La estrategia sigue guardada: se vuelve a armar cuando quieras.'],
     });
     if (!ok) return;
     try {
@@ -337,14 +395,14 @@ export default function CentralStrategies({ loaded = true, cards, tickets, suite
         ) : !list.length ? (
           <EmptyState compact icon={IconLights} title={show === 'armed' ? 'Nada armado' : 'Todas están armadas'} />
         ) : list.map(card => (
-          <StrategyCard key={card.item.id} card={card} tickets={tickets} suiteCount={suiteSymbols.length} open={panel?.id === card.item.id}
+          <StrategyCard key={card.item.id} card={card} tickets={tickets} automatic={automatic} suiteCount={suiteSymbols.length} real={real} open={panel?.id === card.item.id}
             onView={view} onArm={c => setPanel({ id: c.item.id, armId: null })} onEdit={(c, arm) => setPanel({ id: c.item.id, armId: arm.id })}
             onDisarm={arms => disarm(card, arms)} />
         ))}
       </section>
       {panelCard ? (
-        <ArmPanel key={`${panel.id}|${panel.armId || ''}`} card={panelCard} arm={panelArm} tickets={tickets} suiteSymbols={suiteSymbols} autoOn={autoOn}
-          onClose={() => setPanel(null)} onDone={() => { setPanel(null); onChanged(); }} onOpenKitchen={view} />
+        <ArmPanel key={`${panel.id}|${panel.armId || ''}`} card={panelCard} arm={panelArm} tickets={tickets} automatic={automatic} suiteSymbols={suiteSymbols} autoOn={autoOn}
+          real={real} bot={bot} onClose={() => setPanel(null)} onDone={() => { setPanel(null); onChanged(); }} onBotChanged={onBotChanged} onOpenKitchen={view} />
       ) : <ExplainCard onNewInKitchen={onNewInKitchen} />}
     </div>
   );

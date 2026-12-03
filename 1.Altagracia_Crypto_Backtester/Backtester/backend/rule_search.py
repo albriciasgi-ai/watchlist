@@ -51,6 +51,7 @@ import numpy as np
 import gaussian_channel
 import measures
 import rule_tester as rt
+import search_kitchen
 import structure
 import trade_regime
 
@@ -63,6 +64,8 @@ MIN_HOLD_TRADES = 30
 MIN_COIN_TRADES = 10      # Una moneda con menos trades no cuenta ni a favor ni en contra
 MIN_QUARTERS = 4          # Con aptitud por constancia, trimestres con trades suficientes que hacen falta
 DAY_MS = 86400000
+KITCHEN_NEIGHBORS = 16     # Desde una estrategia: vecinas que se prueban por finalista (tiene decenas de genes)
+KITCHEN_DISTANCE = 2       # Desde una estrategia: genes distintos que separan a dos finalistas
 PARTS = ("a", "b")        # Embudo: los dos tramos en que trabaja la búsqueda; el tercero ("hold") es la puerta
 
 STOPS = (("atr", 1.0), ("atr", 1.5), ("atr", 2.0), ("atr", 3.0), ("swing", 3), ("swing", 5), ("candle", None), ("zone", None))
@@ -165,6 +168,12 @@ def clean_config(raw):
         split1_ms = None
     if split1_ms is None or not rt._ms("2020-12-01") <= split1_ms <= split_ms - 180 * DAY_MS:
         split1 = time.strftime("%Y-%m-%d", time.gmtime((split_ms - 365 * DAY_MS) / 1000))
+    # Desde el 02/12: partir de una estrategia de la cocina en vez de los elementos básicos (search_kitchen.py). Sus genes,
+    # su documento y sus ajustes van en la configuración: la búsqueda sigue igual aunque después cambie la estrategia
+    base = raw.get("base") if isinstance(raw.get("base"), dict) else None
+    kitchen_part = search_kitchen.config_part(base) if base and base.get("from") == "kitchen" else None
+    if kitchen_part:
+        tfs, codes = [kitchen_part["tf"]], []
     seed = raw.get("seed")
     try:
         seed = int(seed)
@@ -208,10 +217,13 @@ def clean_config(raw):
         "group": raw.get("group") if raw.get("group") in ("new", "all") else "base",
         "market": raw.get("market") is not False,
         "seed": seed,
+        **({"kitchen": kitchen_part} if kitchen_part else {}),
     }
 
 
 def _options(cfg):
+    if cfg.get("kitchen"):
+        return {g["name"]: g["options"] for g in cfg["kitchen"]["genes"]}
     opts = dict(GENES)
     opts["tf"] = tuple(cfg["tfs"])
     opts["e1"] = tuple(cfg["codes"])
@@ -245,6 +257,14 @@ def _options(cfg):
 
 
 def random_genome(cfg, rng):
+    if cfg.get("kitchen"):
+        # Cerca de la base: cada gen cambia con una probabilidad baja, y al menos uno cambia
+        genes = cfg["kitchen"]["genes"]
+        genome = search_kitchen.base_genome(genes)
+        changed = [g for g in genes if rng.random() < search_kitchen.INIT_CHANGE] or [genes[rng.randrange(len(genes))]]
+        for gene in changed:
+            genome[gene["name"]] = rng.randrange(len(gene["options"]))
+        return genome
     opts = _options(cfg)
     genome = {name: rng.randrange(len(values)) for name, values in opts.items()}
     # Reglas simples primero: el segundo y el tercer elemento, y el filtro de línea, empiezan apagados más seguido
@@ -257,6 +277,8 @@ def random_genome(cfg, rng):
 
 def decode(genome, cfg):
     """La regla, ya limpia por rule_tester.clean_rule(). None si no queda ningún elemento."""
+    if cfg.get("kitchen"):
+        return search_kitchen.decode(genome, cfg["kitchen"])[0]
     opts = _options(cfg)
     pick = {name: opts[name][min(len(opts[name]) - 1, max(0, int(genome.get(name, 0))))] for name in opts}
     codes = []
@@ -335,7 +357,11 @@ def rule_key(rule):
     return rt.rule_hash("BUSQUEDA", rule)
 
 
-def complexity(rule):
+def complexity(rule, cfg=None):
+    if rule.get("kitchen"):
+        # Desde una estrategia: lo que suma sobre la base (un filtro más en el contexto); quitar no castiga
+        base = (cfg or {}).get("kitchen", {}).get("baseComplexity", 1)
+        return 1 + max(0, search_kitchen.complexity(rule["kitchen"]["doc"]) - base)
     flow, bwf, smcf = rule.get("flow") or {}, rule.get("bwf") or {}, rule.get("smcf") or {}
     return (len(rule["recipe"]["slots"]) + len(rule.get("lines") or []) + len(rule.get("filters") or [])
             + bool(flow.get("cvd")) + bool(flow.get("oi")) + bool(flow.get("crowd")) + bool(flow.get("steady")) + bool(flow.get("chain")) + bool(rule.get("regime")) + bool(rule.get("market"))
@@ -365,6 +391,17 @@ class Evaluator:
         self.legs = {}      # (moneda, marco, ATR del tramo) → dirección del tramo en cada vela
         self.progress = progress
         self.group = group
+        self.blocked = {}   # Desde una estrategia: (moneda, lo que la estrategia necesita) -> por qué no se prueba ahí
+
+    def _unsupported(self, symbol, rule):
+        import kitchen
+        import kitchen_page
+        import kitchen_tester
+        doc = rule["kitchen"]["doc"]
+        key = (symbol, rule["tf"], kitchen.uses_flow(doc), tuple(sorted(kitchen_page.needs(doc))), bool(kitchen_tester.fixed_picks(doc)))
+        if key not in self.blocked:
+            self.blocked[key] = kitchen_tester.unsupported(symbol, rule)
+        return self.blocked[key]
 
     def symbols(self):
         return rt.candle_symbols(self.group)
@@ -397,7 +434,7 @@ class Evaluator:
             self.legs[key] = direction
         return self.legs[key]
 
-    def _control(self, symbol, tf, item, rule, trades, segment, kind):
+    def _control(self, symbol, tf, item, rule, trades, segment, kind, kmask=None):
         """Entradas al azar en el tramo: `random` con la proporción de largos de la regla, `leg` a favor del tramo."""
         start, end = self.bounds[segment]
         lo = 30 if start is None else max(30, int(np.searchsorted(item["T"], start)))
@@ -421,6 +458,9 @@ class Evaluator:
             core["vpa"] = rule.get("vpa")  # El medidor del filtro sale con los parámetros del lector de la regla
         if rule.get("smcf"):
             core["smc"] = rule.get("smc")  # El rango de los filtros SMC sale con la estructura de la regla
+        if rule.get("kitchen"):
+            # Una estrategia de la cocina: el azar entra donde dejan su contexto y su zona (como en el probador)
+            core["kitchen"] = search_kitchen.filter_sig(rule)
         # El control al azar se guarda por lado (largos y cortos aparte) y se mezcla con la proporción de cada regla:
         # así lo comparten todas las reglas con el mismo stop y la misma salida
         key = json.dumps([symbol, tf, segment, kind, core, None if kind == "random" else leg], sort_keys=True, default=str)
@@ -448,6 +488,8 @@ class Evaluator:
                     return None
             sided = rt._sided(rule)
             fctx = {**item["ctx"], "bars": item["span"]["bars"]} if sided else None
+            if sided and rule.get("kitchen"):
+                fctx["kitchenOK"] = kmask
             straddle = base_rule["entry"]["type"] == "straddle"
             taken = 0
             by_quarter = {}
@@ -500,18 +542,30 @@ class Evaluator:
         coin_ctrls = {k: [] for k in keys}  # Por moneda: sus trades y (promedio, error) de cada control
         regime_rows = {k: [] for k in keys}  # Con detail: (tendencia, volatilidad, R, R menos el control de su moneda)
         coins = []
+        # La huella de lo que hizo la regla (sus trades en todas las monedas): dos reglas distintas con los mismos trades
+        # son la misma para la búsqueda (desde una estrategia, un valor que no se usa: el plazo de un paso sin contexto)
+        behavior = hashlib.sha1()
         codes = {c for slot in rule["recipe"]["slots"] for c in slot["codes"]}
         for symbol in self.symbols():
             allowed = rt.codes_for(symbol, rule["tf"])
             if allowed is not None and codes - allowed:
                 continue  # Un elemento que ese símbolo no tiene (el barrido de liquidaciones en una acción)
+            if rule.get("kitchen") and self._unsupported(symbol, rule):
+                continue  # Bloques de order flow sin almacén de trades, o el interés abierto sin guardar
             item = self.load(symbol, rule["tf"], rule)
             if item is None:
                 continue
-            result = rt.run(symbol, rule, item["span"], item["phase"], None, base=False)
+            # De una estrategia de la cocina con contexto o zona, dónde dejan entrar (para que el azar entre ahí)
+            trace = {} if rule.get("kitchen") and rt._sided(rule) else None
+            result = rt.run(symbol, rule, item["span"], item["phase"], None, base=False, trace=trace)
             if not result.get("success"):
                 continue
+            kmask = None
+            if trace is not None and (trace.get("ctx") or {}).get("kitchenOK") is not None:
+                lead = trace["span"]["lead"]
+                kmask = {sd: np.asarray(m, dtype=bool)[lead:lead + item["n"]] for sd, m in trace["ctx"]["kitchenOK"].items()}
             trades = result["trades"]
+            behavior.update(json.dumps([symbol, [(t["entry_t"], t["exit_t"], t["dir"], round(t["r"], 6)) for t in trades]]).encode())
             row = {"symbol": symbol, **{k: {"n": 0} for k in keys}}
             if detail and "regime" not in item:
                 item["regime"] = trade_regime.labels(item["span"]["bars"], rule["tf"])
@@ -522,7 +576,7 @@ class Evaluator:
                     continue
                 # Con el embudo, lo de los tramos a y b se junta además en "train" (los dos tramos de búsqueda)
                 into = (segment, "train") if self.funnel and segment in PARTS else (segment,)
-                controls = [self._control(symbol, rule["tf"], item, rule, picked, segment, kind) for kind in ("random", "leg")]
+                controls = [self._control(symbol, rule["tf"], item, rule, picked, segment, kind, kmask) for kind in ("random", "leg")]
                 if self.funnel and controls[0] is None:
                     # La moneda tiene muy pocas velas en ese tramo para armar su control al azar (menos de 50, o menos de
                     # 50 que el filtro deje): no entra en ese tramo. Sin esto, sus trades dejaban a todo el tramo sin las
@@ -565,7 +619,7 @@ class Evaluator:
                 if total:
                     row["train"] = {"n": total, **{k: round(sum(p[k] * p["n"] for p in parts) / total, 4) for k in ("avgR", "control", "edge")}}
             coins.append(row)
-        out = {"coins": coins}
+        out = {"coins": coins, "sig": behavior.hexdigest()[:16]}
         for segment, residuals in segments.items():
             n = len(residuals)
             rows = [c[segment] for c in coins if c[segment]["n"] >= MIN_COIN_TRADES]
@@ -699,11 +753,24 @@ def _evaluate_genome(state, evaluator, genome, origin="search"):
     found = state["evaluated"].get(key)
     if found is None:
         result = evaluator.evaluate(rule, gate=not state["config"].get("funnel"))  # Con el embudo, sin mirar la puerta
+        same = state.setdefault("bySig", {}).get(result.get("sig")) if state["config"].get("kitchen") else None
+        if same in state["evaluated"]:
+            # Los mismos trades que una ya probada: el mismo resultado (sin el ruido de otro control al azar)
+            first = state["evaluated"][same]
+            result = {k: first[k] for k in ("train", "hold", "coins", "parts") if k in first}
         # origin: "search" la eligió el algoritmo; "neighbor", vecina de una finalista probada al terminar
-        found = {"key": key, "origin": origin, "genome": dict(genome), "rule": rule, "complexity": complexity(rule),
+        found = {"key": key, "origin": origin, "genome": dict(genome), "rule": rule, "complexity": complexity(rule, state["config"]),
                  "train": result["train"], "hold": result["hold"], "coins": result["coins"]}
         if result.get("parts"):
             found["parts"] = result["parts"]
+        if state["config"].get("kitchen"):
+            found["changes"] = search_kitchen.changes(state["config"]["kitchen"]["genes"], genome)
+            if same in state["evaluated"]:
+                found["sig"], found["same"] = state["evaluated"][same].get("sig"), same
+            else:
+                found["sig"] = result.get("sig")
+                if found["sig"]:
+                    state["bySig"][found["sig"]] = key
         found["fitness"] = fitness(found, state["config"])
         state["evaluated"][key] = found
     return found
@@ -742,6 +809,10 @@ def load(search_id):
 
 
 def _distance(a, b):
+    if a["rule"].get("kitchen"):
+        # Desde una estrategia: cuántos genes las separan (todas tienen la misma estructura)
+        ga, gb = a["genome"], b["genome"]
+        return sum(1 for name in set(ga) | set(gb) if ga.get(name) != gb.get(name))
     ra, rb = a["rule"], b["rule"]
     codes = lambda r: {c for s in r["recipe"]["slots"] for c in s["codes"]}
     if codes(ra) != codes(rb) or ra["tf"] != rb["tf"] or ra["invert"] != rb["invert"]:
@@ -751,24 +822,45 @@ def _distance(a, b):
         + (ra["recipe"]["window"] != rb["recipe"]["window"]) + (ra["recipe"]["min"] != rb["recipe"]["min"])
 
 
+def _kitchen_info(cfg, record):
+    """Desde una estrategia: lo que cambió respecto de la base y el documento de la candidata (para abrirla en «Armar» o
+    guardarla como versión nueva)."""
+    if not cfg.get("kitchen"):
+        return {}
+    part = cfg["kitchen"]
+    return {"changes": record.get("changes") or [], "doc": search_kitchen.apply(part["doc"], part["genes"], record["genome"])}
+
+
+def _base_record(state, evaluator):
+    """Desde una estrategia: la estrategia tal como está (el genoma de la base), probada como una candidata más."""
+    cfg = state["config"]
+    if not cfg.get("kitchen"):
+        return None
+    return _evaluate_genome(state, evaluator, search_kitchen.base_genome(cfg["kitchen"]["genes"]), "base")
+
+
+def _min_distance(cfg):
+    return KITCHEN_DISTANCE if cfg.get("kitchen") else 3
+
+
 def _neighbors(state, evaluator, record):
-    """Las reglas vecinas: cada gen activo movido a la opción de al lado. Una regla sólida no depende de un valor exacto."""
+    """Las reglas vecinas: cada gen activo movido a la opción de al lado. Una regla sólida no depende de un valor exacto.
+    Desde una estrategia (decenas de genes, todos activos), una muestra fija de KITCHEN_NEIGHBORS movidas."""
     opts = _options(state["config"])
+    moves = [(name, record["genome"].get(name, 0) + step) for name, values in opts.items()
+             if name not in ("e1", "e2", "e3", "tf") and len(values) >= 2 for step in (-1, 1)
+             if 0 <= record["genome"].get(name, 0) + step < len(values)]
+    if state["config"].get("kitchen") and len(moves) > KITCHEN_NEIGHBORS:
+        moves = random.Random(record["key"]).sample(moves, KITCHEN_NEIGHBORS)
     out = []
-    for name, values in opts.items():
-        if name in ("e1", "e2", "e3", "tf") or len(values) < 2:
-            continue
-        for step in (-1, 1):
-            j = record["genome"].get(name, 0) + step
-            if not 0 <= j < len(values):
-                continue
-            genome = {**record["genome"], name: j}
-            rule = decode(genome, state["config"])
-            if rule is None or rule_key(rule) == record["key"]:
-                continue  # Gen inactivo en esta regla
-            found = _evaluate_genome(state, evaluator, genome, "neighbor")
-            if found is not None and found["train"]["n"]:
-                out.append({"gene": name, "edge": found["train"]["edge"], "n": found["train"]["n"], "key": found["key"]})
+    for name, j in moves:
+        genome = {**record["genome"], name: j}
+        rule = decode(genome, state["config"])
+        if rule is None or rule_key(rule) == record["key"]:
+            continue  # Gen inactivo en esta regla
+        found = _evaluate_genome(state, evaluator, genome, "neighbor")
+        if found is not None and found["train"]["n"]:
+            out.append({"gene": name, "edge": found["train"]["edge"], "n": found["train"]["n"], "key": found["key"]})
     return out
 
 
@@ -849,10 +941,16 @@ def _finish_funnel(state, evaluator, job):
     for record in qualified:
         if len(finalists) >= cfg["gateQuota"]:
             break
-        if all(_distance(record, f) >= 3 for f in finalists):
+        if record.get("same"):
+            continue  # Los mismos trades que otra ya en la lista (o que la base)
+        if all(_distance(record, f) >= _min_distance(cfg) for f in finalists):
             finalists.append(record)
     tested_before, looks_before = _before(cfg, state.get("id"))
-    looks = looks_before + len(finalists)
+    # Desde una estrategia, la base también mira la puerta para compararla con las finalistas, y cuenta como una mirada
+    # Si ninguna finalista llegó a la puerta, la base tampoco la mira: no se gasta
+    base = _base_record(state, evaluator)
+    base_looks = 1 if base is not None and finalists and all(base["key"] != f["key"] for f in finalists) else 0
+    looks = looks_before + len(finalists) + base_looks
     z = _gate_z(looks)
     out = []
     for number, record in enumerate(finalists, 1):
@@ -883,7 +981,7 @@ def _finish_funnel(state, evaluator, job):
         out.append({"key": record["key"], "rule": record["rule"], "fitness": record["fitness"], "train": record["train"],
                     "parts": record["parts"], "hold": hold, "coins": record["coins"], "regimes": result.get("regimes"),
                     "neighbors": near, "neighborsUp": up, "stable": bool(stable), "passed": verdict == "Pasa la puerta",
-                    "strong": bool(strong), "candidate": False, "verdict": verdict})
+                    "strong": bool(strong), "candidate": False, "verdict": verdict, **_kitchen_info(cfg, record)})
     # A la fase 2, con cupo: de las que pasan la puerta, las que más le sacan a su pared (el azar, o con "tres" el más exigente)
     passed = sorted((item for item in out if item["passed"]),
                     key=lambda item: min(e["r"] - e["se"] for e in _walls(cfg, item["hold"]["three"]).values()), reverse=True)
@@ -904,6 +1002,19 @@ def _finish_funnel(state, evaluator, job):
                  "passed": len(passed), "strong": sum(1 for item in out if item["strong"]), "phase2Quota": cfg["phase2Quota"]},
         "spearman": None, "pairs": 0, "topHoldEdge": None, "topCount": 0, "allHoldEdge": None,
     }
+    if base is not None:
+        finalist = next((item for item in out if item["key"] == base["key"]), None)
+        if finalist is not None:
+            hold, coins = finalist["hold"], finalist["coins"]
+        elif base_looks:
+            job.update(stage="La puerta: la estrategia de la base")
+            result = evaluator.evaluate(base["rule"], gate=True)
+            hold, coins = result["hold"], result["coins"]
+        else:
+            hold, coins = {"n": 0, "edge": None, "se": None, "pending": True}, base["coins"]
+        state["report"]["base"] = {"key": base["key"], "rule": base["rule"], "fitness": base["fitness"], "train": base["train"],
+                                   "parts": base.get("parts"), "hold": hold, "coins": coins, "finalist": finalist is not None,
+                                   **_kitchen_info(cfg, base)}
 
 
 def _finish(state, evaluator, job):
@@ -916,7 +1027,9 @@ def _finish(state, evaluator, job):
     for record in qualified:
         if len(finalists) >= FINALISTS:
             break
-        if all(_distance(record, f) >= 3 for f in finalists):
+        if record.get("same"):
+            continue
+        if all(_distance(record, f) >= _min_distance(cfg) for f in finalists):
             finalists.append(record)
     out = []
     for number, record in enumerate(finalists, 1):
@@ -947,7 +1060,7 @@ def _finish(state, evaluator, job):
             verdict = "Candidata a la fase 2"
         out.append({"key": record["key"], "rule": record["rule"], "fitness": record["fitness"], "train": record["train"],
                     "hold": hold, "coins": record["coins"], "neighbors": near, "neighborsUp": up, "stable": bool(stable),
-                    "candidate": verdict == "Candidata a la fase 2", "verdict": verdict})
+                    "candidate": verdict == "Candidata a la fase 2", "verdict": verdict, **_kitchen_info(cfg, record)})
     _other_markets(cfg, out, job)
     # El umbral de suerte cuenta todas las reglas probadas, vecinas incluidas; la comparación de la validación, solo las
     # que eligió la búsqueda: dice si elegir por aptitud sirvió de algo
@@ -965,6 +1078,10 @@ def _finish(state, evaluator, job):
         "topHoldEdge": round(float(np.mean(top_hold)), 4) if top_hold else None, "topCount": len(top_hold),
         "allHoldEdge": round(float(np.mean(all_hold)), 4) if all_hold else None,
     }
+    base = _base_record(state, evaluator)
+    if base is not None:
+        state["report"]["base"] = {"key": base["key"], "rule": base["rule"], "fitness": base["fitness"], "train": base["train"],
+                                   "hold": base["hold"], "coins": base["coins"], **_kitchen_info(cfg, base)}
 
 
 def _pooled(result):
@@ -988,6 +1105,11 @@ def _work(state, job):
         if not population:
             seen = set()
             tries = 0
+            if cfg.get("kitchen"):
+                # Desde una estrategia, la primera es la estrategia tal como está
+                genome = search_kitchen.base_genome(cfg["kitchen"]["genes"])
+                seen.add(rule_key(decode(genome, cfg)))
+                population.append(genome)
             while len(population) < cfg["population"] and tries < cfg["population"] * 20:
                 tries += 1
                 genome = random_genome(cfg, rng)
@@ -1075,7 +1197,10 @@ def start(raw_config=None, resume=None):
         state["state"] = "running"
         state.pop("error", None)
     else:
-        cfg = clean_config(raw_config)
+        try:
+            cfg = clean_config(raw_config)
+        except (ValueError, OSError) as error:   # Desde una estrategia que no se encuentra o no se puede probar
+            return {"success": False, "message": str(error)}
         state = {"id": time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:4], "config": cfg, "state": "running",
                  "generation": 0, "population": [], "evaluated": {}, "history": [], "startedAt": int(time.time() * 1000)}
     job = {"id": uuid.uuid4().hex[:12], "search": state["id"], "state": "running", "stage": "Empezando", "done": 0, "total": 1, "error": None}
@@ -1102,9 +1227,12 @@ def job_status(job_id):
     return dict(job) if job else None
 
 
-def _brief(record):
-    return {"key": record["key"], "rule": record["rule"], "fitness": record["fitness"], "train": record["train"],
-            "complexity": record["complexity"]}
+def _brief(record, cfg=None):
+    out = {"key": record["key"], "rule": record["rule"], "fitness": record["fitness"], "train": record["train"],
+           "complexity": record["complexity"]}
+    if cfg and cfg.get("kitchen"):
+        out.update(_kitchen_info(cfg, record), base=record.get("origin") == "base" or not record.get("changes"))
+    return out
 
 
 def summary(search_id, top=15):
@@ -1114,11 +1242,12 @@ def summary(search_id, top=15):
     if state is None:
         return None
     running = next((dict(j) for j in _jobs.values() if j["search"] == search_id and j["state"] == "running"), None)
-    ranked = sorted((r for r in state["evaluated"].values() if r.get("origin") != "neighbor"), key=lambda r: r["fitness"], reverse=True)[:top]
+    ranked = sorted((r for r in state["evaluated"].values() if r.get("origin") != "neighbor" and not r.get("same")),
+                    key=lambda r: r["fitness"], reverse=True)[:top]
     shown = "running" if running else ("stopped" if state["state"] == "running" else state["state"])  # Cortada al reiniciar el backend
     out = {"id": state["id"], "config": state["config"], "state": shown,
            "error": state.get("error"), "generation": state["generation"], "history": state["history"],
-           "tested": len(state["evaluated"]), "best": [_brief(r) for r in ranked], "job": running,
+           "tested": len(state["evaluated"]), "best": [_brief(r, state["config"]) for r in ranked], "job": running,
            "startedAt": state.get("startedAt"), "updatedAt": state.get("updatedAt")}
     if state["state"] == "done":
         out["report"] = state.get("report")
@@ -1137,7 +1266,27 @@ def history():
             continue
         report = state.get("report") or {}
         live = any(j["search"] == state["id"] and j["state"] == "running" for j in _jobs.values())
-        rows.append({"id": state["id"], "state": "running" if live else ("stopped" if state["state"] == "running" else state["state"]), "config": state["config"], "generation": state["generation"],
+        config = dict(state["config"])
+        if config.get("kitchen"):
+            # Desde una estrategia: en la lista basta su nombre, su versión y lo que se varió
+            config["kitchen"] = {k: config["kitchen"].get(k) for k in ("id", "v", "name", "tf", "parts")}
+        rows.append({"id": state["id"], "state": "running" if live else ("stopped" if state["state"] == "running" else state["state"]), "config": config, "generation": state["generation"],
                      "tested": len(state.get("evaluated") or {}), "startedAt": state.get("startedAt"),
                      "candidates": sum(1 for f in report.get("finalists") or [] if f.get("candidate"))})
     return rows
+
+
+def save_candidate(search_id, key):
+    """Desde una estrategia: una candidata de la búsqueda como versión nueva de la estrategia de la base."""
+    state = load(search_id)
+    if state is None:
+        return {"success": False, "message": "No se encontró esa búsqueda"}
+    part = state["config"].get("kitchen")
+    record = (state.get("evaluated") or {}).get(key)
+    if not part or record is None:
+        return {"success": False, "message": "Esa regla no es de una búsqueda desde una estrategia de la cocina"}
+    try:
+        number = search_kitchen.save_version(part, search_kitchen.apply(part["doc"], part["genes"], record["genome"]))
+    except (ValueError, OSError) as error:
+        return {"success": False, "message": str(error)}
+    return {"success": True, "id": part["id"], "v": number, "name": part["name"]}

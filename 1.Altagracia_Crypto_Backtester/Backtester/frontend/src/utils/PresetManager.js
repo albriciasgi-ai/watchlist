@@ -37,9 +37,9 @@ class PresetManager {
       lineWidth: 2
     },
     "VWAP": {
-      vwapType: "session",
+      vwapType: "rolling",
       resetHour: 0,
-      rollingPeriod: 20,
+      rollingPeriod: 200,
       showBands: true,
       bandMultipliers: [1.0, 2.0, 3.0],
       applyCryptoAdjustment: true,
