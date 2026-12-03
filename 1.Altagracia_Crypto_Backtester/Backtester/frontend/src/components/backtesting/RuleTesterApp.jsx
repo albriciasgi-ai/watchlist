@@ -516,7 +516,16 @@ const RuleTesterApp = () => {
       setMessage(run.message || 'No se pudo leer la corrida');
       return;
     }
-    setResults(previous => ({ ...previous, [run.phase]: run }));
+    // Las corridas de las otras fases quedan solo si son de la misma regla y la misma moneda (03/12: tras correr la v5 de una
+    // estrategia en la fase 1, la fase 2 mostraba la corrida guardada de la v3, sin el contexto nuevo)
+    const ruleOf = (r) => `${r?.symbol}|${r?.hash || String(r?.id || '').split('_')[3] || ''}`;
+    setResults(previous => {
+      const next = { [run.phase]: run };
+      for (const [key, other] of Object.entries(previous)) {
+        if (Number(key) !== run.phase && other && ruleOf(other) === ruleOf(run)) next[key] = other;
+      }
+      return next;
+    });
     setPhase(run.phase);
     setSelected(null);
     setDetail(null);
