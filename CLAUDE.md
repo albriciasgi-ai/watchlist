@@ -55,6 +55,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 - 2 Diciembre 2026: La Estrategia de Cada Trade en el Journal (fase 1)
+
+**Pedido:** «en el observador podamos medir todas las variables posibles de cada trade, principalmente los indicadores que se usan en la estrategia y posiblemente otros indicadores que tengamos por default». Se propusieron cuatro fases y el usuario pidió empezar la 1: la lectura de la estrategia en cada trade.
+
+**Cambios:**
+1. **Pestaña «Estrategia»** en la ficha del trade del Journal de la suite:
+   - un trade de la semiautomática muestra lo que decía su estrategia al cierre de la vela de la señal, con la versión exacta armada: contexto, zona (a cuántos ATR), cada paso (cuántos bloques juntos de cuántos y su plazo), la señal, cada bloque (hace cuántas velas se cumplió) y la tira de sus últimas 60 velas, más lo que hizo la semiautomática;
+   - un trade del panel muestra lo que decía cada estrategia armada en esa moneda al decidir.
+2. **Se anota en su momento** (nada posterior): el vigilante de la central guarda la lectura de cada señal (`data/kitchen/readings`) y, al guardar una decisión del panel, la foto de las estrategias armadas con la última vela cerrada antes de decidir (`data/journal/central.jsonl`). Ruta `GET /api/journal/strategy/{id}`.
+3. **App 1:** `kitchen.status` trae `blocks` en cada lado, sin cambiar lo que evalúa.
+4. **Pruebas:** `kitchen_checks.py` (65), `journal_checks.py` (95), `journalstrategy.test.mjs` (8) y `test_kitchen.py` al día. De paso, `central_stock_checks.py` volvió a 22 de 22: fallaba desde la regla de «largo y corto en la misma vela» por su señal de prueba.
+
+**IMPORTANTE:**
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. El backend de App 1 se recarga solo.
+- **Solo desde ahora:** los trades anteriores no tienen lectura (la ficha lo dice).
+- **Visto en pantalla** en una copia aislada con un bot falso y una señal real de BTC 15m armada con el motor de App 1. Sin ver en Electron.
+- **Lo que sigue:** fase 2, indicadores «testigo» en todos los trades; fase 3, la foto en la señal, la apertura y el cierre con la trayectoria; fase 4, el informe por estrategia y su Excel.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «La estrategia en cada trade»
+
+---
+
 ### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: Lo Decidido tras las 50 Estrategias de la Cocina
 
 **Pedido:** las respuestas del usuario a lo que las pruebas dejaron para decidir: «1. guardar las zonas por moneda y marco 2. que todas incluyan las comisiones 3. que sean 30 4. que sea más lenta, sólo para esas que tienen el swing 5. No se qué decidir, qué sugieres?».

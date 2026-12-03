@@ -471,6 +471,58 @@ try:
               rule.get("zones", {}).get("orders") == 13 and rule["zones"]["near"] == 7 and abs(rule["zones"]["chance"] - 0.2) < 1e-9, str(rule.get("zones")))
         check("informe de la regla: avisa muestra pequena y trae habitos y mejores contra peores",
               rule.get("small_sample") is True and len(rule.get("habits", [])) == len(observer.RULE_PARTS) and isinstance(rule.get("best_worst"), list))
+
+        # ---------- la estrategia de la central en cada trade (02/12) ----------
+        import types
+        central = main.CENTRAL
+        saved = (central.__dict__.get("snapshot"), central.__dict__.get("order_reading"), central.store)
+        asked = []
+
+        def fake_snapshot(symbol, at, side):
+            asked.append((symbol, at, side))
+            return [{"arm": "kx-v2-15m", "strategy": "kx", "name": "Prueba X", "v": 2, "tf": "15m", "t": at - 20 * MIN,
+                     "state": {"side": 1, "signal": False, "near": True, "blocks": {"g": 3}}}]
+
+        def fake_order_reading(order_id, link_id, at):
+            if order_id != "oid-CEN":
+                return None
+            return {"action": {"kind": "auto", "status": "sent", "order_id": "oid-CEN", "price": 100.0},
+                    "signal": {"key": "k1", "strategy": "kx", "v": 2, "name": "Prueba X", "symbol": "ADAUSDT", "tf": "15m", "side": 1, "t": at - 16 * MIN},
+                    "reading": {"key": "k1", "state": {"side": 1, "signal": True, "blocks": {"g": 0}}}}
+
+        central.snapshot = fake_snapshot
+        central.order_reading = fake_order_reading
+        central.store = types.SimpleNamespace(version=lambda sid, v: ({"name": "Prueba X"}, {"v": v, "doc": {"side": "long", "gat": []}})
+                                              if sid == "kx" else (None, None))
+        try:
+            t_sol = NOW - 3 * 3600000
+            c.post("/api/journal/context", headers=H, json={"kind": "decision", "symbol": "SOLUSDT", "side": "Buy", "at": t_sol, "note": "manual"})
+            check("al guardar una decision del panel se pregunta a la central por esa moneda, hora y lado",
+                  asked and asked[-1] == ("SOLUSDT", t_sol, "Buy"), str(asked))
+            BOT_TRADES.append({"trade_id": "SOLUSDT-Buy-1", "symbol": "SOLUSDT", "side": "Buy", "opened_at": t_sol + 30000, "origin": "MANUAL",
+                               "status": "open", "pre_existing": False})
+            BOT_TRADES.append({"trade_id": "ADAUSDT-Buy-1", "symbol": "ADAUSDT", "side": "Buy", "opened_at": NOW - 600000, "origin": "CENTRAL",
+                               "open_order_id": "oid-CEN", "status": "open", "pre_existing": False})
+            BOT_TRADES.append({"trade_id": "XRPUSDT-Buy-1", "symbol": "XRPUSDT", "side": "Buy", "opened_at": NOW - 600000, "origin": "CENTRAL",
+                               "open_order_id": "oid-OTRA", "status": "open", "pre_existing": False})
+            j = c.get("/api/bot/journal", headers=H).json()
+            sol_t = next(t for t in j["trades"] if t["trade_id"] == "SOLUSDT-Buy-1")
+            check("lo de la central no viaja con cada trade del journal", "central" not in (sol_t.get("decision") or {}) and "watching" not in sol_t)
+            r = c.get("/api/journal/strategy/SOLUSDT-Buy-1", headers=H).json()
+            check("un trade del panel trae lo que decia cada estrategia armada al decidir, con su version",
+                  r["available"] and r["signal"] is None and r["watching"][0]["name"] == "Prueba X" and "kx|2" in r["docs"], str(r)[:300])
+            r = c.get("/api/journal/strategy/ADAUSDT-Buy-1", headers=H).json()
+            check("un trade de la semiautomatica trae su senal, lo que se hizo y la lectura de su estrategia",
+                  r["available"] and r["signal"]["reading"]["state"]["signal"] and r["signal"]["action"]["order_id"] == "oid-CEN"
+                  and r["docs"]["kx|2"]["name"] == "Prueba X", str(r)[:300])
+            r = c.get("/api/journal/strategy/XRPUSDT-Buy-1", headers=H).json()
+            check("sin nada anotado lo dice", not r["available"] and "semiautom" in r["reason"], str(r)[:200])
+            check("trade invalido o desconocido: 400 y 404", c.get("/api/journal/strategy/..%2Fx", headers=H).status_code in (400, 404)
+                  and c.get("/api/journal/strategy/NADA-Buy-1", headers=H).status_code == 404)
+        finally:
+            central.__dict__.pop("snapshot", None)
+            central.__dict__.pop("order_reading", None)
+            central.store = saved[2]
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

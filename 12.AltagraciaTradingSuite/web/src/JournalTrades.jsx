@@ -7,6 +7,7 @@ import { roleLabel } from '@app1/components/indicators/analysisLevels.js';
 import { closeReason } from './journalStats.js';
 import { excursion, listGroups, matchesQuery, tradeTimeline } from './journalView.js';
 import { MeasuresTable, ReadingTable, levelPrice } from './JournalParts.jsx';
+import JournalStrategy from './JournalStrategy.jsx';
 import { tickFor } from './botBook.js';
 import { accountInfo, clockText, durationText, fixed, num, priceText, rText, sideSign, signed, tone, weekdayOf } from './ux.js';
 import { EmptyState, OriginTag, Pill, SidePill } from './uxParts.jsx';
@@ -93,7 +94,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
   const timeline = useMemo(() => tradeTimeline(t), [t]);
   const ex = excursion(t, measures);
   const tabs = [
-    ['resumen', 'Resumen'], ['imagenes', `Imágenes ${images.length}`], ['regla', 'Regla del laboratorio'],
+    ['resumen', 'Resumen'], ['imagenes', `Imágenes ${images.length}`], ['estrategia', 'Estrategia'], ['regla', 'Regla del laboratorio'],
     ['medidas', 'Medidas'], ['notas', `Notas ${(t.notes || []).length}`],
   ];
   return (
@@ -218,6 +219,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
             </div>
           ) : <EmptyState icon={IconImage} compact title="Sin imágenes" text="La pestaña 1 toma las de la decisión, la apertura, el cierre y 10 velas después. Las del análisis post-trade se guardan desde el gráfico." />
         )}
+        {tab === 'estrategia' && <JournalStrategy trade={t} />}
         {tab === 'regla' && <ReadingTable data={reading} trade={t} />}
         {tab === 'medidas' && <MeasuresTable data={measures} catalog={catalog} />}
         {tab === 'notas' && (
@@ -311,7 +313,7 @@ export default function JournalTrades({
           busy={busy} onClose={() => onSelect(null)} onShowTrade={onShowTrade} onRemoveImage={(img) => onRemoveImage(selected, img)} onSaveNote={(text) => onSaveNote(selected, text)} />
       ) : (
         <aside className="ux-card ux-sheet ux-sheet-empty">
-          <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí: el recorrido, la línea de tiempo con sus imágenes, la regla del laboratorio, las medidas y las notas." />
+          <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí: el recorrido, la línea de tiempo con sus imágenes, lo que decía la estrategia, la regla del laboratorio, las medidas y las notas." />
         </aside>
       )}
     </div>

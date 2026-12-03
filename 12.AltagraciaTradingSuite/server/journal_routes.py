@@ -19,8 +19,9 @@ def _fresh_measures(m) -> bool:
     return bool(m and m.get("complete") and m.get("version") == journal_measures.MEASURES_VERSION)
 
 
-def make_router(store: JournalStore, bot) -> APIRouter:
-    """bot(method, path, **kw) llama al bot y devuelve su JSON."""
+def make_router(store: JournalStore, bot, central=None) -> APIRouter:
+    """bot(method, path, **kw) llama al bot y devuelve su JSON. central: el vigilante de la central de estrategias
+    (kitchen_watch.KitchenWatch), para la lectura de la estrategia de cada trade (02/12/2026); sin el, no se anota."""
     r = APIRouter()
 
     # ---------- imagenes (el mismo contrato que App 1: MiniChart.captureScreenshot las sube aqui) ----------
@@ -51,6 +52,14 @@ def make_router(store: JournalStore, bot) -> APIRouter:
             event = store.add_context(body)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
+        if event["kind"] == "decision" and central is not None:
+            # Lo que decia cada estrategia armada en esa moneda al decidir (02/12): solo velas cerradas antes de `at`
+            try:
+                items = central.snapshot(event["symbol"], event["at"], event["side"])
+                if items:
+                    store.central_put(event, items)
+            except Exception:  # nunca impide guardar la decision
+                pass
         return {"success": True, "context": event}
 
     @r.get("/api/journal/decision")
@@ -95,6 +104,43 @@ def make_router(store: JournalStore, bot) -> APIRouter:
     @r.get("/api/journal/catalog")
     async def catalog():
         return {"success": True, "measures": journal_measures.catalog()}
+
+    # ---------- la estrategia de la central en cada trade (02/12/2026) ----------
+    @r.get("/api/journal/strategy/{trade_id}")
+    async def trade_strategy(trade_id: str):
+        """
+        Lo que decia la estrategia en la vela de la senal (un trade de la semiautomatica, origen CENTRAL): cada capa
+        con su valor, cada paso, cada bloque y la tira de sus ultimas velas, con la version exacta que estaba armada.
+        Y, si el trade salio del panel, lo que decia cada estrategia armada en esa moneda al decidir. Todo se anoto en
+        su momento: nada posterior a la senal o a la decision.
+        """
+        if not TRADE_ID_RE.match(trade_id):
+            raise HTTPException(status_code=400, detail="trade invalido")
+        trade = await trade_by_id(trade_id)
+        out = {"success": True, "signal": None, "watching": store.central_get(trade.get("decision")), "docs": {}}
+        if central is None:
+            return {**out, "available": False, "reason": "Sin la central de estrategias en este servidor."}
+        found = None
+        if trade.get("origin") == "CENTRAL":
+            found = central.order_reading(trade.get("open_order_id"), trade.get("open_order_link_id"), trade.get("opened_at"))
+        if found:
+            out["signal"] = found
+        wanted = []
+        if found and found.get("signal"):
+            wanted.append((found["signal"]["strategy"], found["signal"]["v"]))
+        wanted += [(x["strategy"], x["v"]) for x in (out["watching"] or [])]
+        for sid, v in wanted:
+            try:
+                strategy, version = central.store.version(sid, v)
+            except Exception:
+                strategy, version = None, None
+            if version is not None:
+                out["docs"][f"{sid}|{v}"] = {"doc": version.get("doc"), "name": (strategy or {}).get("name")}
+        out["available"] = bool(found or out["watching"])
+        if not out["available"]:
+            out["reason"] = ("La semiautomática no anotó la señal de esta orden." if trade.get("origin") == "CENTRAL"
+                             else "Al decidir no había estrategias armadas en esta moneda, o la decisión es anterior al 02/12.")
+        return out
 
     # ---------- analisis post-trade: la capa de dibujos de cada trade (13/11/2026) ----------
     @r.get("/api/journal/analysis/{trade_id}/drawings")

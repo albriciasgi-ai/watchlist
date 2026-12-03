@@ -1265,7 +1265,11 @@ def test_el_estado_vela_a_vela_es_igual_al_calculo_de_una_sola_vez():
         out = kitchen.status("TEST", 60, rows(bars[:end]), live_doc(), back=5)
         assert out["success"] and out["t"] == bars[end - 1]["t"] and not out["unavailable"]
         for now in out["sides"]:
+            blocks = now.pop("blocks")
             assert now == kitchen.side_now(full, doc, whole[now["side"]], end - 1)
+            # Cada bloque (02/12, el journal de la suite): hace cuántas velas se cumplió, igual que con todas las velas
+            assert blocks == {uid: kitchen._ago(m, end - 1) for uid, m in whole[now["side"]]["shown"].items()}
+            assert set(blocks) == {"c", "a", "b"}
             stages.add((now["stepsLive"], now["signal"], now["armed"]))
         for sig in out["signals"]:
             if sig["t"] == bars[end - 1]["t"]:
