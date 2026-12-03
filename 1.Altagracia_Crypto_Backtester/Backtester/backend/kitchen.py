@@ -35,6 +35,7 @@ import liq_sweeps
 import of_elements as oe
 import rule_tester as rt
 import smc
+import vp_sessions
 import vpa
 import williams
 
@@ -92,14 +93,22 @@ FAMILIES = OrderedDict((
     ("vpa", tuple(vpa.CODES)),
     ("wise", tuple(williams.CODES)),
     ("smc", tuple(smc.CODES)),
+    # El perfil de la sesión anterior (03/12, pedido del usuario: «no aparece el volume profile periodic»): los elementos
+    # VR, VF, VX y VE del probador (vp_sessions.py), con el volumen real del almacén de trades
+    ("vps", tuple(vp_sessions.CODES)),
 ))
 EVENT_CODES = tuple(code for codes in FAMILIES.values() for code in codes) + OF_CODES
 FAMILY_OF = {code: family for family, codes in FAMILIES.items() for code in codes}
+_VP_LEVELS, _VP_LOCK = {}, threading.Lock()   # Niveles de cada sesión ya cerrada, por moneda y ajustes
 NEUTRAL = ("sleep", "pausa", "CP") + ZONE_EVENT_IDS   # Sin lado propio (el rechazo en la zona mira el lado del trade)
 
 # Zonas que detecta el motor, y las que puede traer una zona fija: además, lo que el usuario pone en el gráfico y solo
 # conoce la página: un dibujo ('draw') o un nivel de un perfil de volumen de rango fijo ('vp': POC, VAH, VAL o área de valor)
-ZONE_KINDS = ("sr", "fvg", "ob", "liq")
+ZONE_KINDS = ("sr", "fvg", "ob", "liq", "sva", "spoc")
+# Sin lado propio: las liquidaciones y el valor de la sesión anterior (su área de valor y su POC, 03/12)
+SIDELESS_KINDS = ("liq", "sva", "spoc")
+PROFILE_KINDS = ("sva", "spoc")          # Piden el almacén de trades, como los elementos del perfil
+VP_HOURS, VP_ROWS, VP_SHARE = 24, 50, 70  # La sesión de las zonas del perfil: la del día UTC, como en el probador
 # 'ind': un nivel de cualquier indicador del gráfico, con los ajustes de la sesión, elegido con un clic (27/11)
 USER_KINDS = ("draw", "vp", "ind")
 FIXED_KINDS = ZONE_KINDS + USER_KINDS
@@ -145,6 +154,11 @@ _P_SHAPE = (("pat", "trend", YES_NO), ("pat", "trendBars", 5, 1, 50), ("pat", "m
             ("pat", "minZ", 0.0, 0.0, 20.0))   # z-score mínimo del volumen de su vela; 0 = sin filtro (la regla lo lleva como None)
 _R_LEG = ("rv", "leg", 2.0, 0.5, 10.0)
 EVENT_PARAMS = {
+    # El perfil de la sesión anterior (03/12): de cuántas horas es la sesión y qué parte del volumen es su área de valor
+    "VR": (("vp", "hours", ["24", "4", "8", "12", "168"]), ("vp", "share", 70, 40, 95)),
+    "VF": (("vp", "hours", ["24", "4", "8", "12", "168"]), ("vp", "share", 70, 40, 95)),
+    "VX": (("vp", "hours", ["24", "4", "8", "12", "168"]), ("vp", "share", 70, 40, 95)),
+    "VE": (("vp", "hours", ["24", "4", "8", "12", "168"]), ("vp", "share", 70, 40, 95)),
     # Patrones de vela, cambio de carácter, cajas, Volumen de Respuesta y canal gaussiano (28/11, pedido del usuario)
     "HM": _P_SHAPE + (("pat", "wick", 2.0, 0.5, 10.0),), "EN": _P_SHAPE, "DJ": _P_SHAPE,
     "CC": (("cc", "swing", 3, 2, 20), ("cc", "legs", 2, 2, 5), ("cc", "ref", ["origin", "last"]), ("cc", "closes", YES_NO)),
@@ -347,9 +361,9 @@ def clean_pick(raw):
         return pick
     if kind not in ZONE_KINDS:
         return None
-    # Las zonas de liquidaciones no tienen lado
+    # Las zonas de liquidaciones y las del perfil de la sesión anterior no tienen lado
     return {"uid": uid, "type": "kind", "kind": kind,
-            "dir": raw.get("dir") if raw.get("dir") in ("favor", "contra") and kind != "liq" else "any"}
+            "dir": raw.get("dir") if raw.get("dir") in ("favor", "contra") and kind not in SIDELESS_KINDS else "any"}
 
 
 def clean_offers(raw):
@@ -484,6 +498,12 @@ def clean_doc(raw):
     return {"side": raw.get("side") if raw.get("side") in SIDES else "short",
             "ctx": ctx, "ctxWhen": "last" if raw.get("ctxWhen") == "last" else "first", "zone": clean_zone(raw.get("zone")),
             "gat": gat, "links": links}
+
+
+def uses_profile(doc):
+    """Si la estrategia usa el perfil de la sesión anterior: sus elementos o sus zonas (piden el almacén de trades)."""
+    blocks = doc["ctx"] + [b for g in doc["gat"] for b in g["blocks"]]
+    return any(b["id"] in FAMILIES["vps"] for b in blocks) or any(p.get("kind") in PROFILE_KINDS for p in (doc.get("zone") or {}).get("picks") or [])
 
 
 def uses_flow(doc):
@@ -758,6 +778,8 @@ class Facts:
             codes = FAMILIES[name]
             if name == "vh":
                 found = liq_sweeps._volume_events(self.bars, self.tf_ms)
+            elif name == "vps":
+                found = self._vp_events(self.rule(codes, extra))
             else:
                 rule = self.rule(codes, extra)
                 call = {"pat": rt._pattern_events, "fs": rt._fs_events, "cc": rt._cc_events, "box": rt._box_events,
@@ -782,7 +804,8 @@ class Facts:
         if code in OF_CODES:
             flow = self.flow_more(self.flow_params(code, p))
             return flow["events"].get(code, []) if flow["state"] == "ready" else []
-        as_rule = lambda value, options: (value == "si") if options is YES_NO or options is NO_YES else value
+        as_rule = lambda value, options: ((value == "si") if options is YES_NO or options is NO_YES
+                                          else int(value) if options and all(str(o).isdigit() for o in options) else value)
         extra, changed = {}, {}
         for rule_key, field, default, _, _, options in event_fields(code):
             value = (p or {}).get(field, default)
@@ -1029,6 +1052,61 @@ class Facts:
         bottom = np.maximum(lo, np.concatenate(([-np.inf], np.maximum.accumulate(self.H[a:b]))))
         return self._zone(kind, way, a, b, bottom if (bottom != lo).any() else lo, hi)
 
+    def _vp_levels(self, hours, rows, share):
+        """Los niveles de las sesiones de estas velas (vp_sessions.sessions), guardados por sesión en memoria: una sesión
+        cerrada no cambia. Solo se usa la de antes de cada vela, ya cerrada: nada del futuro."""
+        if not self.n or not rt.has_store(self.symbol):
+            return {}
+        length = hours * vp_sessions.HOUR
+        first = vp_sessions.session_start(self.bars[0]["t"], hours) - length
+        last = vp_sessions.session_start(self.bars[-1]["t"], hours)
+        out = {}
+        start = first
+        while start < last:
+            key = (self.symbol, hours, rows, share, start)
+            with _VP_LOCK:
+                found = _VP_LEVELS.get(key, 0)
+            if found == 0:
+                found = vp_sessions.sessions(self.symbol, hours, start, start + 1, rows, share / 100).get(start)
+                with _VP_LOCK:
+                    _VP_LEVELS[key] = found
+                    while len(_VP_LEVELS) > 20000:
+                        _VP_LEVELS.pop(next(iter(_VP_LEVELS)))
+            if found:
+                out[start] = found
+            start += length
+        return out
+
+    def _vp_events(self, rule):
+        """VR, VF, VX y VE contra el valor de la sesión anterior, con las reglas del motor 16 del probador."""
+        vp = (rule or {}).get("vp")
+        if not vp:
+            return []
+        levels = self._vp_levels(vp["hours"], vp["rows"], vp["share"])
+        if not levels:
+            return []
+        fail, outside, edge = rt._vp11_rules(vp, self.tf)
+        accept = max(1, round(vp["accept"] / self.tf))
+        return vp_sessions.events(self.bars, self.tf, levels, vp["hours"], accept, vp["failBars"], vp.get("veEntry") or "touch",
+                                  self.ctx["atr"], fail, outside, edge)
+
+    def _session_zones(self, kind):
+        """El valor de la sesión anterior (03/12): en cada sesión, su área de valor (sva, del VAL al VAH) o su POC (spoc).
+        Cuenta en todas las velas de la sesión siguiente; sin lado."""
+        levels = self._vp_levels(VP_HOURS, VP_ROWS, VP_SHARE)
+        length = VP_HOURS * vp_sessions.HOUR
+        out, a, current = [], None, None
+        for i, bar in enumerate(self.bars + [None]):
+            start = vp_sessions.session_start(bar["t"], VP_HOURS) if bar else None
+            if start != current:
+                if current is not None and a is not None:
+                    prior = levels.get(current - length)
+                    if prior:
+                        lo, hi = (prior["val"], prior["vah"]) if kind == "sva" else (prior["poc"], prior["poc"])
+                        out.append(self._zone(kind, 0, a, i - 1, float(lo), float(hi)))
+                current, a = start, i
+        return out
+
     def _fvg_zones(self):
         """FVG abiertos: el «FVG nuevo» del probador (hueco de FVG_MIN_ATR o más), desde la vela siguiente a la que lo
         da a conocer."""
@@ -1142,7 +1220,8 @@ class Facts:
         if kind not in self._zones:
             found = self._history_zones(kind_key) if kind_key in HISTORY_KINDS and not self.full and not self.is_history else None
             if found is None:
-                make = {"sr": self._sr_zones, "fvg": self._fvg_zones, "ob": self._ob_zones, "liq": self._liq_zones}[kind_key]
+                make = {"sr": self._sr_zones, "fvg": self._fvg_zones, "ob": self._ob_zones, "liq": self._liq_zones,
+                        "sva": lambda: self._session_zones("sva"), "spoc": lambda: self._session_zones("spoc")}[kind_key]
                 found = make()
             self._zones[kind] = sorted(found, key=lambda z: (z["a"], z["lo0"]))
         return self._zones[kind]

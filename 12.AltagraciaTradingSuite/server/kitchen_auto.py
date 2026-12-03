@@ -54,6 +54,7 @@ import logging
 import math
 import re
 import time
+from datetime import datetime, timezone
 
 import numpy as np
 from pathlib import Path
@@ -129,6 +130,11 @@ class KitchenAuto:
         # una veia el tope antes de que la anterior anotara su orden. Ahora se decide una a la vez: el vigilante anota lo
         # que devuelve on_signal sin esperar nada, asi que la siguiente ya ve la anterior al tomar el turno
         self._send_lock = None
+        # Lo enviado hoy, en disco (03/12/2026): el tope contaba solo las senales que el vigilante guarda en memoria (las
+        # ultimas LOG_MEMORY); con muchas, las ordenes de la manana dejaban de contar. Dia UTC, como signals_today
+        self.sent_path = Path(folder) / "auto_sent.json"
+        self._sent = {"day": None, "keys": []}
+        self._load_sent()
         self.config, self.tickets = dict(DEFAULTS), {}
         self.automatic = {}        # id de lo armado -> {"arm", "on", "created_at"}: la automatica de esa estrategia
         self._load()
@@ -251,8 +257,35 @@ class KitchenAuto:
         return len(gone) + len(lost)
 
     # --- la senal ---
+    def _today(self) -> str:
+        return datetime.fromtimestamp(self._now() / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+
+    def _load_sent(self):
+        try:
+            raw = json.loads(self.sent_path.read_text(encoding="utf-8")) if self.sent_path.exists() else {}
+            keys = raw.get("keys") if isinstance(raw, dict) else None
+            if isinstance(raw.get("day"), str) and isinstance(keys, list):
+                self._sent = {"day": raw["day"], "keys": [k for k in keys if isinstance(k, str)]}
+        except (ValueError, OSError, AttributeError):
+            pass   # ilegible: queda lo que el vigilante tenga anotado (el tope nunca cuenta de menos que antes)
+
+    def _note_sent(self, key: str):
+        today = self._today()
+        if self._sent["day"] != today:
+            self._sent = {"day": today, "keys": []}
+        if key not in self._sent["keys"]:
+            self._sent["keys"].append(key)
+            try:
+                swing_watch._write_atomic(self.sent_path, json.dumps(self._sent, ensure_ascii=False))
+            except OSError as e:
+                self.error = f"no se pudo guardar lo enviado hoy: {e}"[:200]
+
     def sent_today(self) -> int:
-        return len(self.watch.signals_today(lambda s: any(a.get("kind") == "auto" and a.get("status") in SENT for a in s["actions"])))
+        """Las ordenes que salieron (o pudieron salir) hoy: las del registro en disco y las que el vigilante anoto."""
+        noted = {s.get("key") for s in self.watch.signals_today(
+            lambda s: any(a.get("kind") == "auto" and a.get("status") in SENT for a in s["actions"]))}
+        own = set(self._sent["keys"]) if self._sent["day"] == self._today() else set()
+        return len((noted | own) - {None})
 
     def _skip(self, why, **more):
         return {"kind": "auto", "status": "skipped", "why": why, **more}
@@ -288,7 +321,10 @@ class KitchenAuto:
         if self._send_lock is None:
             self._send_lock = asyncio.Lock()
         async with self._send_lock:
-            return await self._decide(signal, ticket, via, side, skip)
+            out = await self._decide(signal, ticket, via, side, skip)
+            if out and out.get("status") in SENT and signal.get("key"):
+                self._note_sent(signal["key"])
+            return out
 
     async def _decide(self, signal, ticket, via, side, skip):
         """El tope, la salida, los frenos con el precio y el bot, y el envio: una senal a la vez (ver _send_lock)."""
@@ -340,6 +376,10 @@ class KitchenAuto:
         except HTTPException as e:
             return skip(f"la orden no es valida: {e.detail}", price=price)
         payload.update(origin=ORIGIN, pattern=label, client_key=signal["key"])
+        if not self.config["real"]:
+            # El bot lo comprueba con la cuenta con que de verdad envia (03/12/2026): la de arriba se leyo antes de pedir
+            # las posiciones y las ordenes, y pudo pasar a Real entre tanto. Un bot de antes del 03/12 lo ignora
+            payload["practice_only"] = True
         sent = {"price": price, "stop": plan["stop"], "target": plan["target"], "quantity": plan["quantity"], "side": side,
                 "stop_from": plan["from"], "strategy": signal["strategy"], "v": signal["v"], "via": via}
         try:

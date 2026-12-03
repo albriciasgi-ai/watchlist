@@ -134,6 +134,8 @@ def unsupported(symbol, rule):
     if kitchen.uses_flow(doc) and rt._on_candles(symbol, tf, rule):
         out.append(f"{symbol} no tiene almacén de trades en {TF_NAMES.get(tf, tf)}: la estrategia tiene bloques de order flow"
                    if tf != rt.DAILY else "en 1 día la regla corre sobre velas: la estrategia tiene bloques de order flow")
+    if kitchen.uses_profile(doc) and not rt.has_store(symbol):
+        out.append(f"{symbol} no tiene almacén de trades: la estrategia usa el perfil de la sesión anterior")
     wanted = kitchen_page.needs(doc)
     if wanted & set(kitchen_page.OI_KEYS) and kitchen_page.oi_points(symbol, tf) is None:
         out.append(f"{symbol} no tiene interés abierto guardado: la estrategia lee el interés abierto")

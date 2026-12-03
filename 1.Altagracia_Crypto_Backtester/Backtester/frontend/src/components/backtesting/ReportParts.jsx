@@ -40,15 +40,16 @@ export function Badge({ kind, children }) {
 }
 
 /** La respuesta, en una frase grande, con un ícono: ✓ hay algo, — no hay nada */
-export function Verdict({ good, title, children }) {
+export function Verdict({ good, warn, title, children }) {
   const t = tones();
-  const color = good ? t.accent : t.muted;
+  const color = good ? t.accent : warn ? t.warn : t.muted;
   return (
     <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', margin: '4px 0 10px' }}>
       <svg width="30" height="30" viewBox="0 0 44 44" aria-hidden="true" style={{ flex: 'none', marginTop: 2 }}>
         <circle cx="22" cy="22" r="20" fill="none" stroke={color} strokeWidth="2.5" />
         {good ? <path d="M13 22l6 6 12-12" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          : <path d="M14 22h16" stroke={color} strokeWidth="2.5" strokeLinecap="round" />}
+          : warn ? <><path d="M22 12v13" stroke={color} strokeWidth="2.8" strokeLinecap="round" /><circle cx="22" cy="31.5" r="1.9" fill={color} /></>
+            : <path d="M14 22h16" stroke={color} strokeWidth="2.5" strokeLinecap="round" />}
       </svg>
       <div>
         <div style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.25, color: t.ink }}>{title}</div>

@@ -79,6 +79,63 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 - 3 Diciembre 2026: El Perfil de la Sesión Anterior en la Cocina, Zonas por Tipo, el Marco y la Pantalla Completa
+
+**Pedido:** en la cocina no aparecía el VP Periodic ni había cómo escoger una zona (el buscador solo ofrecía «Contexto» o «Paso 1»), ni cómo cambiar el marco; y el panel lateral, en pantalla completa. Además, prototipos de Patrones, la Búsqueda, Régimen y Revisión a mano (en el lienzo https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL, fila de abajo).
+
+**Cambios** (`kitchen.py`, `kitchen_tester.py`, `kitchenCatalog.js`, `kitchenDoc.js`, `KitchenPanel.jsx`, `MesaParts.jsx` y `RuleTesterApp.jsx`):
+1. **El perfil de la sesión anterior:** sus cuatro elementos (regreso al valor, fallo fuera del valor, aceptación fuera del valor y extremo del valor) como bloques, y dos zonas: su área de valor y su POC. Con el volumen real del almacén de trades.
+2. **Zonas por tipo:** «Sumar todas las de un tipo» en la capa 2, y una sección «Zonas» en el buscador.
+3. **El marco** en la mesa, en «Armar».
+4. **«Ampliar»:** el panel a pantalla completa, sin el gráfico. «Reducir» o Esc lo devuelve.
+5. **Pruebas:** `test_kitchen.py` suma una (75).
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Visto en pantalla** en una copia aislada con BTC 4h, fase 1 entera: 1,277 zonas del área de valor anterior, 308 regresos al valor y 77 señales juntos.
+- **Sin hacer:** el perfil en el barrido y la búsqueda.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "El perfil de la sesión anterior, las zonas por tipo, el marco y la pantalla completa (03/12)"
+
+---
+
+### Altagracia Trading Suite + TradingBot - 3 Diciembre 2026: El Permiso de Real lo Comprueba el Bot, y el Tope del Día en Disco
+
+**Pedido:** los dos fallos de la central que dejó la prueba a fondo (entrada de abajo): «haz lo del permiso de Real y el tope diario».
+
+**Cambios:**
+1. **El permiso de Real, en el bot:** sin el permiso, la central manda `practice_only` en cada orden (`kitchen_auto.py`). El bot (`/api/trade/manual`) la rechaza con 409 si su cuenta, mirada con el candado de la moneda y con el cliente con que envía, no es Demo ni testnet. Antes la suite miraba la cuenta, después pedía posiciones y órdenes, y recién enviaba: si la cuenta pasaba a Real entre tanto, la señal salía en Real.
+2. **El tope del día, en disco** (`auto_sent.json`, día UTC): cuenta las órdenes que salieron o pudieron salir (enviadas o sin confirmar), por número de órdenes, como antes. Antes salía de las últimas 2,000 señales que el vigilante guarda en memoria: con muchas estrategias en 1 minuto, las de la mañana dejaban de contar. Sigue contando al reiniciar la suite.
+3. **Pruebas:** `kitchen_auto_checks.py` (95) y `central_checks.py` del bot (13). Pasan `kitchen_checks.py`, `central_stock_checks.py`, `stock_exec_checks.py`, `bot_checks.py`, `run_checks.py` y las demás del bot.
+
+**IMPORTANTE:**
+- **Hay que reiniciar el bot** (5000) para que compruebe `practice_only`: el que corre lo ignora, y hasta entonces queda la revisión de la suite de siempre. La suite se reinicia sola al abrirla.
+- Las órdenes de acciones de la central (Alpaca) no llevan esta comprobación en el bot.
+
+---
+
+### App 1 - 3 Diciembre 2026: El Panel del Backtesting Global, Rehecho
+
+**Pedido:** el panel lateral del backtesting global era «confuso». Tras cuatro prototipos (https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL), eligió el D: el camino en tres pasos con la barra de corrida fija, y la curva del equity en el informe.
+
+**Cambios** (`MesaParts.jsx`, `mesa.js` y `RuleTesterApp.jsx`; `KitchenPanel.jsx` y `rule_tester.py`):
+1. **Cuatro lugares a la izquierda** en lugar de las 13 pestañas: Armar, Informe, Explorar y Archivo, cada uno con sus vistas.
+2. **Arriba, siempre, lo que está en la mesa** (la estrategia y su versión, o «cambios sin guardar») y sus tres fases como tarjetas, cada una con su resultado. Un clic elige la fase.
+3. **El informe es de lo que está en la mesa:** la fase sin correr lo dice, con las otras versiones aparte y «Ponerla en la mesa».
+4. **Abajo, la barra de corrida:** dice en palabras qué se corre («T02 … · v5 · BTCUSDT · 4h · fase 2») y es la única que corre.
+5. **La respuesta del informe:** una frase y tres preguntas (¿gana algo?, ¿es más que suerte?, ¿se aguanta? con la curva y su mayor caída). Lo demás, plegado en «Análisis completo».
+6. **Corregido de paso:** «Probar» con una versión vieja abierta la guardaba otra vez como la última; ahora una versión sin cambios se corre tal cual.
+7. **Pruebas:** `mesa.test.mjs` (5) y `test_rule_runs.py` (2).
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Visto en pantalla** en una copia aislada con copias de sus corridas de T02, a 1366×768. Sin ver: los estilos oscuros y el gráfico con velas.
+- **En la copia corrí T02 v1 en la fase 3, sin gasto** (para probar la barra): −0.05 R en 123 trades. No está en su registro.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "El panel del backtesting global, rehecho (03/12)"
+
+---
+
 ### Altagracia Trading Suite - 3 Diciembre 2026: Prueba a Fondo de la Suite y lo que Corrigió
 
 **Pedido:** «probemos a profundidad la app 12 para encontrar posibles bugs en la operación», pestaña por pestaña y botón por botón, de manera autónoma.
@@ -104,7 +161,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 **IMPORTANTE:**
 - La suite se reinicia sola al abrirla. Nada cambia en el bot.
-- **Sin corregir, para decidir:** el bot no sabe del permiso de Real de la central (si la cuenta cambia en el segundo entre la lectura y el envío, la señal sale), y el tope del día cuenta solo las 2,000 señales que guarda en memoria. Las dos piden tocar el bot o el vigilante.
+- **El permiso de Real y el tope del día** quedaron para decidir y se corrigieron después, el mismo día (entrada de arriba).
 - **El bot del usuario es de antes de la fase 8:** Bot › Configuración › Acciones lo avisa; hay que reiniciarlo para Alpaca.
 - **Sin ver:** Electron, los estilos oscuros, las acciones (la copia corrió sin ellas) y la Cocina del gráfico botón por botón.
 

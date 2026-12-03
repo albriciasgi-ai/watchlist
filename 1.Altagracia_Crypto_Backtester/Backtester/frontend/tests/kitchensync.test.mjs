@@ -68,7 +68,8 @@ test('las fases vistas se suman a la estrategia aunque no haya versión nueva', 
 });
 
 test('una zona fija pasa a todas las de su tipo solo si su tipo se calcula en el histórico', () => {
-  assert.deepEqual(KIND_ZONES, ['sr', 'fvg', 'ob', 'liq']);
+  assert.deepEqual(KIND_ZONES, ['sr', 'fvg', 'ob', 'liq', 'sva', 'spoc']);
+  assert.deepEqual(asKindPick({ type: 'one', kind: 'sva', way: 0, lo: 1, hi: 2, from: 0 }, 'long'), { type: 'kind', kind: 'sva', dir: 'any' });
   assert.deepEqual(asKindPick({ type: 'one', kind: 'fvg', way: 1, lo: 1, hi: 2, from: 0 }, 'long'), { type: 'kind', kind: 'fvg', dir: 'favor' });
   assert.deepEqual(asKindPick({ type: 'one', kind: 'sr', way: 1, lo: 1, hi: 1, from: 0 }, 'short'), { type: 'kind', kind: 'sr', dir: 'contra' });
   assert.deepEqual(asKindPick({ type: 'one', kind: 'liq', way: -1, lo: 1, hi: 2, from: 0 }, 'long'), { type: 'kind', kind: 'liq', dir: 'any' });
