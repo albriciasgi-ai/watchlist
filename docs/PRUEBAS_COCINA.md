@@ -397,7 +397,7 @@ El usuario respondió los cinco puntos «para decidir»:
 
 **Resultado:** las 50 dan los trades del oráculo. Lo que difiere se explica así:
 - **Velas dudosas** (de 1 a 10 por estrategia): el stop y el objetivo caen en la misma vela. El probador las decide con los minutos; el oráculo, sin ellos, cuenta el stop.
-- **Zonas y líneas que vienen de antes del calentamiento de la simulación:** T04, T06, T14 (BTC y ETH), T16, T17, T36, T39 y T40 dan en el global entre 1 y 411 señales más que el motor por ventanas. El global calienta con toda la fase y ve FVG y order blocks de hace meses, y una EMA 200 ya asentada. La simulación calienta con 300 velas en 4h, 840 en 1h y 3,360 en 15m. Con 40,000 velas de calentamiento, el motor da cada una de esas señales. Solo cambia el trade que sigue a una de esas señales (la posición queda ocupada).
+- **Zonas y líneas que vienen de antes del calentamiento de la simulación:** T04, T06, T14 (BTC y ETH), T16, T17, T36, T39 y T40 dan en el global entre 1 y 411 señales más que el motor por ventanas. El global calienta con toda la fase y ve FVG y order blocks de hace meses, y una EMA 200 ya asentada. La simulación calienta con 300 velas en 4h, 840 en 1h y 3,360 en 15m. Con 40,000 velas de calentamiento, el motor da cada una de las que se miraron (todas, salvo las de T14: es un order block como en T06 y T39, y sus trades son los del simulador con las señales del global, pero su comprobación una por una no terminó). Solo cambia el trade que sigue a una de esas señales (la posición queda ocupada).
 - **Una diferencia de precio:** en T39, un objetivo que la vela pasó al abrir. El probador lo da en el objetivo; el oráculo, en la apertura (0.003 R).
 
 **Hallado y corregido:**
