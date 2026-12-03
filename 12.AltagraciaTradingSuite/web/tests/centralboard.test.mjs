@@ -232,6 +232,50 @@ test('lo que va a pasar al armar', () => {
   assert.ok(replaced.some(l => l.text === 'Se desarma lo armado antes (versión 2 en 15m) y se quitan sus 2 tickets.'));
   const kept = armPlan({ v: 2, tf: '15m', symbols: ['BTCUSDT'], keep: 1, tickets: 1, now: NOW });
   assert.match(kept[kept.length - 1].text, /Su ticket se conserva/);
+  // La automática (02/12): con la salida de la versión, solo en una cuenta Demo sin el permiso de Real, y las monedas con
+  // ticket siguen con él
+  const auto = armPlan({ v: 3, tf: '1h', symbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'], keep: 2, tickets: 2, automatic: 'arriesga 10 USDT · objetivo 2R', now: NOW });
+  const autoLine = auto.find(l => l.account);
+  assert.match(autoLine.text, /^En automática, cada señal que pase los frenos envía sola una orden a mercado con la salida de la versión 3 \(arriesga 10 USDT · objetivo 2R\), en cualquiera de sus 3 monedas, a$/);
+  assert.ok(auto.some(l => /^Solo con una cuenta Demo de Bybit \(o paper de Alpaca\): con la cuenta Real activa, las señales solo avisan, salvo que permitas Real en el tablero\.$/.test(l.text)));
+  // Con el permiso de Real, a la cuenta activa; sin él y con la Real activa, lo dice
+  const autoReal = armPlan({ v: 3, tf: '1h', symbols: ['BTCUSDT'], automatic: 'x', real: true, now: NOW });
+  assert.ok(autoReal.some(l => /^Real permitido en el tablero: las órdenes van a la cuenta activa del bot, sea Demo o Real\.$/.test(l.text)));
+  const onReal = armPlan({ v: 3, tf: '1h', symbols: ['BTCUSDT'], automatic: 'x', account: { known: true, real: true }, now: NOW });
+  assert.ok(onReal.some(l => /Hoy la cuenta activa es Real: sus señales solo avisarán\./.test(l.text)));
+  assert.ok(auto.some(l => l.text === 'Las 2 monedas con ticket siguen con su ticket.'));
+  assert.match(auto[auto.length - 1].text, /El interruptor general \(la semiautomática\) está apagado/);
+  assert.ok(!auto.some(l => /Sin ticket, las señales solo avisan/.test(l.text)));
+  const autoOn = armPlan({ v: 3, tf: '1h', symbols: ['BTCUSDT'], automatic: 'x', autoOn: true, now: NOW });
+  assert.ok(!autoOn.some(l => /apagado/.test(l.text)) && !autoOn.some(l => /monedas con ticket/.test(l.text)));
+  // Con un ticket en todas sus monedas, manda el ticket: no se habla de la automática. El ticket también va solo en Demo
+  // sin el permiso de Real (02/12)
+  const both = armPlan({ v: 3, tf: '1h', symbols: ['BTCUSDT'], ticket: { sides: 'both' }, automatic: 'x', now: NOW });
+  assert.ok(!both.some(l => /En automática/.test(l.text)) && both.some(l => /Con el ticket/.test(l.text)));
+  assert.ok(both.some(l => /^Solo con una cuenta Demo de Bybit/.test(l.text)));
+  assert.ok(armPlan({ v: 3, tf: '1h', symbols: ['BTCUSDT'], ticket: { sides: 'both' }, real: true, now: NOW }).some(l => /^Real permitido/.test(l.text)));
+});
+
+test('lo que se hizo con una señal de la automática, y los frenos que son la regla (02/12)', () => {
+  const of = (action) => signalAction({ actions: [{ kind: 'auto', ...action }] });
+  assert.equal(of({ status: 'sent', via: 'auto', quantity: 3, stop: 96, target: 112 }).text, '3 a mercado · SL 96 · TP 112 · automática');
+  assert.equal(of({ status: 'sent', via: 'ticket', quantity: 3 }).text, '3 a mercado');
+  // La cantidad con 6 cifras significativas: la anotada trae todos los decimales de la cuenta
+  assert.equal(orderText({ quantity: 0.04658281759499622, stop: 59507.97142857143 }), '0.0465828 a mercado · SL 59,507.97142857');
+  assert.equal(orderText({ quantity: 59.334805966708565 }), '59.3348 a mercado');
+  // Sin el permiso de Real (02/12): los textos del servidor, con sus tildes, y es la regla, no un freno
+  const demo = of({ status: 'skipped', via: 'auto', why: 'la cuenta activa del bot es Real y la central solo opera en Demo: Real se permite en el tablero' });
+  assert.deepEqual([demo.kind, demo.pill, demo.text],
+    ['warned', 'SOLO AVISÓ', 'la cuenta activa del bot es Real y la central solo opera en Demo: Real se permite en el tablero']);
+  const ticketReal = of({ status: 'skipped', via: 'ticket', why: 'el bot no dice cual es su cuenta activa: la central solo opera en Demo' });
+  assert.deepEqual([ticketReal.kind, ticketReal.text], ['warned', 'el bot no dice cuál es su cuenta activa: la central solo opera en Demo']);
+  assert.equal(of({ status: 'skipped', why: 'la cuenta activa de Alpaca es live y la central solo opera en paper: live se permite en el tablero' }).kind, 'warned');
+  assert.equal(of({ status: 'skipped', why: 'ya hay una posicion en esa moneda' }).kind, 'braked');   // Un freno sigue siendo un freno
+  const pair = of({ status: 'skipped', why: 'senal de largo y de corto en la misma vela: no abrio ninguna' });
+  assert.deepEqual([pair.kind, pair.pill, pair.text], ['warned', 'SOLO AVISÓ', 'señal de largo y de corto en la misma vela: no abrió ninguna']);
+  assert.equal(whyText('la version armada ya no esta guardada: sin su salida'), 'la versión armada ya no está guardada: sin su salida');
+  assert.equal(whyText('el bot no dice cual es la cuenta activa de Alpaca: la central solo opera en paper'),
+    'el bot no dice cuál es la cuenta activa de Alpaca: la central solo opera en paper');
 });
 
 let failed = 0;

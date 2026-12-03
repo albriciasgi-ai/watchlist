@@ -1,7 +1,8 @@
 # kitchen_watch.py - La central de estrategias en vivo (28/11/2026): las estrategias de la cocina de App 1, armadas
 # aqui, se evaluan al cierre de cada vela con el motor de App 1 (kitchen.py, sin copiarlo) y se anotan sus senales.
 # Este modulo solo registra: no envia nada. Quien quiera hacer algo con una senal (avisar al celular, la
-# semiautomatica de kitchen_auto.py) se apunta con `listeners` y lo que devuelve queda anotado junto a la senal.
+# semiautomatica y la automatica de kitchen_auto.py) se apunta con `listeners` y lo que devuelve queda anotado junto a la
+# senal.
 #
 #   GET  /api/central/status   estado del vigilante
 #   GET  /api/central/armed    lo armado
@@ -91,6 +92,15 @@ def has_gap(rows: list, step: int, last: int = GAP_BARS) -> bool:
     """Si falta alguna vela entre las ultimas `last` cerradas."""
     tail = rows[-last:]
     return any(b["timestamp"] - a["timestamp"] != step for a, b in zip(tail, tail[1:]))
+
+
+def both_sides(signals: list) -> set:
+    """Las velas con senal de largo y de corto a la vez (02/12/2026). Cada senal se anota igual, con `both`, y la
+    semiautomatica y la automatica no abren ninguna de las dos: como el backtesting global (H19) y la cocina de App 1."""
+    seen = {}
+    for s in signals:
+        seen.setdefault(s["t"], set()).add(s["side"])
+    return {t for t, sides in seen.items() if len(sides) > 1}
 
 
 class KitchenWatch:
@@ -434,10 +444,11 @@ class KitchenWatch:
             gap = has_gap(rows, step)
             if closed > st["cut"]:
                 since = self._since(entry, symbol)
+                both = both_sides(out["signals"])
                 for sig in out["signals"]:
                     known = sig["t"] + step
                     if st["cut"] < known <= closed and known > since:
-                        await self._record(entry, symbol, sig, known, closed, step, gap, flow_late, out, st)
+                        await self._record(entry, symbol, sig, known, closed, step, gap, flow_late, out, st, both=sig["t"] in both)
                 st["cut"] = closed
             st.update(now=out, waiting=None, wait_from=None, gap=gap, flow_late=flow_late, last_check=now, error=None, page_errors=page_errors)
             st["checks"] += 1
@@ -494,10 +505,12 @@ class KitchenWatch:
                 st["waiting"] = "el order flow (leyendo los trades)"
                 return True
             if closed > st["cut"]:
+                both = both_sides(out["signals"])
                 for sig in out["signals"]:
                     known = sig["t"] + step
                     if st["cut"] < known <= closed and known > since:
-                        await self._record(entry, symbol, sig, known, closed, step, False, flow_late, out, st, now=clock)
+                        await self._record(entry, symbol, sig, known, closed, step, False, flow_late, out, st, now=clock,
+                                           both=sig["t"] in both)
                 st["cut"] = closed
             st.update(now=out, waiting=None, wait_from=None, gap=False, flow_late=flow_late, last_check=self._now(), error=None,
                       page_errors=page_errors)
@@ -527,7 +540,7 @@ class KitchenWatch:
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, separators=(",", ":"), ensure_ascii=False) + "\n")
 
-    async def _record(self, entry, symbol, sig, known, closed, step, gap, flow_late, out, st, now=None):
+    async def _record(self, entry, symbol, sig, known, closed, step, gap, flow_late, out, st, now=None, both=False):
         key = signal_key(entry["strategy"], entry["v"], symbol, entry["tf"], sig["t"], sig["side"])
         if key in self._keys:
             return
@@ -541,6 +554,8 @@ class KitchenWatch:
                   "swing": sig.get("swing"), "market": "stocks" if stock else "crypto",
                   "unavailable": len(out["unavailable"]),
                   "text": f"Señal de {SIDE_NAME[sig['side']]} · {entry['name']} v{entry['v']} · {symbol} {entry['tf']}"}
+        if both:
+            signal["both"] = True        # la misma vela dio tambien la del otro lado: ninguna abre (02/12)
         path = self._day_file(known)
         self._append(path, signal)      # primero se anota: pase lo que pase despues, la senal no se repite
         self._remember(key)

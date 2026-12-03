@@ -44,6 +44,8 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 - **La cocina en el backtesting global de App 1 (29/11):** `kitchen_page.py` y `swing_rules.py` pasan al backend de App 1; cada versión de una estrategia lleva sus ajustes y armarla los usa; el CVD y el OI acumulado van sin ventana, y `SIGNAL_GAP` del motor pasa a 0. Ver "Central de estrategias en vivo", "Las series del gráfico, en el servidor".
 - **La tira de los Semáforos (01/12):** cada cuadro del mapa lleva la tira de su estrategia (sus últimas velas en su marco, capa por capa) en lugar de la línea de 24 h de la moneda; el detalle trae las velas de su marco con su zona y «Si se da», y el semáforo pasa a verde y fucsia. Ver "La tira de los Semáforos y el fucsia (01/12)".
 - **La suite lenta al cambiar de pestaña (01/12):** el servidor usaba casi un núcleo entero sin parar, sobre todo en el VWAP. El VWAP se calcula sin repetir trabajo y el servidor guarda lo de cada sesión; los gráficos ocultos no lo piden; el Bot, el Journal y los Semáforos quedan armados; y `/api/suite/cpu` mide en qué gasta el servidor. Ver "Servidor más liviano (01/12)".
+- **La automática de la central (02/12, paso 5):** un interruptor por estrategia armada; cada señal, en cualquiera de sus monedas, sale con la salida de su versión, sin un ticket por moneda. Un ticket manda en su moneda. Largo y corto en la misma vela no abren ninguno, también con ticket. Ver "Central de estrategias en vivo", "La automática (paso 5, 02/12)".
+- **Demo o Real sin tocar el código (02/12):** la central (tickets y automática) solo envía con una cuenta Demo activa en el bot, salvo que se permita Real en el tablero (`OPERAR_EN_REAL`); pasar a Real es activar la cuenta Real en el bot. El tablero y el panel de armar avisan las monedas que el bot no opera, con «Agregarlas al bot…». Ver "Central de estrategias en vivo", "Demo o Real (02/12)".
 - **Falta:**
   - la app Android (fases 2 a 4 de "Puerta móvil");
   - las alertas del Swing quedan para la central de alertas de confluencia;
@@ -117,7 +119,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
 │   ├── mobile_gate.py     Puerta móvil: otra aplicación en su puerto (13002), apagada de fábrica; tests/mobile_checks.py (90)
 │   ├── quiet_log.py       El registro del servidor sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11; ver "Escritorio", "Registros")
 │   ├── cpu_sampler.py     En qué gasta el servidor su tiempo (01/12), solo cuando se pide (/api/suite/cpu)
-│   └── tests/             alpaca_checks.py (57), stocks_checks.py (89), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (53), run_checks.py (55), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (19), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (48), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
+│   └── tests/             alpaca_checks.py (57), stocks_checks.py (89), stock_chart_checks.py (58), stock_sim_checks.py (48), stock_scanner_checks.py (39), central_stock_checks.py (22), stock_detect_checks.py (20), stock_stream_checks.py (16), stock_exec_checks.py (53), run_checks.py (55), bot_checks.py (66), journal_checks.py (89), swing_checks.py (103), book_checks.py (69), book_cloud_checks.py (19), book_heatmap_checks.py (24), ladder_checks.py (24), book_levels_checks.py (16), book_defense_checks.py (21), book_events_checks.py (18), wise_smc_checks.py (40), hl_checks.py (34), hl_cloud_checks.py (16), dx_checks.py (49), rule_checks.py (53), scanner_checks.py (120), log_checks.py (22), coins_checks.py (94), follow_checks.py (98), kitchen_checks.py (54), kitchen_auto_checks.py (88), kitchen_page_checks.py (35) y watch_map_checks.py (28), sin conexión
 └── web/                   React + Vite (desarrollo en 13001, con proxy de /api al 13000)
     ├── vite.config.js     Plugin app1Shared: el config.js de App 1 pasa a src/app1Config.js y los paquetes se resuelven aquí
     └── src/
@@ -179,7 +181,7 @@ El conjunto nuevo que pidió el usuario el 10/11/2026: **dos apps**. Una es el B
         ├── uxDialogs.jsx  Confirmaciones propias (antes → después, la cuenta, lo que va a pasar) y avisos abajo a la derecha
         ├── uxParts.jsx    Pastillas, estado vacío, pestañas, mini-gráficas y cifras
         └── uxIcons.jsx    Íconos de línea
-    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11), central.test.mjs (14), ux.test.mjs (10), botcabin.test.mjs (9), journalview.test.mjs (7), centralboard.test.mjs (13), watchmap.test.mjs (14), semmap.test.mjs (20), stockstream.test.mjs (7) y stockclock.test.mjs (4), con node
+    └── tests/             journalStats.test.mjs (9), journalExcel.test.mjs (12), openDecision.test.mjs (5) y ladder.test.mjs (12), ladderplan.test.mjs (5), tapelines.test.mjs (6), tabchoice.test.mjs (6), coins.test.mjs (9), follow.test.mjs (11), central.test.mjs (17), ux.test.mjs (10), botcabin.test.mjs (9), journalview.test.mjs (7), centralboard.test.mjs (14), watchmap.test.mjs (14), semmap.test.mjs (20), stockstream.test.mjs (7) y stockclock.test.mjs (4), con node
 ```
 
 ## Puertos
@@ -1513,7 +1515,7 @@ Paso 1 del plan `docs/PLAN_SCANNER.md` (raíz del repositorio), pedido por el us
 
 ## Central de estrategias en vivo (28/11)
 
-Pedido del usuario (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»): llevar la cocina de App 1 a la suite, con el servidor evaluando y la página dibujando, un solo motor, estrategias por moneda y por lista, las mismas filas de colores, una pestaña de semáforos y una semiautomática que vale hasta que él la quite. Pasos 1 a 4; la automática con la capa «Salida» va después del paso 1.4.
+Pedido del usuario (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»): llevar la cocina de App 1 a la suite, con el servidor evaluando y la página dibujando, un solo motor, estrategias por moneda y por lista, las mismas filas de colores, una pestaña de semáforos y una semiautomática que vale hasta que él la quite. Pasos 1 a 4 (28/11) y el 5, la automática con la capa «Salida», el 02/12 (abajo, «La automática»).
 
 **Ninguna estrategia ha pasado las tres fases del probador de App 1.** La semiautomática viene apagada, el origen `CENTRAL` viene bloqueado en el bot y nada se probó con dinero real ni contra Bybit.
 
@@ -1627,7 +1629,7 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 - **Ticket:** uno por estrategia armada y moneda, en `data/kitchen/auto.json`: lados (los dos, solo largos o solo cortos), tamaño (por riesgo o monto fijo) y salida (stop en ATR, detrás de la vela, en la zona o, desde el 28/11, en el swing anterior; aire en ATR; objetivo en R), con los rangos de la capa «Salida» de la cocina. El stop en la zona o en el swing tiene un tope de 5 ATR desde el 02/12 (`kitchen.EXIT_CAP`): más lejos, va en ATR; el ticket no lo pide. Un ticket nuevo parte de la salida de la estrategia guardada. **No vence:** vale hasta que se quita.
 - **La orden:** a mercado, con el precio del momento, por `bot_routes.trade_payload` (la misma validación del panel) y `/api/trade/manual` del bot. Lleva `origin: "CENTRAL"`, `pattern` (la estrategia y su versión) y `client_key` (la clave de la señal). La cuenta es `kitchen.signal_plan` de App 1.
 - **El riesgo incluye las comisiones (02/12, pedido del usuario):** con el tamaño por riesgo, lo que arriesga el ticket incluye la comisión taker de entrada y la de salida en el stop (`signal_plan(..., fee=TAKER_FEE)`, 0.055% por lado), como en las alertas del bot. Antes era solo de precio: en Demo, dos stops con 10 USDT de riesgo costaron 13.16 y 14.97. El deslizamiento sigue fuera. Las acciones van al simulador sin comisión. La cocina de App 1 y el backtesting global no cambian (`fee` es 0 de fábrica).
-- **Frenos:** el interruptor general y el del ticket; el lado; la señal tarde (una vela o más, o más de 90 s tras el cierre), con hueco, con el order flow atrasado o con bloques que no cuentan; el precio a más de 0.5 ATR del cierre; una posición o una orden en la moneda; el bot en pausa o sin responder; el tope de órdenes por día (5; cuentan las enviadas y las de resultado desconocido).
+- **Frenos:** el interruptor general y el del ticket; el lado; la cuenta Real activa en el bot sin el permiso de Real (desde el 02/12, ver «Demo o Real»); la señal tarde (una vela o más, o más de 90 s tras el cierre), con hueco, con el order flow atrasado o con bloques que no cuentan; el precio a más de 0.5 ATR del cierre; una posición o una orden en la moneda; el bot en pausa o sin responder; el tope de órdenes por día (5; cuentan las enviadas y las de resultado desconocido).
 - **Lo que queda anotado** (`kind: "auto"`): `sent` con la orden de Bybit, `skipped` con el motivo, `failed` (el bot dijo que no) o `unknown` (sin respuesta: no se reintenta).
 - **Palabra:** encender y dejar un ticket listo piden `"confirm": "ARMAR_SEMIAUTOMATICA"`. Apagar, quitar un ticket y «Desarmar todo» no.
 - **En el bot:** el origen `CENTRAL` viene bloqueado (403) y se permite en Bot > «Configuración y riesgo» > orígenes. Exige stop y objetivo, no ejecuta dos veces la misma `client_key` y no entra con una posición abierta en la moneda. El trade queda en el journal con origen `CENTRAL · ESTRATEGIA` y la estrategia con su versión. Ver `10.TradingBotDesktop/CLAUDE.md`, "Origen CENTRAL".
@@ -1636,9 +1638,91 @@ Pedido del usuario el mismo 28/11, tras ver el paso 1: el VWAP, el interés abie
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/central/auto` | Configuración, tickets y órdenes de hoy |
-| `POST /api/central/auto/config` | `enabled`, `max_per_day` (1 a 50), `late_s` (10 a 600) y `max_move_atr` (0.05 a 3) |
+| `POST /api/central/auto/config` | `enabled`, `max_per_day` (1 a 50), `late_s` (10 a 600), `max_move_atr` (0.05 a 3) y `real` (02/12: permitirlo pide `"confirm": "OPERAR_EN_REAL"`) |
 | `POST /api/central/auto/ticket`, `/ticket/off` | Deja listo o quita un ticket |
-| `POST /api/central/auto/off` | Apaga el interruptor general y cada ticket |
+| `POST /api/central/auto/off` | Apaga el interruptor general, cada ticket y cada automática, y quita el permiso de Real |
+| `POST /api/central/auto/strategy` | La automática de una estrategia armada (02/12, abajo) |
+
+### La automática (paso 5, 02/12)
+
+Pedido del usuario: seguir el plan desde donde iba. El paso que seguía sin esperar una decisión suya era este. Ese día ya operaba en Demo con la semiautomática, con las estrategias de las pruebas de App 1 (T04 a T08), con 29 tickets copiados a mano de la salida de cada una, uno por moneda. T05 no tenía ninguno, así que solo avisaba.
+
+- **Un interruptor por estrategia armada** (`automatic` en `auto.json`, por id de lo armado): cada señal, en cualquiera de sus monedas (también las que entran con «todas las de la suite»), sale con la capa «Salida» de esa versión exacta (`KitchenAuto.exit_of`: el documento guardado, por `kitchen.clean_exit`). Es la misma salida que juzga el backtesting global, con su tope del stop (`maxAtr`) y su tamaño.
+- **Un ticket manda en su moneda:** con su propia salida, o apagado, sin orden ahí. Sin ticket ni automática, la señal solo se registra, como antes.
+- **Lo demás, de la semiautomática:**
+  - el interruptor general («Semiautomática»);
+  - los frenos y el tope de órdenes por día, compartido;
+  - el riesgo con las dos comisiones;
+  - el origen `CENTRAL` y la clave de la señal.
+
+  Cada acción lleva `via`: `auto` o `ticket`.
+- **Solo con una cuenta de práctica:** Demo o testnet de Bybit; paper de Alpaca en acciones con el bot. Esa mañana era `AUTO_REAL = False`, fijo en el código y solo para la automática. Desde la tarde lo decide el permiso de Real del tablero, también para el ticket: ver «Demo o Real (02/12)».
+- **Encenderla pide `"confirm": "ARMAR_AUTOMATICA"`;** apagarla, no. Desarmar la estrategia se la lleva (`prune`), y «Apagar todo» la apaga. Armar otra versión es otro id: la automática no pasa sola a la nueva.
+- **Largo y corto en la misma vela** (también con ticket): el vigilante marca las dos señales (`both`, `kitchen_watch.both_sides`) y ninguna abre: «señal de largo y de corto en la misma vela: no abrió ninguna». Antes la semiautomática abría el largo (va primero) y el corto se frenaba por la posición. Es lo que hacen el backtesting global (H19) y la cocina de App 1 desde la tanda 4 de las pruebas. En los registros del usuario del 01 y el 02/12 no hubo ninguna vela así.
+- **En la página:**
+  - «Estrategias»: el paso 5 del panel de armar, «Automática», con la salida en palabras y su confirmación (`confirmAutomatic`). La automática y el ticket en todas sus monedas se excluyen: con uno, el otro se apaga;
+  - en la tarjeta de cada estrategia, «automática · su salida»;
+  - en el tablero, «automática» en la columna del ticket, el detalle del mapa, «Si se da», la tarjeta «Semiautomática» («N estrategias en automática») y «Apagar todo»;
+  - en las señales, «ORDEN ENVIADA · … · automática». Desde aquí, la cantidad va con 6 cifras significativas, también la de un ticket: antes salía con todos los decimales de la cuenta (0.04658281759499622).
+
+**Decidido por mí, por confirmar con el usuario:** solo en Demo (desde la tarde, salvo con el permiso de Real); un ticket manda sobre la automática en su moneda; en el panel, automática o ticket en todas; la automática cuelga del interruptor general.
+
+**Visto en pantalla** el 02/12 en una copia aislada: servidor en 13400 con carpetas temporales y una copia de las estrategias del usuario, un bot falso que dice «Demo» (o «Real» a pedido) y velas reales de Bybit, a 1366×768.
+- En «Estrategias»: el paso 5 al cambiar lo armado de T08, «Lo que va a pasar», su confirmación, el aviso y la etiqueta en la tarjeta; T05, sin tickets, sigue en «solo avisa».
+- En el tablero: «N estrategias en automática» y el detalle del mapa («Automática: si llega la señal, sale sola…»).
+- Dos estrategias de prueba en 1 minuto, en automática:
+  - con «Demo», dos señales reales (SOL y ETH) salieron solas al bot falso, a mercado, con el stop a 2 ATR, el objetivo a 2.5R y 10 USDT de riesgo con las comisiones (59.33 SOL);
+  - con «Real», la de DOGE solo avisó;
+  - la que da largo y corto a la vez anotó las dos señales sin abrir ninguna.
+
+Así se lee en «Señales».
+
+**Sin ver:** Electron, los estilos oscuros, una acción en automática (solo con las pruebas) y nada contra el bot real.
+
+**Pruebas:**
+- `kitchen_auto_checks.py` (80, desde 48): cada camino y sus frenos, la cuenta Demo, acciones con el bot y con el simulador, el archivo, las rutas y, de punta a punta con el vigilante, la automática en dos monedas con la salida de su versión, y una estrategia de largo y corto a la vez que no abre nada;
+- `central_stock_checks.py` (22) y la de punta a punta de `kitchen_auto_checks.py` usan ahora el volumen alto «a favor» (el lado es el color de la vela): sin dirección, daba largo y corto en cada vela;
+- `central.test.mjs` (15) y `centralboard.test.mjs` (14).
+
+### Demo o Real (02/12)
+
+Pedido del usuario, ya con la automática hecha y la semiautomática abriendo posiciones en Demo: «dejemos hecho todo lo de hacer los trades automáticos en cuenta real. Quiero poder simplemente cambiar fácilmente de demo a real en un futuro, que no tengamos que codificar nuevamente».
+
+- **El permiso** (`real` en la configuración de `auto.json`, apagado de fábrica):
+  - sin él, la central (tickets y automática) solo envía con una cuenta de práctica activa en el bot: Demo o testnet de Bybit, según `/api/status` del bot (`mode`, o el de `account`), y paper de Alpaca en acciones con el bot (`/api/stocks/status`; al simulador va sin preguntar);
+  - con la cuenta Real activa, o si el bot no dice cuál es, la señal solo avisa: «la cuenta activa del bot es Real y la central solo opera en Demo: Real se permite en el tablero»;
+  - con el permiso, envía a la cuenta activa, sea cual sea.
+- **Reemplaza** el `AUTO_REAL = False` de esa mañana, fijo en el código y solo para la automática: el ticket enviaba con cualquier cuenta. Ahora el ticket también queda bajo el permiso (decidido por mí, por confirmar): pasar el bot a la cuenta Real para operar a mano no hace salir solos los tickets.
+- **Encenderlo pide `"confirm": "OPERAR_EN_REAL"`** en `/api/central/auto/config` (no vale la palabra de la semiautomática); quitarlo, no. «Apagar todo» también lo quita. Un `auto.json` de antes, sin el campo, queda sin el permiso.
+- **Pasar a Real, el día que se quiera:**
+  1. agregar la cuenta Real en Bot › Configuración › Cuentas (nombre, API key y secret con permiso de órdenes, sin «Demo»);
+  2. activarla con «Usar esta…» (`CAMBIAR_CUENTA`);
+  3. permitir Real en el tablero de los Semáforos, con el enlace de la tarjeta «Semiautomática».
+
+  Volver a Demo es activar la Demo. Las estrategias, lo armado, los tickets y la automática no se tocan. La configuración de cada moneda, las direcciones, los orígenes (`CENTRAL`), la pausa y el riesgo diario son del bot y valen para la cuenta activa. El bot fija el apalancamiento de cada moneda en la cuenta nueva con su primera orden, y aprende solo el modo de posición (one-way o hedge).
+- **En la página:**
+  - en la tarjeta «Semiautomática», junto al tope, un enlace con el permiso y la cuenta activa (`central.realLink`): «solo Demo», «cuenta Real: solo avisa» (ámbar), «Real permitido» (ámbar) u «operando en Real» (rojo). Un clic quita el permiso, o pide confirmarlo con la cuenta activa, «Solo Demo → Demo o Real», cómo pasar a Real y volver, los topes que siguen (el de la central, una posición por moneda y el riesgo diario del bot) y el origen `CENTRAL` si el bot lo bloquea;
+  - la regla de la cuenta (`central.accountRule`) en lo que va a pasar al armar, en el ticket, en la automática y al encender la semiautomática. El detalle del mapa dice además si la cuenta Real activa frena la orden;
+  - en «Señales», ese motivo va como «SOLO AVISÓ»: es la regla, no un freno.
+- **Las monedas que el bot no opera:** el bot rechaza la orden de una moneda que no tiene configurada (404), o que tiene «Desactivada» o solo el otro lado (403).
+  - Ese día, 14 de los 29 tickets del usuario eran de 13 monedas sin configurar. Con su visto bueno se agregaron al bot, con 10 USDT, 1 %, 2 %, 10x y «Ambos lados»: AAVE, ACE, ALGO, APE, EUL, FIGHT, HYPER, LPT, MEME, RARE, SHIB1000, TRB y VANA.
+  - El tablero avisa las monedas con un ticket listo, o de una estrategia en automática, que el bot no opera (`central.botGaps`, con `/api/bot/config` y `/api/bot/directions` cada 15 s). El panel de armar avisa las de lo que se arma con ticket o en automática (`chosenGaps`).
+  - «Agregarlas al bot…» (`CentralParts.addCoinsToBot`) agrega las que faltan con 10 USDT, 1 %, 2 % y 10x y les da «Ambos lados» (a las que ya estaban, solo eso), con su confirmación y la palabra `CAMBIAR_CONFIG`. El riesgo, el stop y el objetivo de la moneda en el bot no cuentan para la central: cada orden lleva los suyos. Son para las alertas de otras apps.
+  - Las acciones no cuentan: van al simulador o a Alpaca.
+  - Quedan sin configurar ANIME, BARD, BNB, BTW, SAHARA y WLFI: armadas sin ticket, solo avisan.
+- **Antes de Real, revisar** el riesgo diario del bot (20,000 USDT el 02/12; se cambia en Bot › Configuración › Riesgo) y el tope de órdenes por día de la central.
+
+**Visto en pantalla** el 02/12 en la copia aislada: servidor 13400 y un bot falso con su cuenta Demo o Real, sus monedas y sus direcciones, con velas reales de Bybit y la página a 1366×768.
+- El enlace en sus cuatro estados, la confirmación (con «REAL · Real prueba») y quitar el permiso con un clic.
+- Con la cuenta Real activa y el permiso, cinco señales de 1 minuto salieron solas al bot falso (SOL, ETH y DOGE). Al quitarlo, a las 19:15:07, la siguiente (ETH, 19:15:08) solo avisó, y así se lee en «Señales».
+- El aviso del tablero con ADA (desactivada) y DOGE (sin configurar): «Agregarlas al bot…» agregó DOGE con 10x, les dio «Ambos lados» a las dos y el aviso se fue. En el panel de armar, el aviso con las 16 monedas de la suite que el bot falso no tenía.
+
+**Sin ver:** una cuenta Real de verdad y Bybit real, el bot real con este código, Electron y los estilos oscuros. El texto del freno se acortó después de verlo («Real se permite en el tablero»).
+
+**Pruebas:**
+- `kitchen_auto_checks.py` suma 8 (88): el ticket y la automática frenados con la cuenta Real sin el permiso y enviados con él (también una acción a Alpaca live), el permiso solo true o false, su palabra en la ruta, quitarlo sin palabra y «Apagar todo»;
+- `central.test.mjs` suma 2 (17): la regla, el enlace y las monedas del bot;
+- `centralboard.test.mjs` (14), al día.
 
 ### Pruebas y lo visto
 

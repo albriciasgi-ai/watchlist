@@ -2,7 +2,7 @@
 // proximidad, los grupos (señal, a punto, en marcha, esperando), las luces con su nombre, lo que se hizo con cada señal
 // y los próximos cierres. Sin React, para probarlo con node (tests/centralboard.test.mjs). Las luces y los textos de
 // cada capa siguen saliendo de central.js; el servidor evalúa (kitchen_watch.py).
-import { TF_MS, armedOf, contextLight, semaphoreCells, triggerLight, zoneLight } from './central.js';
+import { TF_MS, accountRule, armedOf, contextLight, semaphoreCells, triggerLight, zoneLight } from './central.js';
 import { clockText, colombiaDay, dayMonth, fixed, num } from './ux.js';
 
 // De lo más avanzado a lo menos: la etapa de una fila y su lugar
@@ -133,11 +133,15 @@ export function howText(row) {
 const ACCENTS = [
   [/\besta\b/g, 'está'], [/\bsemiautomatica\b/g, 'semiautomática'], [/\bsenal\b/g, 'señal'], [/\bllego\b/g, 'llegó'],
   [/\bhabia\b/g, 'había'], [/\bordenes\b/g, 'órdenes'], [/\balejo\b/g, 'alejó'], [/\bacepto\b/g, 'aceptó'], [/\bposicion\b/g, 'posición'],
-  [/\bmas\b/g, 'más'], [/\bdia\b/g, 'día'],
+  [/\bmas\b/g, 'más'], [/\bdia\b/g, 'día'], [/\bautomatica\b/g, 'automática'], [/\babrio\b/g, 'abrió'], [/\bversion\b/g, 'versión'],
+  [/\bcual\b/g, 'cuál'],
 ];
 export const whyText = (why) => ACCENTS.reduce((text, [re, to]) => text.replace(re, to), String(why || ''));
 
-const WARN_ONLY = /ticket est[aá] apagado|semiautom[aá]tica est[aá] apagada|ticket solo opera/;
+// Lo que no es un freno sino la regla: el ticket o el interruptor apagados, el lado del ticket, la central solo en una
+// cuenta Demo (o paper) sin el permiso de Real, y largo y corto en la misma vela (02/12: ninguno abre, como el
+// backtesting global)
+const WARN_ONLY = /ticket est[aá] apagado|semiautom[aá]tica est[aá] apagada|ticket solo opera|central solo opera|misma vela/;
 
 /**
  * Lo que se hizo con una señal: { kind: 'sent' | 'unknown' | 'failed' | 'warned' | 'braked', pill, tone, text }.
@@ -152,7 +156,9 @@ export function signalAction(signal) {
   const out = (kind, pill, tone, text) => ({ kind, pill, tone, text, phone });
   if (!action) return out('warned', 'SOLO AVISÓ', 'neutral', 'no tiene ticket');
   const why = whyText(action.why);
-  if (action.status === 'sent') return out('sent', 'ORDEN ENVIADA', 'up', orderText(action) || 'el bot la aceptó');
+  if (action.status === 'sent') {
+    return out('sent', 'ORDEN ENVIADA', 'up', [orderText(action) || 'el bot la aceptó', action.via === 'auto' && 'automática'].filter(Boolean).join(' · '));
+  }
   if (action.status === 'unknown') return out('unknown', 'SIN CONFIRMAR', 'warn', `revisa Bybit antes de reintentar · ${why || 'sin respuesta'}`);
   if (action.status === 'failed') return out('failed', 'RECHAZADA', 'down', why || 'el bot no la aceptó');
   if (WARN_ONLY.test(action.why || '') || WARN_ONLY.test(why)) return out('warned', 'SOLO AVISÓ', 'neutral', why);
@@ -171,7 +177,8 @@ export function naturalPrice(v) {
 /** La orden que salió, en una línea: «0.12 a mercado · SL 2,398 · TP 2,499.4» */
 export function orderText(action) {
   const parts = [];
-  if (num(action?.quantity) !== null) parts.push(`${action.quantity} a mercado`);
+  // La cantidad, con 6 cifras significativas (02/12, como en App 1): la anotada es la de la cuenta, con todos sus decimales
+  if (num(action?.quantity) !== null) parts.push(`${Number(num(action.quantity).toPrecision(6))} a mercado`);
   if (num(action?.stop) !== null) parts.push(`SL ${naturalPrice(action.stop)}`);
   if (num(action?.target) !== null) parts.push(`TP ${naturalPrice(action.target)}`);
   return parts.join(' · ');
@@ -257,9 +264,12 @@ export function watcherText(status, round = null, closes = [], now = Date.now(),
 
 /**
  * Lo que va a pasar al armar, en líneas: [{ text, account }]. Con account, la página pone después la cuenta activa en
- * negrita. replaced: lo armado antes que se desarma (otra versión u otro marco), con sus tickets
+ * negrita. replaced: lo armado antes que se desarma (otra versión u otro marco), con sus tickets. automatic (02/12): la
+ * salida de la versión en palabras, si se arma en automática (keep: los tickets que siguen mandando en sus monedas).
+ * real: el permiso de operar en Real; account: la cuenta activa del bot (accountInfo)
  */
-export function armPlan({ v, tf, symbols, suiteCount = null, ticket = null, tickets = 0, keep = 0, autoOn = false, replaced = null, now = Date.now() }) {
+export function armPlan({ v, tf, symbols, suiteCount = null, ticket = null, tickets = 0, keep = 0, autoOn = false, replaced = null, automatic = null,
+  real = false, account = null, now = Date.now() }) {
   const close = nextCloses([tf], now)[0];
   const count = symbols === 'all' ? suiteCount : (symbols || []).length;
   const lines = [
@@ -267,10 +277,19 @@ export function armPlan({ v, tf, symbols, suiteCount = null, ticket = null, tick
     { text: 'Cada señal aparece en el tablero, queda anotada y avisa en Windows.' },
   ];
   if (replaced) lines.push({ text: `Se desarma lo armado antes (versión ${replaced.v} en ${replaced.tf})${replaced.tickets ? ` y se quitan sus ${replaced.tickets === 1 ? 'ticket' : `${replaced.tickets} tickets`}` : ''}.` });
+  if (automatic && !ticket) {
+    const many = Number.isFinite(count) && count > 1 ? `, en cualquiera de sus ${count} monedas` : '';
+    lines.push({ text: `En automática, cada señal que pase los frenos envía sola una orden a mercado con la salida de la versión ${v} (${automatic})${many}, a`, account: true });
+    lines.push({ text: accountRule(real, account) });
+    if (keep > 0) lines.push({ text: `${keep === 1 ? 'La moneda con ticket sigue con su ticket' : `Las ${keep} monedas con ticket siguen con su ticket`}.` });
+    if (!autoOn) lines.push({ text: 'El interruptor general (la semiautomática) está apagado: nada se envía hasta encenderlo en el tablero.' });
+    return lines;
+  }
   if (ticket) {
     const sides = ticket.sides === 'long' ? 'de largo ' : ticket.sides === 'short' ? 'de corto ' : '';
     const many = Number.isFinite(count) && count > 1 ? ` (un ticket en cada una de sus ${count} monedas)` : '';
     lines.push({ text: `Con el ticket${many} y la semiautomática encendida, una señal ${sides}que pase los frenos envía sola una orden a mercado, con su stop y su objetivo, a`, account: true });
+    lines.push({ text: accountRule(real, account) });
     if (!autoOn) lines.push({ text: 'La semiautomática está apagada: nada se envía hasta encenderla en el tablero.' });
   } else if (keep > 0) {
     lines.push({ text: `${keep === 1 ? 'Su ticket se conserva' : `Sus ${keep} tickets se conservan`} en las monedas que siguen armadas.` });

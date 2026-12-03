@@ -6,7 +6,10 @@
 #     bloques que no cuentan, precio alejado, posicion u orden en la moneda, bot en pausa o sin respuesta, tope del dia;
 #   - un "no" del bot queda como fallida; sin respuesta, como desconocida, y cuenta para el tope;
 #   - de punta a punta con el vigilante: cada senal se anota con lo que se hizo y nunca se envia dos veces;
-#   - un ticket vale hasta que se quita: no vence.
+#   - un ticket vale hasta que se quita: no vence;
+#   - la automatica (02/12): un interruptor por estrategia armada, con la salida de la version, en todas sus monedas; un
+#     ticket manda sobre ella; solo con una cuenta Demo de Bybit (paper de Alpaca en acciones con el bot); largo y corto
+#     en la misma vela no abren ninguno, con ticket o en automatica.
 # El bot real y Bybit nunca reciben nada. Uso, desde server:  C:\Python314\python.exe -B tests\kitchen_auto_checks.py
 import asyncio
 import json
@@ -52,13 +55,17 @@ class Bot:
     """El bot falso: anota lo que recibe y responde segun su estado."""
     def __init__(self):
         self.calls, self.paused, self.positions, self.orders, self.fail, self.answer = [], False, [], [], None, None
+        self.mode, self.stock_mode = "demo", "paper"     # la cuenta activa de Bybit y la de Alpaca
 
     async def __call__(self, method, path, **kw):
         self.calls.append((method, path, kw.get("json"), kw.get("params")))
         if self.fail and (path == self.fail[0] or self.fail[0] == "*"):
             raise HTTPException(status_code=self.fail[1], detail="fallo de prueba")
         if path == "/api/status":
-            return {"trading_paused": self.paused}
+            return {"trading_paused": self.paused, "mode": self.mode,
+                    "account": {"name": "Prueba", "mode": self.mode} if self.mode else None}
+        if path == "/api/stocks/status":
+            return {"success": True, "mode": self.stock_mode, "account": {"mode": self.stock_mode} if self.stock_mode else None}
         if path == "/api/positions":
             return {"success": True, "positions": self.positions}
         if path == "/api/orders/open":
@@ -128,7 +135,10 @@ TICKET = {"arm": "kvol-v1-15m", "symbol": "BTCUSDT", "sides": "both", "sizeMode"
 run = asyncio.run
 
 try:
-    doc = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}], "win": 3}], "links": []}
+    # Volumen alto a favor: el lado es el color de la vela (una sola senal por vela). Su capa «Salida» es la que usa la
+    # automatica: stop a 2 ATR, objetivo 3R y 300 USDT de posicion
+    doc = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "favor"}}], "win": 3}],
+           "links": [], "exit": {"stop": "atr", "atr": 2.0, "buf": 0.1, "rr": 3.0, "sizeMode": "fixed", "amount": 300.0}}
     kitchen_store.upsert({"id": "kvol", "name": "Volumen alto", "symbol": "BTCUSDT", "tf": "15m", "versions": [{"v": 1, "at": 1, "doc": doc}]})
     watch = kw.KitchenWatch(TMP / "k", symbols_source=lambda: ["BTCUSDT", "ETHUSDT"], fetch_full=fetch_full, fetch_recent=fetch_recent, now=clock)
     auto = ka.KitchenAuto(TMP / "k", watch, bot, last_price, now=clock)
@@ -210,6 +220,65 @@ try:
     bot.orders = []
     bot.fail = ("/api/positions", 503)
     skipped("si el bot no responde al consultarlo, no se envia nada", "no responde")
+    bot.fail, bot.positions = None, []
+
+    # --- la automatica (02/12): un interruptor por estrategia armada, con la salida de la version ---
+    def eth(n, **more):
+        return signal(n, symbol="ETHUSDT", key=f"kvol|1|ETHUSDT|15m|{n}|1", **more)
+
+    bad = 0
+    for body in ({"arm": "otra", "on": True}, {"arm": None}, {"on": True}):
+        try:
+            auto.set_automatic(body)
+        except ValueError:
+            bad += 1
+    check("la automatica de algo que no esta armado se rechaza", bad == 3 and auto.automatic == {})
+    check("sin ticket ni automatica, una senal de ETH solo se registra", run(auto.on_signal(eth(30))) is None)
+    item = auto.set_automatic({"arm": "kvol-v1-15m", "on": True})
+    check("encender la automatica la deja escrita", item["on"] is True and auto.automatic["kvol-v1-15m"]["on"] is True)
+    out = run(auto.on_signal(eth(31)))
+    o = bot.trades()[-1]
+    check("en automatica, una moneda sin ticket sale con la salida de la version: stop a 2 ATR, 3R y 300 USDT",
+          out["status"] == "sent" and out["via"] == "auto" and o["symbol"] == "ETHUSDT" and o["stopLoss"] == 96.0
+          and o["takeProfit"] == 112.0 and abs(o["quantity"] - 3.0) < 1e-9 and o["origin"] == "CENTRAL", str(out))
+    out = run(auto.on_signal(signal(32)))
+    check("donde hay ticket manda el ticket (su stop de 1.5 ATR y su riesgo)", out["status"] == "sent" and out["via"] == "ticket"
+          and bot.trades()[-1]["stopLoss"] == 97.0)
+    auto.set_ticket({**TICKET, "on": False})
+    skipped("un ticket apagado deja su moneda sin orden, aunque la estrategia este en automatica", "ticket")
+    auto.set_ticket(TICKET)
+    bot.mode = "live"
+    out = run(auto.on_signal(eth(33)))
+    check("sin el permiso de Real, la automatica no opera con una cuenta Real de Bybit", out["status"] == "skipped"
+          and "Demo" in out["why"] and "Real" in out["why"] and bot.trades()[-1]["symbol"] == "BTCUSDT", str(out))
+    out = run(auto.on_signal(signal(34)))
+    check("el ticket tampoco: la central entera solo opera en Demo", out["status"] == "skipped" and out["via"] == "ticket" and "Demo" in out["why"])
+    auto.set_config({"real": True})
+    out = run(auto.on_signal(eth(42)))
+    check("con el permiso de Real, la automatica opera con la cuenta Real", out["status"] == "sent" and out["via"] == "auto", str(out))
+    check("y el ticket tambien", run(auto.on_signal(signal(43)))["status"] == "sent")
+    auto.set_config({"real": False})
+    bad = 0
+    for body in ({"real": "si"}, {"real": 1}):
+        try:
+            auto.set_config(body)
+        except ValueError:
+            bad += 1
+    check("el permiso de Real es true o false", bad == 2 and auto.config["real"] is False)
+    bot.mode = None
+    out = run(auto.on_signal(eth(35)))
+    check("sin saber cual cuenta esta activa, la automatica solo avisa", out["status"] == "skipped" and "no dice" in out["why"])
+    bot.mode = "testnet"
+    check("con testnet sale", run(auto.on_signal(eth(36)))["status"] == "sent")
+    bot.mode = "demo"
+    out = run(auto.on_signal(eth(37, both=True)))
+    check("largo y corto en la misma vela: no abre, tampoco en automatica", out["status"] == "skipped" and "misma vela" in out["why"])
+    check("ni con ticket", "misma vela" in run(auto.on_signal(signal(38, both=True)))["why"])
+    out = run(auto.on_signal(eth(39, v=99)))
+    check("sin la version guardada no hay salida: solo avisa", out["status"] == "skipped" and "ya no esta guardada" in out["why"])
+    auto.set_config({"enabled": False})
+    check("con el interruptor general apagado, la automatica tampoco envia", "apagada" in run(auto.on_signal(eth(40)))["why"])
+    auto.set_config({"enabled": True})
 
     # --- lo que contesta el bot ---
     bot.fail = ("/api/trade/manual", 403)
@@ -253,23 +322,112 @@ try:
         (o["stopLoss"] < o["currentPrice"] < o["takeProfit"]) if o["side"] == "Buy" else (o["takeProfit"] < o["currentPrice"] < o["stopLoss"])
         for o in bot.trades()[n0:]))
 
+    # --- de punta a punta en automatica, y largo y corto en la misma vela ---
+    # Sin tickets: las dos monedas de «Volumen alto» van con la salida de su version. «Cualquier lado» (el volumen alto
+    # sin importar el color) da largo y corto en cada vela con senal: ninguna abre
+    auto.drop_ticket("kvol-v1-15m", "BTCUSDT")
+    auto.drop_ticket("kvol-v1-15m", "ETHUSDT")
+    any_doc = {**doc, "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}], "win": 3}]}
+    kitchen_store.upsert({"id": "kany", "name": "Cualquier lado", "symbol": "BTCUSDT", "tf": "15m", "versions": [{"v": 1, "at": 1, "doc": any_doc}]})
+    watch.arm({"strategy": "kany", "v": 1, "tf": "15m", "symbols": ["BTCUSDT"]})
+    auto.set_automatic({"arm": "kany-v1-15m", "on": True, "confirm": "ARMAR_AUTOMATICA"})
+    auto.set_config({"max_per_day": 50})
+    start_b = clock.ms
+    n1 = len(bot.trades())
+    for bars in range(1101, 1201):
+        clock.ms = START + bars * M15 + 5000
+        for symbol in price:
+            price[symbol] = next(r["close"] for r in ALL[symbol] if r["timestamp"] == START + (bars - 1) * M15)
+        run(watch.check_all())
+        run(watch.check_all())
+    log_b = [s for s in watch.log(limit=5000) if s["detected_at"] > start_b]
+    act = lambda s: next((a for a in s["actions"] if a["kind"] == "auto"), None)   # noqa: E731
+    kvol_b = [s for s in log_b if s["strategy"] == "kvol"]
+    kany_b = [s for s in log_b if s["strategy"] == "kany"]
+    sent_b = {s["key"]: s for s in kvol_b if act(s) and act(s)["status"] == "sent"}
+    trades_b = bot.trades()[n1:]
+    check("en automatica, la estrategia opera sola sus dos monedas con la salida de su version",
+          len(sent_b) >= 3 and {s["symbol"] for s in sent_b.values()} == {"BTCUSDT", "ETHUSDT"}
+          and all(act(s)["via"] == "auto" for s in sent_b.values())
+          and all(abs(o["quantity"] * o["currentPrice"] - 300) < 1e-6 for o in trades_b), f"{len(sent_b)} enviadas")
+    check("cada orden con su stop a 2 ATR de la senal y su objetivo a 3R", all(
+        abs(abs(o["currentPrice"] - o["stopLoss"]) - 2 * sent_b[o["client_key"]]["atr"]) < 1e-6
+        and abs(abs(o["takeProfit"] - o["currentPrice"]) - 3 * abs(o["currentPrice"] - o["stopLoss"])) < 1e-6 for o in trades_b))
+    check("nunca dos veces la misma senal", len(trades_b) == len(sent_b) and {o["client_key"] for o in trades_b} == set(sent_b))
+    check("largo y corto en la misma vela: cada senal se anota con `both` y ninguna abre",
+          len(kany_b) >= 2 and all(s.get("both") for s in kany_b) and {s["side"] for s in kany_b} == {1, -1}
+          and all(act(s) and act(s)["status"] == "skipped" and "misma vela" in act(s)["why"] for s in kany_b)
+          and not any(o["pattern"].startswith("Cualquier lado") for o in trades_b), f"{len(kany_b)} senales")
+    check("las de un solo lado no llevan `both`", all("both" not in s for s in kvol_b))
+    auto.set_ticket(TICKET)
+    auto.set_ticket({**TICKET, "symbol": "ETHUSDT"})
+
     # --- un ticket no vence, y lo que se desarma se lleva sus tickets ---
     again = ka.KitchenAuto(TMP / "k", kw.KitchenWatch(TMP / "k", symbols_source=lambda: ["BTCUSDT", "ETHUSDT"], now=clock), bot, last_price, now=clock)
     check("tras reiniciar, los tickets y el interruptor siguen como estaban", again.config["enabled"] is True
           and set(again.tickets) == {"kvol-v1-15m|BTCUSDT", "kvol-v1-15m|ETHUSDT"} and all(t["on"] for t in again.tickets.values()))
+    check("y la automatica de cada estrategia tambien", set(again.automatic) == {"kvol-v1-15m", "kany-v1-15m"}
+          and all(a["on"] for a in again.automatic.values()))
     clock.ms += 400 * 86_400_000
     price["BTCUSDT"] = 100.0
     check("un ano despues el ticket sigue valiendo: no vence solo", run(again.on_signal(signal(8, known_at=clock.ms, detected_at=clock.ms)))["status"] == "sent")
+    again.set_config({"real": True})
     turned = again.all_off()
     out = run(again.on_signal(signal(9)))
-    check("desarmar todo apaga el interruptor y cada ticket", turned == 2 and again.config["enabled"] is False and out["status"] == "skipped"
-          and not any(t["on"] for t in again.tickets.values()))
+    out_auto = run(again.on_signal(eth(41)))
+    check("desarmar todo apaga el interruptor, cada ticket, cada automatica y el permiso de Real", turned == 4
+          and again.config["enabled"] is False and again.config["real"] is False and out["status"] == "skipped"
+          and not any(t["on"] for t in again.tickets.values()) and again.automatic == {} and out_auto["status"] == "skipped", f"{turned} {out_auto}")
     watch.arm({"strategy": "kvol", "v": 1, "tf": "15m", "symbols": ["BTCUSDT"]})
     check("quitar una moneda de lo armado se lleva su ticket", auto.prune() == 1 and set(auto.tickets) == {"kvol-v1-15m|BTCUSDT"})
+    watch.disarm("kany-v1-15m")
+    check("desarmar una estrategia se lleva su automatica", auto.prune() == 1 and set(auto.automatic) == {"kvol-v1-15m"})
     (TMP / "k2").mkdir()
     (TMP / "k2" / "auto.json").write_text('{"config": {"enabled": true}, "tickets": {"x": {"arm": 1}}}', encoding="utf-8")
     broken = ka.KitchenAuto(TMP / "k2", watch, bot, last_price)
     check("un auto.json danado deja todo apagado", broken.config["enabled"] is False and broken.tickets == {} and broken.error)
+    (TMP / "k2" / "auto.json").write_text('{"config": {"enabled": true}, "tickets": {}, "automatic": {"kvol-v1-15m": 3}}', encoding="utf-8")
+    broken = ka.KitchenAuto(TMP / "k2", watch, bot, last_price)
+    check("una automatica ilegible tambien deja todo apagado", broken.config["enabled"] is False and broken.automatic == {} and broken.error)
+
+    # --- acciones en automatica: al simulador; con el bot (Alpaca), solo en una cuenta paper ---
+    class Sim:
+        def __init__(self, kind):
+            self.kind, self.placed = kind, []
+
+        async def last_price(self, symbol):
+            return 100.0
+
+        async def place(self, body):
+            self.placed.append(body)
+            return {"id": f"s{len(self.placed)}", "bot_status": "pending" if self.kind == "bot" else None}
+
+    stock_watch = kw.KitchenWatch(TMP / "ks", symbols_source=lambda: [], now=clock,
+                                  stocks={"ok": lambda s: s == "AAPL", "clock": clock, "rows": None})
+    stock_watch.arm({"strategy": "kvol", "v": 1, "tf": "15m", "symbols": ["AAPL"]})
+    sim = Sim("bot")
+    sauto = ka.KitchenAuto(TMP / "ks", stock_watch, bot, last_price, now=clock, sim=sim)
+    sauto.set_config({"enabled": True})
+    sauto.set_automatic({"arm": "kvol-v1-15m", "on": True})
+    aapl = lambda n: signal(n, symbol="AAPL", key=f"kvol|1|AAPL|15m|{n}|1")   # noqa: E731
+    bot.stock_mode = "live"
+    out = run(sauto.on_signal(aapl(50)))
+    check("una accion en automatica con el bot y Alpaca live solo avisa", out["status"] == "skipped" and "paper" in out["why"] and not sim.placed, str(out))
+    bot.stock_mode = "paper"
+    out = run(sauto.on_signal(aapl(51)))
+    check("con Alpaca paper sale, con la salida de la version y en acciones enteras", out["status"] == "sent" and out["via"] == "auto"
+          and sim.placed[-1]["qty"] == 3 and sim.placed[-1]["stop"] == 96.0 and sim.placed[-1]["target"] == 112.0
+          and sim.placed[-1]["decision"]["note"].startswith("Automática"), str(out))
+    sim.kind = "simulador"
+    calls = len(bot.calls)
+    out = run(sauto.on_signal(aapl(52)))
+    check("al simulador va sin preguntarle nada al bot", out["status"] == "sent" and out["to"] == "simulador" and len(bot.calls) == calls)
+    sim.kind, bot.stock_mode = "bot", "live"
+    sauto.set_config({"real": True})
+    out = run(sauto.on_signal(aapl(53)))
+    check("con el permiso de Real, la accion va a Alpaca live", out["status"] == "sent" and out["to"] == "bot (Alpaca)", str(out))
+    sauto.set_config({"real": False})
+    bot.stock_mode = "paper"
 
     # --- rutas ---
     with TestClient(main.app, base_url="http://127.0.0.1:13000") as client:
@@ -277,7 +435,8 @@ try:
         check("la ruta muestra todo apagado de fabrica y el origen", view["config"]["enabled"] is False and view["tickets"] == [] and view["origin"] == "CENTRAL")
         check("encender sin la palabra responde 400", client.post("/api/central/auto/config", json={"enabled": True}).status_code == 400)
         r = client.post("/api/central/auto/config", json={"enabled": True, "confirm": "ARMAR_SEMIAUTOMATICA", "max_per_day": 2})
-        check("con la palabra enciende", r.status_code == 200 and r.json()["config"] == {"enabled": True, "max_per_day": 2, "late_s": 90, "max_move_atr": 0.5})
+        check("con la palabra enciende", r.status_code == 200
+              and r.json()["config"] == {"enabled": True, "max_per_day": 2, "late_s": 90, "max_move_atr": 0.5, "real": False})
         check("un limite fuera de rango responde 400", client.post("/api/central/auto/config", json={"max_per_day": 500}).status_code == 400)
         client.post("/api/central/arm", json={"strategy": "kvol", "v": 1, "tf": "15m", "symbols": ["BTCUSDT"]})
         check("armar un ticket sin la palabra responde 400", client.post("/api/central/auto/ticket", json=TICKET).status_code == 400)
@@ -288,6 +447,35 @@ try:
         check("quitar un ticket", client.post("/api/central/auto/ticket/off", json={"arm": "kvol-v1-15m", "symbol": "BTCUSDT"}).json()["removed"] is True)
         r = client.post("/api/bot/settings/allowed-origins", json={"origin": "CENTRAL", "enabled": True, "confirm": "CAMBIAR_CONFIG"})
         check("el origen CENTRAL se permite desde la configuracion del bot (aqui el bot no escucha: 503)", r.status_code == 503)
+        auto_on = {"arm": "kvol-v1-15m", "on": True, "confirm": "ARMAR_AUTOMATICA"}
+        r = client.post("/api/central/auto/strategy", json={"arm": "kvol-v1-15m", "on": True, "confirm": "ARMAR_SEMIAUTOMATICA"})
+        check("encender la automatica sin su palabra responde 400", r.status_code == 400 and "ARMAR_AUTOMATICA" in r.json()["detail"])
+        r = client.post("/api/central/auto/strategy", json=auto_on)
+        check("con su palabra queda encendida", r.status_code == 200 and r.json()["automatic"]["on"] is True)
+        view = client.get("/api/central/auto").json()
+        check("la ruta la muestra, y que solo opera en Demo", [a["arm"] for a in view["automatic"]] == ["kvol-v1-15m"]
+              and view["config"]["real"] is False and "demo" in view["practice_modes"])
+        r = client.post("/api/central/auto/strategy", json={**auto_on, "arm": "nada-v1-15m"})
+        check("la de algo que no esta armado responde 400", r.status_code == 400)
+        r = client.post("/api/central/auto/off")
+        check("apagar todo apaga tambien la automatica", r.json()["turned_off"] == 1 and client.get("/api/central/auto").json()["automatic"] == [])
+        client.post("/api/central/auto/strategy", json=auto_on)
+        r = client.post("/api/central/auto/strategy", json={"arm": "kvol-v1-15m", "on": False})
+        check("apagarla no pide palabra", r.status_code == 200 and client.get("/api/central/auto").json()["automatic"] == [])
+        client.post("/api/central/auto/strategy", json=auto_on)
+        client.post("/api/central/disarm", json={"id": "kvol-v1-15m"})
+        check("desarmada, su automatica se va con ella", client.get("/api/central/auto").json()["automatic"] == [])
+        # El permiso de operar en Real (02/12): su propia palabra para encenderlo; apagarlo es libre
+        r = client.post("/api/central/auto/config", json={"real": True})
+        r2 = client.post("/api/central/auto/config", json={"real": True, "confirm": "ARMAR_SEMIAUTOMATICA"})
+        check("permitir Real sin su palabra responde 400", r.status_code == 400 and r2.status_code == 400 and "OPERAR_EN_REAL" in r.json()["detail"])
+        r = client.post("/api/central/auto/config", json={"real": True, "confirm": "OPERAR_EN_REAL"})
+        check("con su palabra queda permitido", r.status_code == 200 and r.json()["config"]["real"] is True
+              and client.get("/api/central/auto").json()["config"]["real"] is True)
+        r = client.post("/api/central/auto/config", json={"real": False})
+        check("quitarlo no pide palabra", r.status_code == 200 and r.json()["config"]["real"] is False)
+        client.post("/api/central/auto/config", json={"real": True, "confirm": "OPERAR_EN_REAL"})
+        check("apagar todo quita tambien el permiso de Real", client.post("/api/central/auto/off").json()["config"]["real"] is False)
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 
