@@ -1,7 +1,7 @@
 // El panel del backtesting global (03/12, prototipo D): los lugares y sus vistas, lo que dice la mesa, la respuesta de
 // una corrida, la mayor caída de su curva y la etiqueta de cada fase. Uso: node tests/mesa.test.mjs
 import assert from 'node:assert/strict';
-import { PLACES, VIEW_LABEL, drawdown, mesaShort, mesaTitle, phaseLabel, placeOf, verdictOf } from '../src/components/backtesting/mesa.js';
+import { PLACES, VIEW_LABEL, cutSentence, drawdown, regimeSentence, mesaShort, mesaTitle, phaseLabel, placeOf, sepRows, verdictOf } from '../src/components/backtesting/mesa.js';
 
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
@@ -52,6 +52,25 @@ test('cada fase: corrida, sin correr o pide la 2', () => {
   assert.equal(phaseLabel(3, runs).state, 'locked');
   assert.equal(phaseLabel(3, runs, true).state, 'open');
   assert.equal(phaseLabel(3, { ...runs, 2: { avgR: -0.1, n: 30 } }).state, 'open');
+});
+
+test('patrones: la frase de cada corte y las medidas que más separan', () => {
+  const years = [{ label: '2021', n: 65, avgR: 0.508 }, { label: '2023', n: 77, avgR: -0.073 }, { label: '2020', n: 12, avgR: -0.9 }];
+  assert.match(cutSentence(years), /^2023 resta: -0.07 R en 77 trades/);
+  assert.match(cutSentence([{ label: 'Largos', n: 125, avgR: 0.3 }, { label: 'Cortos', n: 115, avgR: 0.14 }]), /Gana en todos.*Largos/);
+  assert.match(cutSentence([{ label: 'x', n: 5, avgR: 1 }]), /Con menos de 30/);
+  assert.match(cutSentence([{ label: '20-24', n: 50, avgR: -0.1 }, { label: '00-04', n: 14, avgR: 0.6 }]), /Los demás tienen menos de 30/);
+  assert.match(cutSentence([{ label: '2025', n: 45, avgR: -0.09 }, { label: '2026', n: 78, avgR: -0.03 }]), /El que menos pierde: 2026/);
+  const wl = { rows: [{ key: 'a', share: 0.55 }, { key: 'b', share: 0.39 }, { key: 'c', share: 0.62 }] };
+  assert.deepEqual(sepRows(wl, 2).map(r => r.key), ['c', 'b']);
+});
+
+test('régimen: dónde gana más y dónde menos, con muestra', () => {
+  const names = { rango: 'Rango', subida: 'Subida', bajada: 'Bajada' };
+  const rows = [{ label: 'rango', n: 111, avgR: 0.32 }, { label: 'subida', n: 72, avgR: 0.34 }, { label: 'bajada', n: 56, avgR: -0.11 }];
+  assert.match(regimeSentence(rows, names), /^Gana más en subida \(\+0.34 R en 72 trades\); en bajada, pierde/);
+  assert.match(regimeSentence([{ label: 'rango', n: 5, avgR: 1 }], names), /Con menos de 30/);
+  assert.match(regimeSentence([{ label: 'rango', n: 46, avgR: -0.02 }, { label: 'bajada', n: 41, avgR: -0.27 }], names), /^Pierde en todos; lo que menos pierde: rango/);
 });
 
 let failed = 0;

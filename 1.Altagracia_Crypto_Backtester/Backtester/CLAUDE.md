@@ -1464,6 +1464,16 @@ Pedido del usuario: el panel lateral era «confuso». Vio cuatro prototipos en u
 - Pruebas: `tests/mesa.test.mjs` (5) y `backend/tests/test_rule_runs.py` (2).
 - **Visto en pantalla** en una copia aislada con copias de sus corridas de T02, a 1366×768: la mesa en los cuatro lugares, la fase 2 de la v5 sin correr con la v3 aparte, «Ponerla en la mesa», «Avanzado», la confirmación con el nombre, y dos corridas desde la barra (T02 v1 en la fase 3, sin gasto, y v4 en la fase 1). Sin ver: los estilos oscuros y el gráfico con velas (la copia no las servía).
 
+### Patrones, Búsqueda, Régimen y Revisión a mano, más visuales (03/12)
+
+Los prototipos E a H del lienzo (https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL, fila de abajo); el usuario: «Sí, los cuatro».
+
+- **Patrones** (`PatternsView.jsx`): cada corte (año, lado, hora, perfil, combinación) como barras de R por trade desde el cero, con sus trades y una frase (`cutSentence`: lo que más resta con 30 trades o más; si todos pierden, «el que menos pierde»); los elementos alrededor de la señal, con y sin cada uno (dos puntos y una línea); y las medidas de ganadores contra perdedores desde el 50 %, con la franja del azar (`sepRows`). Lo de menos de 30 trades, tenue. Las tablas de siempre, plegadas al final.
+- **Búsqueda** (`SearchParts.jsx`): «¿De dónde parte?» y «¿Qué puede cambiar?» como tarjetas (`Tile`), las familias con cuántos bloques traen, deslizadores para las candidatas y las generaciones, la fase 1 dibujada con sus tramos y la puerta (`FunnelLine`) y, mientras corre, la mejor y la mediana por generación (`GenChart`, dice si se estancó).
+- **Régimen** (`MesaRegime.jsx`): arriba, en qué mercado de 4 horas cayó cada trade de la corrida a la vista de lo que está en la mesa y cómo le fue (`GET /api/tester/result/{id}/regimes`, `rule_tester.result_regimes`, con las velas de su fase y `trade_regime.labels`), con una frase (`regimeSentence`). Con una estrategia de la cocina, «Sumar al contexto» la abre en «Armar» con el bloque nuevo **«El mercado de 4 horas»** (`mercado`: en tendencia a favor o en contra, en rango o como sea, y la volatilidad; el mismo cálculo del filtro de mercado del probador, `rt.market_labels`). Debajo, lo de siempre de los detectores, con la nota J en barras.
+- **Revisión a mano** (`ReviewParts.jsx`): parte de lo que está en la mesa (si no se puede correr, de «Avanzado»), con «cómo funciona» en tres pasos; al decidir, una fila de puntos con cómo vas, tres botones grandes con las teclas 1, 2 y 3; y tú contra la regla en barras antes de la tabla (`CompareBars`).
+- Pruebas: `mesa.test.mjs` (7) y `test_rule_runs.py` (3).
+
 ### El perfil de la sesión anterior, las zonas por tipo, el marco y la pantalla completa (03/12)
 
 Pedidos del usuario tras ver el panel nuevo: en la cocina «no aparece el volume profile periodic», «no me deja escoger algo para la zona, sólo aparecen "contexto" o "paso 1"», «poder cambiar el timeframe» y «que el panel lateral se pueda poner en pantalla completa».

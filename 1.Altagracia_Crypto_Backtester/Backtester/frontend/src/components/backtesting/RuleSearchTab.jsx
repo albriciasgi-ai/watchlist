@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../../config.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 import { TF_LABEL, describeRule, fmtR } from './ruleTester.js';
 import { tones, Verdict, Scatter, Badge, NextStep, Heading, PickList, Num as ReportNum } from './ReportParts.jsx';
+import { Tile, Tiles, Slider, FunnelLine, GenChart } from './SearchParts.jsx';
 import { elementLabel, elementLabels } from './elementLabels.js';
 import { notifyStoreChanged } from '../kitchen/kitchenSync.js';
 
@@ -366,11 +367,11 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
       {!running && (
         <div className="rt-group">
           <h4>Búsqueda nueva</h4>
-          <div className="rt-row">
-            <span title="Los elementos básicos: la búsqueda arma reglas desde cero con las casillas de la pestaña «Avanzado». Una estrategia de la cocina: parte de ella y prueba variaciones (sus parámetros, sus pasos, su contexto, su zona, su salida), sin cambiar su estructura">Partir de</span>
-            <button type="button" className={`rt-btn${!fromKitchen ? ' on' : ''}`} onClick={() => patch({ from: 'elements' })}>los elementos básicos</button>
-            <button type="button" className={`rt-btn${fromKitchen ? ' on' : ''}`} onClick={() => patch({ from: 'kitchen' })}>una estrategia de la cocina</button>
-          </div>
+          <Heading>¿De dónde parte?</Heading>
+          <Tiles>
+            <Tile radio title="Los elementos básicos" text="Arma reglas desde cero con las casillas de «Avanzado»." on={!fromKitchen} onClick={() => patch({ from: 'elements' })} />
+            <Tile radio title="Una estrategia de la cocina" text="Parte de ella y prueba variaciones, sin cambiar su estructura." on={fromKitchen} onClick={() => patch({ from: 'kitchen' })} />
+          </Tiles>
           {fromKitchen ? (
             <>
               <div className="rt-row">
@@ -388,12 +389,12 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
               </div>
               {strategies === null && <div className="rt-note">Leyendo las estrategias guardadas…</div>}
               {strategies?.length === 0 && <div className="rt-note">No hay estrategias guardadas en 5m, 15m, 1h o 4h: se arman en la pestaña «Armar».</div>}
-              <div className="rt-row">
-                <span title="Lo que la búsqueda puede cambiar. Lo demás queda como en la estrategia: qué bloques tiene el gatillo y en qué pasos, y qué zonas mira">Variar</span>
+              <Heading sub="Cada tarjeta dice qué toca. Lo demás queda como en la estrategia.">¿Qué puede cambiar?</Heading>
+              <Tiles>
                 {KITCHEN_PARTS.map(([part, label, title]) => (
-                  <Check key={part} checked={(baseCfg.parts || []).includes(part)} onChange={() => togglePart(part)} title={title}>{label}</Check>
+                  <Tile key={part} title={label} text={title.split(/[.:]/)[0]} on={(baseCfg.parts || []).includes(part)} onClick={() => togglePart(part)} />
                 ))}
-              </div>
+              </Tiles>
               {(baseCfg.parts || []).includes('blocks') && (
                 <>
                   <div className="rt-row">
@@ -404,7 +405,7 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
                   <div className="rt-chips" style={{ margin: '4px 0' }}>
                     {(genes?.catalog || []).map(c => (
                       <button key={c.group} type="button" className={`rt-chip${(baseCfg.catalog || []).includes(c.group) ? ' on' : ''}`}
-                        onClick={() => toggleGroup(c.group)} title={`${c.n} bloques`}>{c.label}</button>
+                        onClick={() => toggleGroup(c.group)} title={`${c.n} bloques`}>{c.label} · {c.n}</button>
                     ))}
                   </div>
                 </>
@@ -500,15 +501,21 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
               : 'Con las monedas nuevas cada regla tarda unas 6 veces más (15 a 25 s en 4h): conviene menos población o menos generaciones.'}
             {' '}Con más piezas hay más reglas posibles y más suerte: el umbral de suerte del informe lo tiene en cuenta.
           </div>
+          <Heading>¿Cuánto busca?</Heading>
+          <Slider label="Candidatas por generación" value={config.population} min={10} max={300} step={5} onChange={(population) => patch({ population })}
+            note="Más candidatas: más variedad, más tiempo." />
+          <Slider label="Generaciones" value={config.generations} min={1} max={200} onChange={(generations) => patch({ generations })}
+            note="Cada una cruza y muta las mejores de la anterior." />
           <div className="rt-row">
-            <span>Población</span><Num value={config.population} min={10} max={300} onChange={(population) => patch({ population })} />
-            <span>generaciones</span><Num value={config.generations} min={1} max={200} onChange={(generations) => patch({ generations })} />
             <span>mutación</span><Num value={config.mutation} min={0.01} max={0.5} step={0.01} onChange={(mutation) => patch({ mutation })} />
+            <span className="rt-note" style={{ margin: 0 }}>Hasta <b>{estimate.toLocaleString('es-CO')}</b> reglas</span>
           </div>
           <div className="rt-row">
             <span>Mínimo</span><Num value={config.minTrades} min={20} max={5000} onChange={(minTrades) => patch({ minTrades })} /><span>trades y a favor en</span>
             <Num value={config.minCoins} min={1} max={50} onChange={(minCoins) => patch({ minCoins })} /><span>monedas</span>
           </div>
+          <Heading>¿Cómo la juzga?</Heading>
+          <FunnelLine funnel={config.funnel !== false} split1={config.split1} split={config.split} gapDays={config.gapDays || 0} />
           <div className="rt-row">
             <Check checked={config.funnel !== false} onChange={(funnel) => patch({ funnel })}
               title="La fase 1 se parte en tres tramos seguidos, con un hueco entre ellos. La búsqueda trabaja en los dos primeros y califica cada regla por el peor de los dos. El tercero es la puerta: nadie lo mira mientras se busca, y al terminar solo lo ven las mejores, con cupo. Así lo que se gasta probando queda en la fase 1 y las fases 2 y 3 llegan limpias. Sin marcar: los dos tramos de antes, con la validación calculada para todas las reglas">
@@ -576,6 +583,7 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
             </button>
           )}
           <div className="rt-note" style={{ marginTop: 6 }}>Reglas distintas probadas: <b>{data.tested}</b>. Generación {data.generation} de {cfg.generations}.</div>
+          <GenChart history={data.history} />
           {data.history?.length > 0 && (
             <table className="rt-table" style={{ marginTop: 4 }}>
               <thead><tr><th>Gen.</th><th>Mejor aptitud</th><th>Mediana</th><th>Con trades suficientes</th><th>Probadas</th></tr></thead>

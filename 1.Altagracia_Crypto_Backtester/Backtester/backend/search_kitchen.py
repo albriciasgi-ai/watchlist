@@ -88,7 +88,8 @@ NAMES = {
     "psube": "Una serie sube o baja", "ppos": "Una serie sobre o bajo cero", "pumbral": "Un valor pasa un umbral",
     "pmark": "Una marca del gráfico", "pgrande": "Un valor muy grande", "pcruza": "Una serie cruza el cero", "pgiro": "Una serie gira",
 }
-ZONE_NAMES = {"sr": "soportes y resistencias", "fvg": "FVG", "ob": "order blocks", "liq": "zonas de liquidaciones"}
+ZONE_NAMES = {"sr": "soportes y resistencias", "fvg": "FVG", "ob": "order blocks", "liq": "zonas de liquidaciones",
+              "sva": "el área de valor de la sesión anterior", "spoc": "el POC de la sesión anterior"}
 
 
 KEY_WORDS = {"bars": "velas", "atr": "ATR", "n": "velas", "win": "velas", "minAtr": "hueco mínimo en ATR", "maxHeight": "alto máximo en ATR",
