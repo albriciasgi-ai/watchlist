@@ -80,6 +80,33 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 - 3 Diciembre 2026: Las 50 Estrategias de la Cocina en el Backtesting Global
+
+**Pedido:** probar las T01 a T50 en el backtesting global, como en la simulación manual, solo para buscar fallos: sin que cuenten en tus mediciones del azar ni en tu registro.
+
+**Cambios:**
+1. **La prueba:** las 50 en la fase 1 de una copia aislada (con su propio registro, tablero y candados), cada una en su moneda y su marco, más T03, T04 y T14 en ETH. Cada una se comparó con un oráculo propio: las señales del motor por ventanas y un simulador simple de los trades.
+2. **Resultado: las 50 dan los trades del oráculo.** Lo que difiere se explica así:
+   - velas con stop y objetivo a la vez, que el probador decide con los minutos;
+   - zonas y líneas de antes del calentamiento de la simulación (FVG y order blocks de hace meses, la EMA 200), que el global conoce porque calienta con toda la fase: con un calentamiento largo, el motor da las mismas señales.
+3. **Corregido: una estrategia guardada se abre en su marco.** En «Armar», T01 (de 4h) abierta con el gráfico en 15m se contaba en 15m, y «Probar» la habría corrido en 15m. Ahora el gráfico pasa a su marco, y el botón lo dice: «Probar en la fase 1 · BTCUSDT · 4h».
+4. **Corregido: el order flow propio de la fase, desde el calentamiento.** La tabla exacta de la vela (Máx Δ, Mín Δ) y los Elementos OF con valores propios empezaban en la primera vela de la fase. Así, en sus primeras velas, «N veces lo típico» se medía con menos historia: T24 daba una señal menos al empezar la fase 2.
+5. **Pruebas:** `test_kitchen_tester.py` suma una (19).
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- La primera corrida de una estrategia con la tabla exacta de la vela o con Elementos OF de valores propios vuelve a leer el order flow de su fase. En 5m, unos 14 minutos.
+- **Visto en pantalla** en la copia aislada:
+  - «Armar» y «Probar»;
+  - Resumen, Trades y el trade elegido con sus filas de la cocina;
+  - Historial, el tablero, «Probar en todas» y «Todas»;
+  - una estrategia que lee el VWAP en 15m, y los avisos de lo que no se puede probar.
+- **Para decidir:** el calentamiento de la simulación es corto para la EMA 200 en 4h (300 velas), y el global no opera las señales cuya comisión pasa de 0.3 R, que la simulación sí opera.
+
+**Ver:** `docs/PRUEBAS_COCINA.md`, «En el backtesting global: las 50 en la fase 1», y `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md`, «Las 50 estrategias de prueba en el backtesting global (03/12)»
+
+---
+
 ### App 1 - 3 Diciembre 2026: La Búsqueda Genética Parte de una Estrategia de la Cocina
 
 **Pedido:** «refinar las estrategias de la cocina en el backtesting global con el sistema que ya tenemos de búsqueda con el algoritmo genético», sin arrancar desde cero, con un panel para elegir entre una estrategia y los elementos básicos, y probarlo con unas 5 estrategias.

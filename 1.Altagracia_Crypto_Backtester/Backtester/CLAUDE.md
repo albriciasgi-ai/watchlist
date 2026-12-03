@@ -1430,6 +1430,23 @@ El usuario respondió lo que las pruebas dejaron para decidir (`docs/PRUEBAS_COC
   - Pruebas: `ruletester.test.mjs` (22). Visto en pantalla en una copia aislada con T05 (BTC 1h, fase 1).
 - **El caché de las fases, sin choques** (02/12, lo vio el usuario al probar una estrategia de la cocina en BTC 15m: «PermissionError: [WinError 32]» en todas las pestañas): dos pedidos armaban a la vez la misma fase y escribían el mismo temporal mientras el otro lo cambiaba de nombre. Ahora `rule_tester.path_lock(path)` deja armar cada archivo a uno solo (el segundo espera y lee lo que dejó el primero), en `detect_span` y en el order flow de la cocina (`kitchen_tester._detect_flow`), y `rule_tester.save_npz` escribe un temporal propio y reintenta el cambio de nombre si Windows tiene el archivo abierto. Pruebas: `tests/test_cache_save.py` (3).
 
+### Las 50 estrategias de prueba en el backtesting global (03/12)
+
+Pedido del usuario: probar las T01 a T50 en el backtesting global, solo para buscar fallos, sin que cuente en sus mediciones (`docs/PRUEBAS_COCINA.md`, «En el backtesting global»).
+
+- **Cómo:** una copia aislada (`ORDERFLOW_OBSERVER` y `ORDERFLOW_STRATEGIES` en otra carpeta) y un oráculo propio. Las señales del motor por ventanas con el calentamiento de la simulación, y un simulador simple de los trades.
+- **Resultado:** las 50 dan los trades del oráculo. Las diferencias son de dos tipos:
+  - velas con stop y objetivo a la vez, que el probador decide con los minutos;
+  - zonas y líneas de antes del calentamiento de la simulación, que el global conoce porque calienta con toda la fase.
+- **Una estrategia guardada se abre en su marco** (`KitchenPanel.jsx`, `followTf`; `RuleTesterApp.jsx`, `global.setTimeframe`):
+  - abrirla en «Armar», o recibirla de la otra ventana, pasa el gráfico a su marco. Antes «Armar» contaba y «Probar» corría en el marco del gráfico, y al guardarse quedaba con ese marco;
+  - los botones dicen el marco («Probar en la fase 1 · BTCUSDT · 4h»);
+  - la simulación manual sigue contando en el marco a la vista.
+- **El order flow propio de la fase, desde el calentamiento** (`kitchen_tester._detect_flow`): la tabla exacta de la vela (Máx Δ, Mín Δ) y los Elementos OF con valores propios se leen desde las velas de calentamiento de la corrida (`rt.LEAD_BARS` y `rt.LEAD_DAYS`), no desde la primera vela de la fase.
+  - En las primeras velas de cada fase, «N veces lo típico» se medía con menos historia que en la simulación: T24 (5m) daba una señal menos al empezar la fase 2.
+  - Los archivos llevan `_w`, y los de antes no se reusan.
+  - Prueba: `test_el_order_flow_propio_de_la_fase_se_lee_desde_las_velas_de_calentamiento` (19).
+
 ### En el backtesting global (etapa 1, 29/11)
 
 Pedido del usuario (29/11): armar las estrategias del backtesting global con la cocina y no con el formulario de la regla. El concepto, aprobado en general, pone la cocina en las dos ventanas: la simulación manual y el backtesting global, cada una con su moneda y sus fechas, con la misma estrategia. Esta es su etapa 1. Dos decisiones del usuario: el CVD y el OI acumulado sin ventana, en todos (abajo), y una versión guardada sin ajustes se prueba con los del gráfico, en una versión nueva.

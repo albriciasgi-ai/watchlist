@@ -421,3 +421,30 @@ def test_cada_version_guarda_sus_ajustes_y_las_fases_que_vio(tmp_path, monkeypat
     assert "settings" not in item["versions"][1]
     assert item["seen"] == {"phases": [2, 3]}   # Una fase vista no se olvida
     assert kitchen_store.clean_seen({"phases": [1, 2, 7, True]}) == {"phases": [1, 2]}
+
+
+# ==================== El order flow de la fase, desde el calentamiento (03/12) ====================
+
+def test_el_order_flow_propio_de_la_fase_se_lee_desde_las_velas_de_calentamiento(tmp_path, monkeypatch):
+    """Pruebas del global con las T de la cocina (03/12/2026): la tabla exacta de la vela (Máx Δ, Mín Δ) y los Elementos
+    OF con valores propios se leían desde la primera vela de la fase, sin las de calentamiento. En sus primeras velas
+    «N veces lo típico» se medía con menos historia que en la simulación (T24, 5m: una señal de menos al empezar la fase 2)."""
+    monkeypatch.setattr(rt, "tester_dir", lambda: tmp_path)
+    day = kt.oe.DAY_MS
+    phase = {"phase": 2, "from": "1970-03-01", "to": "1970-03-20", "start": 59 * day, "end": 78 * day}
+    asked = []
+
+    def detect(symbol, tf, start, end, known, *args, **kwargs):
+        asked.append((start, end))
+        step = tf * 60000
+        first = -(-start // step) * step
+        bars = [{"t": t, "delta": 1.0, "vol": 10.0, "cum": 1.0, "maxd": 2.0, "mind": -1.0} for t in range(first, end + 1, step)]
+        return {"bars": bars, "events": []}
+
+    monkeypatch.setattr(kt.oe, "detect", detect)
+    got = kt._detect_flow("TEST", 60, phase, kitchen.OF_FACTORY)
+    warm = max(rt.LEAD_BARS * 60 * 60000, rt.LEAD_DAYS * day)
+    assert min(a for a, _ in asked) == phase["start"] - warm
+    assert min(got["bars"]) == phase["start"] - warm          # las velas de calentamiento traen su tabla
+    assert max(got["bars"]) < phase["end"]
+    assert kt._flow_path("TEST", 60, phase, kitchen.OF_FACTORY).name.endswith("_w.npz")   # los archivos de antes no se reusan

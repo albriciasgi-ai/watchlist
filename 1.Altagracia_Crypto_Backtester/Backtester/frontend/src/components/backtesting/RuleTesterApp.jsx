@@ -2999,7 +2999,8 @@ const RuleTesterApp = () => {
       getSettings={getKitchenSettings}
       global={{
         phase, probe: probeKitchen, coinGroup, setCoinGroup: (value) => { setCoinGroup(value); setAllReport(null); }, groups: coinGroups,
-        busy: running || allStarting, refresh: kitchenRefresh
+        busy: running || allStarting, refresh: kitchenRefresh,
+        setTimeframe: (tf) => { if (CHART_TIMEFRAMES.includes(tf)) setChartTf(tf); }   // Una estrategia guardada se abre en su marco
       }}
     />
   );

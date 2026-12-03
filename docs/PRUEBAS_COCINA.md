@@ -382,3 +382,37 @@ El usuario respondió los cinco puntos «para decidir»:
 4. **«Que sea más lenta, solo para esas que tienen el swing».** Ya era así: solo las estrategias que leen una marca del gráfico detienen el reloj en cada vela.
 5. **La semiautomática con largo y corto en la misma vela:** el usuario pidió una sugerencia; se le propuso que no abra ninguno, como la cocina y el backtesting global, y dijo «Sí, que no abra». Hecho: el vigilante marca cada señal con `both` y la semiautomática la deja en «solo avisó». Pruebas: `kitchen_checks.py` (55) y `kitchen_auto_checks.py` (49).
 
+
+## En el backtesting global: las 50 en la fase 1 (02 y 03/12)
+
+**Pedido:** lo mismo en el backtesting global, solo para buscar fallos, sin que cuente en tus mediciones del azar ni en tu registro.
+
+**Cómo se probó:**
+- **Copia aislada:** el backend en 9330 y la página en 9331, con el registro, el tablero, los candados de fases y las estrategias en una carpeta aparte (`ORDERFLOW_OBSERVER` y `ORDERFLOW_STRATEGIES`). El caché de las fases y las T se copiaron de tu carpeta, solo leyendo. Nada cuenta en tu App 1, así que no hizo falta un interruptor en el código.
+- **«Probar» en la fase 1:** cada T en su moneda y su marco, como lo corre ese botón (`rule_tester.run` con la regla de `kitchen_tester.clean_rule`).
+- **Un oráculo propio** (`harness.py` en el scratchpad):
+  - **las señales,** con el motor de la cocina por ventanas de 3,000 velas con el calentamiento de la simulación, como las vería la simulación manual. En las de 5m y en T43, T44 y T14, en 6 ventanas repartidas por la fase, porque leer el order flow ventana por ventana llevaba más de una hora por estrategia;
+  - **los trades,** con un simulador aparte: a mercado en la apertura siguiente, stop y objetivo de `signal_plan` (con su tope de 5 ATR), taker de ida y vuelta, el tope de 0.3 R de comisión, una posición a la vez, y largo y corto en la misma vela no abren ninguno.
+- **Además:** T03, T04 y T14 en ETH.
+
+**Resultado:** las 50 dan los trades del oráculo. Lo que difiere se explica así:
+- **Velas dudosas** (de 1 a 10 por estrategia): el stop y el objetivo caen en la misma vela. El probador las decide con los minutos; el oráculo, sin ellos, cuenta el stop.
+- **Zonas y líneas que vienen de antes del calentamiento de la simulación:** T04, T06, T14 (BTC y ETH), T16, T17, T36, T39 y T40 dan en el global entre 1 y 411 señales más que el motor por ventanas. El global calienta con toda la fase y ve FVG y order blocks de hace meses, y una EMA 200 ya asentada. La simulación calienta con 300 velas en 4h, 840 en 1h y 3,360 en 15m. Con 40,000 velas de calentamiento, el motor da cada una de las que se miraron (todas, salvo las de T14: es un order block como en T06 y T39, y sus trades son los del simulador con las señales del global, pero su comprobación una por una no terminó). Solo cambia el trade que sigue a una de esas señales (la posición queda ocupada).
+- **Una diferencia de precio:** en T39, un objetivo que la vela pasó al abrir. El probador lo da en el objetivo; el oráculo, en la apertura (0.003 R).
+
+**Hallado y corregido:**
+1. **Una estrategia guardada se abría en el marco del gráfico.** En «Armar», abrir T01 (de 4h) con el gráfico en 15m la contaba en 15m. «Probar» la habría corrido en 15m y, al guardarse, la estrategia habría quedado como de 15m. Ahora el gráfico pasa a su marco, también con una estrategia que llega de la otra ventana, y el botón lo dice: «Probar en la fase 1 · BTCUSDT · 4h» (`KitchenPanel.jsx`, `followTf`; `RuleTesterApp.jsx`, `global.setTimeframe`).
+2. **El order flow propio de la fase empezaba en su primera vela.** Lo que la cocina lee aparte en el global (la tabla exacta de la vela, Máx Δ y Mín Δ, y los Elementos OF con valores propios) no tenía las velas de calentamiento. En las primeras velas de cada fase, «N veces lo típico» se medía con menos historia. En T24 (5m), al empezar la fase 2, el global daba una señal menos que la simulación a las 02:10 del 01/01/2024. Ahora se lee desde el calentamiento de la corrida (`kitchen_tester._detect_flow`). Sus archivos llevan `_w` y los de antes no se reusan. Prueba: `test_el_order_flow_propio_de_la_fase_se_lee_desde_las_velas_de_calentamiento`.
+
+**Visto en pantalla** (copia aislada, 1366×768):
+- abrir T01, T04, T07 y T28 en «Armar», cada una en su marco;
+- «Probar» de T04 (84 señales y 68 trades, igual al oráculo) y de T28 (27,087 y 4,105);
+- Resumen, Trades, el trade elegido con sus filas de la cocina debajo de las velas y el cuadro de la señal, Historial y el tablero;
+- «Probar en todas» y «Todas» con T04 en las 7 de siempre;
+- los avisos: T07 en LINK (sin almacén de trades) y una zona fija.
+
+**Tiempos:** «Probar» tarda segundos con lo de la fase ya leído. La primera vez con la tabla exacta de la vela en 5m, unos 14 minutos (lee el delta exacto de la fase y lo guarda).
+
+**Para decidir:**
+1. **El calentamiento de la simulación manual es corto para la EMA 200 en 4h** (300 velas). En las primeras velas de cada pedido, la EMA no está asentada como en el global, y una estrategia que la lee puede ver alguna señal distinta. Las zonas ya no dependen de eso (salen de la historia de la moneda).
+2. **El global no opera las señales cuya comisión pasa de 0.3 R** (el tope del probador); la simulación y la suite sí las operan. En 15m son muchas: T05, 326 de 659; T09, 320 de 584. «Armar» lo dice en sus ayudas.
