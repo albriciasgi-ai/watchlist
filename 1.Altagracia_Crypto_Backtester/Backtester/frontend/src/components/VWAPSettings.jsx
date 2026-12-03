@@ -1,7 +1,7 @@
 // src/components/VWAPSettings.jsx
 import React, { useState, useEffect, useRef } from "react";
 import PresetManager from "../utils/PresetManager";
-import { volatilityDefaults } from "./indicators/VWAPIndicator";
+import { volatilityDefaults, saveVWAPForAll, DEFAULT_ROLLING_PERIOD } from "./indicators/VWAPIndicator";
 import "./VWAPSettings.css";
 
 const DEBUG = true;
@@ -129,6 +129,7 @@ const VWAPSettings = ({
 
     if (applyGlobally) {
       PresetManager.updateGlobalPreset("VWAP", loaded);
+      saveVWAPForAll(loaded);
       onConfigChange(loaded, false);
     } else {
       onConfigChange(loaded, true);
@@ -165,7 +166,10 @@ const VWAPSettings = ({
 
     isUpdatingRef.current = true;
     setLocalConfig(defaultConfig);
-    if (applyGlobally) PresetManager.updateGlobalPreset("VWAP", defaultConfig);
+    if (applyGlobally) {
+      PresetManager.updateGlobalPreset("VWAP", defaultConfig);
+      saveVWAPForAll(defaultConfig);
+    }
     onConfigChange(defaultConfig, !applyGlobally);
     setTimeout(() => {
       isUpdatingRef.current = false;
@@ -181,7 +185,7 @@ const VWAPSettings = ({
     // Asegurar que rollingPeriod tenga un valor por defecto
     const configWithDefaults = {
       ...config,
-      rollingPeriod: config.rollingPeriod !== undefined ? config.rollingPeriod : 20
+      rollingPeriod: config.rollingPeriod !== undefined ? config.rollingPeriod : DEFAULT_ROLLING_PERIOD
     };
 
     if (DEBUG) console.log('[VWAPSettings] Config with defaults:', configWithDefaults);
@@ -205,14 +209,14 @@ const VWAPSettings = ({
       const globalPreset = PresetManager.getGlobalPreset("VWAP");
       const presetWithDefaults = withTimeframeValues({
         ...globalPreset,
-        rollingPeriod: globalPreset.rollingPeriod !== undefined ? globalPreset.rollingPeriod : 20
+        rollingPeriod: globalPreset.rollingPeriod !== undefined ? globalPreset.rollingPeriod : DEFAULT_ROLLING_PERIOD
       }, localConfig);
       if (DEBUG) console.log('[VWAPSettings] Cargando preset global:', presetWithDefaults);
       setLocalConfig(presetWithDefaults);
     } else {
       const configWithDefaults = {
         ...config,
-        rollingPeriod: config.rollingPeriod !== undefined ? config.rollingPeriod : 20
+        rollingPeriod: config.rollingPeriod !== undefined ? config.rollingPeriod : DEFAULT_ROLLING_PERIOD
       };
       if (DEBUG) console.log('[VWAPSettings] Cargando config del símbolo:', configWithDefaults);
       setLocalConfig(configWithDefaults);
@@ -225,8 +229,8 @@ const VWAPSettings = ({
     if (value !== undefined && value !== null && !isNaN(value)) {
       return Number(value);
     }
-    if (DEBUG) console.log('[VWAPSettings] ⚠️ rollingPeriod inválido, usando default 20:', value);
-    return 20;
+    if (DEBUG) console.log('[VWAPSettings] ⚠️ rollingPeriod inválido, usando el de fábrica:', value);
+    return DEFAULT_ROLLING_PERIOD;
   };
 
   const handleConfigChange = (key, value) => {
@@ -240,6 +244,7 @@ const VWAPSettings = ({
 
     if (applyGlobally) {
       PresetManager.updateGlobalPreset("VWAP", newConfig);
+      saveVWAPForAll(newConfig);
       if (DEBUG) console.log(`[VWAPSettings] ✅ Preset global actualizado:`, newConfig);
       onConfigChange(newConfig, false);
     } else {
@@ -283,6 +288,7 @@ const VWAPSettings = ({
 
     if (applyGlobally) {
       PresetManager.updateGlobalPreset("VWAP", newConfig);
+      saveVWAPForAll(newConfig);
       if (DEBUG) console.log(`[VWAPSettings] ✅ Preset global actualizado (bands):`, newConfig);
       onConfigChange(newConfig, false);
     } else {
@@ -325,6 +331,7 @@ const VWAPSettings = ({
 
     if (applyGlobally) {
       PresetManager.updateGlobalPreset("VWAP", newConfig);
+      saveVWAPForAll(newConfig);
       if (DEBUG) console.log(`[VWAPSettings] ✅ Preset global actualizado (band colors):`, newConfig);
       onConfigChange(newConfig, false);
     } else {
