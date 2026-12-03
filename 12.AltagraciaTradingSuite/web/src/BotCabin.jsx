@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { validLevel } from '@app1/components/positionLines.js';
 import { getJson } from './api.js';
 import { linesFor, roundForBot, runPositionAction, tickFor } from './botBook.js';
+import LiveXray from './LiveXray.jsx';
 import { refreshPulse, usePoll, usePulse } from './botPulse.js';
 import { askPause } from './SuiteShell.jsx';
 import { ActivityList } from './BotActivity.jsx';
@@ -268,6 +269,8 @@ export default function BotCabin({ active = true, onOpenChart, onGoConfig }) {
           </button>
         </div>
       </div>
+
+      <LiveXray active={active} />
 
       <div className="ux-cabin-main">
         <section className="ux-card ux-section ux-grow" aria-label="Posiciones y órdenes">

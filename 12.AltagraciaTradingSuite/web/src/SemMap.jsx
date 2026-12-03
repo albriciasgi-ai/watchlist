@@ -21,6 +21,7 @@ import {
 import { accountInfo, clockText } from './ux.js';
 import { bookAccount } from './botBook.js';
 import { priceShort, tileLayout } from './watchMap.js';
+import { rWord } from './journalInsights.js';
 
 const GAP = 6;
 const TILE_PAD_X = 8;
@@ -281,6 +282,28 @@ function DetailChart({ row, order, onOpen }) {
   );
 }
 
+/** El régimen de 4h de ahora en la moneda, desde el lado de la estrategia, y cómo le fue a la estrategia ahí (03/12) */
+function RegimeNow({ row }) {
+  const [got, setGot] = useState(null);
+  const side = row.side && row.side < 0 ? -1 : 1;
+  useEffect(() => {
+    let alive = true;
+    setGot(null);
+    if (row.market === 'stocks') return undefined;
+    getJson(`/api/journal/insights/regime-now/${row.symbol}?side=${side}&name=${encodeURIComponent(`${row.name} v${row.v}`)}`)
+      .then(d => { if (alive) setGot(d); }).catch(() => { if (alive) setGot({ regime: null }); });
+    return () => { alive = false; };
+  }, [row.symbol, side, row.name, row.v, row.market]);
+  if (!got || !got.regime) return null;
+  const s = got.stats;
+  return (
+    <span className="ux-small" title="El régimen de 4h de la moneda (tendencia y volatilidad, como el backtesting global), visto desde el lado de la estrategia; y sus señales en vivo de los últimos 90 días en ese régimen, simuladas con su salida">
+      4h ahora: <b>{got.regime.toLowerCase()}</b>
+      {s ? <> · ahí, {s.n} {s.n === 1 ? 'señal' : 'señales'}, <b className={s.avg_r >= 0 ? 'ux-up' : 'ux-down'}>{rWord(s.avg_r)}</b> por señal</> : ' · sin señales suyas en ese régimen todavía'}
+    </span>
+  );
+}
+
 /**
  * El detalle del cuadro elegido: la estrategia, sus velas con la zona y «Si se da», cada capa con su luz, el ticket y las
  * acciones, y las demás estrategias de esa moneda. plan: { text, order } de «Si se da» (order: lo que da signalPlan).
@@ -319,6 +342,7 @@ export function SemDetail({ tile, item, ticket, automatic = false, autoOn, real 
           <span className="ux-small ux-muted">versión {r.v} · {r.tf}{r.side ? ` · ${sideText(r.side)}` : ''}</span>
         </div>
         <span className="ux-small">{howText(r)}</span>
+        <RegimeNow row={r} />
         {r.ready ? <DetailChart row={r} order={plan?.order || null} onOpen={actions.onView} />
           : <div className="sem-detail-curve wait ux-small ux-muted">sus velas llegan con la primera revisión</div>}
         {r.ready && <span className="ux-small ux-muted">{CANDLES} velas de {r.tf} · la franja es su zona · clic: su gráfico ↗</span>}

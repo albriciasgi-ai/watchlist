@@ -198,6 +198,37 @@ async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
+async def measure_at(symbol: str, at: int, side: int, planned=None) -> Dict[str, Any]:
+    """
+    Las medidas (las de App 1, Williams y SMC y los testigos) en cualquier momento, sin un trade: para la radiografia en
+    vivo de una posicion abierta y para las señales de la central que miden las lecciones (03/12/2026). Lo cerrado antes
+    de `at`. Los dias pedidos van de a semanas, asi varias señales de la misma moneda comparten las velas guardadas.
+    """
+    now = int(time.time() * 1000)
+    weeks = math.ceil(max(0.0, (now - at) / DAY) / 7) * 7
+    async with _lock:
+        frames = {}
+        for tag in ("15m", "1h", "4h"):
+            frames[tag] = frame(await _candles(symbol, tag, int(min(MAX_DAYS[tag], weeks + HISTORY_DAYS[tag]))))
+        if any(len(frames[t]["ts"]) < 60 for t in frames):
+            return {"available": False, "reason": "Bybit no dio velas suficientes para las medidas."}
+        oi = await journal_reading.oi_series(symbol, int(at) - journal_reading.OI_LOOKBACK_MS, int(at))
+        table = await run_in_threadpool(measures.compute, symbol, frames, oi, True)
+        if measures.row_at(table, int(at)) is None:
+            return {"available": False, "reason": "La hora queda fuera de las velas que se pudieron pedir."}
+        btc = None
+        if symbol != BTC and not candles.is_stock(symbol):
+            try:
+                btc = {tag: frame(await _candles(BTC, tag, int(min(MAX_DAYS[tag], weeks + HISTORY_DAYS[tag]))))
+                       for tag in ("1h", "4h")}
+            except Exception:
+                btc = None
+        got = await moment(symbol, frames, table, int(at), side, planned, btc)
+    if not got:
+        return {"available": False, "reason": "Sin vela cerrada antes de esa hora."}
+    return {"available": True, "values": got["values"], "candle": got["candle"], "at": int(at)}
+
+
 def price_at(frames, at: int):
     """El cierre de la ultima vela de 15m cerrada antes de `at` (el precio que se conocia)."""
     f = frames.get("15m")

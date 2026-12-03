@@ -265,7 +265,9 @@ export function healthOf({ overview, overviewError, overviewAt, stream, suite, n
   if (!stream) out.bybit = { state: 'unknown', text: 'Cuenta en Bybit: sin dato del WebSocket privado del bot' };
   else if (stream.running === false) out.bybit = { state: 'warn', text: 'El WebSocket privado del bot no corre: las posiciones se leen por REST' };
   else if (stream.connected && stream.ready !== false) {
-    const last = num(stream.last_message_at);
+    // El bot da la hora en segundos (time.time()): sin pasarla a milisegundos salía «hace 20769 d» (03/12)
+    const raw = num(stream.last_message_at);
+    const last = raw && raw < 1e11 ? raw * 1000 : raw;
     out.bybit = { state: 'ok', text: `Cuenta en Bybit al día por el WebSocket privado${last ? ` · último dato ${timeAgo(last, now)}` : ''}` };
   } else out.bybit = { state: 'bad', text: `El WebSocket privado del bot no está conectado${stream.last_error ? `: ${stream.last_error}` : ''}` };
 

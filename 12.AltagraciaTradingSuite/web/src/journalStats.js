@@ -7,7 +7,11 @@ const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinit
 export const priceText = (p) => (Number.isFinite(p) ? `$${Number(p.toPrecision(8))}` : '–');
 
 /** De dónde salió el trade: la alerta o el panel que lo abrió */
-export const originOf = (t) => [t.origin, t.source].filter(Boolean).join(' · ') || 'sin origen';
+export const originOf = (t) => {
+  // Los de la central llevan su estrategia (sin la versión): antes todos quedaban como «CENTRAL · ESTRATEGIA» (03/12)
+  if (String(t.origin || '').toUpperCase() === 'CENTRAL' && t.pattern) return `CENTRAL · ${String(t.pattern).trim().replace(/\s+v\d+$/, '')}`;
+  return [t.origin, t.source].filter(Boolean).join(' · ') || 'sin origen';
+};
 
 /**
  * Cómo cerró, para la columna "Reason" de App 1: en el TP o en el SL si la salida quedó cerca (a una décima de la
