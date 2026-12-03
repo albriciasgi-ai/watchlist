@@ -55,6 +55,22 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 3 Diciembre 2026: La Ficha del Journal con Ancho Ajustable
+
+**Pedido:** en el journal de la suite, que el panel lateral se pueda ampliar o reducir arrastrando con el mouse.
+
+**Cambios** (`JournalTrades.jsx` y `journalView.js`):
+1. **El borde izquierdo de la ficha del trade** (Journal › Trades) se arrastra. Al pasar el mouse se ve en azul.
+2. **Límites:** la ficha va de 320 px a lo que deja a la lista al menos 680 px (con menos, la lista pierde columnas). A 1366 px, hasta 642 px.
+3. **Doble clic** vuelve a 452 px, el ancho de antes. El ancho se guarda en el navegador (`suite_journal_sheet_w`).
+4. **Pruebas:** `journalview.test.mjs` suma 1 (8).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Sin CSS nuevo: el ancho va en la pieza.
+- **Visto en pantalla** en una página de prueba aparte, con trades inventados, a 1366×768: arrastrar a los dos lados, los límites, el doble clic y el ancho al recargar. No se vio dentro de la suite ni en Electron.
+
+---
+
 ### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: El VWAP Recuerda su Modo, y Rolling de Fábrica
 
 **Pedido:** el modal del VWAP tiene varias opciones, pero «siempre se resetea y queda con el modo de "session"»; dejar «rolling» de fábrica.
