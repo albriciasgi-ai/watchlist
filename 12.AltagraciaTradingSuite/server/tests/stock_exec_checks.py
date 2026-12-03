@@ -135,6 +135,11 @@ check("con el bot: ENVIAR_ORDEN_REAL, Buy a mercado, 3 acciones, stop, objetivo,
       and p["order_type"] == "Market" and p["quantity"] == 3 and p["stop_loss"] == 199 and p["take_profit"] == 206
       and p["close_before_close"] is True and p["time_in_force"] == "day" and p["current_price"] == 200.0, p)
 check("la orden del panel nunca dice CENTRAL", "origin" not in p)
+check("la orden del panel no pide cuenta de practica", "practice_only" not in p)
+r = c.post("/api/stocks/exec/order", json={"symbol": "AAPL", "side": "long", "type": "market", "qty": 1, "stop": 199, "target": 206,
+                                          "origin": "CENTRAL", "practice_only": True})
+check("la de la central sin el permiso de Real pasa practice_only al bot", r.status_code == 200 and bot.calls[-1][2].get("practice_only") is True,
+      r.text)
 r = c.post("/api/stocks/exec/order", json={"symbol": "NVDA", "side": "short", "type": "limit", "qty": 2, "entry": 180, "stop": 183,
                                           "target": 174, "eod": False})
 p = bot.calls[-1][2]

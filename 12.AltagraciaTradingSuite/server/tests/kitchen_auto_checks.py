@@ -446,6 +446,8 @@ try:
     check("con Alpaca paper sale, con la salida de la version y en acciones enteras", out["status"] == "sent" and out["via"] == "auto"
           and sim.placed[-1]["qty"] == 3 and sim.placed[-1]["stop"] == 96.0 and sim.placed[-1]["target"] == 112.0
           and sim.placed[-1]["decision"]["note"].startswith("Automática"), str(out))
+    check("sin el permiso de Real, la accion al bot pide cuenta de practica (el bot lo comprueba)",
+          sim.placed[-1].get("practice_only") is True)
     sim.kind = "simulador"
     calls = len(bot.calls)
     out = run(sauto.on_signal(aapl(52)))
@@ -454,6 +456,7 @@ try:
     sauto.set_config({"real": True})
     out = run(sauto.on_signal(aapl(53)))
     check("con el permiso de Real, la accion va a Alpaca live", out["status"] == "sent" and out["to"] == "bot (Alpaca)", str(out))
+    check("con el permiso de Real, la accion no pide cuenta de practica", "practice_only" not in sim.placed[-1])
     sauto.set_config({"real": False})
     bot.stock_mode = "paper"
 
