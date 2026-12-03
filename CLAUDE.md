@@ -64,9 +64,10 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 **Cambios** (`VWAPIndicator.js`, que usan App 1 y la suite):
 1. **Guardado por moneda** en `vwap_settings_{símbolo}`. Cada gráfico lo carga al crearse; los umbrales de volatilidad (calibrados por marco) se guardan por marco.
 2. **Al instante en los otros marcos** de la moneda en la misma página, que se vuelven a calcular. En vivo, el gráfico a la vista vuelve a pedir el VWAP y uno oculto lo hace al verse.
-3. **Rolling de fábrica** (20 velas), también en el preset global del modal (`PresetManager`).
+3. **Rolling de fábrica, de 200 velas** (el 03/12; antes 20), también en el preset global del modal (`PresetManager`).
+   - «Aplicar a todas las monedas» (03/12) solo guardaba un preset que ya ningún gráfico leía: ahora se guarda en `vwap_settings__todas` con su hora y llega a los gráficos abiertos de cualquier moneda. Lo más reciente manda: lo de todas sobre lo que una moneda tenía de antes, y un cambio posterior en una moneda sobre lo de todas.
 4. **El 2.º gráfico y las pestañas 2 a 5 de la suite** guardan el suyo aparte, como los demás indicadores (`secondaryStorage.js`).
-5. **Pruebas:** `tests/vwapsettings.test.mjs` (5).
+5. **Pruebas:** `tests/vwapsettings.test.mjs` (6).
 
 **IMPORTANTE:**
 - Basta recargar la página de App 1; la suite se reinicia sola al abrirla. El backend no cambia.

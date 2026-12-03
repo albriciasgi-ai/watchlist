@@ -34,8 +34,13 @@ const INTERVAL_NAMES = { '1': '1m', '5': '5m', '15': '15m', '60': '1h', '240': '
 // marco: se guardan aparte, por marco (`byInterval`)
 export const VWAP_TYPES = ['session', 'rolling', 'anchored'];
 export const DEFAULT_VWAP_TYPE = 'rolling';
+export const DEFAULT_ROLLING_PERIOD = 200;
 const SETTINGS_KEY = 'vwap_settings_';
 const SETTINGS_EVENT = 'app1-vwap-settings';
+// «Aplicar a todas las monedas» del modal (03/12/2026): se guarda aparte, con su hora. Lo más reciente manda: lo de
+// todas sobre lo que una moneda tenía de antes, y lo que se cambie después en una moneda sobre lo de todas
+const ALL_SYMBOLS = '*';
+const ALL_KEY = SETTINGS_KEY + '_todas';
 const SHARED_KEYS = [
   'vwapType', 'resetHour', 'anchorTimestamp', 'rollingPeriod', 'showBands', 'bandMultipliers', 'applyCryptoAdjustment',
   'vwapColor', 'vwapLineWidth', 'bandLineWidth', 'bandColors', 'showBandWidth', 'showBBWP', 'showTTMSqueeze',
@@ -50,20 +55,29 @@ const pick = (source, keys) => {
   return out;
 };
 
-function readSaved(symbol) {
+function readKey(key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY + symbol));
+    const saved = JSON.parse(localStorage.getItem(key));
     return saved && typeof saved === 'object' ? saved : {};
   } catch {
     return {};
   }
 }
+const readSaved = (symbol) => readKey(SETTINGS_KEY + symbol);
 
-/** Lo guardado de una moneda para un marco; sin nada guardado, {} (el VWAP de fábrica: rolling) */
+// Una hora que nunca repite ni retrocede: dos guardados en el mismo milisegundo quedan en orden
+let lastStamp = 0;
+const stamp = () => (lastStamp = Math.max(Date.now(), lastStamp + 1));
+
+/** Lo guardado de una moneda para un marco, sobre lo de todas las monedas; sin nada guardado, {} (el de fábrica) */
 export function loadVWAPSettings(symbol, interval) {
   if (!symbol) return {};
   const saved = readSaved(symbol);
-  const out = { ...pick(saved, SHARED_KEYS), ...pick(saved.byInterval?.[tfName(interval)], TIMEFRAME_KEYS) };
+  const all = readKey(ALL_KEY);
+  const own = pick(saved, SHARED_KEYS);
+  const common = pick(all, SHARED_KEYS);
+  const shared = (Number(all.at) || 0) > (Number(saved.at) || 0) ? { ...own, ...common } : { ...common, ...own };
+  const out = { ...shared, ...pick(saved.byInterval?.[tfName(interval)], TIMEFRAME_KEYS) };
   if (!VWAP_TYPES.includes(out.vwapType)) delete out.vwapType;
   return out;
 }
@@ -75,9 +89,24 @@ export function saveVWAPSettings(symbol, interval, config) {
     const byInterval = { ...(saved.byInterval || {}) };
     const own = pick(config, TIMEFRAME_KEYS);
     if (Object.keys(own).length) byInterval[tfName(interval)] = { ...(byInterval[tfName(interval)] || {}), ...own };
-    localStorage.setItem(SETTINGS_KEY + symbol, JSON.stringify({ ...pick(saved, SHARED_KEYS), ...pick(config, SHARED_KEYS), byInterval }));
+    localStorage.setItem(SETTINGS_KEY + symbol, JSON.stringify({
+      ...pick(saved, SHARED_KEYS), ...pick(config, SHARED_KEYS), byInterval, at: stamp()
+    }));
   } catch {
     // Sin almacenamiento los ajustes siguen vigentes hasta recargar
+  }
+}
+
+/** «Aplicar a todas las monedas»: vale para cada moneda (también las que ya tenían lo suyo) y llega a los gráficos abiertos */
+export function saveVWAPForAll(config) {
+  const shared = pick(config, SHARED_KEYS);
+  try {
+    localStorage.setItem(ALL_KEY, JSON.stringify({ ...pick(readKey(ALL_KEY), SHARED_KEYS), ...shared, at: stamp() }));
+  } catch {
+    // Sin almacenamiento solo cambian los gráficos abiertos
+  }
+  if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SETTINGS_EVENT, { detail: { symbol: ALL_SYMBOLS, config: shared, source: null } }));
   }
 }
 
@@ -103,7 +132,7 @@ class VWAPIndicator extends IndicatorBase {
     this.vwapType = VWAP_TYPES.includes(config.vwapType) ? config.vwapType : DEFAULT_VWAP_TYPE;
     this.resetHour = config.resetHour || 0;
     this.anchorTimestamp = config.anchorTimestamp || null;
-    this.rollingPeriod = config.rollingPeriod || 20;
+    this.rollingPeriod = config.rollingPeriod || DEFAULT_ROLLING_PERIOD;
     this.showBands = config.showBands !== undefined ? config.showBands : true;
     this.bandMultipliers = config.bandMultipliers || [1.0, 2.0, 3.0];
     this.applyCryptoAdjustment = config.applyCryptoAdjustment !== undefined ? config.applyCryptoAdjustment : true;
@@ -176,7 +205,8 @@ class VWAPIndicator extends IndicatorBase {
     // Un cambio en el modal de otro gráfico de esta moneda (otro marco) llega aquí
     this._onSavedSettings = (event) => {
       const detail = event?.detail;
-      if (!detail || detail.source === this || detail.symbol !== this.symbol || this._disposed) return;
+      if (!detail || detail.source === this || this._disposed) return;
+      if (detail.symbol !== this.symbol && detail.symbol !== ALL_SYMBOLS) return;
       this._setConfig(pick(detail.config, SHARED_KEYS));
     };
     if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener(SETTINGS_EVENT, this._onSavedSettings);

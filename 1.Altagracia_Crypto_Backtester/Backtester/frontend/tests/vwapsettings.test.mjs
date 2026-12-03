@@ -23,16 +23,37 @@ globalThis.window = {
 };
 globalThis.fetch = async () => ({ json: async () => ({ success: false }) });
 
-const { default: VWAP, loadVWAPSettings } = await import('../src/components/indicators/VWAPIndicator.js');
+const { default: VWAP, loadVWAPSettings, saveVWAPForAll } = await import('../src/components/indicators/VWAPIndicator.js');
 
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
 
-test('sin nada guardado, el VWAP es rolling', () => {
+test('sin nada guardado, el VWAP es rolling de 200 velas', () => {
   data.clear();
   const vwap = new VWAP('BTCUSDT', '15m', 7, { backtestingMode: true });
   assert.equal(vwap.vwapType, 'rolling');
+  assert.equal(vwap.rollingPeriod, 200);
   vwap.dispose();
+});
+
+test('«aplicar a todas las monedas» vale en las que no tenían nada y en las que ya tenían lo suyo', () => {
+  data.clear();
+  const btc = new VWAP('BTCUSDT', '15m', 7, { backtestingMode: true });
+  btc.applyConfig({ vwapType: 'rolling', rollingPeriod: 20 });
+  const sol = new VWAP('SOLUSDT', '1h', 7, { backtestingMode: true });
+  saveVWAPForAll({ vwapType: 'rolling', rollingPeriod: 150, minSessionCandles: 9 });
+  assert.equal(btc.rollingPeriod, 150, 'llega al gráfico abierto de otra moneda');
+  assert.equal(sol.rollingPeriod, 150);
+  btc.dispose();
+  sol.dispose();
+  assert.equal(loadVWAPSettings('BTCUSDT', '15m').rollingPeriod, 150, 'gana sobre lo que BTC tenía de antes');
+  assert.equal(loadVWAPSettings('ETHUSDT', '15m').rollingPeriod, 150, 'una moneda sin nada guardado');
+  assert.equal(loadVWAPSettings('ETHUSDT', '15m').minSessionCandles, undefined, 'lo calibrado por marco no es de todas');
+  const eth = new VWAP('ETHUSDT', '15m', 7, { backtestingMode: true });
+  eth.applyConfig({ rollingPeriod: 50 });
+  eth.dispose();
+  assert.equal(loadVWAPSettings('ETHUSDT', '4h').rollingPeriod, 50, 'lo cambiado después en una moneda gana');
+  assert.equal(loadVWAPSettings('BTCUSDT', '4h').rollingPeriod, 150);
 });
 
 test('lo elegido en el modal sigue al crear otra vez el gráfico (recargar, otro marco)', () => {
