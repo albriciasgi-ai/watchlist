@@ -195,6 +195,11 @@ def _detect_flow(symbol, tf, phase, params, progress=None):
     """El order flow de la fase entera con los valores de un bloque (params: Facts.flow_params; OF_FACTORY para la tabla
     de la vela exacta), por tramos como detect_span, y en disco: una fase no cambia."""
     path = _flow_path(symbol, tf, phase, params)
+    with rt.path_lock(path):
+        return _detect_flow_at(path, symbol, tf, phase, params, progress)
+
+
+def _detect_flow_at(path, symbol, tf, phase, params, progress):
     if path.exists():
         with np.load(path, allow_pickle=False) as z:
             events = collections.defaultdict(list)
@@ -224,18 +229,15 @@ def _detect_flow(symbol, tf, phase, params, progress=None):
         if progress:
             progress(done, total)
     if bars:
-        path.parent.mkdir(parents=True, exist_ok=True)
         rows = [(code, *e) for code, items in events.items() for e in items]
         times = sorted(bars)
-        part = path.with_suffix(".tmp.npz")
         number = lambda x: np.nan if x is None else x
-        np.savez_compressed(
-            part, t=np.array(times, np.int64), delta=np.array([bars[t][0] for t in times]), vol=np.array([bars[t][1] for t in times]),
+        rt.save_npz(
+            path, t=np.array(times, np.int64), delta=np.array([bars[t][0] for t in times]), vol=np.array([bars[t][1] for t in times]),
             cum=np.array([number(bars[t][2]) for t in times]), maxd=np.array([number(bars[t][3]) for t in times]),
             mind=np.array([number(bars[t][4]) for t in times]),
             e_code=np.array([r[0] for r in rows], dtype="U2"), e_t=np.array([r[1] for r in rows], np.int64),
             e_known=np.array([r[2] for r in rows], np.int64), e_dir=np.array([r[3] for r in rows], np.int8))
-        part.replace(path)
     return {"state": "ready", "events": dict(events), "bars": bars}
 
 

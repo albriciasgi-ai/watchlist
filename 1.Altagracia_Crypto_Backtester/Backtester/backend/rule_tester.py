@@ -86,6 +86,36 @@ MIN_TARGET_R = 0.3        # Un objetivo en un nivel a menos de esto del riesgo n
 _jobs = {}
 _spans = {}
 _lock = threading.Lock()
+_path_locks = {}   # Un candado por archivo del caché: dos pedidos que arman la misma fase no la arman a la vez (02/12)
+
+
+def path_lock(path):
+    """El candado de un archivo del caché. Quien llega segundo espera y lee lo que dejó el primero."""
+    with _lock:
+        return _path_locks.setdefault(str(path), threading.Lock())
+
+
+def save_npz(path, **arrays):
+    """Guarda un .npz del caché sin chocar (02/12): el usuario vio «PermissionError: [WinError 32]» al probar una
+    estrategia de la cocina en BTC 15m, porque dos pedidos armaban la misma fase y escribían el mismo temporal mientras
+    el otro lo cambiaba de nombre. Cada uno escribe el suyo, y el cambio de nombre se reintenta si Windows tiene el
+    archivo abierto (otro lo está leyendo, o el antivirus). Si no se puede, queda sin guardar: se arma otra vez."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(f"{path.stem}.{os.getpid()}-{threading.get_ident()}.tmp.npz")
+    np.savez_compressed(partial, **arrays)
+    for wait in (0.05, 0.2, 0.5, 1.0, 2.0, None):
+        try:
+            partial.replace(path)
+            return True
+        except PermissionError:
+            if wait is None:
+                break
+            time.sleep(wait)
+    try:
+        partial.unlink()
+    except OSError:
+        pass
+    return False
 _write_lock = threading.Lock()
 
 
@@ -1147,6 +1177,15 @@ def detect_span(symbol, tf, phase, rule, progress=None):
             while len(_spans) > 3:
                 _spans.pop(next(iter(_spans)))
         return span
+    with path_lock(path):
+        with _lock:
+            cached = _spans.get(str(path))
+        if cached is not None:
+            return cached
+        return _detect_span(path, symbol, tf, phase, rule, progress)
+
+
+def _detect_span(path, symbol, tf, phase, rule, progress):
     span, settled = None, True
     if path.exists():
         with np.load(path, allow_pickle=False) as z:
@@ -1181,17 +1220,14 @@ def detect_span(symbol, tf, phase, rule, progress=None):
                                        for e in events])}
         settled = _store_settled(symbol, phase, started)
         if span["bars"] and settled:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            partial = path.with_suffix(".tmp.npz")
             b, e = span["bars"], span["events"]
-            np.savez_compressed(
-                partial, t=np.array([x["t"] for x in b], np.int64), o=np.array([x["o"] for x in b]),
+            save_npz(
+                path, t=np.array([x["t"] for x in b], np.int64), o=np.array([x["o"] for x in b]),
                 h=np.array([x["h"] for x in b]), l=np.array([x["l"] for x in b]), c=np.array([x["c"] for x in b]),
                 delta=np.array([x["delta"] for x in b]), vol=np.array([x["vol"] for x in b]),
                 e_code=np.array([x["code"] for x in e], dtype="U2"), e_dir=np.array([x["dir"] for x in e], np.int8),
                 e_t=np.array([x["t"] for x in e], np.int64), e_known=np.array([x["known"] for x in e], np.int64),
                 e_lo=np.array([x["lo"] for x in e]), e_hi=np.array([x["hi"] for x in e]), started=np.float64(started))
-            partial.replace(path)
     if settled:
         with _lock:
             _spans[str(path)] = span
@@ -1287,10 +1323,7 @@ def early_candles(symbol, tf, before_ms):
         if not parts_t:
             return empty
         cols = {"t": np.concatenate(parts_t), **{k: np.concatenate(v) for k, v in parts.items()}}
-        path.parent.mkdir(parents=True, exist_ok=True)
-        partial = path.with_suffix(".tmp.npz")
-        np.savez_compressed(partial, **cols)
-        partial.replace(path)
+        save_npz(path, **cols)
     keep = cols["t"] < end
     return {"t": cols["t"][keep].tolist(), **{k: np.round(cols[k][keep], 8).tolist() for k in "ohlcv"}}
 

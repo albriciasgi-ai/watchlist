@@ -1423,6 +1423,7 @@ El usuario respondió lo que las pruebas dejaron para decidir (`docs/PRUEBAS_COC
 - **Comisiones en el tamaño por riesgo** (`orderPlan.js`: `FEE_MAKER`, `FEE_TAKER`, `entryFeeFor`): `orderQuantity` divide lo arriesgado por la distancia al stop más la comisión de entrada (maker en una limit, taker en las demás) y la de salida en el stop (taker). `orderPreview` cuenta las dos en lo que pierde y gana. Lo usan el panel de trading (`TradingControls`), la orden de una señal (`kitchenOrder`), `signalPlan` (y `signal_plan` del motor, con `fee`), el R de `tradeR` y el panel de trading de la suite.
 - **31 días en 1m:** `LEAD_BARS['1m']` = 44,640 y `MAX_BARS` del motor, 48,000.
 - **El Swing más lento:** ya era así; no cambió.
+- **El caché de las fases, sin choques** (02/12, lo vio el usuario al probar una estrategia de la cocina en BTC 15m: «PermissionError: [WinError 32]» en todas las pestañas): dos pedidos armaban a la vez la misma fase y escribían el mismo temporal mientras el otro lo cambiaba de nombre. Ahora `rule_tester.path_lock(path)` deja armar cada archivo a uno solo (el segundo espera y lee lo que dejó el primero), en `detect_span` y en el order flow de la cocina (`kitchen_tester._detect_flow`), y `rule_tester.save_npz` escribe un temporal propio y reintenta el cambio de nombre si Windows tiene el archivo abierto. Pruebas: `tests/test_cache_save.py` (3).
 
 ### En el backtesting global (etapa 1, 29/11)
 

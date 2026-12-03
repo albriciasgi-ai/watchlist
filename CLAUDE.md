@@ -64,8 +64,9 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 2. **Comisiones en el tamaño por riesgo** (`orderPlan.js`): la de entrada (0.02 % en una limit, 0.055 % en las demás) y la de salida en el stop. En el panel de trading de App 1 y de la suite, la orden de una señal, las estrategias armadas, el backtesting global y el R de «Comparar». Lo que se ve («pierde», «gana») también.
 3. **31 días en 1m:** la cocina calienta con 44,640 velas.
 4. **El Swing:** ya detenía el reloj solo en las estrategias que lo leen; no cambió.
-5. **La semiautomática de la suite** (el usuario, tras la sugerencia: «Sí, que no abra»): con largo y corto en la misma vela no abre ninguno, como la cocina y el global (`both` en la señal del vigilante).
-6. **Pruebas:** `test_kitchen.py` suma 3 y cambia una (74), `orders.test.mjs`, `kitchen.test.mjs` y `semmap.test.mjs` al día; `kitchen_checks.py` (55) y `kitchen_auto_checks.py` (49).
+5. **El caché de las fases, sin choques:** al probar una de las estrategias de prueba en BTC 15m, todas las pestañas del backtesting global decían «PermissionError: [WinError 32]». Dos pedidos armaban la misma fase a la vez; ahora uno espera al otro y el guardado no choca (`rule_tester.save_npz`, `path_lock`).
+6. **La semiautomática de la suite** (el usuario, tras la sugerencia: «Sí, que no abra»): con largo y corto en la misma vela no abre ninguno, como la cocina y el global (`both` en la señal del vigilante).
+7. **Pruebas:** `test_cache_save.py` (3); `test_kitchen.py` suma 3 y cambia una (74), `orders.test.mjs`, `kitchen.test.mjs` y `semmap.test.mjs` al día; `kitchen_checks.py` (55) y `kitchen_auto_checks.py` (49).
 
 **IMPORTANTE:**
 - Basta reiniciar el backend de App 1 (se recarga solo) y recargar su página; la suite se reinicia sola al abrirla.
