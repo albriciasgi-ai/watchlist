@@ -55,6 +55,27 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: Guardar una Candidata de la Búsqueda como Estrategia Nueva
+
+**Pedido:** una búsqueda desde T02 dio una candidata, pero al darle «Guardar como versión nueva» no aparecía en las estrategias de «Armar».
+
+**Causa:** el botón no creaba otra estrategia: sumaba una versión a T02. Los dos clics del usuario quedaron como las versiones 2 y 3 de T02, y además iguales a la 1, porque la finalista era «la estrategia tal como está».
+
+**Cambios** (`search_kitchen.py`, `rule_search.py`, `main.py`, `RuleSearchTab.jsx`, `KitchenPanel.jsx`, `kitchenSync.js`):
+1. **«Guardar como estrategia nueva»** (de fábrica): otra estrategia, «<base> · búsq. dd/mm #n», con la moneda, el marco y los ajustes de la base. Guardarla otra vez no la repite.
+2. **«Como versión de la base»:** lo de antes, aparte.
+3. **Sin copias:** una candidata igual a una versión ya guardada no se guarda, y lo dice. «La estrategia tal como está» no ofrece guardar.
+4. **Bajo la candidata,** lo que se guardó y «Abrirla en «Armar»». La lista de «Armar» se pone al día sola, en las dos ventanas.
+5. **Pruebas:** `test_search_kitchen.py`, al día (11). Pasa `test_sweep_kitchen.py`.
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- Las versiones 2 y 3 que ya tiene T02 son iguales a la 1; se pueden dejar.
+- La estrategia nueva sale al final de la lista de «Armar».
+- **Visto en pantalla** en una copia aislada con una copia de la búsqueda del 03/12 a 1366×768, sin el gráfico: el servidor de prueba no terminó de cargar las velas de 4h.
+
+---
+
 ### Altagracia Trading Suite + App 1 - 3 Diciembre 2026: La Radiografía con Todas sus Señales
 
 **Pedido:** la radiografía del journal daba «solo algunas de las métricas» del diseño; después, que una medida vacía diga por qué («nada en tu entrada», «ningún FVG») en lugar de «—».

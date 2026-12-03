@@ -3691,6 +3691,12 @@ rule_search.py, con search_kitchen.py: genes, documento de cada candidata y lo q
 - **La complejidad:** solo castiga lo que suma sobre la base (un filtro más en el contexto); quitar no castiga.
 - **La base en el informe:** «La estrategia tal como está», con sus dos tramos y, si alguna finalista miró la puerta, también la puerta: esa mirada cuenta como una más (sube el margen de todas). Si ninguna llegó a la puerta, la base tampoco la mira.
 - **Las candidatas en la pestaña:** lo que cambió respecto de la base, en palabras («Salida · objetivo en R: 3 → 2»). «Abrir en «Armar»» la abre como un cambio sin guardar de la estrategia de la base (`openInArmar`), y «Guardar como versión nueva» la suma a la estrategia con los ajustes de la base (`kitchen_store.upsert`).
+- **Guardar una candidata (03/12, tras la prueba del usuario):** «Guardar como versión nueva» sumaba una versión a la estrategia de la base, y el usuario la buscaba como una estrategia más en la lista de «Armar»: no la encontró (había guardado dos veces, versiones 2 y 3 de T02, iguales a la 1). Ahora (`search_kitchen.save_candidate`, `rule_search.save_candidate`, ruta `save-version` con `as` y `label`):
+  - «Guardar como estrategia nueva» (de fábrica): otra estrategia en la lista, «<base> · búsq. dd/mm #n», con la moneda, el marco y los ajustes de la base. Su id sale de la búsqueda y la candidata: guardarla otra vez no la repite;
+  - «Como versión de la base»: lo de antes;
+  - una candidata que el motor lee igual que una versión ya guardada (`same_doc`: `clean_doc` y `clean_exit`) no se guarda: se dice cuál es. «La estrategia tal como está» no ofrece guardar;
+  - lo que respondió queda bajo la candidata, con «Abrirla en «Armar»»; la pestaña «Armar» de esta ventana y de la otra vuelven a leer la lista (`notifyStoreChanged`, `STORE_EVENT`, mensaje `store` del canal).
+  - Prueba: `test_la_busqueda_desde_una_estrategia_corre_y_guarda_una_version`, al día.
 - **El registro:** como la búsqueda de siempre, las candidatas **no** se anotan en `runs.jsonl` ni en el tablero: la búsqueda lleva su cuenta, y el umbral de suerte cuenta todas las reglas probadas en todas las búsquedas guardadas.
 - **Ojo con la puerta:** si la estrategia se armó mirando la fase 1 entera (en «Armar» o en «Probar»), el tercer tramo ya se vio y no llega limpio. La pestaña lo dice.
 - **Marcos:** 5m, 15m, 1h y 4h (los de la estrategia). La primera vez en 1h o menos, cada moneda detecta los elementos de la fase (minutos).

@@ -26,7 +26,7 @@ import {
   saveTarget, strategyIndicators, withSide, withVersion, withoutStrategy, asKindPick, sameSettings, seenPhases
 } from './kitchenDoc.js';
 import { deleteStrategy, evaluateGlobal, evaluateKitchen, fetchSpent, fetchStrategies, importStrategies, putStrategy, settingsFor } from './kitchenApi.js';
-import { MODES, docJson, globalUrl, handoffFor, handoffOf, openChannel, readHandoff, takeHandoff, takesChange, windowId, writeHandoff } from './kitchenSync.js';
+import { MODES, STORE_EVENT, docJson, globalUrl, handoffFor, handoffOf, openChannel, readHandoff, takeHandoff, takesChange, windowId, writeHandoff } from './kitchenSync.js';
 import { HelpCard, HelpToggle } from './KitchenHelp.jsx';
 import AnalysisLevels from '../backtesting/AnalysisLevels.jsx';
 import { clearLevels, copyLevels, strategyLevelsKey } from '../indicators/analysisLevels.js';
@@ -898,6 +898,12 @@ export default function KitchenPanel({
     }
   }, []);
   useEffect(() => { syncStore(); }, [syncStore]);
+  // Una estrategia guardada desde otra pestaña de esta ventana (la búsqueda) o desde la otra ventana: se vuelve a leer
+  useEffect(() => {
+    const reload = () => { syncStore(); };
+    globalThis.addEventListener?.(STORE_EVENT, reload);
+    return () => globalThis.removeEventListener?.(STORE_EVENT, reload);
+  }, [syncStore]);
 
   // Los ajustes de los indicadores que lee la estrategia, como los guarda una versión (29/11): la cuenta del servidor
   // (kitchen_page.settings_for). Sin cómo leerlos (la suite) o sin backend, undefined: la versión se guarda sin ellos
@@ -1063,6 +1069,8 @@ export default function KitchenPanel({
       if (message?.type === 'open' && message.to === mode) {
         channel.post({ type: 'ack', at: message.at, from: meRef.current });
         receiveRef.current?.(message);
+      } else if (message?.type === 'store') {
+        syncStore();
       } else if (message?.type === 'ack' && ackRef.current === message.at) {
         ackRef.current = null;
       } else if (takesChange(message, syncRef.current, meRef.current)) {

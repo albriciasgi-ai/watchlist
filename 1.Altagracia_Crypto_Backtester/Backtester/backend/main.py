@@ -4088,10 +4088,13 @@ async def search_kitchen_genes(request: Request):
 @app.post("/api/search/{search_id}/save-version")
 @limiter.limit("30/minute")
 async def search_save_version(request: Request, search_id: str):
-    """Desde una estrategia de la cocina: una candidata como versión nueva de la estrategia de la base (body: key)."""
+    """Desde una estrategia de la cocina: una candidata como estrategia nueva o, con as=version, como versión (body: key, as, label)."""
     body = await request.json()
-    key = str((body or {}).get("key") or "")[:40]
-    return await run_in_threadpool(rule_search.save_candidate, sanitize_filename(search_id), key)
+    body = body if isinstance(body, dict) else {}
+    key = str(body.get("key") or "")[:40]
+    label = str(body.get("label") or "")[:14]
+    return await run_in_threadpool(rule_search.save_candidate, sanitize_filename(search_id), key,
+                                   body.get("as") != "version", label)
 
 
 @app.get("/api/search/{search_id}")
