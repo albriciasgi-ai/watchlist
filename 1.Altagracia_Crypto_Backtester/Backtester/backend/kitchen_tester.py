@@ -187,7 +187,8 @@ def _flow_key(params):
 
 
 def _flow_path(symbol, tf, phase, params):
-    key = f"kflow_{symbol}_{tf}_f{phase['phase']}_{phase['from']}_{phase['to']}_{_flow_key(params)}_e{rt.SPAN_VERSION}"
+    # _w: desde las velas de calentamiento (03/12); los archivos de antes empezaban en la fase y no se reusan
+    key = f"kflow_{symbol}_{tf}_f{phase['phase']}_{phase['from']}_{phase['to']}_{_flow_key(params)}_e{rt.SPAN_VERSION}_w"
     return rt.tester_dir() / "cache" / (key.replace(".", "p") + ".npz")
 
 
@@ -210,7 +211,13 @@ def _detect_flow_at(path, symbol, tf, phase, params, progress):
                     for t, d, v, c, mx, mn in zip(z["t"], z["delta"], z["vol"], z["cum"], z["maxd"], z["mind"])}
         return {"state": "ready", "events": dict(events), "bars": bars}
     overrides = None if tuple(params) == kitchen.OF_FACTORY else {params[0]: dict(params[1])}
-    start, end, tf_ms = phase["start"], phase["end"], tf * 60000
+    tf_ms = tf * 60000
+    # Desde las velas de calentamiento de la corrida (rt._warm_bars), no desde la primera vela de la fase (03/12/2026,
+    # pruebas del backtesting global con las T de la cocina): la tabla exacta de la vela y los Elementos OF con valores
+    # propios de esas velas faltaban, y en las primeras velas de cada fase «N veces lo típico» se medía con menos historia
+    # que en la simulación (T24, 5m: una señal de menos a las 02:10 del primer día de la fase 2)
+    start = phase["start"] - max(rt.LEAD_BARS * tf_ms, rt.LEAD_DAYS * oe.DAY_MS)
+    end = phase["end"]
     events, bars = collections.defaultdict(list), {}
     total = max(1, math.ceil((end - start) / (rt.CHUNK_DAYS * oe.DAY_MS)))
     chunk_start, done = start, 0

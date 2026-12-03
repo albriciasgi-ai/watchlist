@@ -941,8 +941,15 @@ export default function KitchenPanel({
     setName(item.name);
     setSavedAs({ id: item.id, version: version.v });
     setFocus(null);
+    followTf(item.tf);
     return true;
   };
+  // En el backtesting global (02/12): una estrategia guardada se abre en su marco. «Armar» cuenta y «Probar» corre en el
+  // marco del gráfico, y una de 4h abierta con el gráfico en 15m se contaba y se probaba en 15m (y al guardarse quedaba
+  // como de 15m). La simulación manual sigue contando en el marco a la vista
+  function followTf(tf) {
+    if (global?.setTimeframe && tf && tf !== timeframe) global.setTimeframe(tf);
+  }
   // El gráfico de una estrategia (28/11): en el gráfico principal, la cocina pasa a ella (si no estaba ya) y se encienden los
   // indicadores que usa; en el 2.º gráfico, otra pestaña que sigue la reproducción con esos indicadores y lo resaltado de ella
   const viewStrategy = (item, where) => {
@@ -1038,6 +1045,7 @@ export default function KitchenPanel({
     syncRef.current = { id: item.id || null, json: docJson(normalizeDoc(item.doc), item.name || ''), synced: item.version || 0 };
     setFocus(item.focus || null);   // Desde el resumen de una corrida, con un bloque a la vista
     setIncoming(null);
+    followTf(item.tf);
     setNotice(`Abierta desde ${MODES[item.from] || 'la otra ventana'}: «${item.name || 'Estrategia sin nombre'}»${item.version ? `, versión ${item.version}` : ''}.`);
     syncStore();
   };
@@ -1758,14 +1766,14 @@ export default function KitchenPanel({
           <div className="kt-layer-head"><strong>Probar <span>· en el probador, con sus fases</span></strong></div>
           <div className="kt-row">
             <button type="button" className="btn-quick kt-main" disabled={probing || global.busy || isBlank(doc)} onClick={() => probe(false)}>
-              {probing ? 'Guardando y probando…' : `Probar en la fase ${global.phase} · ${symbol}`}
+              {probing ? 'Guardando y probando…' : `Probar en la fase ${global.phase} · ${symbol} · ${timeframe}`}
             </button>
           </div>
           <div className="kt-row small">
             <select value={global.coinGroup} disabled={probing || global.busy} onChange={e => global.setCoinGroup(e.target.value)} aria-label="Monedas de «Probar en todas»">
               {(global.groups || []).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-            <button type="button" className="btn-quick" disabled={probing || global.busy || isBlank(doc)} onClick={() => probe(true)}>Probar en todas (fase {global.phase})</button>
+            <button type="button" className="btn-quick" disabled={probing || global.busy || isBlank(doc)} onClick={() => probe(true)}>Probar en todas (fase {global.phase} · {timeframe})</button>
           </div>
           <div className="kt-note">
             «Probar» guarda la versión (si cambió, con los ajustes de los indicadores de ahora) y la corre como una regla del probador, con los tres controles: el resultado sale aquí, en «Resumen» o en «Todas», y queda en el tablero. La fase se elige arriba, en el encabezado; {global.phase === 1 ? 'la 1 se puede repetir.' : `la ${global.phase} corre una sola vez cada versión.`}
