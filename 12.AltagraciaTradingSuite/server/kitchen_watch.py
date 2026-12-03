@@ -1,7 +1,8 @@
 # kitchen_watch.py - La central de estrategias en vivo (28/11/2026): las estrategias de la cocina de App 1, armadas
 # aqui, se evaluan al cierre de cada vela con el motor de App 1 (kitchen.py, sin copiarlo) y se anotan sus senales.
 # Este modulo solo registra: no envia nada. Quien quiera hacer algo con una senal (avisar al celular, la
-# semiautomatica de kitchen_auto.py) se apunta con `listeners` y lo que devuelve queda anotado junto a la senal.
+# semiautomatica y la automatica de kitchen_auto.py) se apunta con `listeners` y lo que devuelve queda anotado junto a la
+# senal.
 #
 #   GET  /api/central/status   estado del vigilante
 #   GET  /api/central/armed    lo armado
@@ -566,7 +567,8 @@ class KitchenWatch:
                   "close": sig["close"], "high": sig["high"], "low": sig["low"], "atr": sig["atr"], "zone": sig["zone"],
                   "swing": sig.get("swing"), "market": "stocks" if stock else "crypto",
                   "unavailable": len(out["unavailable"]),
-                  # Largo y corto en la misma vela (02/12): la semiautomatica no abre ninguno, como la cocina y el global
+                  # Largo y corto en la misma vela (02/12): ni el ticket ni la automatica abren ninguno, como la cocina y el
+                  # backtesting global (H19)
                   "both": any(o["t"] == sig["t"] and o["side"] != sig["side"] for o in out["signals"]),
                   "text": f"Señal de {SIDE_NAME[sig['side']]} · {entry['name']} v{entry['v']} · {symbol} {entry['tf']}"}
         path = self._day_file(known)

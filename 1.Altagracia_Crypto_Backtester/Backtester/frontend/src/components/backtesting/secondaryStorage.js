@@ -21,6 +21,7 @@ export const OWN_KEYS = [
   'orderflow_settings_',
   'fvg_settings_',
   'ema_settings_',
+  'vwap_settings_',
   'williams_settings_',
   'smc_settings_',
   'horizontal_ranges_settings_',

@@ -55,6 +55,104 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 + Altagracia Trading Suite - 2 Diciembre 2026: El VWAP Recuerda su Modo, y Rolling de Fábrica
+
+**Pedido:** el modal del VWAP tiene varias opciones, pero «siempre se resetea y queda con el modo de "session"»; dejar «rolling» de fábrica.
+
+**Causa:** nada guardaba lo elegido en el modal. Solo cambiaba el VWAP del marco a la vista: los otros cuatro marcos, un gráfico nuevo, otra moneda y la página recargada nacían con el de sesión.
+
+**Cambios** (`VWAPIndicator.js`, que usan App 1 y la suite):
+1. **Guardado por moneda** en `vwap_settings_{símbolo}`. Cada gráfico lo carga al crearse; los umbrales de volatilidad (calibrados por marco) se guardan por marco.
+2. **Al instante en los otros marcos** de la moneda en la misma página, que se vuelven a calcular. En vivo, el gráfico a la vista vuelve a pedir el VWAP y uno oculto lo hace al verse.
+3. **Rolling de fábrica** (20 velas), también en el preset global del modal (`PresetManager`).
+4. **El 2.º gráfico y las pestañas 2 a 5 de la suite** guardan el suyo aparte, como los demás indicadores (`secondaryStorage.js`).
+5. **Pruebas:** `tests/vwapsettings.test.mjs` (5).
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1; la suite se reinicia sola al abrirla. El backend no cambia.
+- La primera vez cada moneda abre en rolling: lo elegido antes no estaba guardado.
+- **No cambian** los de fábrica del servidor: una estrategia de la cocina guardada sin ajustes del VWAP y el filtro VWAP del Swing de la suite siguen con el de sesión.
+- **Sin ver en pantalla:** compila en Node y las pruebas pasan (en la página, solo falla `liquidations.test.mjs`, como desde el 13/11).
+
+---
+
+### Altagracia Trading Suite - 2 Diciembre 2026: De Demo a Real sin Tocar el Código, y las Monedas que le Faltaban al Bot
+
+**Pedido:** con la semiautomática abriendo posiciones en Demo, el usuario preguntó qué haría falta para órdenes automáticas en una cuenta Real. Después: «sí, agrégalas y dejemos hecho todo lo de hacer los trades automáticos en cuenta real. Quiero poder simplemente cambiar fácilmente de demo a real en un futuro, que no tengamos que codificar nuevamente».
+
+**Cambios:**
+1. **Las monedas del bot:** 14 de sus 29 tickets eran de 13 monedas que el bot no tenía, y el bot rechazaba sus órdenes (404). Con su visto bueno se agregaron a la configuración del bot, que vale para todas sus cuentas, con 10x y «Ambos lados»: AAVE, ACE, ALGO, APE, EUL, FIGHT, HYPER, LPT, MEME, RARE, SHIB1000, TRB y VANA.
+2. **El permiso de operar en Real** (`kitchen_auto.py`, `real` en `auto.json`, apagado de fábrica):
+   - sin él, la central (tickets y automática) solo envía con una cuenta Demo activa en el bot (paper en Alpaca); con la Real activa, la señal solo avisa;
+   - con él, envía a la cuenta activa;
+   - permitirlo pide `OPERAR_EN_REAL`, y «Apagar todo» lo quita.
+
+   Reemplaza el «solo Demo» fijo en el código de esa mañana, que valía solo para la automática.
+3. **Página (Semáforos):**
+   - en la tarjeta de la semiautomática, un enlace dice «solo Demo», «cuenta Real: solo avisa», «Real permitido» u «operando en Real», y lo cambia con su confirmación;
+   - en el tablero y al armar, un aviso de las monedas con ticket o en automática que el bot no opera, con «Agregarlas al bot…»;
+   - los textos de armar, del ticket, de la automática y del detalle del mapa dicen la regla de la cuenta.
+4. **Pruebas:** `kitchen_auto_checks.py` suma 8 (89, con la de la misma vela que trajo main) y `central.test.mjs` 2 (17); `centralboard.test.mjs` (14), al día. Pasan `kitchen_checks.py` (55), `central_stock_checks.py` (22), `stock_exec_checks.py` (53) y `run_checks.py` (55), y la página se arma.
+
+**IMPORTANTE:**
+- **Pasar a Real, el día que se quiera:**
+  1. agregar la cuenta Real en Bot › Configuración › Cuentas;
+  2. activarla con «Usar esta…»;
+  3. permitir Real en el tablero de los Semáforos.
+
+  Volver a Demo es activar la Demo. Las estrategias, los tickets y la automática no se tocan.
+- **Antes de Real, revisar** el riesgo diario del bot (20,000 USDT) y el tope de órdenes por día de la central.
+- **Quedan sin configurar** ANIME, BARD, BNB, BTW, SAHARA y WLFI: armadas sin ticket, solo avisan. Si se ponen en automática, el aviso lo dice.
+- **Visto en una copia aislada** (servidor 13400, un bot falso con cuenta Demo o Real, velas reales de Bybit):
+  - con la cuenta Real y el permiso, cinco señales de 1 minuto salieron solas al bot falso; al quitarlo, la siguiente solo avisó;
+  - «Agregarlas al bot…» agregó la moneda que faltaba y el aviso se fue.
+
+  Nada contra una cuenta Real de verdad ni contra Bybit.
+- **Decidido por mí, por confirmar:**
+  - el ticket también queda bajo el permiso (antes enviaba con cualquier cuenta);
+  - el permiso es uno para toda la central;
+  - una moneda agregada desde aquí lleva 10 USDT, 1 %, 2 % y 10x.
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo", "Demo o Real (02/12)"
+
+---
+
+### Altagracia Trading Suite - 2 Diciembre 2026: La Automática de la Central (paso 5), con la Salida de cada Estrategia
+
+**Pedido:** «vamos en el paso 1.3. Puedes revisar el plan para ver qué sigue y continuar con el trabajo». En el plan:
+- el 1.3 está hecho salvo «Mis casos», que queda por decidir;
+- el 1.4 se hizo como la cocina en el backtesting global;
+- lo siguiente que no esperaba una decisión del usuario era el paso 5 de la suite: la automática con la capa «Salida».
+
+Ese día el usuario ya operaba en Demo con la semiautomática y las estrategias de las pruebas de App 1 (T04 a T08), con 29 tickets, uno por moneda.
+
+**Cambios:**
+1. **Suite, servidor** (`kitchen_auto.py`): un interruptor por estrategia armada. Cada señal, en cualquiera de sus monedas, sale sin ticket con la salida de la versión armada, la misma que juzga el backtesting global. Un ticket manda en su moneda. Usa los mismos frenos, el mismo tope del día y el interruptor general. Encenderla pide `ARMAR_AUTOMATICA`.
+2. **Solo en Demo:** con una cuenta Real, o si el bot no dice cuál está activa, la señal solo avisa. En acciones con el bot, solo paper. Desde la tarde, salvo con el permiso de Real del tablero (entrada de arriba).
+3. **Largo y corto en la misma vela no abren ninguno,** con ticket o en automática (`both` en la señal del vigilante), como el backtesting global y App 1. Antes la semiautomática abría el largo.
+4. **Página:**
+   - el paso «Automática» al armar, con su salida en palabras y su confirmación;
+   - la etiqueta en la tarjeta, en el tablero, en el detalle del mapa y en las señales;
+   - la cantidad de una orden, con 6 cifras.
+5. **Pruebas:** `kitchen_auto_checks.py` (80), `central.test.mjs` (15) y `centralboard.test.mjs` (14). Pasan `kitchen_checks.py` (54), `central_stock_checks.py` (22), `stock_exec_checks.py` (53), `run_checks.py` (55) y las demás de la página; la página se arma.
+
+**IMPORTANTE:**
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. **Nada cambia hasta encenderla en una estrategia:** los tickets siguen como están.
+- **Visto en una copia aislada** (servidor 13400, bot falso, velas reales de Bybit, a 1366×768):
+  - el paso «Automática» al armar T08, su confirmación y su etiqueta;
+  - con una estrategia de prueba de 1 minuto en automática, dos señales reales (SOL y ETH) salieron solas al bot falso, a mercado, con el stop a 2 ATR, el objetivo a 2.5R y 10 USDT de riesgo con las comisiones;
+  - con el bot falso en «cuenta Real», la siguiente (DOGE) solo avisó; y otra de prueba, que da largo y corto a la vez, anotó las dos señales y no abrió ninguna. Así se ve en «Señales».
+- **Hoy en la suite del usuario:**
+  - 5 órdenes enviadas;
+  - 6 señales frenadas por el tope de 5 órdenes por día;
+  - 8 señales frenadas por una posición ya abierta en la moneda: ETH, por ejemplo, la comparten T04, T06, T07 y T08.
+- **Decidido por mí, por confirmar:** solo en Demo (después, salvo con el permiso de Real); un ticket manda sobre la automática; al armar, automática o el mismo ticket en todas las monedas; la automática cuelga del interruptor general.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Central de estrategias en vivo", "La automática (paso 5, 02/12)", y `docs/PLAN_CENTRAL_ESTRATEGIAS.md`
+
+---
+
 ### Altagracia Trading Suite - 2 Diciembre 2026: Testigos, los Tres Momentos y el Informe por Estrategia (fases 2 a 4)
 
 **Pedido:** tras la fase 1, «haz el commit y sigue con la fase 2», que un trade manual tenga todo el registro menos el de la cocina «con los indicadores de vigilancia», y «sigue con las fases 2 a 4 sin pedirme autorización».
