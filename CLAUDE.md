@@ -55,6 +55,37 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 3 Diciembre 2026: Prueba a Fondo de la Suite y lo que Corrigió
+
+**Pedido:** «probemos a profundidad la app 12 para encontrar posibles bugs en la operación», pestaña por pestaña y botón por botón, de manera autónoma.
+
+**Cómo se probó:**
+- todas las pruebas de la suite (40 del servidor y 21 de la página);
+- una copia aislada (servidor 13400 con copias de `data/` y de las estrategias, sin grabar) y un bot falso que solo lee del bot real: ninguna orden ni cambio llegó al bot ni a Bybit;
+- un recorrido que pulsa cada botón de cada módulo y anota errores, pedidos fallidos y diálogos, más una revisión del camino de las órdenes reales.
+
+**Corregido:**
+1. **Panel de trading** (`TradingPanel.jsx`, `bot_routes.py`):
+   - tras una respuesta perdida (504 o «unknown») se podía mandar otra orden igual: el bot no frena una manual repetida. Ahora otra orden de esa moneda espera 10 minutos o «Ya revisé la Cabina»;
+   - la cuenta se leía cada 30 s: la confirmación podía decir DEMO con la Real ya activa. Se lee otra vez al preparar, y el servidor rechaza la orden (409) si el bot opera con otra cuenta (`expect_account`);
+   - una Limit escrita a mano pasaba a la moneda siguiente;
+   - el tamaño por riesgo usaba el stop sin llevar al tick: con un tick grande frente al precio arriesgaba de más;
+   - una moneda sin tick o paso de cantidad en el bot se bloquea («Sincronizar precisión»);
+   - textos: «Pierde / gana» sí incluye las comisiones, y «Automática» ya no dice «espera ese precio» cuando entra a mercado.
+2. **Gráfico** (`ChartView.jsx`): los dibujos de la moneda anterior, si llegaban tarde, dejaban su caja TP/SL en el panel de la nueva.
+3. **Central** (`kitchen_auto.py`): con varias señales a la vez se pasaba el tope de órdenes del día (con tope 2, tres a la vez sacaban 3). Ahora se decide una a la vez.
+4. **Bot › Configuración › Acciones:** con un bot de antes de Alpaca, la lista mostraba las cuentas de Bybit como de Alpaca, con «Usar esta…» sobre la Real. Ahora solo pasan las de Alpaca.
+5. **Journal › Informes con un mes elegido:** el informe y el Excel de medidas tomaban «los últimos N días» (Noviembre traía los cierres de diciembre: 39 trades en lugar de 16) y el dashboard decía «últimos 34 días». Ahora piden solo el mes (`since`, `until`).
+6. **Pruebas:** `bot_checks.py` suma 3 (69), `kitchen_auto_checks.py` 1 (90), y `follow_checks.py` al día con el sabio breakout (36 elementos).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla. Nada cambia en el bot.
+- **Sin corregir, para decidir:** el bot no sabe del permiso de Real de la central (si la cuenta cambia en el segundo entre la lectura y el envío, la señal sale), y el tope del día cuenta solo las 2,000 señales que guarda en memoria. Las dos piden tocar el bot o el vigilante.
+- **El bot del usuario es de antes de la fase 8:** Bot › Configuración › Acciones lo avisa; hay que reiniciarlo para Alpaca.
+- **Sin ver:** Electron, los estilos oscuros, las acciones (la copia corrió sin ellas) y la Cocina del gráfico botón por botón.
+
+---
+
 ### App 1 - 3 Diciembre 2026: El Informe Nuevo del Barrido y la Búsqueda
 
 **Pedido:** un formato del informe del barrido y de la búsqueda «más fácil de entender, visualmente atractivo e intuitivo», con 3 prototipos antes de tocar la app. Vio los tres (https://claude.ai/artifact/Pw9mzBmjyCZVgTZpuHcWiD), pidió combinarlos «sin generar información redundante», eligió el cuarto, y pidió al final la lista de las otras mejores, para elegir cada una y ver su análisis completo.

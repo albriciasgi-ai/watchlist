@@ -34,6 +34,9 @@ export function periodRange(id, now = Date.now()) {
   return { id: `d${n}`, from: now - n * DAY_MS, to: now + 60000, days: n, label: `Últimos ${n} días`, month: null };
 }
 
+/** Un mes elegido (03/12/2026): el informe y el Excel de medidas piden solo sus cierres, no «los últimos N días» */
+export const monthWindow = (period) => (period?.month ? `&since=${period.from}&until=${period.to}` : '');
+
 /** El periodo más corto de la lista que incluye a un trade (al volver del gráfico con él) */
 export function periodFor(trade, now = Date.now()) {
   const at = trade?.closed_at || trade?.opened_at;

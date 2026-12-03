@@ -12,10 +12,10 @@ const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF219
 const HEADER_FONT = { bold: true, color: { argb: 'FFFFFFFF' } };
 
 /** Las filas de todas las medidas, pidiendo otra vez mientras falten (cada vuelta calcula hasta 8) */
-export async function measuresRows(days, group, onProgress = () => {}) {
+export async function measuresRows(days, group, onProgress = () => {}, window = '') {
   let data = null;
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
-    data = await getJson(`/api/journal/measures-table?days=${days}&group=${encodeURIComponent(group || '')}`);
+    data = await getJson(`/api/journal/measures-table?days=${days}&group=${encodeURIComponent(group || '')}${window}`);
     if (!data.pending) break;
     onProgress(`Calculando medidas… faltan ${data.pending}`);
   }
@@ -52,8 +52,8 @@ export function measuresWorkbook(ExcelJS, data, groups = []) {
 }
 
 /** Pide las medidas, arma el Excel y lo descarga. Devuelve el nombre del archivo */
-export async function exportMeasures({ days, group, groups, label, onProgress = () => {} }) {
-  const data = await measuresRows(days, group, onProgress);
+export async function exportMeasures({ days, window = '', group, groups, label, onProgress = () => {} }) {
+  const data = await measuresRows(days, group, onProgress, window);
   if (!data?.rows?.length) throw new Error('No hay trades cerrados con medidas en el periodo.');
   onProgress('Armando el Excel…');
   const ExcelJS = (await import('exceljs')).default;

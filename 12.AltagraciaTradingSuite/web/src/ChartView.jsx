@@ -923,8 +923,11 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   }, [symbol, loadEverywhere]);
   useEffect(() => onDrawings((sym, list) => { if (sym === symbol) loadEverywhere(list); }), [symbol, loadEverywhere]);
   useEffect(() => {
+    // Una respuesta que llega tarde, de la moneda anterior, no debe dejar sus cajas TP/SL en el panel de esta (03/12)
+    let alive = true;
     setShapes([]);
-    getJson(`/api/drawings/${symbol}`).then(d => setShapes(d.shapes || [])).catch(() => {});
+    getJson(`/api/drawings/${symbol}`).then(d => alive && setShapes(d.shapes || [])).catch(() => {});
+    return () => { alive = false; };
   }, [symbol]);
 
   const managerOf = (tf) => chartRefs.current[tf]?.getIndicatorManager?.() || null;

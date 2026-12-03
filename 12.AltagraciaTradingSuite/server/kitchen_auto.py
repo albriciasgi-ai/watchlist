@@ -48,6 +48,7 @@
 #
 # Datos en data/kitchen/auto.json. Ninguna estrategia ha pasado las tres fases del probador: de fabrica todo esta apagado
 # y el origen CENTRAL viene bloqueado en el bot.
+import asyncio
 import json
 import logging
 import math
@@ -124,6 +125,10 @@ class KitchenAuto:
         self._price = price        # async (moneda) -> ultimo precio
         self._now = now or _now_ms
         self.error = None
+        # El tope del dia con senales a la vez (03/12/2026): el vigilante evalua hasta 3 estrategias en paralelo y cada
+        # una veia el tope antes de que la anterior anotara su orden. Ahora se decide una a la vez: el vigilante anota lo
+        # que devuelve on_signal sin esperar nada, asi que la siguiente ya ve la anterior al tomar el turno
+        self._send_lock = None
         self.config, self.tickets = dict(DEFAULTS), {}
         self.automatic = {}        # id de lo armado -> {"arm", "on", "created_at"}: la automatica de esa estrategia
         self._load()
@@ -280,6 +285,13 @@ class KitchenAuto:
             return skip("el order flow de la vela no habia llegado")
         if signal.get("unavailable"):
             return skip("la estrategia tiene bloques que no cuentan en vivo")
+        if self._send_lock is None:
+            self._send_lock = asyncio.Lock()
+        async with self._send_lock:
+            return await self._decide(signal, ticket, via, side, skip)
+
+    async def _decide(self, signal, ticket, via, side, skip):
+        """El tope, la salida, los frenos con el precio y el bot, y el envio: una senal a la vez (ver _send_lock)."""
         if self.sent_today() >= self.config["max_per_day"]:
             return skip(f"tope de {self.config['max_per_day']} ordenes por dia")
         # La salida: la del ticket, o la capa «Salida» de la version armada (la automatica)

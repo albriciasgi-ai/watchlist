@@ -18,7 +18,7 @@ import { exportMeasures } from './journalMeasuresExcel.js';
 import { MOMENTS } from './journalMoments.js';
 import SuiteShell from './SuiteShell.jsx';
 import { TAB } from './tabs.js';
-import { PERIODS, applyFilters, closedIn, filterChoices, periodFor, periodRange } from './journalView.js';
+import { PERIODS, applyFilters, closedIn, filterChoices, monthWindow, periodFor, periodRange } from './journalView.js';
 import { colombiaDay, shortDate, timeAgo } from './ux.js';
 import { confirmAction, notify } from './uxDialogs.jsx';
 import { EmptyState } from './uxParts.jsx';
@@ -229,7 +229,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const askReport = async (group = reportGroup, moment = reportMoment) => {
     setReportBusy(true);
     try {
-      setReport(await getJson(`/api/journal/report?days=${period.days}&group=${encodeURIComponent(group)}&moment=${moment}`));
+      setReport(await getJson(`/api/journal/report?days=${period.days}&group=${encodeURIComponent(group)}&moment=${moment}${monthWindow(period)}`));
     } catch (e) {
       setReport({ error: e.message });
     } finally {
@@ -245,7 +245,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const toExcel = async () => {
     setExcelBusy('Leyendo las medidas…');
     try {
-      const name = await exportMeasures({ days: period.days, group: reportGroup, groups: report?.groups, label: period.label, onProgress: setExcelBusy });
+      const name = await exportMeasures({ days: period.days, window: monthWindow(period), group: reportGroup, groups: report?.groups, label: period.label, onProgress: setExcelBusy });
       notify({ tone: 'good', title: 'Medidas exportadas.', text: name });
     } catch (e) {
       notify({ tone: 'bad', title: 'No se pudo exportar.', text: e.message });
@@ -336,7 +336,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
             </section>
           )}
           <section className="ux-card ux-section">
-            <JournalDashboard trades={closed} days={period.days} />
+            <JournalDashboard trades={closed} days={period.days} periodLabel={period.month ? period.label : null} />
           </section>
         </div>
       );
