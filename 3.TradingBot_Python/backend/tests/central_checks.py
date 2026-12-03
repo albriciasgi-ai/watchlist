@@ -99,14 +99,32 @@ try:
         check("la misma senal otra vez: 409 por repetida, sin tocar Bybit", r.status_code == 409 and "repetida" in r.text.lower()
               and FakeClient.position_calls == 1, r.text)
 
+        # Solo con cuenta de practica (03/12/2026): la central sin el permiso de Real lo pide y el bot lo comprueba con
+        # la cuenta con que de verdad envia
+        FakeClient.positions = []
+        main.state.bybit_client.mode = "live"
+        calls = FakeClient.position_calls
+        r = c.post("/api/trade/manual", headers=H, json={**TRADE, "client_key": "practica|1", "practice_only": True})
+        check("con la cuenta Real y practice_only: 409 sin tocar Bybit", r.status_code == 409 and "practica" in r.text
+              and FakeClient.position_calls == calls, r.text)
+        main.state.bybit_client.mode = "demo"
+        r = c.post("/api/trade/manual", headers=H, json={**TRADE, "client_key": "practica|2", "practice_only": True})
+        check("con la cuenta Demo y practice_only sigue su camino", r.status_code != 409 and FakeClient.position_calls == calls + 1,
+              f"{r.status_code} {r.text[:120]}")
+        main.state.bybit_client.mode = "live"
+        r = c.post("/api/trade/manual", headers=H, json={**TRADE, "client_key": "practica|3"})
+        check("sin practice_only (Real permitido) la cuenta Real no frena", "practica" not in r.text, r.text[:120])
+        main.state.bybit_client.mode = "demo"
+
         # Una orden del panel, sin origen: no pasa por el filtro ni por la repeticion (aqui el Bybit simulado no ejecuta)
         FakeClient.positions = []
         manual = {k: v for k, v in TRADE.items() if k not in ("origin", "pattern", "client_key")}
         main.state.allowed_origins["CENTRAL"] = False
+        base = FakeClient.position_calls
         r1 = c.post("/api/trade/manual", headers=H, json=manual)
         r2 = c.post("/api/trade/manual", headers=H, json=manual)
         check("una orden del panel sigue como antes: ni 403 ni repetida", r1.status_code not in (403, 409) and r2.status_code not in (403, 409)
-              and FakeClient.position_calls == 3, f"{r1.status_code} {r2.status_code}")
+              and FakeClient.position_calls == base + 2, f"{r1.status_code} {r2.status_code}")
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

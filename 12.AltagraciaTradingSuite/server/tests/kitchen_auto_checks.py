@@ -234,6 +234,11 @@ try:
         except ValueError:
             bad += 1
     check("la automatica de algo que no esta armado se rechaza", bad == 3 and auto.automatic == {})
+    # Estas senales van directo a on_signal, sin el vigilante; desde el 03/12 el tope del dia las cuenta (registro en
+    # disco), asi que cada bloque empieza con el dia en blanco
+    def fresh_day():
+        auto._sent = {"day": None, "keys": []}
+    fresh_day()
     check("sin ticket ni automatica, una senal de ETH solo se registra", run(auto.on_signal(eth(30))) is None)
     item = auto.set_automatic({"arm": "kvol-v1-15m", "on": True})
     check("encender la automatica la deja escrita", item["on"] is True and auto.automatic["kvol-v1-15m"]["on"] is True)
@@ -257,6 +262,7 @@ try:
     auto.set_config({"real": True})
     out = run(auto.on_signal(eth(42)))
     check("con el permiso de Real, la automatica opera con la cuenta Real", out["status"] == "sent" and out["via"] == "auto", str(out))
+    check("con Real permitido la orden no pide cuenta de practica", "practice_only" not in bot.trades()[-1])
     check("y el ticket tambien", run(auto.on_signal(signal(43)))["status"] == "sent")
     auto.set_config({"real": False})
     bad = 0
@@ -271,10 +277,13 @@ try:
     check("sin saber cual cuenta esta activa, la automatica solo avisa", out["status"] == "skipped" and "no dice" in out["why"])
     bot.mode = "testnet"
     check("con testnet sale", run(auto.on_signal(eth(36)))["status"] == "sent")
+    check("sin el permiso de Real, la orden pide al bot una cuenta de practica (el la comprueba al enviar)",
+          bot.trades()[-1].get("practice_only") is True)
     bot.mode = "demo"
     out = run(auto.on_signal(eth(37, both=True)))
     check("largo y corto en la misma vela: no abre, tampoco en automatica", out["status"] == "skipped" and "misma vela" in out["why"])
     check("ni con ticket", "misma vela" in run(auto.on_signal(signal(38, both=True)))["why"])
+    fresh_day()   # las de arriba ya llenaron el tope de 5
     out = run(auto.on_signal(eth(39, v=99)))
     check("sin la version guardada no hay salida: solo avisa", out["status"] == "skipped" and "ya no esta guardada" in out["why"])
     auto.set_config({"enabled": False})
@@ -282,6 +291,7 @@ try:
     auto.set_config({"enabled": True})
 
     # --- lo que contesta el bot ---
+    fresh_day()
     bot.fail = ("/api/trade/manual", 403)
     out = run(auto.on_signal(signal(4)))
     check("un no del bot (origen bloqueado, direccion, riesgo diario) queda como fallida", out["status"] == "failed" and "403" in out["why"])
@@ -295,6 +305,23 @@ try:
     bot.answer = {"success": False, "status": "unknown", "message": "sin confirmar"}
     check("un resultado desconocido del bot queda como desconocido", run(auto.on_signal(signal(7)))["status"] == "unknown")
     bot.answer = None
+
+    # --- el tope del dia, en disco (03/12/2026) ---
+    fresh_day()
+    auto.set_config({"max_per_day": 2})
+    first = run(auto.on_signal(signal(60)))
+    second = run(auto.on_signal(signal(61)))
+    third = run(auto.on_signal(signal(62)))
+    check("el tope cuenta lo enviado aunque el vigilante no lo tenga anotado (mas de 2,000 senales en el dia)",
+          first["status"] == "sent" and second["status"] == "sent" and third["status"] == "skipped" and "tope" in third["why"], str(third))
+    again = ka.KitchenAuto(TMP / "k", kw.KitchenWatch(TMP / "k", symbols_source=lambda: ["BTCUSDT", "ETHUSDT"], now=clock), bot, last_price, now=clock)
+    check("y sigue contando al reiniciar la suite", again.sent_today() == 2 and again._sent["keys"] == ["kvol|1|BTCUSDT|15m|61|1", "kvol|1|BTCUSDT|15m|60|1"][::-1])
+    again.watch.listeners.clear()
+    clock.ms += 86_400_000
+    check("al dia siguiente empieza de cero", auto.sent_today() == 0)
+    clock.ms -= 86_400_000
+    fresh_day()
+    auto.set_config({"max_per_day": 5})
 
     # --- de punta a punta con el vigilante ---
     auto.set_ticket({**TICKET, "symbol": "ETHUSDT"})
