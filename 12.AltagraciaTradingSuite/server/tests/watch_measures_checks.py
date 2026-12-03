@@ -78,8 +78,8 @@ try:
         calls.append((start, stop, known))
         return {"bars": [1], "events": [
             {"t": end - step, "dir": 1, "known": end}, {"t": end - 2 * step, "dir": 1, "known": end - step},
-            {"t": end - 3 * step, "dir": -1, "known": end - 2 * step},
-            {"t": end - 5 * step, "dir": 1, "known": end - 4 * step},           # fuera de las 4 velas
+            {"t": end - 90 * step, "dir": -1, "known": end - 89 * step},     # hace 22.5 horas: cuenta
+            {"t": end - 97 * step, "dir": 1, "known": end - 96 * step},         # fuera de las 24 horas
             {"t": end - step, "dir": -1, "known": at + 60_000}]}             # se conoce despues: no cuenta
     real_detect = wm.of_elements.detect
     wm.of_elements.detect = fake_detect
@@ -88,8 +88,8 @@ try:
         of_short = wm.of_block("BTCUSDT", at, -1)
     finally:
         wm.of_elements.detect = real_detect
-    check("Elementos OF: a favor y en contra en las ultimas 4 velas, sin lo conocido despues",
-          of == {"w_of_favor_15m": 2, "w_of_contra_15m": 1} and of_short == {"w_of_favor_15m": 1, "w_of_contra_15m": 2}, str(of))
+    check("Elementos OF: a favor y en contra en las ultimas 24 horas, sin lo conocido despues",
+          of == {"w_of_favor_24h": 2, "w_of_contra_24h": 1} and of_short == {"w_of_favor_24h": 1, "w_of_contra_24h": 2}, str(of))
     check("y se piden solo hasta la hora de la decision", calls and all(k == at and s2 < end for _, s2, k in calls))
 
     # --- liquidaciones: una sola fuente por dia, por delante y por detras ---

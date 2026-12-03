@@ -26,7 +26,7 @@ import market_routes
 import watch_measures  # los indicadores testigo (02/12/2026)
 import wise_smc_measures  # Williams y estructura SMC con williams.py y smc.py de App 1 (20/11/2026)
 
-MEASURES_VERSION = 4
+MEASURES_VERSION = 5
 BTC = "BTCUSDT"
 MINUTE = 60000
 DAY = 86400000

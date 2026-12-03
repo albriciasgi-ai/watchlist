@@ -25,7 +25,7 @@ EMAS = (20, 50, 200)
 SLOPE_BARS = 5
 VPA_BARS = {"15m": 3000, "1h": 2000, "4h": 1200}
 VWAP_BARS = 400                 # velas de 15m para la VWAP de la sesión (la sesión dura 96)
-OF_BARS = 4                     # velas de 15m en que se cuentan los Elementos OF
+OF_BARS = 96                    # velas de 15m en que se cuentan los Elementos OF: las últimas 24 horas (02/12, pedido del usuario)
 LIQ_DAYS = 30
 LIQ_BAND = 0.03                 # liquidaciones a menos de 3 % del precio
 HL_BAND = 5.0                   # Hyperliquid: liquidaciones a menos de 5 % del precio
@@ -46,8 +46,8 @@ CATALOG += [
     ("w_vpa_meter_15m", "Medidor del Lector VPA 15m, a favor", "vpa"),
     ("w_vpa_meter_1h", "Medidor del Lector VPA 1h, a favor", "vpa"),
     ("w_vpa_meter_4h", "Medidor del Lector VPA 4h, a favor", "vpa"),
-    ("w_of_favor_15m", f"Elementos OF a favor en las últimas {OF_BARS} velas de 15m", "of"),
-    ("w_of_contra_15m", f"Elementos OF en contra en las últimas {OF_BARS} velas de 15m", "of"),
+    ("w_of_favor_24h", "Elementos OF a favor en las últimas 24 horas (velas de 15m)", "of"),
+    ("w_of_contra_24h", "Elementos OF en contra en las últimas 24 horas (velas de 15m)", "of"),
     ("w_liq_ahead", f"Liquidado en {LIQ_DAYS} días a menos de {int(LIQ_BAND * 100)} % por delante del trade (M USD)", "liq"),
     ("w_liq_behind", f"Liquidado en {LIQ_DAYS} días a menos de {int(LIQ_BAND * 100)} % por detrás del trade (M USD)", "liq"),
     ("w_hl_ahead", f"Hyperliquid: liquidaciones a menos de {int(HL_BAND)} % por delante (M USD)", "hl"),
@@ -200,15 +200,15 @@ def compute(frames: Dict[str, Dict[str, np.ndarray]], at: int, side: int, btc=No
 
 
 def of_block(symbol: str, at: int, side: int, live: bool = True) -> Dict[str, Any]:
-    """Elementos OF de las últimas OF_BARS velas de 15m cerradas antes de `at`, a favor y en contra."""
+    """Elementos OF de las últimas OF_BARS velas de 15m (24 horas) cerradas antes de `at`, a favor y en contra."""
     step = STEP["15m"]
     end = at // step * step                     # inicio de la vela en curso: las anteriores ya cerraron
     res = of_elements.detect(symbol, 15, end - OF_BARS * step, end - 1, at, band_days=0, live=live)
     events = [e for e in res.get("events") or [] if end - OF_BARS * step <= e.get("t", 0) < end and e.get("known", 0) <= at]
     if not res.get("bars"):
         return {}                               # sin almacén de trades en esas velas
-    return {"w_of_favor_15m": sum(1 for e in events if e.get("dir") == side),
-            "w_of_contra_15m": sum(1 for e in events if e.get("dir") == -side)}
+    return {"w_of_favor_24h": sum(1 for e in events if e.get("dir") == side),
+            "w_of_contra_24h": sum(1 for e in events if e.get("dir") == -side)}
 
 
 def liq_block(symbol: str, at: int, side: int, price: float) -> Dict[str, Any]:

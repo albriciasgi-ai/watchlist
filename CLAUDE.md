@@ -60,13 +60,13 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 **Pedido:** tras la fase 1, «haz el commit y sigue con la fase 2», que un trade manual tenga todo el registro menos el de la cocina «con los indicadores de vigilancia», y «sigue con las fases 2 a 4 sin pedirme autorización».
 
 **Cambios:**
-1. **Fase 2, testigos** (`watch_measures.py`): 30 medidas más en cada trade (manual o de la central), desde su lado: EMA 20/50/200 y su pendiente en 15m, 1h y 4h, la VWAP de la sesión, el medidor del Lector VPA, los Elementos OF recientes, las liquidaciones cercanas, Hyperliquid (liquidaciones y funding), el funding de Bybit, BTC y el régimen de 4h. Con lo conocido antes de la hora.
+1. **Fase 2, testigos** (`watch_measures.py`): 30 medidas más en cada trade (manual o de la central), desde su lado: EMA 20/50/200 y su pendiente en 15m, 1h y 4h, la VWAP de la sesión, el medidor del Lector VPA, los Elementos OF de las últimas 24 horas, las liquidaciones cercanas, Hyperliquid (liquidaciones y funding), el funding de Bybit, BTC y el régimen de 4h. Con lo conocido antes de la hora.
 2. **Fase 3:** las mismas medidas al abrirse y al cerrarse la posición, y la trayectoria vela a vela en R (cuándo tocó +1R, lo mejor, lo peor antes de lo mejor), con su dibujo en la ficha y «Los tres» en «Medidas».
 3. **Fase 4:** el informe de ganadoras contra perdedoras por estrategia (o los manuales) y por momento, con una tabla por estrategia (acierto, P&L y R), y «Medidas a Excel» con una fila por trade y una columna por medida y momento.
 4. **Pruebas:** `watch_measures_checks.py` (18), `journal_checks.py` (106) y `journalmoments.test.mjs` (6).
 
 **IMPORTANTE:**
-- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. Las medidas guardadas se vuelven a calcular (versión 4): cada trade pide sus velas otra vez al abrir su ficha o en el informe, de a 8.
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. Las medidas guardadas se vuelven a calcular (versión 5): cada trade pide sus velas otra vez al abrir su ficha o en el informe, de a 8.
 - **Medido con datos reales** (solo leyendo) y **visto en pantalla** en una copia aislada con un bot falso. Sin ver en Electron.
 - Los testigos no están validados contra el azar: sirven para comparar ganadoras contra perdedoras, con el aviso de muestra pequeña de siempre.
 
