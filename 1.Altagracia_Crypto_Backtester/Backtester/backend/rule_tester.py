@@ -3789,6 +3789,37 @@ def history(symbol=None, stale=False):
     return [r for r in rows if (symbol is None or r.get("symbol") == symbol) and (stale or not _stale(r))]
 
 
+def rule_runs(symbol, raw_rule):
+    """Lo que el panel muestra de la estrategia en la mesa (03/12): la última corrida de esa regla exacta en cada fase y,
+    si es de la cocina, la última de cada otra versión suya en cada fase (para ofrecerla aparte, con su nombre, y no
+    mostrarla como si fuera esta). Solo lee el registro."""
+    rule = clean_rule(raw_rule)
+    if rule is None:
+        return {"success": False, "message": "La regla no tiene elementos conocidos"}
+    digest = rule_hash(symbol, rule)
+
+    def brief(record):
+        s = record.get("summary") or {}
+        ref = (record.get("rule") or {}).get("kitchenRef") or {}
+        return {"id": record["id"], "phase": record["phase"], "at": record.get("at"), "n": s.get("n"), "avgR": s.get("avgR"),
+                "winRate": s.get("winRate"), "edge": record.get("edge"), "free": bool(record.get("free")),
+                "name": ref.get("name") or record.get("name"), "v": ref.get("v")}
+
+    phases, others = {}, {}
+    sid = ((rule.get("kitchenRef") or {}).get("id")) if rule.get("kitchen") else None
+    for record in history(symbol):
+        if record.get("hash") == digest:
+            if record["phase"] not in phases or record.get("at", 0) >= phases[record["phase"]]["at"]:
+                phases[record["phase"]] = brief(record)
+        elif sid and ((record.get("rule") or {}).get("kitchenRef") or {}).get("id") == sid:
+            item = brief(record)
+            key = (item["phase"], item["v"], record.get("tf"))
+            if key not in others or item["at"] >= others[key]["at"]:
+                others[key] = item
+    return {"success": True, "hash": digest, "phases": {str(k): v for k, v in phases.items()},
+            "others": sorted(others.values(), key=lambda x: (x["phase"], -(x["v"] or 0)))}
+
+
 def _save(result, digest):
     # Con los milisegundos y cuatro letras al azar: dos trabajos de la misma regla en el mismo segundo pisaban su archivo (O-28)
     run_id = f"{result['symbol']}_{result['rule']['tf']}_f{result['phase']}_{digest}_{int(time.time() * 1000)}{uuid.uuid4().hex[:4]}"

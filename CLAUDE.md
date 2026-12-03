@@ -70,6 +70,28 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 - 3 Diciembre 2026: El Panel del Backtesting Global, Rehecho
+
+**Pedido:** el panel lateral del backtesting global era «confuso». Tras cuatro prototipos (https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL), eligió el D: el camino en tres pasos con la barra de corrida fija, y la curva del equity en el informe.
+
+**Cambios** (`MesaParts.jsx`, `mesa.js` y `RuleTesterApp.jsx`; `KitchenPanel.jsx` y `rule_tester.py`):
+1. **Cuatro lugares a la izquierda** en lugar de las 13 pestañas: Armar, Informe, Explorar y Archivo, cada uno con sus vistas.
+2. **Arriba, siempre, lo que está en la mesa** (la estrategia y su versión, o «cambios sin guardar») y sus tres fases como tarjetas, cada una con su resultado. Un clic elige la fase.
+3. **El informe es de lo que está en la mesa:** la fase sin correr lo dice, con las otras versiones aparte y «Ponerla en la mesa».
+4. **Abajo, la barra de corrida:** dice en palabras qué se corre («T02 … · v5 · BTCUSDT · 4h · fase 2») y es la única que corre.
+5. **La respuesta del informe:** una frase y tres preguntas (¿gana algo?, ¿es más que suerte?, ¿se aguanta? con la curva y su mayor caída). Lo demás, plegado en «Análisis completo».
+6. **Corregido de paso:** «Probar» con una versión vieja abierta la guardaba otra vez como la última; ahora una versión sin cambios se corre tal cual.
+7. **Pruebas:** `mesa.test.mjs` (5) y `test_rule_runs.py` (2).
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Visto en pantalla** en una copia aislada con copias de sus corridas de T02, a 1366×768. Sin ver: los estilos oscuros y el gráfico con velas.
+- **En la copia corrí T02 v1 en la fase 3, sin gasto** (para probar la barra): −0.05 R en 123 trades. No está en su registro.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "El panel del backtesting global, rehecho (03/12)"
+
+---
+
 ### Altagracia Trading Suite - 3 Diciembre 2026: Prueba a Fondo de la Suite y lo que Corrigió
 
 **Pedido:** «probemos a profundidad la app 12 para encontrar posibles bugs en la operación», pestaña por pestaña y botón por botón, de manera autónoma.

@@ -872,6 +872,8 @@ export function saveStore(store, storage = globalThis.localStorage) {
 
 // La salida no va al motor, pero es parte de la estrategia: cambiarla es otra versión
 const core = (doc) => { const clean = normalizeDoc(doc); return JSON.stringify([docForEngine(clean), clean.exit]); };
+/** Lo que distingue a una versión de otra (sin los ajustes): para saber si la cocina tiene cambios sin guardar */
+export const docCore = core;
 
 /**
  * A qué estrategia guardada va un guardado: a la que está abierta en la cocina si conserva su nombre; con otro nombre,

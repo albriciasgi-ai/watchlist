@@ -4085,6 +4085,14 @@ async def search_kitchen_genes(request: Request):
         return {"success": False, "message": str(error)}
 
 
+@app.post("/api/tester/rule-runs/{symbol}")
+@limiter.limit("240/minute")
+async def tester_rule_runs(request: Request, symbol: str):
+    """La estrategia en la mesa (03/12): su última corrida en cada fase y las de sus otras versiones (body: rule)."""
+    body = await request.json()
+    return await run_in_threadpool(rule_tester.rule_runs, sanitize_filename(symbol), (body or {}).get("rule") or {})
+
+
 @app.post("/api/search/{search_id}/save-version")
 @limiter.limit("30/minute")
 async def search_save_version(request: Request, search_id: str):

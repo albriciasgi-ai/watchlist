@@ -13,6 +13,8 @@ import RegimeTab from './RegimeTab';
 import RuleMonteCarlo from './RuleMonteCarlo';
 import RuleFrequency from './RuleFrequency';
 import StrategiesTab from './StrategiesTab';
+import { Rail, Mesa, Views, RunBar, Answer, PhaseEmpty } from './MesaParts.jsx';
+import { PLACES, placeOf, mesaShort } from './mesa.js';
 import KitchenPanel from '../kitchen/KitchenPanel.jsx';
 import { kitchenRule } from '../kitchen/kitchenDoc.js';
 import { handoffFor, handoffOf, openChannel, readHandoff, writeHandoff } from '../kitchen/kitchenSync.js';
@@ -364,9 +366,12 @@ const RuleTesterApp = () => {
   const [kitchenRefresh, setKitchenRefresh] = useState(0);   // Tras una corrida, la cocina vuelve a mirar qué fases gastó cada versión
 
   const result = results[phase] || null;
-  // La última corrida que se vio, aunque se cambie de fase (03/12): con una estrategia de la cocina, los botones de abajo la
-  // corren en la fase elegida. Ir a «Avanzado» la suelta: desde ahí los botones corren la regla de esa pestaña
-  const [inView, setInView] = useState(null);
+  // El panel del backtesting global (03/12, prototipo D): lo que está en la mesa. La cocina abierta en «Armar», la regla
+  // de «Avanzado» o la corrida que se abrió: lo último que se tocó. Sus fases van arriba y la barra de abajo la corre
+  const [mesa, setMesa] = useState(null);
+  const [mesaRuns, setMesaRuns] = useState(null);       // Sus corridas por fase y las de sus otras versiones
+  const [lastViews, setLastViews] = useState({});       // La última vista de cada lugar
+  const probeRef = useRef(null);                        // «Probar» de la cocina abierta en «Armar»
   const phaseInfo = info?.phases?.find(p => p.phase === phase) || null;
   const names = useMemo(() => Object.fromEntries((info?.elements || []).map(e => [e.code, e.name])), [info]);
   const patch = (change) => setRule(previous => ({ ...previous, ...change }));
@@ -510,7 +515,7 @@ const RuleTesterApp = () => {
   }, [symbol, chartTf, external]);
 
   // El trabajo en curso: avance cada segundo, y al terminar se lee la corrida
-  const loadRun = useCallback(async (id) => {
+  const loadRun = useCallback(async (id, keepTab = false) => {
     const run = await api(`/api/tester/result/${id}`);
     if (!run.success) {
       setMessage(run.message || 'No se pudo leer la corrida');
@@ -526,12 +531,13 @@ const RuleTesterApp = () => {
       }
       return next;
     });
+    setMesa({ kind: 'run', rule: run.rule });
     setPhase(run.phase);
     setSelected(null);
     setDetail(null);
     setSens(null);
     setShown(PAGE);
-    setTab('resumen');
+    if (!keepTab) setTab('resumen');
   }, []);
 
   // Una moneda abierta desde "Todas" llega con su corrida en la dirección (&run=): se abre con sus trades. Solo una corrida
@@ -952,6 +958,8 @@ const RuleTesterApp = () => {
   };
 
   // ==================== «Armar»: la cocina en el backtesting global (29/11) ====================
+  const onKitchenStateRef = useRef(null);
+  const onKitchenState = useCallback((state) => onKitchenStateRef.current?.(state), []);
   const handleKitchenBands = useCallback((bands) => {
     kitchenBandsRef.current = bands || [];
     if (tabRef.current === 'armar') {
@@ -2363,6 +2371,9 @@ const RuleTesterApp = () => {
           Variantes probadas en la fase 1: {result.gate?.variantsPhase1 ?? '—'}.
         </div>
       )}
+      <Answer result={result} />
+      <details className="rt-full">
+      <summary>Análisis completo: señales, cifras, la curva como cuenta, Monte Carlo, contra el azar y hasta dónde llegó</summary>
       <div className="rt-group">
         <h4>Señales</h4>
         <Funnel steps={signalFunnel(result)} />
@@ -2500,6 +2511,7 @@ const RuleTesterApp = () => {
         </div>
       )}
       {result.phase === 1 && <RuleFrequency key={result.id} symbol={symbol} rule={result.rule} />}
+      </details>
     </>
   );
 
@@ -3015,19 +3027,104 @@ const RuleTesterApp = () => {
       global={{
         phase, probe: probeKitchen, coinGroup, setCoinGroup: (value) => { setCoinGroup(value); setAllReport(null); }, groups: coinGroups,
         busy: running || allStarting, refresh: kitchenRefresh, free: freeMode,
-        setTimeframe: (tf) => { if (CHART_TIMEFRAMES.includes(tf)) setChartTf(tf); }   // Una estrategia guardada se abre en su marco
+        setTimeframe: (tf) => { if (CHART_TIMEFRAMES.includes(tf)) setChartTf(tf); },   // Una estrategia guardada se abre en su marco
+        bar: true, probeRef, onState: onKitchenState
       }}
     />
   );
-  // La barra de abajo (fuera de «Armar» y «Avanzado»): con una estrategia de la cocina a la vista, corre esa misma versión
-  // (03/12: el usuario corrió «T02… v3» en la fase 1 desde «Armar» y la fase 2 con este botón, que corría la regla de
-  // «Avanzado», otra regla). La de la corrida de «Resumen» o la de «Todas»
-  const footSource = tab === 'regla' ? null : (tab === 'todas' && allRuleRef.current?.kitchen ? allRuleRef.current : result?.rule || inView);
-  const footKitchen = footSource?.kitchen ? footSource : null;
-  const footName = footKitchen ? `${footKitchen.kitchenRef?.name || 'Estrategia'}${footKitchen.kitchenRef?.v ? ` v${footKitchen.kitchenRef.v}` : ''}` : '';
-  const footWarning = '';
-  useEffect(() => { if (result?.rule) setInView(result.rule); }, [result]);
-  useEffect(() => { if (tab === 'regla') setInView(null); }, [tab]);
+  // ==================== La mesa, sus fases y la barra de corrida (03/12, prototipo D) ====================
+  const place = placeOf(tab);
+  const placeViews = (PLACES.find(item => item.key === place) || PLACES[0]).views;
+  const goPlace = (key) => {
+    const item = PLACES.find(entry => entry.key === key) || PLACES[0];
+    setTab(lastViews[key] || item.views[0]);
+  };
+  const mesaRule = mesa?.kind === 'kitchen' ? (mesa.meta && !mesa.dirty ? kitchenRule(mesa.meta) : null) : (mesa?.rule || null);
+  const mesaKey = mesaRule ? JSON.stringify(mesaRule) : '';
+  const mesaLoading = !!mesaKey && mesaRuns?.key !== mesaKey;
+  const mesaRunsNow = mesaRuns?.key === mesaKey ? mesaRuns : null;
+  const storedRun = mesaRunsNow?.phases?.[String(phase)] || null;
+  const resultHash = result ? (result.hash || String(result.id || '').split('_')[3] || null) : null;
+  const resultIsMesa = !!result && !!mesaRunsNow && resultHash === mesaRunsNow.hash;
+  const mesaTf = mesa?.kind === 'kitchen' ? (mesa.tf || chartTf) : (mesaRule ? (TF_LABEL[mesaRule.tf] || `${mesaRule.tf}m`) : chartTf);
+  const othersHere = (mesaRunsNow?.others || []).filter(item => item.phase === phase);
+  const autoLoaded = useRef(null);
+  // En «Informe», la corrida de la fase elegida de lo que está en la mesa se abre sola
+  useEffect(() => {
+    if (place !== 'informe' || tab === 'todas' || !storedRun || results[phase]?.id === storedRun.id || autoLoaded.current === storedRun.id) return;
+    autoLoaded.current = storedRun.id;
+    loadRun(storedRun.id, true).catch(() => {});
+  }, [place, tab, storedRun?.id, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sus corridas por fase, del registro: al cambiar lo que está en la mesa y tras cada corrida
+  useEffect(() => {
+    if (!mesaKey) { setMesaRuns(null); return undefined; }
+    let alive = true;
+    const timer = setTimeout(() => {
+      api(`/api/tester/rule-runs/${symbol}`, { rule: JSON.parse(mesaKey) })
+        .then(answer => { if (alive) setMesaRuns(answer.success ? { ...answer, key: mesaKey } : { key: mesaKey, phases: {}, others: [] }); })
+        .catch(() => { if (alive) setMesaRuns({ key: mesaKey, phases: {}, others: [] }); });
+    }, 250);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [mesaKey, symbol, results, kitchenRefresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickPhase = (number) => {
+    setPhase(number);
+    setOrdersView(false);
+    setSelected(null);
+    setDetail(null);
+    setSens(null);
+  };
+  // La barra de corrida: qué dice y qué hace
+  const seenWarning = (mesa?.meta?.seen || []).includes(phase)
+    ? `\n\nOjo: esta estrategia se cocinó en la simulación manual con fechas de la fase ${phase}: esta fase no llega limpia.` : '';
+  const bar = (() => {
+    const short = mesaShort(mesa);
+    const view = !storedRun ? null : results[phase]?.id === storedRun.id && place === 'informe'
+      ? { label: `Fase ${phase} ya corrida: elige otra fase arriba`, disabled: true }
+      : { label: `Ver la fase ${phase} (ya corrida)`, run: () => loadRun(storedRun.id) };
+    if (!mesa) return { label: 'Arma una estrategia para correrla', disabled: true };
+    if (mesa.kind === 'kitchen') {
+      if (mesa.blank) return { label: 'Arma la estrategia para correrla', disabled: true };
+      if (tab !== 'armar') {
+        if (mesa.dirty || !mesa.meta) return { label: 'Vuelve a «Armar» para guardar sus cambios', run: () => setTab('armar') };
+        return view || { label: `Correr «${short}» en la fase ${phase}`, run: () => runRule(mesaRule, false, seenWarning),
+          all: () => { coinGroupRef.current = coinGroup; runAllRule(mesaRule, false, seenWarning); } };
+      }
+      if (mesa.dirty || !mesa.meta) {
+        return { label: `Guardar ${mesa.id && !mesa.newName ? 'como versión nueva' : 'como estrategia nueva'} y correrla en la fase ${phase}`,
+          run: () => probeRef.current?.(false), all: () => probeRef.current?.(true) };
+      }
+      // Una versión guardada, sin cambios, se corre tal cual: «Probar» la guardaría otra vez si no es la última
+      return view || { label: `Correr «${short}» en la fase ${phase}`, run: () => runRule(mesaRule, false, seenWarning),
+        all: () => { coinGroupRef.current = coinGroup; runAllRule(mesaRule, false, seenWarning); } };
+    }
+    if (mesa.kind === 'rule') {
+      if (!mesaRule) return { label: 'Elige al menos un elemento', disabled: true };
+      return view || { label: `Correr la regla «${short}» en la fase ${phase}`, run: () => runPhase(false), all: () => runAll(false) };
+    }
+    return view || { label: `Correr «${short}» en la fase ${phase}`, run: () => runRule(mesaRule, false, ''),
+      all: () => { coinGroupRef.current = coinGroup; runAllRule(mesaRule, false, ''); } };
+  })();
+  const barProgress = running || allStarting ? (
+    <div>
+      <div className="rt-note" style={{ margin: 0 }}>{allStarting ? 'Preparando: revisando qué falta en cada moneda…' : job.all ? `Todas las monedas: ${job.symbolsDone ?? 0} de ${job.symbolsTotal ?? '…'}` : `${job.stage}… ${job.done}/${job.total}`}</div>
+      {running && <div className="rt-progress"><div style={{ width: `${Math.round(100 * job.done / Math.max(1, job.total))}%` }} /></div>}
+      {running && <div className="rt-note" style={{ marginTop: 4 }}>La primera corrida de cada marco y fase detecta los elementos de todo el tramo y tarda varios minutos. Las siguientes, segundos.</div>}
+    </div>
+  ) : null;
+  // En «Informe»: la corrida de la mesa en esta fase, o por qué no hay
+  const informeGate = (view) => {
+    if (view === 'todas' || resultIsMesa || (mesaLoading && result)) return null;
+    if (!mesa) return null;
+    if (!mesaRule) {
+      return <div className="rt-note">Lo que está en la mesa {mesa.kind === 'kitchen' && !mesa.blank ? 'tiene cambios sin guardar' : 'todavía no se puede correr'}: la barra de abajo {mesa.kind === 'kitchen' && !mesa.blank ? 'lo guarda y lo corre' : 'dice qué falta'}.</div>;
+    }
+    if (storedRun || mesaLoading) return <div className="rt-note">Abriendo la corrida…</div>;
+    return <PhaseEmpty mesaName={`«${mesaShort(mesa)}»`} phaseInfo={phaseInfo} others={othersHere} onOpen={(id) => loadRun(id)} />;
+  };
+  onKitchenStateRef.current = (state) => { if (tabRef.current === 'armar') setMesa({ kind: 'kitchen', ...state }); };
+  const formRuleKey = tab === 'regla' && rule.codes.length ? JSON.stringify(toBackendRule(rule)) : '';
+  useEffect(() => { if (tab === 'regla') setMesa({ kind: 'rule', rule: formRuleKey ? JSON.parse(formRuleKey) : null }); }, [tab, formRuleKey]);
+  useEffect(() => { setLastViews(previous => ({ ...previous, [placeOf(tab)]: tab })); }, [tab]);
   const tabs = [['armar', 'Armar'], ['regla', 'Avanzado'], ['resumen', 'Resumen'], ['trades', `Trades${trades.length ? ` ${trades.length}` : ''}`], ['patrones', 'Patrones'], ['todas', 'Todas'], ['estrategias', 'Estrategias'], ['historial', 'Historial'], ['ordenes', 'Mis órdenes'], ['revision', 'Revisión'], ['barrido', 'Barrido'], ['busqueda', 'Búsqueda'], ['regimen', 'Régimen']];
   const enabledCount = Object.values(indicatorStates).filter(Boolean).length;
 
@@ -3042,15 +3139,6 @@ const RuleTesterApp = () => {
           </select>
         ) : <strong>{symbol}</strong>}
         <span style={{ opacity: 0.7 }}>Backtesting global</span>
-        <div style={{ display: 'flex', gap: 2, marginLeft: 8 }}>
-          {(info?.phases || []).map(p => (
-            <button key={p.phase} type="button" className={`rt-btn${p.phase === phase ? ' on' : ''}`} disabled={!p.available || running}
-              title={p.available ? `${p.name}: ${p.from} a ${p.to}` : 'El almacén de trades no cubre esta fase'} onClick={() => { setPhase(p.phase); setOrdersView(false); setSelected(null); setDetail(null); setSens(null); }}>
-              Fase {p.phase} · {p.name}
-            </button>
-          ))}
-        </div>
-        {phaseInfo && <span className="rt-note">{phaseInfo.from} a {phaseInfo.to}</span>}
         <button type="button" className={`rt-btn${freeMode ? ' on' : ''}`} onClick={() => setFreeMode(on => !on)}
           title={freeMode
             ? 'Sin gasto de las fases: en la fase 1, «Armar» muestra el R y el acierto mientras cuenta, y lo que se prueba no cuenta como variante ni como fase gastada; las fases 2 y 3 corren sin confirmar, la 3 no pide la 2 y su gráfico se ve; la búsqueda no suma las miradas de las anteriores. Un resultado así ya no es una comprobación limpia. Clic: volver a gastar'
@@ -3110,17 +3198,19 @@ const RuleTesterApp = () => {
       </div>
 
       <div className="rt-body">
-        <div className="rt-side" style={{ width: sideWidth }}>
-          <div className="rt-tabs">
-            {tabs.map(([key, label]) => <button key={key} type="button" className={`rt-tab${tab === key ? ' on' : ''}`} onClick={() => setTab(key)}>{label}</button>)}
-          </div>
+        <div className="rt-side" style={{ width: sideWidth, flexDirection: 'row' }}>
+          <Rail place={place} onPlace={goPlace} />
+          <div style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Mesa mesa={mesa} symbol={symbol} tf={mesaTf} phases={info?.phases} phase={phase} runs={mesaRunsNow?.phases} free={freeMode}
+            disabled={running} onPhase={pickPhase} onChange={() => setTab('estrategias')} />
+          <Views views={placeViews} view={tab} onView={setTab} counts={{ trades: trades.length }} />
           <div className="rt-scroll">
             {message && <div className="rt-warn" onClick={() => setMessage(null)} style={{ cursor: 'pointer' }} title="Clic para cerrar">{message}</div>}
             {tab === 'armar' && kitchenTab}
             {tab === 'regla' && ruleTab}
-            {tab === 'resumen' && summaryTab}
-            {tab === 'trades' && tradesTab}
-            {tab === 'patrones' && patternsTab}
+            {tab === 'resumen' && (informeGate('resumen') || summaryTab)}
+            {tab === 'trades' && (informeGate('trades') || tradesTab)}
+            {tab === 'patrones' && (informeGate('patrones') || patternsTab)}
             {tab === 'todas' && allTab}
             {tab === 'historial' && historyTab}
             {tab === 'ordenes' && ordersTab}
@@ -3139,8 +3229,7 @@ const RuleTesterApp = () => {
             {tab === 'barrido' && <SweepTab freeMode={freeMode} onOpenKitchen={(saved) => openInArmar(saved)} />}
             {tab === 'busqueda' && <RuleSearchTab onLoadRule={(saved) => { loadBackendRule(saved); setPhase(1); setTab('regla'); }} onOpenKitchen={(saved) => openInArmar(saved)} freeMode={freeMode} />}
           </div>
-          {tab !== 'armar' && (
-          <div style={{ padding: 8, borderTop: '1px solid var(--t-line, #ddd)', flexShrink: 0 }}>
+          <div style={{ flexShrink: 0 }}>
             {tab === 'regla' && (
               <div className={`rt-plan${planOpen ? '' : ' closed'}`}>
                 <button type="button" className="rt-plan-head" onClick={() => setPlanOpen(open => !open)} aria-expanded={planOpen}
@@ -3170,40 +3259,12 @@ const RuleTesterApp = () => {
                 )}
               </div>
             )}
-            {footKitchen ? (
-              <div className="rt-note" style={{ marginBottom: 4 }}>
-                Lo que se ve es la estrategia de la cocina «{footName}»: los botones corren esa misma versión. La regla de «Avanzado» se corre desde esa pestaña.
-              </div>
-            ) : tab !== 'regla' && (
-              <div className="rt-note" style={{ marginBottom: 4 }}>Estos botones corren la regla de la pestaña «Avanzado»{rule.name ? <> («{rule.name}»)</> : null}.</div>
-            )}
-            <button type="button" className="rt-btn primary" style={{ width: '100%', padding: '6px 0' }} disabled={running || !phaseInfo?.available}
-              onClick={() => (footKitchen ? runRule(footKitchen, false, footWarning) : runPhase(false))}>
-              {running ? `${job.stage}… ${job.done}/${job.total}` : footKitchen ? `Correr «${footName}» en la fase ${phase}` : `Correr la regla de «Avanzado» en la fase ${phase}`}
-            </button>
-            <div className="rt-row" style={{ marginTop: 6, marginBottom: 0 }}>
-              <span title="Las de siempre son las 7 de App 1, con las que se han elegido las reglas. Las nuevas nunca se usaron para elegir nada: comprobar ahí una regla es como tener datos frescos en todas sus fechas">Monedas</span>
-              <select value={coinGroup} disabled={running || allStarting} onChange={(e) => { setCoinGroup(e.target.value); setAllReport(null); }}>
-                <option value="base">las de siempre ({info?.baseSymbols?.length ?? 7})</option>
-                <option value="new">las nuevas ({info?.newSymbols?.length ?? 0})</option>
-                <option value="all">todas las monedas ({(info?.baseSymbols?.length ?? 7) + (info?.newSymbols?.length ?? 0)})</option>
-                <option value="stocks">las acciones ({info?.stockSymbols?.length ?? 0})</option>
-              </select>
-            </div>
-            <button type="button" className="rt-btn" style={{ width: '100%', padding: '5px 0', marginTop: 4 }} disabled={running || allStarting} onClick={() => { if (footKitchen) { coinGroupRef.current = coinGroup; runAllRule(footKitchen, false, footWarning); } else runAll(false); }}
-              title="Corre esta fase en cada moneda con velas guardadas, una tras otra, y junta los trades en un solo informe">
-              {allStarting ? 'Preparando: revisando qué falta en cada moneda…' : running && job.all ? `Todas las monedas: ${job.symbolsDone ?? 0} de ${job.symbolsTotal ?? '…'}` : `Correr en todas las monedas (fase ${phase})`}
-            </button>
-            {running && <div className="rt-progress"><div style={{ width: `${Math.round(100 * job.done / Math.max(1, job.total))}%` }} /></div>}
-            {running && <div className="rt-note" style={{ marginTop: 4 }}>La primera corrida de cada marco y fase detecta los elementos de todo el tramo y tarda varios minutos. Las siguientes, segundos.</div>}
+          <RunBar chips={[mesaShort(mesa), `${symbol} · ${mesaTf}`, `fase ${phase}`]} label={bar.label} onRun={bar.run}
+            disabled={bar.disabled || running || allStarting || !phaseInfo?.available} progress={barProgress}
+            groups={coinGroups} group={coinGroup} onGroup={(value) => { setCoinGroup(value); setAllReport(null); }}
+            allLabel="Correr en estas monedas" onAll={bar.all} />
           </div>
-          )}
-          {tab === 'armar' && running && (
-            <div style={{ padding: 8, borderTop: '1px solid var(--t-line, #ddd)', flexShrink: 0 }}>
-              <div className="rt-note">{job.all ? `Todas las monedas: ${job.symbolsDone ?? 0} de ${job.symbolsTotal ?? '…'}` : `${job.stage}… ${job.done}/${job.total}`}</div>
-              <div className="rt-progress"><div style={{ width: `${Math.round(100 * job.done / Math.max(1, job.total))}%` }} /></div>
-            </div>
-          )}
+          </div>
         </div>
 
         <div className={`rt-split${sideDragging ? ' on' : ''}`} onMouseDown={startSideDrag} onDoubleClick={() => setSideWidth(clampSide(SIDE_DEFAULT))}
