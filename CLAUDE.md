@@ -55,6 +55,25 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + App 1 - 3 Diciembre 2026: La Radiografía con Todas sus Señales
+
+**Pedido:** la radiografía del journal daba «solo algunas de las métricas» del diseño; después, que una medida vacía diga por qué («nada en tu entrada», «ningún FVG») en lugar de «—».
+
+**Cambios:**
+1. **Liquidaciones de las monedas de la suite** (`liq_auto.py`, `liq_update.py` de App 1): la tarea diaria «App1 Liquidaciones» baja también de Coinalyze (15min, 1hour y daily) las monedas de la suite y las armadas en la central; `--suite` las baja solas. Bajadas las 29 (SHIB1000 no está en Coinalyze).
+2. **Hyperliquid sin nada cerca** cuenta como neutral, no como sin dato (`journal_insights._ratio`).
+3. **Medidas versión 6:** cada medida vacía dice por qué cuando se sabe: «ningún FVG», «ningún order block», «ninguno», «no aplica: es BTC», «nada en tu entrada» y «nada entre tu entrada y tu stop» (el libro, solo si estaba grabado).
+4. **Pruebas:** `insights_checks.py` (53), `book_checks.py` (84) y `journalmoments.test.mjs` (7).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y vuelve a calcular las medidas de cada trade.
+- **En los 34 trades del usuario,** «Liquidado delante − detrás» pasa de 10 sin dato a 1 y Hyperliquid de 16 a 7 (trades de antes del 21/11). Siguen sin dato el funding de Hyperliquid en 9 y el delta de 4 h en 4 (monedas sin grabar en esas horas).
+- Visto en una copia aislada con sus trades de BTC; sin ver en Electron.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «La radiografía»
+
+---
+
 ### Altagracia Trading Suite - 3 Diciembre 2026: El Seguimiento del Journal (Radiografía, Diez Informes, Cabina y Semáforos)
 
 **Pedido:** la información nueva del journal era «difícil de entender, necesitamos algo más gráfico y atractivo» para el seguimiento, el feedback y la mejora. Vio los prototipos en un lienzo (https://claude.ai/artifact/U66rHhFBXgMsFrHRprkDXX) y pidió «me gustan todas, hazlas completas».

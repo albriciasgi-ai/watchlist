@@ -5482,6 +5482,7 @@ MarginPad alcanza 30 días hacia atrás y Coinalyze unos 20 días en intervalos 
 - **"App1 Liquidaciones":** todos los días a las 7:30, con `backend\.venv\Scripts\pythonw.exe -B liq_auto.py` (sin ventana). Si el equipo estaba apagado corre apenas se encienda, solo con red y hasta 3 horas. Corre con la sesión del usuario abierta
 - `liq_auto.py`: Coinalyze en cada corrida y MarginPad cuando el día más nuevo guardado tiene 5 días o más, para las 7 monedas de App 1. Bitfinex no. Un candado (`actualizacion.lock`) evita dos corridas a la vez. La corrida de prueba del 7/11 duró 22 minutos, casi todo esperando el límite de Coinalyze, y terminó sin errores
 - Registro en `OrderFlowData\liquidations\actualizacion.log`. `python -B liq_auto.py --revisar` dice qué haría sin bajar nada
+- **Las monedas de la suite (03/12, para la radiografía de su journal):** además, las de `12.AltagraciaTradingSuite/data/symbols.json` y las de sus estrategias armadas (`data/kitchen/armed.json`; `SUITE_DATA` cambia la carpeta), solo con Coinalyze y en 15min, 1hour y daily (`SUITE_INTERVALS`): lo que cubre los 30 días que mira el journal. Sin MarginPad. Unas 29 monedas, unos 2 minutos cada una. `python -B liq_auto.py --suite` las pone al día a mano. Las que Coinalyze no tiene lo dicen en el registro
 - Quitarla: `Unregister-ScheduledTask -TaskName "App1 Liquidaciones"` en PowerShell, o desde el Programador de tareas
 
 A mano:

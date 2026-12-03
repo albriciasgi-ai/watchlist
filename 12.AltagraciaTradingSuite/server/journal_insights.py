@@ -53,8 +53,12 @@ def _mean(xs):
 
 
 def _ratio(a, b):
-    if a is None or b is None or (a + b) <= 0:
+    """(delante − detrás) / (delante + detrás). Sin nada a ningún lado es 0 (neutral), no «sin dato» (03/12: Hyperliquid
+    sin cuentas cerca salía «sin dato» en casi todas las monedas). Sin la medida, None."""
+    if a is None or b is None:
         return None
+    if a + b <= 0:
+        return 0.0
     return (a - b) / (a + b)
 
 

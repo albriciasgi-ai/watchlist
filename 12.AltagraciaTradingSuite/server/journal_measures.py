@@ -26,7 +26,7 @@ import market_routes
 import watch_measures  # los indicadores testigo (02/12/2026)
 import wise_smc_measures  # Williams y estructura SMC con williams.py y smc.py de App 1 (20/11/2026)
 
-MEASURES_VERSION = 5
+MEASURES_VERSION = 6  # 03/12: las liquidaciones de 30 dias de las monedas de la suite (Coinalyze) ya estan
 BTC = "BTCUSDT"
 MINUTE = 60000
 DAY = 86400000
@@ -134,7 +134,25 @@ async def moment(symbol, frames, table, at: int, side: int, planned, btc) -> Dic
     out.update(await watch_extra(symbol, int(at), side, price_at(frames, int(at))))
     for item in watch_measures.catalog():   # lo que no se pudo leer queda vacio ("—"), como las demas
         out.setdefault(item["key"], None)
-    return {"values": out, "candle": int(table["close_time"][row]), "at": int(at)}
+    return {"values": out, "empty": empty_reasons(out, symbol), "candle": int(table["close_time"][row]), "at": int(at)}
+
+
+def empty_reasons(values: Dict[str, Any], symbol: str) -> Dict[str, str]:
+    """Por que quedo vacia una medida, solo cuando se sabe que no es un dato perdido (03/12, pedido del usuario: que no
+    diga «—» lo que en realidad no habia). Las velas del momento existen: un FVG o un order block vacio es que no habia."""
+    out: Dict[str, str] = {}
+    for key, v in values.items():
+        if v is not None:
+            continue
+        if key.startswith(("fvg_behind_", "fvg_ahead_")):
+            out[key] = "ningún FVG"
+        elif key.startswith("smc_ob_atr_") and values.get("smc_bias_" + key.rsplit("_", 1)[1]) is not None:
+            out[key] = "ningún order block"
+        elif key.startswith("since_signal_") and values.get("vol_rel_" + key.rsplit("_", 1)[1]) is not None:
+            out[key] = "ninguno"
+        elif key.startswith("w_btc_") and symbol == BTC:
+            out[key] = "no aplica: es BTC"
+    return out
 
 
 async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
@@ -173,7 +191,8 @@ async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
         first = await moment(symbol, frames, table, int(at), side, planned, btc)
         result = {
             "available": True, "version": MEASURES_VERSION, "decision_at": int(at), "decision_candle": first["candle"],
-            "decision": first["values"], "complete": trade.get("status") == "closed", "moments": {},
+            "decision": first["values"], "empty": first.get("empty") or {},
+            "complete": trade.get("status") == "closed", "moments": {},
         }
         # Fase 3 (02/12): las mismas medidas al abrirse la posicion y al cerrarse, si caen en otra vela de 15m
         for name, when in (("open", opened if not trade.get("pre_existing") else None), ("close", closed)):
@@ -192,7 +211,10 @@ async def trade_measures(trade: Dict[str, Any]) -> Dict[str, Any]:
             result["trajectory"] = trajectory(f5, side, entry, stop, opened, closed or now)
     # Las del libro grabado por la suite: van con las demas, en el grupo "Libro". Sin libro de esas horas, "—"
     try:
-        result["decision"].update(await run_in_threadpool(book_measures.compute, trade))
+        reasons: Dict[str, str] = {}
+        result["decision"].update(await run_in_threadpool(book_measures.compute, trade, None, book_measures.executed_usd, reasons))
+        if result.get("available") and reasons:
+            result.setdefault("empty", {}).update(reasons)
     except Exception as e:  # el libro nunca impide las demas medidas
         result["book_error"] = str(e)[:200]
     return result

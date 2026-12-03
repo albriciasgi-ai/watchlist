@@ -425,8 +425,9 @@ def _read_series(symbol, interval):
     return {int(r["t_ms"]): (float(r["long_usd"]), float(r["short_usd"]), int(r["markets"])) for r in csv.DictReader(open(path, encoding="ascii"))}
 
 
-def coinalyze_download(symbol):
-    """Suma por intervalo los perpetuos de la moneda en todos los exchanges. Lo ya guardado no cambia."""
+def coinalyze_download(symbol, intervals=None):
+    """Suma por intervalo los perpetuos de la moneda en todos los exchanges. Lo ya guardado no cambia.
+    `intervals`: solo esos intervalos (las monedas de la suite bajan menos: 15min, 1hour y daily)."""
     key = _coinalyze_key()
     base = symbol.replace("USDT", "")
     markets = sorted(m["symbol"] for m in _coinalyze_markets(key) if m.get("base_asset") == base and m.get("is_perpetual"))
@@ -438,6 +439,8 @@ def coinalyze_download(symbol):
     raw.mkdir(parents=True, exist_ok=True)
 
     for interval, seconds in COINALYZE_INTERVALS.items():
+        if intervals and interval not in intervals:
+            continue
         start = COINALYZE_FROM if interval == "daily" else max(COINALYZE_FROM, now - 2100 * seconds)
         fresh = {}
         for first in range(0, len(markets), 20):

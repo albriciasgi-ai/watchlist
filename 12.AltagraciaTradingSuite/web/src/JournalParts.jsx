@@ -3,7 +3,7 @@
 // las piezas nuevas; lo que calculan y dicen no cambió.
 import React, { useEffect, useState } from 'react';
 import { vpaRow } from '@app1/components/backtesting/observer.js';
-import { momentsOf, momentValues, trajectoryShape, trajectoryWords } from './journalMoments.js';
+import { momentEmpty, momentsOf, momentValues, trajectoryShape, trajectoryWords } from './journalMoments.js';
 import { shortDate } from './ux.js';
 
 const num = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -183,6 +183,13 @@ export function MeasuresTable({ data, catalog }) {
   const shown = all ? moments : moments.filter(m => m.id === moment);
   const current = shown[0] || moments[0];
   const values = Object.fromEntries(moments.map(m => [m.id, momentValues(data, m.id) || {}]));
+  const empty = Object.fromEntries(moments.map(m => [m.id, momentEmpty(data, m.id)]));
+  // Una medida vacía dice por qué si se sabe («ningún FVG»); si no, «—»
+  const cell = (id, key) => {
+    const v = values[id]?.[key];
+    const why = (v === null || v === undefined) && empty[id]?.[key];
+    return why ? <span className="ux-muted" style={{ fontWeight: 400 }}>{why}</span> : value(v);
+  };
   return (
     <div className="ux-col ux-gap-8">
       {moments.length > 1 && (
@@ -207,7 +214,7 @@ export function MeasuresTable({ data, catalog }) {
                 <tr><td colSpan={moments.length + 1} className="ux-measures-group">{group}</td></tr>
                 {items.map(item => (
                   <tr key={item.key}><td className="ux-muted" style={{ overflowWrap: 'anywhere' }}>{item.label}</td>
-                    {moments.map(m => <td key={m.id} className="ux-right">{value(values[m.id][item.key])}</td>)}</tr>
+                    {moments.map(m => <td key={m.id} className="ux-right">{cell(m.id, item.key)}</td>)}</tr>
                 ))}
               </React.Fragment>
             ))}
@@ -220,7 +227,7 @@ export function MeasuresTable({ data, catalog }) {
             <React.Fragment key={group}>
               <div className="ux-measures-group">{group}</div>
               {items.map(item => (
-                <div key={item.key} className="ux-measure"><span className="ux-muted">{item.label}</span><b>{value(values[current.id]?.[item.key])}</b></div>
+                <div key={item.key} className="ux-measure"><span className="ux-muted">{item.label}</span><b>{cell(current.id, item.key)}</b></div>
               ))}
             </React.Fragment>
           ))}

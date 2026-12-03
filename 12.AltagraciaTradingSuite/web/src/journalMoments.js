@@ -17,6 +17,16 @@ export function momentValues(data, moment) {
   return got.same === 'decision' ? data.decision || null : got.values || null;
 }
 
+/** Por qué quedó vacía cada medida en un momento (03/12): «ningún FVG», «nada en tu entrada»… Solo lo que el servidor
+ * sabe que no había; lo demás sigue «—» */
+export function momentEmpty(data, moment) {
+  if (!data?.available) return {};
+  if (moment === 'decision') return data.empty || {};
+  const got = data.moments?.[moment];
+  if (!got) return {};
+  return (got.same === 'decision' ? data.empty : got.empty) || {};
+}
+
 /** Los momentos que tiene el trade, con la vela de cada uno ({ id, label, candle, same }) */
 export function momentsOf(data) {
   if (!data?.available) return [];
