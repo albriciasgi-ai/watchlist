@@ -69,7 +69,8 @@ def _round(x, digits=3):
     return None if x is None or not np.isfinite(x) else round(float(x), digits)
 
 
-def decision_measures(base, symbol: str, side: int, entry: Optional[float], stop: Optional[float], at: int) -> Dict[str, Optional[float]]:
+def decision_measures(base, symbol: str, side: int, entry: Optional[float], stop: Optional[float], at: int,
+                      reasons: Optional[Dict[str, str]] = None) -> Dict[str, Optional[float]]:
     out = {key: None for key, _ in CATALOG}
     last_closed = at - at % MINUTE  # el minuto en curso al decidir no esta cerrado
     cols = _columns(base, symbol, last_closed - 24 * 60 * MINUTE, last_closed)
@@ -124,6 +125,8 @@ def decision_measures(base, symbol: str, side: int, entry: Optional[float], stop
             before = book_store.zone_depth(then[-1][0], then[-1][1][f"twa_{book_side}"], book_side, a_, b_)[1]
             if before > 0:
                 out["book_protect_chg"] = _round(100.0 * (now_usd - before) / before, 1)
+            elif reasons is not None:   # el libro cubria el tramo y no habia nada con que comparar (03/12)
+                reasons["book_protect_chg"] = "nada entre tu entrada y tu stop"
     return out
 
 
@@ -140,7 +143,8 @@ def _zone_at(secs, book_side: str, lo: float, hi: float, t: int) -> Optional[flo
     return book_store.zone_depth(best[0], best[1], book_side, lo, hi)[1]
 
 
-def fill_measures(base, symbol: str, side: int, entry: float, filled_at: int, executed=None) -> Dict[str, Optional[float]]:
+def fill_measures(base, symbol: str, side: int, entry: float, filled_at: int, executed=None,
+                  reasons: Optional[Dict[str, str]] = None) -> Dict[str, Optional[float]]:
     out = {"book_fill_pulled": None, "book_fill_exec": None}
     book_side = "b" if side > 0 else "a"
     lo, hi = entry * (1 - ZONE), entry * (1 + ZONE)
@@ -149,6 +153,8 @@ def fill_measures(base, symbol: str, side: int, entry: float, filled_at: int, ex
     before5 = _zone_at(secs, book_side, lo, hi, filled_at - 5000)
     if before30 and before5 is not None:
         out["book_fill_pulled"] = _round(100.0 * max(0.0, 1.0 - before5 / before30), 1)
+    elif before30 == 0 and reasons is not None:   # el libro cubria tu entrada y no habia nada de tu lado (03/12)
+        reasons["book_fill_pulled"] = reasons["book_fill_exec"] = "nada en tu entrada"
     if before30 and executed is not None:
         traded = executed(symbol, filled_at - filled_at % MINUTE, lo, hi, side)
         if traded is not None:
@@ -175,7 +181,7 @@ def executed_usd(symbol: str, minute: int, lo: float, hi: float, side: int) -> O
     return total
 
 
-def compute(trade: dict, base=None, executed=executed_usd) -> Dict[str, Optional[float]]:
+def compute(trade: dict, base=None, executed=executed_usd, reasons: Optional[Dict[str, str]] = None) -> Dict[str, Optional[float]]:
     """Todas las medidas del libro de un trade del journal (las del llenado, si se lleno despues de decidir)."""
     base = base or _base()
     side = 1 if trade.get("side") == "Buy" else -1
@@ -187,8 +193,8 @@ def compute(trade: dict, base=None, executed=executed_usd) -> Dict[str, Optional
         return out
     entry = trade.get("entry") or (decision.get("order") or {}).get("entry")
     stop = trade.get("initial_stop_loss") or (decision.get("order") or {}).get("stop")
-    out.update(decision_measures(base, symbol, side, entry, stop, int(at)))
+    out.update(decision_measures(base, symbol, side, entry, stop, int(at), reasons))
     opened = trade.get("opened_at")
     if entry and opened:
-        out.update(fill_measures(base, symbol, side, float(entry), int(opened), executed))
+        out.update(fill_measures(base, symbol, side, float(entry), int(opened), executed, reasons))
     return out

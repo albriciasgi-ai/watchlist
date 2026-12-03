@@ -544,8 +544,34 @@ try:
     check("libro: lo negociado en tu entrada / lo que habia 30 s antes", gf["book_fill_exec"] == 2.0, str(gf["book_fill_exec"]))
     check("libro: lo negociado se pide del minuto del llenado, contra tu lado", asked == [("FILLUSDT", fill - fill % MIN, 1)], str(asked))
 
-    empty = book_measures.compute({**trade, "symbol": "NADAUSDT"}, mbase, fake_executed)
+    # 03/12: el libro cubre tu entrada y no hay nada de tu lado 30 s antes: vacia, pero con su motivo
+    raw = {}
+    for m in (fill - fill % MIN - MIN, fill - fill % MIN):
+        ts = list(range(m, m + MIN, 1000))
+        rows_b = np.zeros((60, nf), np.float32)
+        for r, s_ in enumerate(ts):
+            rows_b[r, fzone] = 0.0 if s_ <= fill - 30_000 else 1.0
+        head = {"v": 1, "s": "CEROUSDT", "t": m, "tick": tick, "step": fstep, "kmid": kmid_f, "n": nf, "ts": ts,
+                "bb": [68990.0] * 60, "ba": [69000.0] * 60, "cov": MIN, "gap": False}
+        raw.setdefault(book_store.day_path(mbase, "CEROUSDT", book_store.day_of(m), "bks"), []).append(
+            book_store.seconds_block(m, head, rows_b, np.zeros((60, nf), np.float32)))
+    for path, items in raw.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"".join(items))
+    book_store._index.clear()
+    why = {}
+    gc = book_measures.compute({**trade, "symbol": "CEROUSDT", "opened_at": fill}, mbase, fake_executed, why)
+    check("libro: nada en tu entrada 30 s antes del llenado: vacia y con su motivo",
+          gc["book_fill_pulled"] is None and why.get("book_fill_pulled") == "nada en tu entrada"
+          and why.get("book_fill_exec") == "nada en tu entrada", str(why))
+    why_full = {}
+    book_measures.compute({**trade, "symbol": "FILLUSDT", "opened_at": fill}, mbase, fake_executed, why_full)
+    check("libro: con liquidez en tu entrada no hay motivo de vacio", "book_fill_pulled" not in why_full, str(why_full))
+
+    why_none = {}
+    empty = book_measures.compute({**trade, "symbol": "NADAUSDT"}, mbase, fake_executed, why_none)
     check("libro: sin libro de esas horas, todo queda vacio", all(v is None for v in empty.values()))
+    check("libro: sin libro no se inventa un motivo (sigue «—»)", why_none == {}, str(why_none))
     keys = {k["key"] for k in book_measures.catalog()}
     check("libro: el catalogo trae cada medida una vez, en el grupo Libro",
           keys == set(got) and len(keys) == len(book_measures.catalog()) and all(k["group"] == "Libro" for k in book_measures.catalog()))

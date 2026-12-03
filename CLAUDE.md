@@ -86,6 +86,51 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ---
 
+### App 1 - 3 Diciembre 2026: Guardar una Candidata de la Búsqueda como Estrategia Nueva
+
+**Pedido:** una búsqueda desde T02 dio una candidata, pero al darle «Guardar como versión nueva» no aparecía en las estrategias de «Armar».
+
+**Causa:** el botón no creaba otra estrategia: sumaba una versión a T02. Los dos clics del usuario quedaron como las versiones 2 y 3 de T02, y además iguales a la 1, porque la finalista era «la estrategia tal como está».
+
+**Cambios** (`search_kitchen.py`, `rule_search.py`, `main.py`, `RuleSearchTab.jsx`, `KitchenPanel.jsx`, `kitchenSync.js`):
+1. **«Guardar como estrategia nueva»** (de fábrica): otra estrategia, «<base> · búsq. dd/mm #n», con la moneda, el marco y los ajustes de la base. Guardarla otra vez no la repite.
+2. **«Como versión de la base»:** lo de antes, aparte.
+3. **Sin copias:** una candidata igual a una versión ya guardada no se guarda, y lo dice. «La estrategia tal como está» no ofrece guardar.
+4. **Bajo la candidata,** lo que se guardó y «Abrirla en «Armar»». La lista de «Armar» se pone al día sola, en las dos ventanas.
+5. **Pruebas:** `test_search_kitchen.py`, al día (11). Pasa `test_sweep_kitchen.py`.
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- Las versiones 2 y 3 que ya tiene T02 son iguales a la 1; se pueden dejar.
+- La estrategia nueva sale al final de la lista de «Armar».
+- **Visto en pantalla** en una copia aislada con una copia de la búsqueda del 03/12 a 1366×768, sin el gráfico: el servidor de prueba no terminó de cargar las velas de 4h.
+- **Después, la fase 2 «de otra estrategia»:** el usuario corrió T02 v3 en la fase 1 desde «Armar» y la fase 2 con el botón verde de abajo, que corría la regla del formulario de «Avanzado» («nueva»), otra regla. Ahora (`RuleTesterApp.jsx`):
+  - con una estrategia de la cocina a la vista (la de «Resumen», también después de cambiar de fase), los dos botones de abajo corren esa misma versión y lo dicen: «Correr «T02… v3» en la fase 2»;
+  - si no, dicen «Correr la regla de «Avanzado»…» con su nombre; ir a «Avanzado» suelta la estrategia;
+  - la confirmación de las fases 2 y 3 empieza con lo que se va a correr.
+  - Visto en la copia aislada con su corrida de la fase 1 (sin correr la fase 2). Volver a correr la regla guardada de una corrida da la misma huella que «Probar».
+
+---
+
+### Altagracia Trading Suite + App 1 - 3 Diciembre 2026: La Radiografía con Todas sus Señales
+
+**Pedido:** la radiografía del journal daba «solo algunas de las métricas» del diseño; después, que una medida vacía diga por qué («nada en tu entrada», «ningún FVG») en lugar de «—».
+
+**Cambios:**
+1. **Liquidaciones de las monedas de la suite** (`liq_auto.py`, `liq_update.py` de App 1): la tarea diaria «App1 Liquidaciones» baja también de Coinalyze (15min, 1hour y daily) las monedas de la suite y las armadas en la central; `--suite` las baja solas. Bajadas las 29 (SHIB1000 no está en Coinalyze).
+2. **Hyperliquid sin nada cerca** cuenta como neutral, no como sin dato (`journal_insights._ratio`).
+3. **Medidas versión 6:** cada medida vacía dice por qué cuando se sabe: «ningún FVG», «ningún order block», «ninguno», «no aplica: es BTC», «nada en tu entrada» y «nada entre tu entrada y tu stop» (el libro, solo si estaba grabado).
+4. **Pruebas:** `insights_checks.py` (53), `book_checks.py` (84) y `journalmoments.test.mjs` (7).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y vuelve a calcular las medidas de cada trade.
+- **En los 34 trades del usuario,** «Liquidado delante − detrás» pasa de 10 sin dato a 1 y Hyperliquid de 16 a 7 (trades de antes del 21/11). Siguen sin dato el funding de Hyperliquid en 9 y el delta de 4 h en 4 (monedas sin grabar en esas horas).
+- Visto en una copia aislada con sus trades de BTC; sin ver en Electron.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «La radiografía»
+
+---
+
 ### App 1 - 3 Diciembre 2026: El Informe Nuevo del Barrido y la Búsqueda
 
 **Pedido:** un formato del informe del barrido y de la búsqueda «más fácil de entender, visualmente atractivo e intuitivo», con 3 prototipos antes de tocar la app. Vio los tres (https://claude.ai/artifact/Pw9mzBmjyCZVgTZpuHcWiD), pidió combinarlos «sin generar información redundante», eligió el cuarto, y pidió al final la lista de las otras mejores, para elegir cada una y ver su análisis completo.

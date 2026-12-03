@@ -153,12 +153,30 @@ def test_la_busqueda_desde_una_estrategia_corre_y_guarda_una_version(monkeypatch
     shown = {row["key"] for row in found["best"]}
     assert not any(state["evaluated"][k].get("same") for k in shown)
     other = next(row for row in found["best"] if row["changes"])
-    saved = rs.save_candidate(answer["search"], other["key"])
-    assert saved["success"] and saved["v"] == 2
+    # Como versión de la base
+    saved = rs.save_candidate(answer["search"], other["key"], as_new=False)
+    assert saved["success"] and saved["v"] == 2 and saved["id"] == "kbase" and not saved["new"]
     item = kitchen_store.get("kbase")
     assert [v["v"] for v in item["versions"]] == [1, 2]
     again = kt.clean_rule({"kitchen": {"doc": item["versions"][1]["doc"], "exit": item["versions"][1]["doc"]["exit"]}, "kitchenRef": {}, "tf": 240})
     assert rs.rule_key(again) == other["key"]
+    # Otra vez la misma: no suma una versión igual (la anterior ya la tiene)
+    twice = rs.save_candidate(answer["search"], other["key"], as_new=False)
+    assert twice["success"] and twice["v"] == 2 and twice["already"] == "base"
+    assert [v["v"] for v in kitchen_store.get("kbase")["versions"]] == [1, 2]
+    # La estrategia tal como está no se guarda: es la versión 1
+    base_key = next(k for k, r in state["evaluated"].items() if r["genome"] == sk.base_genome(state["config"]["kitchen"]["genes"]))
+    same = rs.save_candidate(answer["search"], base_key)
+    assert same["success"] and same["id"] == "kbase" and same["v"] == 1 and same["already"] == "base"
+    # Como estrategia nueva (de fábrica): otra en la lista, con su nombre, la moneda y el marco de la base, una sola vez
+    another = next((row for row in found["best"] if row["changes"] and row["key"] != other["key"]), None)
+    if another is not None:
+        fresh = rs.save_candidate(answer["search"], another["key"])
+        assert fresh["success"] and fresh["new"] and fresh["v"] == 1 and fresh["id"] != "kbase"
+        listed = kitchen_store.get(fresh["id"])
+        assert listed["name"].startswith("Base · búsqueda") and listed["tf"] == kitchen_store.get("kbase")["tf"]
+        assert rs.save_candidate(answer["search"], another["key"])["already"] == "saved"
+        assert len(kitchen_store.load()["list"]) == 2
 
 
 def test_una_busqueda_de_elementos_basicos_no_cambia():

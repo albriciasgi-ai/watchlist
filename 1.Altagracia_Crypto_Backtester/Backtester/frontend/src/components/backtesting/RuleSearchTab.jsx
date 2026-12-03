@@ -4,6 +4,7 @@ import { THEME, isNewTheme } from '../uiTheme.js';
 import { TF_LABEL, describeRule, fmtR } from './ruleTester.js';
 import { tones, Verdict, Scatter, Badge, NextStep, Heading, PickList, Num as ReportNum } from './ReportParts.jsx';
 import { elementLabel, elementLabels } from './elementLabels.js';
+import { notifyStoreChanged } from '../kitchen/kitchenSync.js';
 
 /**
  * Pestaña "Búsqueda" del backtesting global: algoritmo genético sobre las casillas de la regla, solo en la fase 1.
@@ -232,15 +233,30 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
     const groups = baseCfg.catalog || [];
     setBase({ catalog: groups.includes(group) ? groups.filter(x => x !== group) : [...groups, group] });
   };
-  // Una candidata como versión nueva de la estrategia de la base
-  const saveVersion = async (key) => {
+  // Una candidata guardada en la cocina (03/12): como estrategia nueva (sale en la lista de «Armar») o como versión de la
+  // de la base. Lo que respondió queda bajo su candidata, con «Abrirla en «Armar»»
+  const [savedOf, setSavedOf] = useState({});
+  useEffect(() => { setSavedOf({}); }, [data?.id]);
+  const saveCandidate = async (key, as, label) => {
     if (!data?.id) return;
+    setSavedOf(previous => ({ ...previous, [key]: { busy: true } }));
     try {
-      const answer = await api(`/api/search/${data.id}/save-version`, { key });
-      setMessage(answer.success ? `Guardada como versión ${answer.v} de «${answer.name}»: está en la pestaña «Armar» y en la simulación manual.` : answer.message);
+      const answer = await api(`/api/search/${data.id}/save-version`, { key, as, label });
+      setSavedOf(previous => ({ ...previous, [key]: answer }));
+      if (answer.success && !answer.already) notifyStoreChanged();
     } catch (error) {
-      setMessage(error.message);
+      setSavedOf(previous => ({ ...previous, [key]: { success: false, message: error.message } }));
     }
+  };
+  const savedText = (answer) => {
+    if (!answer) return null;
+    if (answer.busy) return 'Guardando…';
+    if (!answer.success) return answer.message || 'No se pudo guardar';
+    if (answer.already === 'base') return `Es igual a la versión ${answer.v} de «${answer.name}»: ya estaba guardada y no se guardó otra.`;
+    if (answer.already === 'saved') return `Ya estaba guardada como «${answer.name}».`;
+    return answer.new
+      ? `Guardada como estrategia nueva: «${answer.name}». Sale en la lista de «Armar» y en la simulación manual (${answer.tf}).`
+      : `Guardada como versión ${answer.v} de «${answer.name}»: en «Armar», ábrela y elige la versión ${answer.v}.`;
   };
   const openKitchen = (doc, k) => onOpenKitchen?.({
     kitchen: { doc, exit: doc?.exit }, kitchenRef: { id: k.id, v: k.v, name: k.name }, tf: k.tf
@@ -680,14 +696,36 @@ export default function RuleSearchTab({ onLoadRule, onOpenKitchen, freeMode = fa
                 {' '}Por moneda en la {f.parts ? 'puerta' : 'validación'}: {f.coins.filter(c => c.hold?.n).map(c => `${c.symbol.replace('USDT', '')} ${fmtR(c.hold.edge, 2)} (${c.hold.n})`).join(' · ')}
               </div>
               {f.doc ? (
-                <div className="rt-row" style={{ marginTop: 4 }}>
-                  <button type="button" className="rt-btn" onClick={() => openKitchen(f.doc, cfg.kitchen)}
-                    title="La abre en la pestaña «Armar» como un cambio sin guardar de la estrategia de la base: desde ahí se cuenta, se prueba o se guarda como versión">
-                    Abrir en «Armar»</button>
-                  <button type="button" className="rt-btn" onClick={() => saveVersion(f.key)}
-                    title="La guarda como una versión nueva de la estrategia de la base, con sus mismos ajustes de los indicadores">
-                    Guardar como versión nueva</button>
-                </div>
+                <>
+                  <div className="rt-row" style={{ marginTop: 4, flexWrap: 'wrap', gap: 6 }}>
+                    <button type="button" className="rt-btn" onClick={() => openKitchen(f.doc, cfg.kitchen)}
+                      title="La abre en la pestaña «Armar» como un cambio sin guardar de la estrategia de la base: desde ahí se cuenta, se prueba o se guarda">
+                      Abrir en «Armar»</button>
+                    {f.changes && f.changes.length === 0 ? (
+                      <span className="rt-note">Es la estrategia tal como está (versión {cfg.kitchen.v}): no hace falta guardarla.</span>
+                    ) : (
+                      <>
+                        <button type="button" className="rt-btn" disabled={savedOf[f.key]?.busy}
+                          onClick={() => saveCandidate(f.key, 'new', `búsq. ${String(data.id).slice(6, 8)}/${String(data.id).slice(4, 6)} #${i + 1}`)}
+                          title="La guarda como una estrategia aparte, con la moneda, el marco y los ajustes de los indicadores de la base. Sale en la lista de «Armar» y en la simulación manual">
+                          Guardar como estrategia nueva</button>
+                        <button type="button" className="rt-btn" disabled={savedOf[f.key]?.busy} onClick={() => saveCandidate(f.key, 'version')}
+                          title={`La suma como una versión nueva de «${cfg.kitchen.name}»: en «Armar» se elige en la lista de sus versiones`}>
+                          Como versión de la base</button>
+                      </>
+                    )}
+                  </div>
+                  {savedOf[f.key] && (
+                    <div className="rt-note" style={{ marginTop: 4 }}>
+                      {savedText(savedOf[f.key])}
+                      {savedOf[f.key].success && (
+                        <> <button type="button" className="rt-btn" style={{ marginLeft: 6 }}
+                          onClick={() => openKitchen(f.doc, { id: savedOf[f.key].id, v: savedOf[f.key].v, name: savedOf[f.key].name, tf: cfg.kitchen.tf })}>
+                          Abrirla en «Armar»</button></>
+                      )}
+                    </div>
+                  )}
+                </>
               ) : (
               <button type="button" className="rt-btn" style={{ marginTop: 4 }} onClick={() => onLoadRule(f.rule)}
                 title="Carga la regla en la pestaña Avanzado. Desde ahí se corre como cualquier otra, y la fase 2 pide confirmar como siempre">

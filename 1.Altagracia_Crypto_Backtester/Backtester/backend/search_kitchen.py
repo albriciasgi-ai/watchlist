@@ -516,17 +516,52 @@ def filter_sig(rule):
     return hashlib.sha1(text.encode()).hexdigest()[:12]
 
 
-def save_version(part, doc):
-    """La candidata como una versión nueva de su estrategia, con los ajustes de la base. Devuelve su número."""
+def same_doc(a, b):
+    """Dos documentos de la cocina que el motor lee igual (con su salida): el mismo valor escrito como 3 o 3.0, o un campo
+    de fábrica que falta, no cuentan como un cambio."""
+    try:
+        return (kitchen.clean_doc(a) == kitchen.clean_doc(b)
+                and kitchen.clean_exit((a or {}).get("exit")) == kitchen.clean_exit((b or {}).get("exit")))
+    except (ValueError, TypeError, KeyError):
+        return False
+
+
+def save_candidate(part, doc, as_new=False, tag="", label=""):
+    """La candidata guardada en la cocina, con los ajustes de la base (03/12).
+
+    as_new: una estrategia nueva, con su propio nombre y la moneda y el marco de la base, que sale como una más en la lista
+    de «Armar» y de la simulación manual. Si no, una versión nueva de la estrategia de la base.
+    tag: lo que la distingue (la búsqueda y la candidata): guardarla otra vez no la repite.
+    Una candidata igual a una versión que ya está (la estrategia tal como está, o la misma guardada antes) no se guarda:
+    se devuelve esa. Devuelve {id, v, name, new, already}."""
     item = kitchen_store.get(part["id"])
     if item is None:
         raise ValueError("La estrategia de la base ya no está guardada")
+    for version in item["versions"]:
+        if same_doc(version["doc"], doc):
+            return {"id": item["id"], "v": version["v"], "name": item["name"], "tf": item["tf"], "new": False, "already": "base"}
+    if as_new:
+        sid = "b" + hashlib.sha1(f"{tag}".encode()).hexdigest()[:14]
+        found = kitchen_store.get(sid)
+        if found is not None:
+            return {"id": sid, "v": found["versions"][-1]["v"], "name": found["name"], "tf": found["tf"], "new": True, "already": "saved"}
+        name = f"{item['name'][:44]} · {label}" if label else f"{item['name'][:48]} · búsqueda"
+        entry = {"v": 1, "at": int(time.time() * 1000), "doc": doc}
+        if part.get("settings"):
+            entry["settings"] = part["settings"]
+        saved = kitchen_store.upsert({"id": sid, "name": name, "symbol": item["symbol"], "tf": item["tf"], "versions": [entry]})
+        return {"id": sid, "v": 1, "name": saved["name"], "tf": saved["tf"], "new": True, "already": None}
     number = max(v["v"] for v in item["versions"]) + 1
     entry = {"v": number, "at": int(time.time() * 1000), "doc": doc}
     if part.get("settings"):
         entry["settings"] = part["settings"]
     kitchen_store.upsert({"id": item["id"], "name": item["name"], "symbol": item["symbol"], "tf": item["tf"], "versions": [entry]})
-    return number
+    return {"id": item["id"], "v": number, "name": item["name"], "tf": item["tf"], "new": False, "already": None}
+
+
+def save_version(part, doc):
+    """La candidata como una versión nueva de su estrategia. Devuelve su número (o el de la versión igual que ya estaba)."""
+    return save_candidate(part, doc)["v"]
 
 
 def preview(raw):

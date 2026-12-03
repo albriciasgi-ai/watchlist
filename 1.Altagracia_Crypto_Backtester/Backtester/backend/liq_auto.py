@@ -16,6 +16,8 @@ Uso, desde backend/:
   .venv\\Scripts\\python.exe -B liq_auto.py --revisar   solo dice que haria, sin bajar nada
 """
 import csv
+import json
+import re
 import datetime as dt
 import os
 import sys
@@ -27,6 +29,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import liq_update as L  # noqa: E402
 
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "TRXUSDT", "ARBUSDT", "GALAUSDT"]
+# Las monedas de la suite (03/12, para la radiografia de su journal): las de su lista y las de sus estrategias armadas.
+# Solo Coinalyze, con 15min, 1hour y daily: lo que cubre los 30 dias que mira el journal. Sin MarginPad.
+SUITE_DATA = Path(os.environ.get("SUITE_DATA") or Path(__file__).resolve().parents[3] / "12.AltagraciaTradingSuite" / "data")
+SUITE_INTERVALS = ("15min", "1hour", "daily")
+
+
+def suite_symbols():
+    """Las monedas de la suite que no son de App 1, sin repetir. Un archivo que falta o no se lee no cuenta."""
+    found = []
+    try:
+        found += json.loads((SUITE_DATA / "symbols.json").read_text(encoding="utf-8")).get("symbols") or []
+    except (OSError, ValueError):
+        pass
+    try:
+        for item in json.loads((SUITE_DATA / "kitchen" / "armed.json").read_text(encoding="utf-8")).get("armed") or []:
+            found += item.get("symbols") or []
+    except (OSError, ValueError, AttributeError):
+        pass
+    clean = [re.sub(r"[^A-Z0-9]", "", str(s).upper()) for s in found]
+    return [s for s in dict.fromkeys(clean) if s.endswith("USDT") and s not in SYMBOLS]
 MARGINPAD_EVERY_DAYS = 5
 LOG = L.LIQ_DIR / "actualizacion.log"
 LOCK = L.LIQ_DIR / "actualizacion.lock"
@@ -80,13 +102,36 @@ def run():
                 break
             except Exception as error:  # Una moneda que falla no detiene las demas
                 print(symbol, "Coinalyze error", repr(error), flush=True)
+        else:
+            extra = suite_symbols()
+            print("Coinalyze, monedas de la suite:", len(extra), flush=True)
+            for symbol in extra:
+                try:
+                    L.coinalyze_download(symbol, SUITE_INTERVALS)
+                    L.coinalyze_build(symbol)
+                except SystemExit as stop:
+                    print("Coinalyze detenido:", stop, flush=True)
+                    break
+                except Exception as error:
+                    print(symbol, "Coinalyze error", repr(error), flush=True)
     print(f"=== terminada en {(time.time() - started) / 60:.1f} min", flush=True)
 
 
 def main():
+    if "--suite" in sys.argv:  # Solo las monedas de la suite, sin el registro: para ponerlas al dia a mano
+        extra = suite_symbols()
+        print("Monedas de la suite:", extra, flush=True)
+        for symbol in extra:
+            try:
+                L.coinalyze_download(symbol, SUITE_INTERVALS)
+                L.coinalyze_build(symbol)
+            except Exception as error:
+                print(symbol, "Coinalyze error", repr(error), flush=True)
+        return
     if "--revisar" in sys.argv:
         todo = plan()
         print("Simbolos:", SYMBOLS)
+        print("Monedas de la suite (solo Coinalyze):", suite_symbols())
         print("Ultimo dia de MarginPad:", {s: str(d) for s, d in todo["newest"].items()})
         print("MarginPad tocaria:", todo["marginpad"] or "no, esta al dia")
         print("Clave de Coinalyze:", "si" if todo["coinalyze"] else "falta")

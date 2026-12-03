@@ -68,3 +68,13 @@ export function openChannel(onMessage) {
   channel.onmessage = (event) => onMessage?.(event.data);
   return { post: (data) => { try { channel.postMessage(data); } catch { /* cerrada */ } }, close: () => channel.close() };
 }
+
+/** Las estrategias guardadas cambiaron fuera de la pestaña «Armar» (03/12: una candidata de la búsqueda guardada):
+ * avisa a esta ventana y a la otra de App 1, que vuelven a leer la lista del disco */
+export const STORE_EVENT = 'app1-kitchen-store';
+export function notifyStoreChanged() {
+  try { globalThis.dispatchEvent?.(new Event(STORE_EVENT)); } catch { /* sin ventana */ }
+  const channel = openChannel();
+  channel.post({ type: 'store' });
+  channel.close();
+}

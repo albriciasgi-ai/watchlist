@@ -1320,8 +1320,9 @@ def history():
     return rows
 
 
-def save_candidate(search_id, key):
-    """Desde una estrategia: una candidata de la búsqueda como versión nueva de la estrategia de la base."""
+def save_candidate(search_id, key, as_new=True, label=""):
+    """Desde una estrategia: una candidata de la búsqueda guardada en la cocina, como una estrategia nueva (de fábrica,
+    03/12) o como una versión nueva de la estrategia de la base."""
     state = load(search_id)
     if state is None:
         return {"success": False, "message": "No se encontró esa búsqueda"}
@@ -1329,8 +1330,12 @@ def save_candidate(search_id, key):
     record = (state.get("evaluated") or {}).get(key)
     if not part or record is None:
         return {"success": False, "message": "Esa regla no es de una búsqueda desde una estrategia de la cocina"}
+    if not label:
+        stamp = search_id.split("_")
+        label = f"búsqueda {stamp[0][6:8]}/{stamp[0][4:6]} {stamp[1][:2]}:{stamp[1][2:4]}" if len(stamp) > 1 and len(stamp[0]) == 8 else "búsqueda"
     try:
-        number = search_kitchen.save_version(part, search_kitchen.apply(part["doc"], part["genes"], record["genome"]))
+        out = search_kitchen.save_candidate(part, search_kitchen.apply(part["doc"], part["genes"], record["genome"]),
+                                            as_new=as_new, tag=f"{search_id}|{key}", label=label)
     except (ValueError, OSError) as error:
         return {"success": False, "message": str(error)}
-    return {"success": True, "id": part["id"], "v": number, "name": part["name"]}
+    return {"success": True, **out, "base": part["name"]}
