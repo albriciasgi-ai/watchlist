@@ -164,6 +164,10 @@ class ManualTradeRequest(BaseModel):
     origin: Optional[str] = None
     pattern: Optional[str] = None      # De que nacio (la estrategia y su version): queda en el historial y en el journal
     client_key: Optional[str] = None   # La clave de la senal: la misma no se ejecuta dos veces
+    # Solo con una cuenta de practica (03/12/2026): la central sin el permiso de Real lo pide. Se comprueba aqui, con el
+    # candado de la moneda, contra la cuenta con que de verdad se envia: si alguien la cambia a Real despues de que la
+    # suite la miro, la orden no sale
+    practice_only: Optional[bool] = None
 
 
 class ConfigUpdateRequest(BaseModel):
@@ -2869,6 +2873,8 @@ async def manual_trade(req: ManualTradeRequest):
             # La cuenta cambio (o esta cambiando) mientras la orden esperaba: no se envia por otra cuenta
             if state.account_switching or client is not state.bybit_client:
                 raise HTTPException(status_code=409, detail="La cuenta del bot esta cambiando: la orden no se envio, intentala de nuevo")
+            if req.practice_only and getattr(client, "mode", None) not in ("demo", "testnet"):
+                raise HTTPException(status_code=409, detail="Esta orden pide una cuenta de practica y la activa es Real: no se envio")
             # En one-way una orden contraria reduciria o daria vuelta la posicion abierta
             pos = await client.get_position(symbol)
             if not pos.get("success"):

@@ -55,6 +55,21 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite + TradingBot - 3 Diciembre 2026: El Permiso de Real lo Comprueba el Bot, y el Tope del Día en Disco
+
+**Pedido:** los dos fallos de la central que dejó la prueba a fondo (entrada de abajo): «haz lo del permiso de Real y el tope diario».
+
+**Cambios:**
+1. **El permiso de Real, en el bot:** sin el permiso, la central manda `practice_only` en cada orden (`kitchen_auto.py`). El bot (`/api/trade/manual`) la rechaza con 409 si su cuenta, mirada con el candado de la moneda y con el cliente con que envía, no es Demo ni testnet. Antes la suite miraba la cuenta, después pedía posiciones y órdenes, y recién enviaba: si la cuenta pasaba a Real entre tanto, la señal salía en Real.
+2. **El tope del día, en disco** (`auto_sent.json`, día UTC): cuenta las órdenes que salieron o pudieron salir (enviadas o sin confirmar), por número de órdenes, como antes. Antes salía de las últimas 2,000 señales que el vigilante guarda en memoria: con muchas estrategias en 1 minuto, las de la mañana dejaban de contar. Sigue contando al reiniciar la suite.
+3. **Pruebas:** `kitchen_auto_checks.py` (95) y `central_checks.py` del bot (13). Pasan `kitchen_checks.py`, `central_stock_checks.py`, `stock_exec_checks.py`, `bot_checks.py`, `run_checks.py` y las demás del bot.
+
+**IMPORTANTE:**
+- **Hay que reiniciar el bot** (5000) para que compruebe `practice_only`: el que corre lo ignora, y hasta entonces queda la revisión de la suite de siempre. La suite se reinicia sola al abrirla.
+- Las órdenes de acciones de la central (Alpaca) no llevan esta comprobación en el bot.
+
+---
+
 ### App 1 - 3 Diciembre 2026: El Panel del Backtesting Global, Rehecho
 
 **Pedido:** el panel lateral del backtesting global era «confuso». Tras cuatro prototipos (https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL), eligió el D: el camino en tres pasos con la barra de corrida fija, y la curva del equity en el informe.
@@ -102,7 +117,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 **IMPORTANTE:**
 - La suite se reinicia sola al abrirla. Nada cambia en el bot.
-- **Sin corregir, para decidir:** el bot no sabe del permiso de Real de la central (si la cuenta cambia en el segundo entre la lectura y el envío, la señal sale), y el tope del día cuenta solo las 2,000 señales que guarda en memoria. Las dos piden tocar el bot o el vigilante.
+- **El permiso de Real y el tope del día** quedaron para decidir y se corrigieron después, el mismo día (entrada de arriba).
 - **El bot del usuario es de antes de la fase 8:** Bot › Configuración › Acciones lo avisa; hay que reiniciarlo para Alpaca.
 - **Sin ver:** Electron, los estilos oscuros, las acciones (la copia corrió sin ellas) y la Cocina del gráfico botón por botón.
 
