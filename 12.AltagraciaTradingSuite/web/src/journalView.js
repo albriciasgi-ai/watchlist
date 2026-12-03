@@ -289,3 +289,15 @@ export function tradeTimeline(t) {
   }
   return items.filter(x => x.at).sort((a, b) => a.at - b.at);
 }
+
+// Ancho de la ficha del trade (03/12/2026): se arrastra su borde izquierdo. Queda entre SHEET_MIN y lo que deja a la
+// lista al menos LIST_MIN; doble clic vuelve a SHEET_DEFAULT (el de antes). Se guarda en el navegador.
+export const SHEET_DEFAULT = 452;
+export const SHEET_MIN = 320;
+export const LIST_MIN = 680;
+export const SHEET_KEY = 'suite_journal_sheet_w';
+export function clampSheet(width, total = Infinity) {
+  const w = Number.isFinite(Number(width)) && Number(width) > 0 ? Number(width) : SHEET_DEFAULT;
+  const max = Math.max(SHEET_MIN, (Number(total) || Infinity) - LIST_MIN);
+  return Math.round(Math.min(Math.max(w, SHEET_MIN), max));
+}
