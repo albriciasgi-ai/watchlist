@@ -73,7 +73,7 @@ ABS_DIRS = ("up", "down", "any")   # Un sentido que no depende del lado del trad
 PAGE_LINE = "p:"          # Una línea del gráfico (el VWAP y sus bandas): "p:<clave>"
 PAGE_SERIES = 16          # Series de cada clase por pedido
 PAGE_MARKS = 4000         # Marcas por serie
-STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "vpam") + FLOW_STATE_IDS + PAGE_STATE_IDS
+STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "mercado", "vpam") + FLOW_STATE_IDS + PAGE_STATE_IDS
 # Eventos de las líneas: ocurren en una vela
 LINE_EVENT_IDS = ("cross", "bounce", "xline")
 # Eventos de la capa de zona: el precio llega a una de sus zonas, o la toca y cierra de vuelta
@@ -225,6 +225,9 @@ BLOCK_PARAMS = {
     "sleep": {},
     "tramo": {"atr": (4.0, 1.0, 12.0), "n": (24, 3, 60)},
     "pausa": {"n": (3, 2, 20), "atr": (1.0, 0.2, 5.0)},
+    # El mercado de 4 horas (03/12, pestaña Régimen): rango o tendencia (a favor o en contra, con dir) y la volatilidad, como el
+    # filtro de mercado del probador (trade_regime.labels: la última vela de 4 horas ya cerrada)
+    "mercado": {"trend": ["tendencia", "rango", "any"], "vol": ["any", "alta", "baja"]},
     "vpam": {"u": (0.3, 0.1, 3.0)},
     "delta": {"min": (0.0, 0.0, 90.0)},
     "cvd": {"n": (20, 2, 100), "min": (0.0, 0.0, 90.0)},
@@ -1482,6 +1485,13 @@ class Facts:
             back = int(p["n"])
             if n > back:
                 out[back:] = (C[back:] - C[:-back]) * d >= p["atr"] * atr[back:]
+            return out
+        if bid == "mercado":
+            way = {"subida": 1, "bajada": -1, "rango": 0}
+            for i, (trend, vol) in enumerate(rt.market_labels(self.bars, self.tf)):
+                if trend not in way or (p["vol"] != "any" and vol != p["vol"]):
+                    continue
+                out[i] = p["trend"] == "any" or (p["trend"] == "rango" and way[trend] == 0) or (p["trend"] == "tendencia" and way[trend] == d and d != 0)
             return out
         if bid == "pausa":
             count = int(p["n"])

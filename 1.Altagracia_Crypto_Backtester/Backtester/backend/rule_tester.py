@@ -3789,6 +3789,31 @@ def history(symbol=None, stale=False):
     return [r for r in rows if (symbol is None or r.get("symbol") == symbol) and (stale or not _stale(r))]
 
 
+def result_regimes(run_id):
+    """La pestaña Régimen (03/12): en qué mercado cayó cada trade de una corrida (tendencia y volatilidad de 4 horas al
+    conocerse la señal, trade_regime.labels) y cómo le fue en cada uno. La «ventaja» de cada trade es su R menos el R
+    medio de las entradas al azar de la corrida. Solo describe: no decide nada."""
+    result = load_run(run_id)
+    if result is None:
+        return {"success": False, "message": "No se encontró esa corrida"}
+    trades = result.get("trades") or []
+    rule = result["rule"]
+    phase = next((p for p in phases(result["symbol"], rule) if p["phase"] == result["phase"]), None)
+    span = detect_span(result["symbol"], rule["tf"], phase, rule, lambda d, t: None) if phase else None
+    bars = (span or {}).get("bars") or candle_bars(result["symbol"], rule["tf"])
+    if not trades or not bars:
+        return {"success": False, "message": "La corrida no tiene trades, o no hay velas de esa moneda en ese marco"}
+    index = {b["t"]: i for i, b in enumerate(bars)}
+    labels = market_labels(bars, result["rule"]["tf"])
+    base = (result.get("baseline") or {}).get("avgR") or 0.0
+    rows = []
+    for t in trades:
+        i = index.get(t["signal"])
+        trend, vol = labels[i] if i is not None else (trade_regime.UNKNOWN, trade_regime.UNKNOWN)
+        rows.append((trend, vol, float(t["r"]), float(t["r"]) - base))
+    return {"success": True, "id": run_id, "n": len(rows), "baseline": base, **trade_regime.summarize(rows)}
+
+
 def rule_runs(symbol, raw_rule):
     """Lo que el panel muestra de la estrategia en la mesa (03/12): la última corrida de esa regla exacta en cada fase y,
     si es de la cocina, la última de cada otra versión suya en cada fase (para ofrecerla aparte, con su nombre, y no

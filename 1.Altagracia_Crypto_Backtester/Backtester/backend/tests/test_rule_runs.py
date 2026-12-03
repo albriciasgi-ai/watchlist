@@ -31,3 +31,20 @@ def test_una_regla_de_avanzado_no_trae_otras_versiones(monkeypatch):
     assert set(out["phases"]) == {"1", "3"} and out["others"] == []
     monkeypatch.setattr(rt, "clean_rule", lambda raw: None)
     assert not rt.rule_runs("BTCUSDT", {})["success"]
+
+
+def test_el_regimen_de_cada_trade_de_una_corrida(monkeypatch):
+    bars = [{"t": i * 3600000} for i in range(10)]
+    run = {"symbol": "BTCUSDT", "phase": 1, "rule": {"tf": 60}, "baseline": {"avgR": -0.1},
+           "trades": [{"signal": 2 * 3600000, "r": 2.0}, {"signal": 5 * 3600000, "r": -1.0}, {"signal": 6 * 3600000, "r": 1.0}]}
+    monkeypatch.setattr(rt, "load_run", lambda run_id: run if run_id == "x" else None)
+    monkeypatch.setattr(rt, "phases", lambda symbol, rule=None: [])
+    monkeypatch.setattr(rt, "candle_bars", lambda symbol, tf: bars)
+    labels = [("rango", "baja")] * 4 + [("subida", "alta")] * 6
+    monkeypatch.setattr(rt, "market_labels", lambda b, tf: labels)
+    out = rt.result_regimes("x")
+    assert out["success"] and out["n"] == 3
+    trend = {row["label"]: row for row in out["trend"]}
+    assert trend["rango"]["n"] == 1 and trend["rango"]["avgR"] == 2.0
+    assert trend["subida"]["n"] == 2 and trend["subida"]["avgR"] == 0.0 and trend["subida"]["edge"] == 0.1
+    assert not rt.result_regimes("y")["success"]

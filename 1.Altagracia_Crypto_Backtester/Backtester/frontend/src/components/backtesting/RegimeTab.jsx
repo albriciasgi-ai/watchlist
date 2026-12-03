@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '../../config.js';
+import MesaRegime from './MesaRegime.jsx';
 
 /**
  * Pestaña "Régimen" del backtesting global: dibuja en el gráfico de la fase 1 las zonas de horizontalidad de un
@@ -43,7 +44,7 @@ const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
 const TIME = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: '2-digit' });
 const day = (ms) => TIME.format(new Date(ms));
 
-export default function RegimeTab({ symbol, chartTf, onBands, onFocus }) {
+export default function RegimeTab({ symbol, chartTf, onBands, onFocus, mesaRun, mesaName, onUse }) {
   const saved = useMemo(load, []);
   const [catalog, setCatalog] = useState([]);
   const [detector, setDetector] = useState(saved.detector || 'er_box');
@@ -123,11 +124,17 @@ export default function RegimeTab({ symbol, chartTf, onBands, onFocus }) {
   const list = (data?.zones || []).filter(z => !onlyBad || (z.match != null && z.match < 0.5));
   const row = (label, s) => s && (
     <tr><td style={{ textAlign: 'left' }}>{label}</td><td>{pct(s.share)}</td><td>{pct(s.precision)} <span className="rt-note">({pct(s.base)})</span></td>
-      <td>{pct(s.recall)}</td><td>{pct(s.leak)}</td><td><b>{s.j?.toFixed(2)}</b></td></tr>
+      <td>{pct(s.recall)}</td><td>{pct(s.leak)}</td>
+      <td title="0 es azar y 1, perfecto"><div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'flex-end' }}>
+        <span style={{ width: 46, height: 8, background: 'var(--t-hover, #eee)', borderRadius: 3, display: 'inline-block' }}>
+          <span style={{ width: `${Math.max(0, Math.min(1, (s.j || 0) / 0.5)) * 100}%`, height: 8, background: 'var(--t-accent, #2962FF)', borderRadius: 3, display: 'block' }} />
+        </span><b>{s.j?.toFixed(2)}</b></div></td></tr>
   );
 
   return (
     <>
+      <MesaRegime run={mesaRun} name={mesaName} onUse={onUse} />
+      <h4 style={{ margin: '12px 0 4px' }}>¿Qué detector de rangos lo ve mejor?</h4>
       <div className="rt-note" style={{ marginBottom: 8 }}>
         Zonas de horizontalidad en la fase 1, en el gráfico. <b>Arriba</b>, la referencia: barra verde en tendencia alcista, roja en bajista y
         nada en horizontal (mira el futuro a propósito: es la vara para calificar, no algo operable). <b>Abajo</b>, barra morada mientras el

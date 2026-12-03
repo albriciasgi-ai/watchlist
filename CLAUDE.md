@@ -55,6 +55,45 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
+
+**Pedido:** construir los prototipos E a H del lienzo (https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL): «Sí, los cuatro».
+
+**Cambios** (`PatternsView.jsx`, `SearchParts.jsx`, `MesaRegime.jsx` y `ReviewParts.jsx`, nuevos; `RuleTesterApp.jsx`, `RuleSearchTab.jsx`, `RegimeTab.jsx`, `mesa.js`, `kitchen.py`, `rule_tester.py`):
+1. **Patrones:**
+   - cuándo gana, en barras de R por trade por corte, con una frase de lo que salta;
+   - qué había alrededor de la señal, cada elemento con y sin él;
+   - qué separa a ganadores de perdedores, desde el 50 % con la franja del azar.
+
+   Las tablas de siempre, plegadas al final.
+2. **Búsqueda:**
+   - de dónde parte y qué puede cambiar, como tarjetas;
+   - deslizadores para las candidatas y las generaciones;
+   - la fase 1 dibujada con sus tramos y la puerta;
+   - mientras corre, la mejor y la mediana por generación, que dice si se estancó.
+3. **Régimen:**
+   - arriba, en qué mercado de 4 horas gana lo que está en la mesa (rango, subida o bajada, y la volatilidad);
+   - con una estrategia de la cocina, «Sumar al contexto» la abre en «Armar» con el bloque nuevo «El mercado de 4 horas».
+4. **Revisión a mano:**
+   - parte de lo que está en la mesa;
+   - una fila de puntos con cómo vas;
+   - tres botones grandes con las teclas 1, 2 y 3;
+   - y tú contra la regla en barras.
+5. **Pruebas:** `mesa.test.mjs` (7) y `test_rule_runs.py` (3); pasan las de la cocina.
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Visto en pantalla** en una copia aislada con copias de sus corridas de T02, a 1366×768:
+  - las cuatro;
+  - «Sumar al contexto» abriendo «Armar»;
+  - una sesión de revisión de T02 v4, con 17 señales y la tecla 3.
+
+  Sin ver: los estilos oscuros.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Patrones, Búsqueda, Régimen y Revisión a mano, más visuales (03/12)"
+
+---
+
 ### Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
 
 **Pedido:** los informes del journal eran «en su mayoría texto»; quería algo «más gráfico, intuitivo y claro», con el estilo de lo hecho esos días en App 1 y la suite, y 3 prototipos antes de tocar la app. Los vio en un lienzo (https://claude.ai/artifact/Q2JTKMtWUmwNVdxUnYCjZM), pidió «los 3 unidos [...] más bonito e inspirador» (el prototipo D) y que se construyera.
