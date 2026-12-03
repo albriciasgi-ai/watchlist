@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { roleLabel } from '@app1/components/indicators/analysisLevels.js';
 import { closeReason } from './journalStats.js';
 import { excursion, listGroups, matchesQuery, tradeTimeline } from './journalView.js';
-import { MeasuresTable, ReadingTable, levelPrice } from './JournalParts.jsx';
+import { MeasuresTable, ReadingTable, TrajectoryChart, levelPrice } from './JournalParts.jsx';
 import JournalStrategy from './JournalStrategy.jsx';
 import { tickFor } from './botBook.js';
 import { accountInfo, clockText, durationText, fixed, num, priceText, rText, sideSign, signed, tone, weekdayOf } from './ux.js';
@@ -130,7 +130,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
           {gap ? <><br />Al TP {gap.tp === null ? 'sin TP' : `${fixed(gap.tp)}%`} · al SL {gap.sl === null ? <span className="ux-down">sin SL</span> : `${fixed(gap.sl)}%`} · precio marca {price(t.symbol, gap.mark)}</> : null}
         </div>
       </div>
-      <div className="ux-sheet-tabs" role="tablist" aria-label="Partes de la ficha">
+      <div className="ux-sheet-tabs" role="tablist" aria-label="Partes de la ficha" style={{ flexWrap: 'wrap' }}>
         {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{text}</button>)}
       </div>
       <div className="ux-sheet-body">
@@ -157,6 +157,7 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
                 </div>
               </div>
             ) : <div className="ux-small ux-muted">{measures ? 'Sin el recorrido: las medidas no lo trajeron.' : 'Calculando el recorrido (lo máximo a favor y en contra)…'}</div>}
+            {measures?.trajectory?.path && <TrajectoryChart trajectory={measures.trajectory} />}
             <div className="ux-col">
               <span className="ux-small ux-strong ux-mb-4">Línea de tiempo</span>
               {timeline.map((item, i) => (

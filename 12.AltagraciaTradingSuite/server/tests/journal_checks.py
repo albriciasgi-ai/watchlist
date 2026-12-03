@@ -251,6 +251,27 @@ try:
     best, worst = journal_measures.excursion({"ts": np.array([0, 300000]), "high": np.array([102.0, 101.0]), "low": np.array([99.0, 97.0])},
                                              1, 100.0, 98.0, 0, 600000)
     check("excursion: long con riesgo 2, maximo 102 y minimo 97 = +1 R y -1.5 R", (best, worst) == (1.0, -1.5), str((best, worst)))
+    # Fase 3 (02/12): las mismas medidas al abrirse y al cerrarse, y la trayectoria vela a vela
+    mo = m.get("moments") or {}
+    check("las medidas tambien en la apertura y en el cierre, cada una de su vela ya cerrada",
+          set(mo) == {"open", "close"} and len(mo["close"]["values"]) == len(m["decision"]) - 9   # sin las 9 del libro
+          and mo["close"]["candle"] <= trade["closed_at"] and mo["close"]["candle"] > m["decision_candle"]
+          and mo["open"]["candle"] <= trade["opened_at"], str({k: {kk: vv for kk, vv in v.items() if kk != "values"} for k, v in mo.items()}))
+    tr = m.get("trajectory") or {}
+    check("la trayectoria va de la apertura al cierre, en velas de 5 minutos",
+          tr.get("summary", {}).get("bars") in (48, 49) and len(tr["path"]["r"]) == tr["summary"]["bars"] and tr["path"]["step"] == 5 * MIN
+          and all(lo <= r <= hi for r, lo, hi in zip(tr["path"]["r"], tr["path"]["lo"], tr["path"]["hi"])), str(tr.get("summary")))
+    f5t = {"ts": np.arange(6, dtype=np.int64) * 300000, "close": np.array([100.5, 101.0, 99.5, 102.0, 103.0, 101.0]),
+           "high": np.array([101.0, 101.5, 100.0, 102.5, 104.5, 103.0]), "low": np.array([99.9, 100.0, 98.9, 99.5, 102.0, 100.5])}
+    tj = journal_measures.trajectory(f5t, 1, 100.0, 98.0, 0, 6 * 300000)
+    s_ = tj["summary"]
+    check("trayectoria: +1R a los 20 min, lo mejor (+2.25R) a los 25, lo peor antes de lo mejor -0.55R",
+          s_["to_1r_min"] == 20 and s_["to_2r_min"] == 25 and s_["best_min"] == 25 and s_["worst_before_best"] == -0.55
+          and s_["to_minus_half_min"] == 15 and tj["path"]["hi"][4] == 2.25, str(s_))
+    short_tj = journal_measures.trajectory(f5t, -1, 100.0, 102.0, 0, 6 * 300000)
+    check("en un corto, lo mejor es el minimo", short_tj["path"]["hi"][2] == 0.55 and short_tj["path"]["lo"][4] == -2.25, str(short_tj["path"]))
+    many = {k: np.repeat(v, 200) if k != "ts" else np.arange(1200, dtype=np.int64) * 300000 for k, v in f5t.items()}
+    check("con muchas velas se juntan de a varias", len(journal_measures.trajectory(many, 1, 100.0, 98.0, 0, 1200 * 300000)["path"]["r"]) == 600)
     pre = asyncio.run(journal_measures.trade_measures({**trade, "pre_existing": True}))
     check("posicion anterior al journal sin decision: sin medidas, con el motivo", not pre["available"] and "antes" in pre["reason"])
     check("medidas de la version nueva, con el OI (falso) de Bybit donde falta el local",
@@ -394,6 +415,40 @@ try:
         check("informe: ganadoras contra perdedoras, la medida que las separa primero",
               rep.get("winners") == 7 and rep.get("losers") == 6 and first.get("key") == key and first.get("share") > 0.9, str(rep)[:300])
         check("informe: avisa muestra pequena", rep.get("small_sample") is True)
+
+        # Fase 4 (02/12): por estrategia y por momento, y la tabla de todas las medidas para el Excel
+        for i in range(10):
+            tid = f"Y-Buy-{i}"
+            BOT_TRADES.append({"trade_id": tid, "symbol": "YUSDT", "side": "Buy", "origin": "CENTRAL", "pattern": f"Prueba Y v{1 + i % 2}",
+                               "opened_at": NOW - (i + 3) * 3600000, "closed_at": NOW - (i + 2) * 3600000, "status": "closed",
+                               "pnl": 4.0 if i < 5 else -2.0, "entry": 100.0, "initial_stop_loss": 98.0, "size": 1.0, "pre_existing": False})
+            decision = {k["key"]: None for k in catalog}
+            decision[key] = 5.0
+            closing = {k["key"]: None for k in catalog}
+            closing[key] = (1.0 if i < 5 else -1.0) + i * 0.01
+            main.JOURNAL.measures_put(tid, {"available": True, "complete": True, "version": journal_measures.MEASURES_VERSION,
+                                            "decision": decision, "moments": {"close": {"values": closing, "candle": 1, "at": 1},
+                                                                              "open": {"same": "decision", "candle": 1, "at": 1}},
+                                            "trajectory": {"summary": {"to_1r_min": 15}}})
+        rep = c.get("/api/journal/report?days=30", headers=H).json()
+        gy = next((g for g in rep.get("groups", []) if g["key"] == "central:Prueba Y"), {})
+        check("informe: cada estrategia de la central es un grupo (sus versiones juntas), con su acierto, P&L y R",
+              gy.get("n") == 10 and gy.get("wins") == 5 and gy.get("pnl") == 10.0 and gy.get("avg_r") == 0.5, str(gy))
+        rep = c.get("/api/journal/report?days=30&group=central:Prueba Y", headers=H).json()
+        check("informe de una estrategia: solo sus trades", rep.get("closed") == 10 and rep.get("winners") == 5 and rep.get("losers") == 5, str(rep)[:200])
+        rep_close = c.get("/api/journal/report?days=30&group=central:Prueba Y&moment=close", headers=H).json()
+        rows_close = {row.get("key"): row for row in rep_close.get("rows", [])}
+        check("informe al cerrarse: compara las medidas de ese momento", rep_close.get("moment") == "close"
+              and rows_close.get(key, {}).get("share") == 1.0 and rep_close.get("moment_words") == "al cerrarse", str(rows_close.get(key)))
+        rep_open = c.get("/api/journal/report?days=30&group=central:Prueba Y&moment=open", headers=H).json()
+        check("al abrirse en la misma vela que la decision, usa las de la decision", rep_open.get("winners") == 5, str(rep_open)[:200])
+        check("un momento que no existe: 400", c.get("/api/journal/report?moment=luego", headers=H).status_code == 400)
+        table = c.get("/api/journal/measures-table?days=30&group=central:Prueba Y", headers=H).json()
+        row0 = next((x for x in table.get("rows", []) if x["trade_id"] == "Y-Buy-0"), {})
+        check("la tabla para el Excel: cada trade con sus medidas en los tres momentos, su R y su trayectoria",
+              len(table.get("rows", [])) == 10 and row0.get("decision", {}).get(key) == 5.0 and row0.get("close", {}).get(key) == 1.0
+              and row0.get("open", {}).get(key) == 5.0 and row0.get("r") == 2.0 and row0.get("trajectory", {}).get("to_1r_min") == 15
+              and row0.get("group") == "Central · Prueba Y" and len(table.get("catalog", [])) == len(catalog), str(row0)[:300])
 
         # Medidas guardadas de la version anterior (sin delta ni OI de los dias recientes): se vuelven a calcular
         main.JOURNAL.measures_put("ETHUSDT-Buy-1", {"available": True, "complete": True, "decision": {}})

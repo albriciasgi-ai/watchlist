@@ -13,6 +13,8 @@ import JournalDashboard from './JournalDashboard.jsx';
 import JournalSummary, { JournalDays } from './JournalSummary.jsx';
 import JournalTrades from './JournalTrades.jsx';
 import { WinnersReport } from './JournalParts.jsx';
+import { exportMeasures } from './journalMeasuresExcel.js';
+import { MOMENTS } from './journalMoments.js';
 import SuiteShell from './SuiteShell.jsx';
 import { TAB } from './tabs.js';
 import { PERIODS, applyFilters, closedIn, filterChoices, periodFor, periodRange } from './journalView.js';
@@ -74,6 +76,10 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const [readings, setReadings] = useState({});
   const [report, setReport] = useState(null);
   const [reportBusy, setReportBusy] = useState(false);
+  // El informe por estrategia y por momento, y las medidas a Excel (fase 4, 02/12/2026)
+  const [reportGroup, setReportGroup] = useState('');
+  const [reportMoment, setReportMoment] = useState('decision');
+  const [excelBusy, setExcelBusy] = useState(null);
   const focusScroll = useRef(Boolean(focus));
   useEffect(() => {
     if (focus) onFocusDone?.();
@@ -219,14 +225,31 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
       setBusy(false);
     }
   };
-  const askReport = async () => {
+  const askReport = async (group = reportGroup, moment = reportMoment) => {
     setReportBusy(true);
     try {
-      setReport(await getJson(`/api/journal/report?days=${period.days}`));
+      setReport(await getJson(`/api/journal/report?days=${period.days}&group=${encodeURIComponent(group)}&moment=${moment}`));
     } catch (e) {
       setReport({ error: e.message });
     } finally {
       setReportBusy(false);
+    }
+  };
+
+  const chooseReport = (group, moment) => {
+    setReportGroup(group);
+    setReportMoment(moment);
+    askReport(group, moment);
+  };
+  const toExcel = async () => {
+    setExcelBusy('Leyendo las medidas…');
+    try {
+      const name = await exportMeasures({ days: period.days, group: reportGroup, groups: report?.groups, label: period.label, onProgress: setExcelBusy });
+      notify({ tone: 'good', title: 'Medidas exportadas.', text: name });
+    } catch (e) {
+      notify({ tone: 'bad', title: 'No se pudo exportar.', text: e.message });
+    } finally {
+      setExcelBusy(null);
     }
   };
 
@@ -280,16 +303,29 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
             </section>
           ) : (
           <section className="ux-card ux-section">
-            <div className="ux-row ux-gap-10">
+            <div className="ux-row ux-gap-10 ux-wrap">
               <h2 className="ux-h2">Qué distingue a las ganadoras de las perdedoras</h2>
-              <span className="ux-small ux-muted">medidas al decidir y la regla del laboratorio · {period.label.toLowerCase()}</span>
+              <span className="ux-small ux-muted">medidas {MOMENTS.find(([id]) => id === reportMoment)?.[1].toLowerCase()} y la regla del laboratorio · {period.label.toLowerCase()}</span>
               <span className="ux-grow" />
-              <button type="button" className="ux-btn ux-btn-sm ux-btn-primary" disabled={reportBusy} onClick={askReport}>
+              <select className="ux-input ux-select-sm" value={reportGroup} aria-label="Estrategia del informe" disabled={reportBusy}
+                onChange={(e) => chooseReport(e.target.value, reportMoment)} title="Solo los trades de una estrategia de la central, los manuales o un origen">
+                <option value="">Todos los trades</option>
+                {(report?.groups || []).map(g => <option key={g.key} value={g.key}>{g.label} ({g.n})</option>)}
+              </select>
+              <select className="ux-input ux-select-sm" value={reportMoment} aria-label="Momento de las medidas" disabled={reportBusy}
+                onChange={(e) => chooseReport(reportGroup, e.target.value)} title="Comparar las medidas al decidir, al abrirse o al cerrarse la posición">
+                {MOMENTS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+              </select>
+              <button type="button" className="ux-btn ux-btn-sm ux-btn-primary" disabled={reportBusy} onClick={() => askReport()}>
                 {reportBusy ? 'Armando el informe…' : report ? 'Armar otra vez' : 'Armar el informe'}
               </button>
+              <button type="button" className="ux-btn ux-btn-sm" disabled={!!excelBusy} onClick={toExcel}
+                title="Un Excel con una fila por trade cerrado y una columna por medida y momento (al decidir, al abrirse y al cerrarse), con su trayectoria; con la estrategia elegida, solo sus trades">
+                {excelBusy || 'Medidas a Excel'}
+              </button>
             </div>
-            {report ? <WinnersReport report={report} /> : (
-              <span className="ux-small ux-muted">Compara, en cada una de las 58 medidas de App 1 al decidir, tus ganadoras con tus perdedoras, y lo que leía la regla del laboratorio. Calcula hasta 8 medidas y 8 lecturas que falten cada vez.</span>
+            {report ? <WinnersReport report={report} onGroup={(key) => chooseReport(key, reportMoment)} /> : (
+              <span className="ux-small ux-muted">Compara, en cada medida (las de App 1, Williams y SMC, el libro y los testigos), tus ganadoras con tus perdedoras, por estrategia y al decidir, al abrirse o al cerrarse, y lo que leía la regla del laboratorio. Calcula hasta 8 medidas y 8 lecturas que falten cada vez.</span>
             )}
           </section>
           )}

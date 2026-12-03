@@ -55,6 +55,25 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 2 Diciembre 2026: Testigos, los Tres Momentos y el Informe por Estrategia (fases 2 a 4)
+
+**Pedido:** tras la fase 1, «haz el commit y sigue con la fase 2», que un trade manual tenga todo el registro menos el de la cocina «con los indicadores de vigilancia», y «sigue con las fases 2 a 4 sin pedirme autorización».
+
+**Cambios:**
+1. **Fase 2, testigos** (`watch_measures.py`): 30 medidas más en cada trade (manual o de la central), desde su lado: EMA 20/50/200 y su pendiente en 15m, 1h y 4h, la VWAP de la sesión, el medidor del Lector VPA, los Elementos OF recientes, las liquidaciones cercanas, Hyperliquid (liquidaciones y funding), el funding de Bybit, BTC y el régimen de 4h. Con lo conocido antes de la hora.
+2. **Fase 3:** las mismas medidas al abrirse y al cerrarse la posición, y la trayectoria vela a vela en R (cuándo tocó +1R, lo mejor, lo peor antes de lo mejor), con su dibujo en la ficha y «Los tres» en «Medidas».
+3. **Fase 4:** el informe de ganadoras contra perdedoras por estrategia (o los manuales) y por momento, con una tabla por estrategia (acierto, P&L y R), y «Medidas a Excel» con una fila por trade y una columna por medida y momento.
+4. **Pruebas:** `watch_measures_checks.py` (18), `journal_checks.py` (106) y `journalmoments.test.mjs` (6).
+
+**IMPORTANTE:**
+- Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. Las medidas guardadas se vuelven a calcular (versión 4): cada trade pide sus velas otra vez al abrir su ficha o en el informe, de a 8.
+- **Medido con datos reales** (solo leyendo) y **visto en pantalla** en una copia aislada con un bot falso. Sin ver en Electron.
+- Los testigos no están validados contra el azar: sirven para comparar ganadoras contra perdedoras, con el aviso de muestra pequeña de siempre.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «Los testigos, los tres momentos y el informe por estrategia»
+
+---
+
 ### Altagracia Trading Suite + App 1 - 2 Diciembre 2026: La Estrategia de Cada Trade en el Journal (fase 1)
 
 **Pedido:** «en el observador podamos medir todas las variables posibles de cada trade, principalmente los indicadores que se usan en la estrategia y posiblemente otros indicadores que tengamos por default». Se propusieron cuatro fases y el usuario pidió empezar la 1: la lectura de la estrategia en cada trade.
@@ -71,7 +90,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 - Llega a la suite al unir esta rama a main; la suite se reinicia sola al abrirla. El backend de App 1 se recarga solo.
 - **Solo desde ahora:** los trades anteriores no tienen lectura (la ficha lo dice).
 - **Visto en pantalla** en una copia aislada con un bot falso y una señal real de BTC 15m armada con el motor de App 1. Sin ver en Electron.
-- **Lo que sigue:** fase 2, indicadores «testigo» en todos los trades; fase 3, la foto en la señal, la apertura y el cierre con la trayectoria; fase 4, el informe por estrategia y su Excel.
+- **Lo que seguía** (fases 2 a 4) se hizo el mismo día: entrada de arriba.
 
 **Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «La estrategia en cada trade»
 
