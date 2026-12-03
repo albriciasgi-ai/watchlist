@@ -6,6 +6,8 @@ import {
 } from '../src/central.js';
 import { coinGroups, toggleCoin } from '../src/central.js';
 import { stepPart, semaphoreCells as cells_, triggerLight as trigger_ } from '../src/central.js';
+import { automaticOf, exitTicket } from '../src/central.js';
+import { accountRule, accountShort, botGap, botGaps, chosenGaps, gapsText, realLink } from '../src/central.js';
 
 const tests = [];
 const test = (name, run) => tests.push([name, run]);
@@ -176,6 +178,67 @@ test('un paso a medias se ve: cuántos de sus bloques están juntos', () => {
   assert.deepEqual([step.state, step.text], ['near', 'Paso 1 de 1: sin cumplir · 2 de 3 bloques juntos']);
   row.steps[0].have = 0;
   assert.equal(cells_(row).find(cell => cell.key === 'step0').state, 'off');
+});
+
+test('la automática (02/12): la de una estrategia armada, su salida en palabras y lo que se hizo con la señal', () => {
+  const list = [{ arm: 'a-v1-1h', on: true }, { arm: 'b-v2-5m', on: false }];
+  assert.deepEqual(automaticOf(list, 'a-v1-1h'), list[0]);
+  assert.equal(automaticOf(list, 'b-v2-5m'), null);                        // Apagada es como si no estuviera
+  assert.equal(automaticOf(null, 'a-v1-1h'), null);
+  // La salida de la versión, con los lados de la estrategia: T08 (stop en el swing con 0.2 ATR de aire, 2R)
+  const exit = { stop: 'swing', atr: 1.5, buf: 0.2, rr: 2, sizeMode: 'risk', amount: 10, maxAtr: 5 };
+  assert.equal(ticketText(exitTicket(exit, 'both')), 'largos y cortos · arriesga 10 USDT · stop en el swing anterior (0.2 ATR de aire) · objetivo 2R');
+  assert.equal(exitTicket({ ...exit, sizeMode: 'fixed', amount: 500 }, 'short').sides, 'short');
+  assert.match(ticketText(exitTicket({ sizeMode: 'fixed', amount: 500 }, 'short')), /^solo cortos · 500 USDT de posición · stop a 1.5 ATR/);
+  assert.equal(exitTicket(null, 'raro').sides, 'both');                     // Sin salida: la de fábrica
+  assert.equal(actionText({ actions: [{ kind: 'auto', status: 'sent', via: 'auto', order_id: 'o1' }] }), 'orden enviada al bot por la automática (o1)');
+  assert.equal(actionText({ actions: [{ kind: 'auto', status: 'sent', via: 'ticket', order_id: 'o1' }] }), 'orden enviada al bot (o1)');
+});
+
+test('Demo o Real (02/12): la regla de la cuenta y el enlace de la tarjeta de la semiautomática', () => {
+  assert.match(accountRule(false), /^Solo con una cuenta Demo de Bybit \(o paper de Alpaca\)/);
+  assert.ok(!/Hoy la cuenta activa/.test(accountRule(false, { known: true, real: false })));
+  assert.match(accountRule(false, { known: true, real: true }), /Hoy la cuenta activa es Real: sus señales solo avisarán\.$/);
+  assert.equal(accountRule(true, { known: true, real: true }), 'Real permitido en el tablero: las órdenes van a la cuenta activa del bot, sea Demo o Real.');
+  assert.match(accountShort(false), /^Solo con una cuenta Demo/);
+  assert.match(accountShort(true), /Demo o Real/);
+  const demo = { known: true, real: false, label: 'DEMO' };
+  const realAcc = { known: true, real: true, label: 'REAL' };
+  assert.deepEqual([realLink(false, demo).text, realLink(false, demo).tone], ['solo Demo', '']);
+  assert.deepEqual([realLink(false, realAcc).text, realLink(false, realAcc).tone], ['cuenta Real: solo avisa', 'warn']);
+  assert.deepEqual([realLink(true, demo).text, realLink(true, demo).tone], ['Real permitido', 'warn']);
+  assert.match(realLink(true, demo).title, /\(ahora, Demo\)/);
+  assert.deepEqual([realLink(true, realAcc).text, realLink(true, realAcc).tone], ['operando en Real', 'down']);
+  assert.equal(realLink(false, null).text, 'solo Demo');                       // Sin saber la cuenta
+  assert.match(realLink(true, { known: true, real: false, label: 'TESTNET' }).title, /\(ahora, Testnet\)/);
+});
+
+test('las monedas del bot (02/12): las que no opera, con ticket o en automática', () => {
+  const coins = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT'];
+  const directions = { BTCUSDT: 'BOTH', ETHUSDT: 'DISABLED', SOLUSDT: 'LONG', XRPUSDT: 'SHORT' };
+  assert.equal(botGap('BTCUSDT', 'both', coins, directions), null);
+  assert.deepEqual(botGap('ANIMEUSDT', 'both', coins, directions), { symbol: 'ANIMEUSDT', why: 'missing', dir: 'DISABLED' });
+  assert.equal(botGap('ETHUSDT', 'long', coins, directions).why, 'off');
+  assert.equal(botGap('SOLUSDT', 'long', coins, directions), null);           // Solo largos alcanza para un ticket de largos
+  assert.equal(botGap('SOLUSDT', 'both', coins, directions).why, 'side');
+  assert.equal(botGap('XRPUSDT', 'short', coins, directions), null);
+  assert.equal(botGap('AAPL', 'both', coins, directions), null);              // Una acción no usa la configuración del bot
+  assert.equal(botGap('ANIMEUSDT', 'both', null, directions), null);          // Sin leer el bot, nada que decir
+  const tickets = [{ arm: 'a', symbol: 'ANIMEUSDT', on: true, sides: 'both' }, { arm: 'a', symbol: 'ETHUSDT', on: false, sides: 'both' },
+    { arm: 'b', symbol: 'SOLUSDT', on: true, sides: 'long' }];
+  const automatic = [{ arm: 'c', on: true }];
+  const pairs = [{ arm: 'a', symbol: 'ANIMEUSDT' }, { arm: 'a', symbol: 'ETHUSDT' }, { arm: 'a', symbol: 'BARDUSDT' }, { arm: 'b', symbol: 'SOLUSDT' },
+    { arm: 'c', symbol: 'ETHUSDT' }, { arm: 'c', symbol: 'BTCUSDT' }, { arm: 'c', symbol: 'AAPL' }, { arm: 'c', symbol: 'ETHUSDT' }];
+  // ANIME: ticket listo sin configurar. ETH: su ticket de «a» está apagado (no envía), pero «c» está en automática y ETH está
+  // desactivada. BARD: «a» sin ticket ni automática, solo avisa. SOL: ticket de largos y solo largos en el bot. BTC: bien
+  assert.deepEqual(botGaps(pairs, tickets, automatic, coins, directions).map(g => [g.symbol, g.why]), [['ANIMEUSDT', 'missing'], ['ETHUSDT', 'off']]);
+  assert.deepEqual(botGaps(pairs, tickets, automatic, null, directions), []);
+  assert.deepEqual(chosenGaps(['XRPUSDT', 'BTCUSDT', 'NEWUSDT', 'NEWUSDT', 'MSFT'], 'both', coins, directions).map(g => [g.symbol, g.why]),
+    [['NEWUSDT', 'missing'], ['XRPUSDT', 'side']]);
+  assert.equal(gapsText([{ symbol: 'ANIMEUSDT', why: 'missing' }, { symbol: 'ETHUSDT', why: 'off' }, { symbol: 'SOLUSDT', why: 'side', dir: 'LONG' }]),
+    'ANIME (sin configurar), ETH (desactivada), SOL (solo largos)');
+  const many = Array.from({ length: 8 }, (_, i) => ({ symbol: `C${i}USDT`, why: 'missing' }));
+  assert.match(gapsText(many), /C5 \(sin configurar\) y 2 más$/);
 });
 
 let failed = 0;

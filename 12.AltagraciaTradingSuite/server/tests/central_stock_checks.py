@@ -78,7 +78,9 @@ async def stock_rows(symbol, tf):
     return [dict(b) for b in BARS if b["timestamp"] + M15 <= CLOCK[0]]
 
 STOCKS = {"ok": lambda s: s in ("AAPL", "KO"), "clock": lambda: CLOCK[0], "rows": stock_rows, "flow_until": lambda s: None}
-DOC = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "any"}}], "win": 3}],
+# Volumen alto a favor (el lado es el color de la vela): una señal por vela. Sin importar el color daría largo y corto en
+# cada una, y desde el 02/12 ninguna de las dos abre (como el backtesting global)
+DOC = {"side": "both", "ctx": [], "gat": [{"blocks": [{"uid": "g", "id": "pgrande", "p": {"s": "vol", "k": 2.0, "dir": "favor"}}], "win": 3}],
        "links": [], "exit": {"rr": 2}}
 kitchen_store.upsert({"id": "volacc", "name": "Volumen alto", "symbol": "AAPL", "tf": "15m", "versions": [{"v": 1, "at": 1, "doc": DOC}]})
 
