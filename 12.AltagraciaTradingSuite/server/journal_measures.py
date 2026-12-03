@@ -38,16 +38,27 @@ _cache: Dict[tuple, tuple] = {}
 _lock = asyncio.Lock()
 
 
+# Las velas se piden en tramos de FETCH_STEP_DAYS dias (03/12): cada trade pide los dias de su edad, y con la cuenta
+# exacta en la clave dos trades de la misma moneda casi nunca compartian el pedido (unos 11 s de Bybit por trade). Un
+# pedido mas largo y fresco de la misma moneda y marco sirve recortado a los dias pedidos, desde la misma hora de fin
+# (las mismas velas que daria klines con esos dias en ese momento)
+FETCH_STEP_DAYS = 30
+
+
 async def _candles(symbol: str, tag: str, days: int) -> List[Dict[str, Any]]:
-    key = (symbol, tag, days)
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < CACHE_SECONDS:
-        return hit[1]
-    rows = await candles.klines(symbol, INTERVALS[tag], days)
-    _cache[key] = (time.time(), rows)
-    for old in [k for k, (t, _) in _cache.items() if time.time() - t > CACHE_SECONDS]:
+    now = time.time()
+    for (sym, tg, have), (t, end_ms, rows) in list(_cache.items()):
+        if sym == symbol and tg == tag and have >= days and now - t < CACHE_SECONDS:
+            start = end_ms - days * DAY
+            return [r for r in rows if r["timestamp"] >= start]
+    fetch = int(min(MAX_DAYS.get(tag, days), max(days, math.ceil(days / FETCH_STEP_DAYS) * FETCH_STEP_DAYS)))
+    end_ms = int(time.time() * 1000)
+    rows = await candles.klines(symbol, INTERVALS[tag], fetch)
+    _cache[(symbol, tag, fetch)] = (time.time(), end_ms, rows)
+    for old in [k for k, (t, _, _) in _cache.items() if time.time() - t > CACHE_SECONDS]:
         _cache.pop(old, None)
-    return rows
+    start = end_ms - days * DAY
+    return [r for r in rows if r["timestamp"] >= start]
 
 
 def frame(rows: List[Dict[str, Any]]) -> Dict[str, np.ndarray]:

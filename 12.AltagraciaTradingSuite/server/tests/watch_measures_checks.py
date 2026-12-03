@@ -127,6 +127,31 @@ try:
     check("su funding a favor: un largo paga si es positivo", hl.get("w_hl_funding") == -0.2, str(hl))
     check("una vuelta vieja no cuenta", "w_hl_ahead" not in wm.hl_block(TMP, "BTCUSDT", at + 3 * 3_600_000, 1, 1000.0))
 
+    # --- Hyperliquid sin leer los dias enteros (03/12): la misma vuelta que read_rows, con PC y nube juntos ---
+    import random
+    rnd = random.Random(11)
+    for kind in ("positions", "ctx"):
+        for base in (hl_recorder.root(TMP), hl_recorder.cloud_root(TMP)):
+            for day_off in (0, 1):
+                day = hl_recorder.day_of(at - day_off * 86_400_000)
+                folder = base / kind
+                folder.mkdir(parents=True, exist_ok=True)
+                with open(folder / f"{day}.jsonl", "a", encoding="utf-8") as fh:
+                    for _ in range(25):
+                        t0 = at - day_off * 86_400_000 - rnd.randint(0, 80_000_000)
+                        fh.write(json.dumps({"t": t0, "coins": {}, "positions": []}) + "\n")
+                    fh.write('{"t": 123, "corta')                                              # una linea a medias
+    worst = 0
+    for _ in range(200):
+        when = at - rnd.randint(-3_600_000, 2 * 86_400_000)
+        days = [hl_recorder.day_of(when - 86_400_000), hl_recorder.day_of(when)]
+        for kind in ("positions", "ctx"):
+            old = [r for d in dict.fromkeys(days) for r in hl_recorder.read_rows(TMP, kind, d) if r["t"] <= when]
+            got = wm.hl_last_row(TMP, kind, when, days)
+            if (old[-1]["t"] if old else None) != (got["t"] if got else None):
+                worst += 1
+    check("Hyperliquid: leer solo la ultima linea da la misma vuelta que leer los dias enteros (400 horas al azar)", worst == 0, str(worst))
+
     # --- funding de Bybit ---
     hist = [{"fundingRateTimestamp": str(at - i * 28_800_000), "fundingRate": str(0.0001 * (i % 5))} for i in range(1, 60)]
     hist.append({"fundingRateTimestamp": str(at + 1000), "fundingRate": "0.5"})                         # despues: no cuenta

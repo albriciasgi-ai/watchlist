@@ -14,6 +14,7 @@ import JournalSummary, { JournalDays } from './JournalSummary.jsx';
 import JournalTrades from './JournalTrades.jsx';
 import { WinnersReport } from './JournalParts.jsx';
 import JournalInsights from './JournalInsights.jsx';
+import JournalStory from './JournalStory.jsx';
 import { exportMeasures } from './journalMeasuresExcel.js';
 import { MOMENTS } from './journalMoments.js';
 import SuiteShell from './SuiteShell.jsx';
@@ -36,6 +37,8 @@ const SOURCE_URL = { bot: (d) => `/api/bot/journal?days=${d}`, alpaca: (d) => `/
   sim: (d) => `/api/stocks/sim/journal?days=${d}` };
 const sourceOf = (id) => (String(id || '').startsWith('sim-') ? 'sim' : String(id || '').startsWith('alpaca:') ? 'alpaca' : 'bot');
 const SOURCE_KEY = `suite_journal_source_${TAB}`;
+// «Ver el detalle» de Informes (03/12): las tablas de siempre, plegadas bajo el informe nuevo
+const DETAIL_KEY = `suite_journal_detail_${TAB}`;
 const SIM_READING = { available: false, reason: 'la regla del laboratorio usa el interés abierto de cripto: no aplica a las acciones.' };
 const ALPACA_MEASURES = { available: false, error: 'las 58 medidas al decidir se calculan con las velas de cripto: en acciones están en el entrenamiento.' };
 const load = (key, list, fallback) => {
@@ -81,6 +84,12 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const [reportGroup, setReportGroup] = useState('');
   const [reportMoment, setReportMoment] = useState('decision');
   const [excelBusy, setExcelBusy] = useState(null);
+  // El informe nuevo (03/12): su propio informe de ganadoras, de todos los trades al decidir, que se completa solo
+  const [story, setStory] = useState(null);
+  const [detailOpen, setDetailOpen] = useState(() => { try { return localStorage.getItem(DETAIL_KEY) === '1'; } catch { return false; } });
+  const [want, setWant] = useState(null);
+  const detailRef = useRef(null);
+  const insightsRef = useRef(null);
   const focusScroll = useRef(Boolean(focus));
   useEffect(() => {
     if (focus) onFocusDone?.();
@@ -91,9 +100,30 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     return () => clearInterval(timer);
   }, []);
   const chooseTab = (id) => { setTab(id); save(TAB_KEY, id); };
-  const choosePeriod = (id) => { setPeriodId(id); save(PERIOD_KEY, id); setDayFilter(null); setReport(null); };
+  const choosePeriod = (id) => { setPeriodId(id); save(PERIOD_KEY, id); setDayFilter(null); setReport(null); setStory(null); };
 
   const period = useMemo(() => periodRange(periodId, now), [periodId, now]);
+  // El informe del informe nuevo: al entrar a Informes y al cambiar el periodo; mientras falten medidas, vuelve a pedir
+  const storyAsk = useRef(0);
+  useEffect(() => {
+    if (!active || tab !== 'informes' || source !== 'bot') return undefined;
+    let alive = true;
+    let timer = null;
+    let tries = 0;
+    const ask = storyAsk.current + 1;
+    storyAsk.current = ask;
+    const go = () => {
+      getJson(`/api/journal/report?days=${period.days}&group=&moment=decision${monthWindow(period)}`).then((d) => {
+        if (!alive || storyAsk.current !== ask) return;
+        setStory(d);
+        if (d.pending > 0 && tries < 30) { tries += 1; timer = setTimeout(go, 5000); }
+      }).catch((e) => { if (alive) setStory(s => s || { error: e.message }); });
+    };
+    go();
+    return () => { alive = false; clearTimeout(timer); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, tab, source, period.id, period.days]);
+
   const read = useCallback(async () => {
     try {
       const asked = source;
@@ -131,6 +161,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     setLive({});
     setSelectedId(null);
     setReport(null);
+    setStory(null);
     setFilters({ symbol: '', origin: '', account: '' });
   };
 
@@ -138,6 +169,8 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const choices = useMemo(() => filterChoices(all), [all]);
   const filtered = useMemo(() => applyFilters(all, filters), [all, filters]);
   const closed = useMemo(() => closedIn(filtered, period), [filtered, period]);
+  // El informe nuevo es de todos los trades del periodo, como sus rutas: sin los filtros de moneda, origen o cuenta
+  const closedAll = useMemo(() => closedIn(all, period), [all, period]);
   const inList = useMemo(() => filtered.filter(t => t.status === 'open' || (t.closed_at >= period.from && t.closed_at < period.to)), [filtered, period]);
 
   // Medidas y lectura de la regla del trade elegido: se piden una vez por trade (cerradas quedan guardadas en el servidor)
@@ -242,10 +275,25 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     setReportMoment(moment);
     askReport(group, moment);
   };
+  // En el detalle, el informe de todos los trades al decidir ya lo trajo el informe nuevo: no hace falta armarlo otra vez
+  const shownReport = report || (!reportGroup && reportMoment === 'decision' && story && !story.error ? story : null);
+  const showDetail = (open) => { setDetailOpen(open); save(DETAIL_KEY, open ? '1' : '0'); };
+  const goDetail = (ref = detailRef) => setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  // Desde el informe nuevo: una parte del seguimiento (con una lección ya escrita) o solo una estrategia
+  const openDetail = (insightTab, prefill = null) => {
+    showDetail(true);
+    setWant({ tab: insightTab, prefill, n: Date.now() });
+    goDetail(insightsRef);
+  };
+  const onlyStrategy = (key) => {
+    showDetail(true);
+    chooseReport(key, reportMoment);
+    goDetail();
+  };
   const toExcel = async () => {
     setExcelBusy('Leyendo las medidas…');
     try {
-      const name = await exportMeasures({ days: period.days, window: monthWindow(period), group: reportGroup, groups: report?.groups, label: period.label, onProgress: setExcelBusy });
+      const name = await exportMeasures({ days: period.days, window: monthWindow(period), group: reportGroup, groups: shownReport?.groups, label: period.label, onProgress: setExcelBusy });
       notify({ tone: 'good', title: 'Medidas exportadas.', text: name });
     } catch (e) {
       notify({ tone: 'bad', title: 'No se pudo exportar.', text: e.message });
@@ -294,6 +342,17 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     if (tab === 'informes') {
       return (
         <div className="ux-scroll ux-col ux-gap-12">
+          {!sim && !alpaca && (
+            <JournalStory days={Math.max(1, Math.min(365, period.days || 30))} trades={closedAll} report={story}
+              periodLabel={period.label} onDetail={openDetail} onOnly={onlyStrategy} />
+          )}
+          {!sim && !alpaca && (
+            <button ref={detailRef} type="button" className="ux-btn" aria-expanded={detailOpen} onClick={() => showDetail(!detailOpen)}
+              style={{ alignSelf: 'flex-start', scrollMarginTop: 8 }}>
+              {detailOpen ? '▾ Ocultar el detalle' : '▸ Ver el detalle'}
+              <span className="ux-muted ux-small">· las tablas de siempre: ganadoras contra perdedoras, la regla y las diez partes del seguimiento</span>
+            </button>
+          )}
           {sim || alpaca ? (
             <section className="ux-card ux-section">
               <span className="ux-small ux-muted">
@@ -302,7 +361,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
                 ganadoras contra perdedoras y la regla del laboratorio son de los trades del bot en Bybit.
               </span>
             </section>
-          ) : (
+          ) : detailOpen && (
           <section className="ux-card ux-section">
             <div className="ux-row ux-gap-10 ux-wrap">
               <h2 className="ux-h2">Qué distingue a las ganadoras de las perdedoras</h2>
@@ -311,28 +370,28 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
               <select className="ux-input ux-select-sm" value={reportGroup} aria-label="Estrategia del informe" disabled={reportBusy}
                 onChange={(e) => chooseReport(e.target.value, reportMoment)} title="Solo los trades de una estrategia de la central, los manuales o un origen">
                 <option value="">Todos los trades</option>
-                {(report?.groups || []).map(g => <option key={g.key} value={g.key}>{g.label} ({g.n})</option>)}
+                {(shownReport?.groups || []).map(g => <option key={g.key} value={g.key}>{g.label} ({g.n})</option>)}
               </select>
               <select className="ux-input ux-select-sm" value={reportMoment} aria-label="Momento de las medidas" disabled={reportBusy}
                 onChange={(e) => chooseReport(reportGroup, e.target.value)} title="Comparar las medidas al decidir, al abrirse o al cerrarse la posición">
                 {MOMENTS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
               </select>
               <button type="button" className="ux-btn ux-btn-sm ux-btn-primary" disabled={reportBusy} onClick={() => askReport()}>
-                {reportBusy ? 'Armando el informe…' : report ? 'Armar otra vez' : 'Armar el informe'}
+                {reportBusy ? 'Armando el informe…' : shownReport ? 'Armar otra vez' : 'Armar el informe'}
               </button>
               <button type="button" className="ux-btn ux-btn-sm" disabled={!!excelBusy} onClick={toExcel}
                 title="Un Excel con una fila por trade cerrado y una columna por medida y momento (al decidir, al abrirse y al cerrarse), con su trayectoria; con la estrategia elegida, solo sus trades">
                 {excelBusy || 'Medidas a Excel'}
               </button>
             </div>
-            {report ? <WinnersReport report={report} onGroup={(key) => chooseReport(key, reportMoment)} /> : (
+            {shownReport ? <WinnersReport report={shownReport} onGroup={(key) => chooseReport(key, reportMoment)} /> : (
               <span className="ux-small ux-muted">Compara, en cada medida (las de App 1, Williams y SMC, el libro y los testigos), tus ganadoras con tus perdedoras, por estrategia y al decidir, al abrirse o al cerrarse, y lo que leía la regla del laboratorio. Calcula hasta 8 medidas y 8 lecturas que falten cada vez.</span>
             )}
           </section>
           )}
-          {!sim && !alpaca && (
-            <section className="ux-card ux-section">
-              <JournalInsights days={Math.max(1, Math.min(365, period.days || 30))} group={reportGroup} />
+          {!sim && !alpaca && detailOpen && (
+            <section ref={insightsRef} className="ux-card ux-section" style={{ scrollMarginTop: 8 }}>
+              <JournalInsights days={Math.max(1, Math.min(365, period.days || 30))} group={reportGroup} want={want} />
             </section>
           )}
           <section className="ux-card ux-section">

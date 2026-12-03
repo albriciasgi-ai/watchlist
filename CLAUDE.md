@@ -55,6 +55,30 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
+
+**Pedido:** los informes del journal eran «en su mayoría texto»; quería algo «más gráfico, intuitivo y claro», con el estilo de lo hecho esos días en App 1 y la suite, y 3 prototipos antes de tocar la app. Los vio en un lienzo (https://claude.ai/artifact/Q2JTKMtWUmwNVdxUnYCjZM), pidió «los 3 unidos [...] más bonito e inspirador» (el prototipo D) y que se construyera.
+
+**Cambios** (`JournalStory.jsx` y `journalStory.js` nuevos; `JournalView.jsx` y `JournalInsights.jsx`; en el servidor, `journal_measures.py` y `watch_measures.py`):
+1. **Arriba de Informes, el informe nuevo:**
+   - la respuesta del periodo en una frase (con qué ganas, en qué mercado, con qué pierdes) y su curva de R;
+   - cuatro cifras: el acierto en un anillo, el P&L, la peor caída y cuántas estrategias van en verde.
+2. **Tus estrategias:** una tarjeta por estrategia con la luz de los Semáforos (verde, fucsia o gris), su curva en vivo y la tira del régimen de 4h. Un clic abre su diagnóstico en palabras, su R por régimen y qué bloque sobra.
+3. **El viaje de los trades:** antes de entrar, al entrar, mientras está abierto y al salir, con ocho preguntas numeradas, cada una con su gráfico y su respuesta.
+4. **Qué hacer ahora:** hasta tres pasos sacados de los datos (un freno que dejó fuera ganadoras, una lección para el peor mercado de una estrategia, el backtest que falta). Cada uno abre su parte del detalle; la lección llega escrita, sin crearla.
+5. **«Ver el detalle»,** plegado: el informe de ganadoras y las diez partes del seguimiento de siempre. El informe de ganadoras ya no hay que armarlo a mano: se pide al entrar a Informes.
+6. **Más rápido:** las medidas de cada trade bajan de unos 19 s a unos 5.5 s (las velas de la misma moneda se piden una vez) y Hyperliquid lee solo la vuelta que hace falta (de 0.51 s a 9 ms). El seguimiento y el informe esperaban por esto varios minutos.
+7. **Pruebas:** `journalstory.test.mjs` (12) y `watch_measures_checks.py` suma 1 (19). Pasan las demás de la página y del journal, y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva.
+- **Con medidas por calcular** (un día con muchos trades nuevos), la frase y «Antes de entrar» tardan unos minutos la primera vez: el informe calcula de a 8 medidas por pedido. Las tarjetas y lo demás salen antes.
+- **Visto en pantalla** en una copia aislada (servidor 13400 con copias del journal y la cocina, y un bot que solo lee) con los datos reales de 30 días, a 1366×768: la frase, las tarjetas, el diagnóstico de dos estrategias, los cuatro momentos, los pasos y «Escribir la lección» llegando a Lecciones con el texto. Sin ver con los estilos oscuros ni en Electron.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «El informe nuevo de Informes»
+
+---
+
 ### Altagracia Trading Suite - 3 Diciembre 2026: Prueba a Fondo de la Suite y lo que Corrigió
 
 **Pedido:** «probemos a profundidad la app 12 para encontrar posibles bugs en la operación», pestaña por pestaña y botón por botón, de manera autónoma.
