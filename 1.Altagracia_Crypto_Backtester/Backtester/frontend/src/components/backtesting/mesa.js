@@ -81,3 +81,35 @@ export function phaseLabel(phaseNumber, runs, free = false) {
   if (phaseNumber === 3 && !free && !runs?.['2']) return { state: 'locked', text: 'pide la 2' };
   return { state: 'open', text: 'sin correr' };
 }
+
+const signed = (v) => `${v > 0 ? '+' : ''}${Number(v).toFixed(2)}`;
+
+/** Lo que salta en un corte de los trades (Patrones), en una frase: el que más resta con muestra, o que gana en todos */
+export function cutSentence(rows, small = 30) {
+  const usable = (rows || []).filter(row => row.label && row.n >= small && row.avgR !== null && row.avgR !== undefined);
+  if (!usable.length) return `Con menos de ${small} trades en cada uno: nada se distingue todavía.`;
+  const worst = usable.reduce((a, b) => (b.avgR < a.avgR ? b : a));
+  const best = usable.reduce((a, b) => (b.avgR > a.avgR ? b : a));
+  if (worst.avgR < 0) {
+    if (best === worst) return `${worst.label} resta: ${signed(worst.avgR)} R en ${worst.n} trades. Los demás tienen menos de ${small} trades.`;
+    return `${worst.label} resta: ${signed(worst.avgR)} R en ${worst.n} trades. ${best.avgR < 0 ? 'El que menos pierde' : 'Lo mejor'}: ${best.label}, ${signed(best.avgR)} R.`;
+  }
+  if (usable.length === 1) return `${signed(best.avgR)} R en ${best.n} trades.`;
+  return `Gana en todos los que tienen muestra; lo mejor: ${best.label}, ${signed(best.avgR)} R.`;
+}
+
+/** Las medidas que más separan a ganadores de perdedores, para dibujarlas */
+export function sepRows(wl, count = 12) {
+  return [...(wl?.rows || [])].sort((a, b) => Math.abs(b.share - 0.5) - Math.abs(a.share - 0.5)).slice(0, count);
+}
+
+/** Lo que salta del régimen de los trades, en una frase: dónde gana más y dónde menos, con muestra */
+export function regimeSentence(rows, names, small = 30) {
+  const usable = (rows || []).filter(row => row.n >= small);
+  if (usable.length < 2) return `Con menos de ${small} trades en casi todos: nada se distingue todavía.`;
+  const best = usable.reduce((a, b) => (b.avgR > a.avgR ? b : a));
+  const worst = usable.reduce((a, b) => (b.avgR < a.avgR ? b : a));
+  const name = (row) => (names[row.label] || row.label).toLowerCase();
+  if (best.avgR < 0) return `Pierde en todos; lo que menos pierde: ${name(best)} (${signed(best.avgR)} R en ${best.n} trades), y lo peor: ${name(worst)} (${signed(worst.avgR)} R).`;
+  return `Gana más en ${name(best)} (${signed(best.avgR)} R en ${best.n} trades); en ${name(worst)}, ${worst.avgR < 0 ? 'pierde' : 'gana menos'} (${signed(worst.avgR)} R).`;
+}

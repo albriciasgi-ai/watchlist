@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import GaugeChart from 'react-gauge-chart';
+import GaugeChart from './StillGauge.jsx';
 import useUiTheme from '../../useUiTheme.js';
 import { dashboardPalette } from './dashboardPalette.js';
 

@@ -139,6 +139,13 @@
   background: var(--dash-card-hover);
 }
 
+/* Los medidores (03/12/2026, lo vio el usuario en el journal de la suite): al subir la tarjeta, el navegador vuelve a
+   pintar el SVG del medidor y se ve un parpadeo. Sus tarjetas no suben; la sombra sigue marcando el paso del mouse */
+#win-rate-gauge:hover,
+#avg-pnl-gauge:hover {
+  transform: none;
+}
+
 .chart-header {
   display: flex;
   justify-content: space-between;

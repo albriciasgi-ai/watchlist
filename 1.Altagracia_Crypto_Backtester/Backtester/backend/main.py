@@ -4085,6 +4085,13 @@ async def search_kitchen_genes(request: Request):
         return {"success": False, "message": str(error)}
 
 
+@app.get("/api/tester/result/{run_id}/regimes")
+@limiter.limit("120/minute")
+async def tester_result_regimes(request: Request, run_id: str):
+    """En qué mercado de 4 horas cayó cada trade de una corrida y cómo le fue en cada uno (pestaña Régimen, 03/12)."""
+    return await run_in_threadpool(rule_tester.result_regimes, sanitize_filename(run_id))
+
+
 @app.post("/api/tester/rule-runs/{symbol}")
 @limiter.limit("240/minute")
 async def tester_rule_runs(request: Request, symbol: str):

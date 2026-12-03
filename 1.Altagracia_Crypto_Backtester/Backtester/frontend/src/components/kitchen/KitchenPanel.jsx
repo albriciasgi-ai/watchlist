@@ -16,7 +16,7 @@ import { usePortalTarget } from '../backtesting/PopupWindow';
 import { THEME } from '../uiTheme.js';
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
 import {
-  BLOCK_FAMILIES, EVENT, LINE_OPTIONS, STATE, VP_PARTS, ZONE_TYPES, allBlocks, blockDef, dirForSeries, dirOptions, isAbsDir, blockText, kindIn, lineLabel, pageSource, pickText, protoOf, zoneName
+  BLOCK_FAMILIES, EVENT, LINE_OPTIONS, SIDELESS_ZONES, STATE, VP_PARTS, ZONE_KINDS, ZONE_TYPES, allBlocks, blockDef, dirForSeries, dirOptions, isAbsDir, blockText, kindIn, lineLabel, pageSource, pickText, protoOf, zoneName
 } from './kitchenCatalog.js';
 import {
   EXIT_CAP, EXIT_LIMITS, MAX_PICKS, MAX_STEPS, SIDE_NAMES, SIGNAL_LATE_MAX, TF_MINUTES, VIEW_BARS, ZONE_NEAR, ZONE_OUT, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow,
@@ -861,6 +861,16 @@ export default function KitchenPanel({
     }
   };
   // El buscador con el lado elegido: el mismo bloque, alcista o bajista
+  // «Todas las de un tipo» sin pasar por una vela (03/12, el usuario: «no me deja escoger algo para la zona»)
+  const addKindZone = (kind, dir = 'any') => {
+    const next = addPick(doc, { type: 'kind', kind, dir: SIDELESS_ZONES.includes(kind) ? 'any' : dir });
+    if (next === doc) { setNotice('Esa zona ya está en la capa 2, o la capa ya tiene todas las que admite.'); return; }
+    change(next);
+    setAdded({ text: ZONE_TYPES[kind].all, where: 'la capa 2 · Zona' });
+  };
+  const zoneOptions = ZONE_KINDS.flatMap(kind => (SIDELESS_ZONES.includes(kind)
+    ? [[`${kind}|any`, ZONE_TYPES[kind].all]]
+    : [[`${kind}|favor`, `${ZONE_TYPES[kind].all}, a favor`], [`${kind}|contra`, `${ZONE_TYPES[kind].all}, en contra`], [`${kind}|any`, `${ZONE_TYPES[kind].all}, de los dos lados`]]));
   const paletteProto = (def) => protoOf(def.id, paletteWay && def.sided && !def.series ? { dir: relativeDir(paletteWay, side, viewSide) } : {});
   const addZoneEvent = (id) => addOpen(addBlock(doc, pick !== null ? 'auto' : 'step', protoOf(id), pick, tfMs));
   const flowInfo = fresh?.flow || null;
@@ -1044,11 +1054,11 @@ export default function KitchenPanel({
   const newName = !!openItem && openItem.name !== (String(name || '').trim().slice(0, 60) || 'Estrategia sin nombre');
   const dirty = !openVersion || docCore(openVersion.doc) !== docCore(doc) || newName
     || settingsDiff.length > 0;
-  const stateKey = JSON.stringify([savedAs.id, savedAs.version, name, dirty, newName, isBlank(doc), timeframe]);
+  const stateKey = JSON.stringify([savedAs.id, savedAs.version, name, dirty, newName, isBlank(doc), timeframe, openItem?.tf]);
   useEffect(() => {
     if (!global?.onState) return;
     global.onState({
-      id: openItem ? savedAs.id : null, version: openVersion ? savedAs.version : 0, name, dirty, newName, blank: isBlank(doc), tf: timeframe,
+      id: openItem ? savedAs.id : null, version: openVersion ? savedAs.version : 0, name, dirty, newName, blank: isBlank(doc), tf: timeframe, savedTf: openItem?.tf || null,
       meta: openItem && openVersion ? { id: openItem.id, version: openVersion.v, name: openItem.name, doc: openVersion.doc, settings: openVersion.settings || {}, tf: timeframe, seen: openItem.seen?.phases || [] } : null
     });
   }, [stateKey, !!openVersion]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -1438,7 +1448,14 @@ export default function KitchenPanel({
           <HelpToggle open={!!help.zona} onClick={() => toggleHelp('zona')} />
         </div>
         {help.zona && <HelpCard id="zona" />}
-        {!zone.picks.length && <div className="kt-empty">Aquí van las zonas: haz clic en una del gráfico, o en la vela donde el precio la toca</div>}
+        {!zone.picks.length && <div className="kt-empty">Aquí van las zonas: haz clic en una del gráfico, o en la vela donde el precio la toca, o súmalas por tipo aquí abajo</div>}
+        <div className="kt-row small">
+          <span className="kt-label">Sumar todas las de un tipo</span>
+          <select value="" aria-label="Sumar todas las zonas de un tipo" onChange={e => { const [kind, dir] = e.target.value.split('|'); if (kind) addKindZone(kind, dir); }}>
+            <option value="">Elegir…</option>
+            {zoneOptions.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </div>
         {zone.picks.map((item, index) => (
           <React.Fragment key={item.uid}>
             {index > 0 && <div className="kt-count">o</div>}
@@ -1790,6 +1807,29 @@ export default function KitchenPanel({
                 </div>
               );
             })}
+            {(() => {
+              const words = search.trim().toLowerCase();
+              const kinds = ZONE_KINDS.filter(kind => !words || `${ZONE_TYPES[kind].all} ${ZONE_TYPES[kind].shown || ''} zona`.toLowerCase().includes(words));
+              if (!kinds.length) return null;
+              return (
+                <div>
+                  <div className="kt-sub">Zonas: van a la capa 2 (dónde), no a un paso</div>
+                  {kinds.map(kind => (
+                    <div key={kind} className="kt-offer">
+                      <div className="kt-offer-text"><span className="kt-chip zone flat" title={ZONE_TYPES[kind].help}>{ZONE_TYPES[kind].all}</span></div>
+                      <div className="kt-offer-actions">
+                        {SIDELESS_ZONES.includes(kind)
+                          ? <button type="button" className="btn-quick kt-main" onClick={() => addKindZone(kind)}>Zona</button>
+                          : <>
+                            <button type="button" className="btn-quick kt-main" onClick={() => addKindZone(kind, 'favor')} title="Las que están del lado del trade: soportes en un largo, resistencias en un corto">Zona a favor</button>
+                            <button type="button" className="btn-quick" onClick={() => addKindZone(kind, 'any')}>De los dos lados</button>
+                          </>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
             <div className="kt-note">Cada bloque entra con sus valores de fábrica: los del backtesting global. Un clic sobre él, ya en su capa, abre lo que se le puede cambiar.</div>
           </>
         )}

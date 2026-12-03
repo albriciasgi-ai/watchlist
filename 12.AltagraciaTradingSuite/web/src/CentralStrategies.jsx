@@ -2,11 +2,15 @@
 // sus tickets y sus señales de 7 días, y el panel para armar, cambiar lo armado o desarmar en un solo lugar. Guardar
 // se hace en la pestaña «Cocina» del gráfico; armar no envía órdenes (las envía la semiautomática con un ticket listo,
 // o la automática de la estrategia, desde el 02/12, con la salida de su versión).
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { allBlocksOf, normalizeDoc, phrase } from '@app1/components/kitchen/kitchenDoc.js';
 import { pageSource } from '@app1/components/kitchen/kitchenCatalog.js';
 import CoinPicker, { MAX_COINS } from './CoinPicker.jsx';
-import { postJson } from './api.js';
+import { getJson, postJson } from './api.js';
+import { useInsight } from './JournalInsights.jsx';
+import { LIGHT, RegimeStrip } from './JournalStory.jsx';
+import { decideWord, plural, realGroups, strategyCards, workRank } from './journalStory.js';
+import { rWord } from './journalInsights.js';
 import { LIVE_TFS, accountShort, automaticOf, chosenGaps, exitTicket, ticketText } from './central.js';
 import { armPlan, coinsText } from './centralBoard.js';
 import { BotGapsNote, DayBars, TicketForm, blankTicket, confirmAutomatic, confirmTicket, saveAutomatic, saveTicket, ticketProblem } from './CentralParts.jsx';
@@ -43,7 +47,55 @@ const armWord = (arm, suiteCount) => `v${arm.v} · ${arm.tf} · ${coinsText(arm.
 /** La salida de una versión en palabras, como la dice un ticket (los lados son los de la estrategia) */
 const exitWords = (doc) => ticketText(exitTicket(doc?.exit, doc?.side));
 
-function StrategyCard({ card, tickets, automatic, suiteCount, real = false, open, onView, onArm, onEdit, onDisarm }) {
+/** Los dias que mira la columna de cada estrategia (03/12, pedido del usuario: decidir si dejarla trabajando) */
+const HEALTH_DAYS = 30;
+
+/**
+ * Como le va a una estrategia en los ultimos 30 dias (03/12/2026, pedido del usuario: «el grafico [...] donde dice lo que
+ * se ha ganado cada estrategia (y otra info importante) para que sea facil decidir desactivarlas o dejarlas trabajando»).
+ * La misma cuenta que las tarjetas del informe nuevo del journal: sus señales en vivo simuladas con su salida, sus
+ * trades reales, el mercado de 4h donde gana o pierde y la luz
+ */
+function StrategyHealth({ health }) {
+  if (health === undefined) return <div style={{ width: 230, flexShrink: 0, fontSize: 11, color: 'var(--ux-muted)' }}>Calculando sus 30 días…</div>;
+  if (!health || (!health.liveN && !health.realN)) {
+    return <div style={{ width: 230, flexShrink: 0, fontSize: 11, color: 'var(--ux-muted)' }}>Sin señales ni trades en 30 días.</div>;
+  }
+  const light = LIGHT[health.light];
+  const p = health.curve;
+  const total = p ? p.last : null;
+  const word = decideWord(health);
+  return (
+    <div style={{ width: 230, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--ux-muted)', minWidth: 0 }}>
+      <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <span style={{ width: 9, height: 9, borderRadius: '50%', background: light.color, flex: 'none' }} />
+        <b style={{ color: 'var(--ux-text)' }}>{light.word}</b>
+        <span>· 30 días</span>
+      </span>
+      <span style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
+        <b style={{ fontSize: 17, color: (health.big ?? 0) >= 0 ? 'var(--ux-up-text)' : 'var(--ux-down-text)' }}>{rWord(health.big)}</b>
+        <span>{health.bigWord}</span>
+      </span>
+      {p && (
+        <svg viewBox="0 0 240 46" preserveAspectRatio="none" style={{ width: '100%', height: 36 }} role="img"
+          aria-label={`Sus señales en vivo, una tras otra: ${rWord(total, 1)} en total`}>
+          <line x1="0" x2="240" y1={p.zero} y2={p.zero} stroke="var(--ux-line)" strokeDasharray="3 3" />
+          <path d={p.line} fill="none" stroke={p.last >= 0 ? 'var(--ux-up)' : 'var(--ux-down)'} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      <span>
+        {health.liveN ? <>{plural(health.liveN, 'señal', 'señales')} en vivo: <b style={{ color: total >= 0 ? 'var(--ux-up-text)' : 'var(--ux-down-text)' }}>{rWord(total, 1)}</b></> : 'sin señales en vivo'}
+      </span>
+      <span>
+        {health.realN ? <>{plural(health.realN, 'trade real', 'trades reales')}: <b style={{ color: (health.realAvg ?? 0) >= 0 ? 'var(--ux-up-text)' : 'var(--ux-down-text)' }}>{rWord(health.realAvg)}</b> c/u · {health.pnl >= 0 ? '+' : '−'}{Math.abs(health.pnl).toFixed(2)} USDT</> : 'sin trades reales'}
+      </span>
+      <RegimeStrip cells={health.regime} height={7} />
+      {word && <span style={{ color: word.tone === 'down' ? 'var(--ux-down-text)' : 'var(--ux-up-text)' }}>{word.text}</span>}
+    </div>
+  );
+}
+
+function StrategyCard({ card, health, tickets, automatic, suiteCount, real = false, open, onView, onArm, onEdit, onDisarm }) {
   const { item, arms } = card;
   const armedV = arms[0]?.v;
   const doc = docOf(item, armedV ?? card.last);
@@ -82,6 +134,7 @@ function StrategyCard({ card, tickets, automatic, suiteCount, real = false, open
           );
         }) : <span className="ux-small ux-muted">Guardada para {item.symbol} · {item.tf} · nadie la vigila</span>}
       </div>
+      <StrategyHealth health={health} />
       <div className="ux-strat-stats">
         {arms.length ? (
           <>
@@ -345,10 +398,31 @@ export function ExplainCard({ onNewInKitchen }) {
 
 export default function CentralStrategies({ loaded = true, cards, tickets, automatic = [], suiteSymbols, autoOn, real = false, bot = null, onChanged, onBotChanged, onView, onNewInKitchen }) {
   const [show, setShow] = useState('all');
-  const [panel, setPanel] = useState(null);   // { id, armId }: la estrategia del panel y lo armado que se cambia
+  const [panel, setPanel] = useState(null);
+  // Como le va a cada una (03/12): sus señales en vivo y su régimen (las rutas del seguimiento del journal) y sus trades
+  // reales del journal del bot, en los últimos 30 días
+  const [backtest] = useInsight(`/api/journal/insights/backtest?days=${HEALTH_DAYS}`);
+  const [regime] = useInsight(`/api/journal/insights/regime?days=${HEALTH_DAYS}`);
+  const [trades, setTrades] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const read = () => getJson(`/api/bot/journal?days=${HEALTH_DAYS}`).then(d => { if (alive) setTrades(d.trades || []); }).catch(() => { if (alive) setTrades(t => t || []); });
+    read();
+    const timer = setInterval(read, 120000);
+    return () => { alive = false; clearInterval(timer); };
+  }, []);
+  const health = useMemo(() => {
+    if (!backtest.data || !regime.data || !trades) return null;
+    const { cards: list } = strategyCards({ report: { groups: realGroups(trades) }, backtest: backtest.data, regime: regime.data, blocks: { strategies: [] }, stops: { rows: [] } });
+    return new Map(list.map(c => [c.key, c]));
+  }, [backtest.data, regime.data, trades]);   // { id, armId }: la estrategia del panel y lo armado que se cambia
   const armedCount = cards.filter(c => c.arms.length).length;
   const list = useMemo(() => cards.filter(c => show === 'all' || (show === 'armed' ? c.arms.length : !c.arms.length))
-    .sort((a, b) => (b.arms.length ? 1 : 0) - (a.arms.length ? 1 : 0) || String(a.item.name).localeCompare(String(b.item.name))), [cards, show]);
+    // Armadas primero; dentro, las que ya hicieron trades reales, después las que solo dieron señales en vivo y al final las
+    // que no hicieron nada en 30 días (03/12, pedido del usuario)
+    .sort((a, b) => (b.arms.length ? 1 : 0) - (a.arms.length ? 1 : 0)
+      || workRank(health?.get(`central:${b.item.name}`)) - workRank(health?.get(`central:${a.item.name}`))
+      || String(a.item.name).localeCompare(String(b.item.name))), [cards, show, health]);
   const panelCard = panel && cards.find(c => c.item.id === panel.id);
   const panelArm = panelCard && panel.armId ? panelCard.arms.find(a => a.id === panel.armId) : null;
 
@@ -395,7 +469,7 @@ export default function CentralStrategies({ loaded = true, cards, tickets, autom
         ) : !list.length ? (
           <EmptyState compact icon={IconLights} title={show === 'armed' ? 'Nada armado' : 'Todas están armadas'} />
         ) : list.map(card => (
-          <StrategyCard key={card.item.id} card={card} tickets={tickets} automatic={automatic} suiteCount={suiteSymbols.length} real={real} open={panel?.id === card.item.id}
+          <StrategyCard key={card.item.id} card={card} health={health ? health.get(`central:${card.item.name}`) || null : undefined} tickets={tickets} automatic={automatic} suiteCount={suiteSymbols.length} real={real} open={panel?.id === card.item.id}
             onView={view} onArm={c => setPanel({ id: c.item.id, armId: null })} onEdit={(c, arm) => setPanel({ id: c.item.id, armId: arm.id })}
             onDisarm={arms => disarm(card, arms)} />
         ))}

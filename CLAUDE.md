@@ -55,6 +55,111 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
+
+**Pedido:** construir los prototipos E a H del lienzo (https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL): «Sí, los cuatro».
+
+**Cambios** (`PatternsView.jsx`, `SearchParts.jsx`, `MesaRegime.jsx` y `ReviewParts.jsx`, nuevos; `RuleTesterApp.jsx`, `RuleSearchTab.jsx`, `RegimeTab.jsx`, `mesa.js`, `kitchen.py`, `rule_tester.py`):
+1. **Patrones:**
+   - cuándo gana, en barras de R por trade por corte, con una frase de lo que salta;
+   - qué había alrededor de la señal, cada elemento con y sin él;
+   - qué separa a ganadores de perdedores, desde el 50 % con la franja del azar.
+
+   Las tablas de siempre, plegadas al final.
+2. **Búsqueda:**
+   - de dónde parte y qué puede cambiar, como tarjetas;
+   - deslizadores para las candidatas y las generaciones;
+   - la fase 1 dibujada con sus tramos y la puerta;
+   - mientras corre, la mejor y la mediana por generación, que dice si se estancó.
+3. **Régimen:**
+   - arriba, en qué mercado de 4 horas gana lo que está en la mesa (rango, subida o bajada, y la volatilidad);
+   - con una estrategia de la cocina, «Sumar al contexto» la abre en «Armar» con el bloque nuevo «El mercado de 4 horas».
+4. **Revisión a mano:**
+   - parte de lo que está en la mesa;
+   - una fila de puntos con cómo vas;
+   - tres botones grandes con las teclas 1, 2 y 3;
+   - y tú contra la regla en barras.
+5. **Pruebas:** `mesa.test.mjs` (7) y `test_rule_runs.py` (3); pasan las de la cocina.
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Visto en pantalla** en una copia aislada con copias de sus corridas de T02, a 1366×768:
+  - las cuatro;
+  - «Sumar al contexto» abriendo «Armar»;
+  - una sesión de revisión de T02 v4, con 17 señales y la tecla 3.
+
+  Sin ver: los estilos oscuros.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "Patrones, Búsqueda, Régimen y Revisión a mano, más visuales (03/12)"
+
+---
+
+### Altagracia Trading Suite - 3 Diciembre 2026: Cómo le va a Cada Estrategia, en los Semáforos
+
+**Pedido:** en Semáforos › Estrategias, el gráfico de lo ganado por cada estrategia (el de las tarjetas del informe nuevo del journal) «y otra info importante para que sea fácil decidir desactivarlas o dejarlas trabajando».
+
+**Cambios** (`CentralStrategies.jsx`, `journalStory.js`, `JournalStory.jsx`): cada tarjeta suma una columna de los últimos 30 días:
+- la luz: va bien, revisar o falta muestra;
+- el R por señal en vivo y la curva de sus señales, con lo ganado en total;
+- los trades reales, con su R y su P&L;
+- la tira del mercado de 4h;
+- una línea de dónde pierde o dónde gana.
+
+Los trades reales salen del journal del bot: no esperan al informe de ganadoras. `journalstory.test.mjs` suma 1 (13).
+
+**Después, el mismo día (pedido del usuario):** las armadas van primero ordenadas por lo que hicieron en 30 días: las que tienen trades reales, después las que solo dieron señales en vivo, al final las que no hicieron nada (`workRank`). `journalstory.test.mjs` suma 1 (14).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla.
+- **Visto en pantalla** en una copia aislada con los datos reales, a 1366×768. Sin ver con los estilos oscuros ni en Electron.
+- **El medidor del dashboard que titilaba (resuelto el 03/12):** era el de la derecha, Profit Factor. La librería del medidor (`react-gauge-chart`) borra y vuelve a armar su dibujo cada vez que la página se repinta, aunque nada cambie: con el pulso del bot, unas 23 veces en 40 s. Ahora el medidor solo se vuelve a dibujar si cambia lo que muestra (`StillGauge.jsx` de App 1, en sus dos medidores): medido en una copia aislada, 0 veces en 40 s. Vale también en App 1. Lo de que la tarjeta no suba al pasar el mouse queda.
+
+---
+
+### Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
+
+**Pedido:** los informes del journal eran «en su mayoría texto»; quería algo «más gráfico, intuitivo y claro», con el estilo de lo hecho esos días en App 1 y la suite, y 3 prototipos antes de tocar la app. Los vio en un lienzo (https://claude.ai/artifact/Q2JTKMtWUmwNVdxUnYCjZM), pidió «los 3 unidos [...] más bonito e inspirador» (el prototipo D) y que se construyera.
+
+**Cambios** (`JournalStory.jsx` y `journalStory.js` nuevos; `JournalView.jsx` y `JournalInsights.jsx`; en el servidor, `journal_measures.py` y `watch_measures.py`):
+1. **Arriba de Informes, el informe nuevo:**
+   - la respuesta del periodo en una frase (con qué ganas, en qué mercado, con qué pierdes) y su curva de R;
+   - cuatro cifras: el acierto en un anillo, el P&L, la peor caída y cuántas estrategias van en verde.
+2. **Tus estrategias:** una tarjeta por estrategia con la luz de los Semáforos (verde, fucsia o gris), su curva en vivo y la tira del régimen de 4h. Un clic abre su diagnóstico en palabras, su R por régimen y qué bloque sobra.
+3. **El viaje de los trades:** antes de entrar, al entrar, mientras está abierto y al salir, con ocho preguntas numeradas, cada una con su gráfico y su respuesta.
+4. **Qué hacer ahora:** hasta tres pasos sacados de los datos (un freno que dejó fuera ganadoras, una lección para el peor mercado de una estrategia, el backtest que falta). Cada uno abre su parte del detalle; la lección llega escrita, sin crearla.
+5. **«Ver el detalle»,** plegado: el informe de ganadoras y las diez partes del seguimiento de siempre. El informe de ganadoras ya no hay que armarlo a mano: se pide al entrar a Informes.
+6. **Más rápido:** las medidas de cada trade bajan de unos 19 s a unos 5.5 s (las velas de la misma moneda se piden una vez) y Hyperliquid lee solo la vuelta que hace falta (de 0.51 s a 9 ms). El seguimiento y el informe esperaban por esto varios minutos.
+7. **Pruebas:** `journalstory.test.mjs` (12) y `watch_measures_checks.py` suma 1 (19). Pasan las demás de la página y del journal, y la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla y arma la página nueva.
+- **Con medidas por calcular** (un día con muchos trades nuevos), la frase y «Antes de entrar» tardan unos minutos la primera vez: el informe calcula de a 8 medidas por pedido. Las tarjetas y lo demás salen antes.
+- **Visto en pantalla** en una copia aislada (servidor 13400 con copias del journal y la cocina, y un bot que solo lee) con los datos reales de 30 días, a 1366×768: la frase, las tarjetas, el diagnóstico de dos estrategias, los cuatro momentos, los pasos y «Escribir la lección» llegando a Lecciones con el texto. Sin ver con los estilos oscuros ni en Electron.
+
+**Ver:** `12.AltagraciaTradingSuite/CLAUDE.md` sección "Journal", «El informe nuevo de Informes»
+
+---
+
+### App 1 - 3 Diciembre 2026: El Perfil de la Sesión Anterior en la Cocina, Zonas por Tipo, el Marco y la Pantalla Completa
+
+**Pedido:** en la cocina no aparecía el VP Periodic ni había cómo escoger una zona (el buscador solo ofrecía «Contexto» o «Paso 1»), ni cómo cambiar el marco; y el panel lateral, en pantalla completa. Además, prototipos de Patrones, la Búsqueda, Régimen y Revisión a mano (en el lienzo https://claude.ai/artifact/HZ7wzciYewivMqbvN2zhYL, fila de abajo).
+
+**Cambios** (`kitchen.py`, `kitchen_tester.py`, `kitchenCatalog.js`, `kitchenDoc.js`, `KitchenPanel.jsx`, `MesaParts.jsx` y `RuleTesterApp.jsx`):
+1. **El perfil de la sesión anterior:** sus cuatro elementos (regreso al valor, fallo fuera del valor, aceptación fuera del valor y extremo del valor) como bloques, y dos zonas: su área de valor y su POC. Con el volumen real del almacén de trades.
+2. **Zonas por tipo:** «Sumar todas las de un tipo» en la capa 2, y una sección «Zonas» en el buscador.
+3. **El marco** en la mesa, en «Armar».
+4. **«Ampliar»:** el panel a pantalla completa, sin el gráfico. «Reducir» o Esc lo devuelve.
+5. **Pruebas:** `test_kitchen.py` suma una (75).
+
+**IMPORTANTE:**
+- Reiniciar el backend de App 1 (9000) y recargar su página.
+- **Visto en pantalla** en una copia aislada con BTC 4h, fase 1 entera: 1,277 zonas del área de valor anterior, 308 regresos al valor y 77 señales juntos.
+- **Sin hacer:** el perfil en el barrido y la búsqueda.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "COCINA DE ESTRATEGIAS (26/11/2026)", "El perfil de la sesión anterior, las zonas por tipo, el marco y la pantalla completa (03/12)"
+
+---
+
 ### Altagracia Trading Suite + TradingBot - 3 Diciembre 2026: El Permiso de Real lo Comprueba el Bot, y el Tope del Día en Disco
 
 **Pedido:** los dos fallos de la central que dejó la prueba a fondo (entrada de abajo): «haz lo del permiso de Real y el tope diario».

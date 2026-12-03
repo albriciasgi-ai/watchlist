@@ -8,8 +8,14 @@
 # desde el lado del trade: positivo es a favor. Usa las piezas de App 1 sin copiarlas (trade_regime._ema, vpa,
 # vwap_calculator, of_elements, liq_store) y lo grabado de Hyperliquid (hl_recorder). Ninguna está validada contra el
 # azar: son para mirar y comparar ganadoras contra perdedoras.
+import json
 import math
-from typing import Any, Dict, List, Optional
+import os
+import re
+import threading
+from bisect import bisect_left, bisect_right
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -240,22 +246,102 @@ def liq_block(symbol: str, at: int, side: int, price: float) -> Dict[str, Any]:
     return {"w_liq_ahead": _num(ahead / 1e6), "w_liq_behind": _num(behind / 1e6)}
 
 
+# ---------- Hyperliquid sin leer los días enteros (03/12) ----------
+# Cada medida pedía hl_recorder.read_rows de dos días de posiciones (unas 90 líneas de ~100 KB por día, más la copia de
+# la nube) y de contexto, y los convertía enteros, para usar solo la última vuelta antes de la hora: unos 3 s por momento
+# y tres momentos por trade. Ahora se guarda, por archivo, la hora de cada línea y dónde empieza (se vuelve a armar si el
+# archivo cambia de tamaño o de fecha), y se lee solo la línea que hace falta. Junta PC y nube con la regla de read_rows.
+_T_HEAD = re.compile(rb'^\{"t":\s*(-?\d+)')
+_HL_INDEX: Dict[str, Tuple[Tuple[int, int], List[Tuple[int, int]]]] = {}
+_HL_LOCK = threading.Lock()
+_HL_INDEX_MAX = 64
+
+
+def _line_index(path: Path) -> List[Tuple[int, int]]:
+    """(hora, posición del comienzo) de cada línea de un archivo, guardado mientras el archivo no cambie"""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return []
+    key = str(path)
+    stamp = (st.st_size, st.st_mtime_ns)
+    with _HL_LOCK:
+        got = _HL_INDEX.get(key)
+        if got and got[0] == stamp:
+            return got[1]
+    rows: List[Tuple[int, int]] = []
+    try:
+        with open(path, "rb") as fh:
+            pos = 0
+            for line in fh:
+                m = _T_HEAD.match(line)
+                if m and line.rstrip().endswith(b"}"):
+                    rows.append((int(m.group(1)), pos))
+                pos += len(line)
+    except OSError:
+        return []
+    with _HL_LOCK:
+        if len(_HL_INDEX) >= _HL_INDEX_MAX:
+            _HL_INDEX.pop(next(iter(_HL_INDEX)))
+        _HL_INDEX[key] = (stamp, rows)
+    return rows
+
+
+def _read_at(path: Path, pos: int) -> Optional[Dict[str, Any]]:
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(pos)
+            row = json.loads(fh.readline().decode("utf-8"))
+        return row if isinstance(row, dict) and isinstance(row.get("t"), int) else None
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+
+
+def _day_lines(data_dir, kind: str, day: str) -> List[Tuple[int, Path, int]]:
+    """Las líneas de un día como read_rows: lo del PC, y de la nube solo lo que el PC no tiene a menos de media vuelta"""
+    mine_path = hl_recorder.root(data_dir) / kind / f"{day}.jsonl"
+    cloud_path = hl_recorder.cloud_root(data_dir) / kind / f"{day}.jsonl"
+    mine = sorted(_line_index(mine_path))
+    times = [t for t, _ in mine]
+    half = hl_recorder.KINDS.get(kind, 60) * 1000 // 2
+    out = [(t, mine_path, p) for t, p in mine]
+    for t, p in _line_index(cloud_path):
+        i = bisect_left(times, t)
+        near = [times[j] for j in (i - 1, i) if 0 <= j < len(times)]
+        if all(abs(x - t) >= half for x in near):
+            out.append((t, cloud_path, p))
+    out.sort(key=lambda r: r[0])
+    return out
+
+
+def hl_last_row(data_dir, kind: str, at: int, days: List[str]) -> Optional[Dict[str, Any]]:
+    """La última vuelta anotada hasta `at` (incluida) en esos días, leyendo solo su línea"""
+    lines = [x for d in dict.fromkeys(days) for x in _day_lines(data_dir, kind, d)]
+    lines.sort(key=lambda r: r[0])
+    i = bisect_right([t for t, _, _ in lines], at) - 1
+    while i >= 0:
+        row = _read_at(lines[i][1], lines[i][2])
+        if row is not None and row["t"] <= at:
+            return row
+        i -= 1
+    return None
+
+
 def hl_block(data_dir, symbol: str, at: int, side: int, price: float) -> Dict[str, Any]:
     """Hyperliquid: las liquidaciones de las cuentas seguidas en su última vuelta antes de `at`, y su funding."""
     coin = hl_recorder.hl_coin(symbol)
     out: Dict[str, Any] = {}
     days = [hl_recorder.day_of(at - 86_400_000), hl_recorder.day_of(at)]
-    rows = [r for d in dict.fromkeys(days) for r in hl_recorder.read_rows(data_dir, "positions", d) if r["t"] <= at]
-    if rows and at - rows[-1]["t"] <= HL_MAX_AGE and price:
-        last = rows[-1]
+    last = hl_last_row(data_dir, "positions", at, days)
+    if last is not None and at - last["t"] <= HL_MAX_AGE and price:
         positions = [p for p in last.get("positions") or [] if len(p) >= 7 and p[1] == coin]
         m = hl_recorder.liq_map(positions, price, band_pct=HL_BAND)
         # Un largo avanza hacia arriba: allí se liquidan los cortos; por detrás, los largos
         ahead, behind = (m["shorts_usd"], m["longs_usd"]) if side > 0 else (m["longs_usd"], m["shorts_usd"])
         out.update(w_hl_ahead=_num(ahead / 1e6), w_hl_behind=_num(behind / 1e6))
-    ctx = [r for d in dict.fromkeys(days) for r in hl_recorder.read_rows(data_dir, "ctx", d) if r["t"] <= at]
-    if ctx and at - ctx[-1]["t"] <= HL_MAX_AGE:
-        item = (ctx[-1].get("coins") or ctx[-1].get("ctx") or {}).get(coin) if isinstance(ctx[-1], dict) else None
+    ctx = hl_last_row(data_dir, "ctx", at, days)
+    if ctx is not None and at - ctx["t"] <= HL_MAX_AGE:
+        item = (ctx.get("coins") or ctx.get("ctx") or {}).get(coin)
         funding = (item or {}).get("funding")
         if funding is not None:
             out["w_hl_funding"] = _num(-side * funding * 1e4)

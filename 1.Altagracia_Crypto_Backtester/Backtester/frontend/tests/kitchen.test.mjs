@@ -286,7 +286,7 @@ test('cada zona elegida se lee según el lado del trade', () => {
   assert.equal(pickText({ type: 'one', kind: 'fvg', lo: 5, hi: 6, way: 1 }, 'short', '5 a 6'), 'Solo esta: FVG alcista 5 a 6');   // La sigla, como es
   assert.equal(zoneName({ kind: 'sr', way: 1 }), 'Soporte');
   assert.equal(zoneName({ kind: 'liq', way: 0 }), 'Zona de liquidaciones');
-  assert.deepEqual(ZONE_KINDS, ['sr', 'fvg', 'ob', 'liq']);
+  assert.deepEqual(ZONE_KINDS, ['sr', 'fvg', 'ob', 'liq', 'sva', 'spoc']);
   assert.deepEqual(USER_ZONE_KINDS, ['draw', 'vp', 'ind']);
   for (const kind of [...ZONE_KINDS, ...USER_ZONE_KINDS]) assert.ok(ZONE_TYPES[kind].help && ZONE_TYPES[kind].all);
 });

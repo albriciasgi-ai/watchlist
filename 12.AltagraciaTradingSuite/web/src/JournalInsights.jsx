@@ -21,7 +21,7 @@ export const INSIGHT_TABS = [
 const TAB_KEY = 'suite_journal_insight_tab';
 
 /** Pide una ruta del seguimiento; mientras el servidor diga que le falta calcular (`pending`), vuelve a pedir */
-function useInsight(path, every = 3000, most = 60) {
+export function useInsight(path, every = 3000, most = 60) {
   const [state, setState] = useState({ data: null, error: null });
   const [tick, setTick] = useState(0);
   const tries = useRef(0);
@@ -337,7 +337,7 @@ function Backtest({ days }) {
 const KIT = { TONES, normalizeDoc, stepText, blockText };
 
 /** El nombre de cada bloque de una versión (su uid → «Contexto: …» o «Paso N: …»), con el catálogo de la cocina */
-function blockNames(doc) {
+export function blockNames(doc) {
   if (!doc) return {};
   try {
     const norm = normalizeDoc(doc);
@@ -421,11 +421,15 @@ function Regime({ days }) {
 }
 
 /* ---------- 10. las lecciones ---------- */
-function Lessons({ days }) {
+function Lessons({ days, prefill = null }) {
   // La radiografía de cada señal se calcula en segundo plano (unos 10 s cada una, la primera vez): se pregunta cada 10 s
   const [state, again] = useInsight(`/api/journal/lessons/report?days=${days}`, 10000, 180);
   const [groups, setGroups] = useState([]);
   const [form, setForm] = useState({ text: '', group: 'trend', when: 'con', strategy: '' });
+  // Desde «Qué hacer ahora» del informe (03/12): la lección ya escrita para esa estrategia, sin crearla
+  useEffect(() => {
+    if (prefill) setForm(f => ({ ...f, text: prefill.text || f.text, strategy: prefill.strategy || '' }));
+  }, [prefill]);
   const [msg, setMsg] = useState(null);
   useEffect(() => { getJson('/api/journal/lessons').then(d => setGroups(d.groups || [])).catch(() => {}); }, []);
   const add = async () => {
@@ -505,11 +509,15 @@ const PANELS = {
   amontonado: Crowding, backtest: Backtest, bloques: Blocks, regimen: Regime, lecciones: Lessons,
 };
 
-export default function JournalInsights({ days, group = '' }) {
+/** want (03/12): la parte que pide el informe nuevo ({ tab, prefill, n }); n cambia con cada pedido */
+export default function JournalInsights({ days, group = '', want = null }) {
   const [tab, setTab] = useState(() => {
     try { const v = sessionStorage.getItem(TAB_KEY); return PANELS[v] ? v : 'recorrido'; } catch { return 'recorrido'; }
   });
   const choose = (id) => { setTab(id); try { sessionStorage.setItem(TAB_KEY, id); } catch { /* sin guardar */ } };
+  useEffect(() => {
+    if (want?.tab && PANELS[want.tab]) choose(want.tab);
+  }, [want]);
   const Panel = PANELS[tab];
   return (
     <div className="ux-col ux-gap-10">
@@ -518,7 +526,7 @@ export default function JournalInsights({ days, group = '' }) {
         <span className="ux-small ux-muted">qué mejorar, con tus trades y las señales de la central · últimos {days} días{group ? ' · solo la estrategia elegida' : ''}</span>
       </div>
       <div style={{ overflowX: 'auto' }}><Segmented items={INSIGHT_TABS} value={tab} onChange={choose} label="Partes del seguimiento" /></div>
-      <Panel days={days} group={group} />
+      <Panel days={days} group={group} prefill={tab === 'lecciones' ? want?.prefill || null : null} />
     </div>
   );
 }

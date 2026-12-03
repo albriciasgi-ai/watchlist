@@ -14,9 +14,12 @@ import RuleMonteCarlo from './RuleMonteCarlo';
 import RuleFrequency from './RuleFrequency';
 import StrategiesTab from './StrategiesTab';
 import { Rail, Mesa, Views, RunBar, Answer, PhaseEmpty } from './MesaParts.jsx';
+import PatternsView from './PatternsView.jsx';
+import { Steps, Dots, BigButton, CompareBars } from './ReviewParts.jsx';
 import { PLACES, placeOf, mesaShort } from './mesa.js';
 import KitchenPanel from '../kitchen/KitchenPanel.jsx';
-import { kitchenRule } from '../kitchen/kitchenDoc.js';
+import { addBlock, kitchenRule, normalizeDoc } from '../kitchen/kitchenDoc.js';
+import { protoOf } from '../kitchen/kitchenCatalog.js';
 import { handoffFor, handoffOf, openChannel, readHandoff, writeHandoff } from '../kitchen/kitchenSync.js';
 import { lastClosedIndex } from './replayClock';
 import { latestFreeBox } from './orderPlan.js';
@@ -370,8 +373,16 @@ const RuleTesterApp = () => {
   // de «Avanzado» o la corrida que se abrió: lo último que se tocó. Sus fases van arriba y la barra de abajo la corre
   const [mesa, setMesa] = useState(null);
   const [mesaRuns, setMesaRuns] = useState(null);       // Sus corridas por fase y las de sus otras versiones
+  const mesaRule = useMemo(() => (mesa?.kind === 'kitchen' ? (mesa.meta && !mesa.dirty ? kitchenRule(mesa.meta) : null) : (mesa?.rule || null)), [mesa]);
   const [lastViews, setLastViews] = useState({});       // La última vista de cada lugar
   const probeRef = useRef(null);                        // «Probar» de la cocina abierta en «Armar»
+  const [sideFull, setSideFull] = useState(false);      // El panel a pantalla completa, sin el gráfico (03/12)
+  useEffect(() => {
+    if (!sideFull) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setSideFull(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sideFull]);
   const phaseInfo = info?.phases?.find(p => p.phase === phase) || null;
   const names = useMemo(() => Object.fromEntries((info?.elements || []).map(e => [e.code, e.name])), [info]);
   const patch = (change) => setRule(previous => ({ ...previous, ...change }));
@@ -740,11 +751,13 @@ const RuleTesterApp = () => {
     setReview(answer.session ? answer : null);
     return true;
   };
+  const reviewRuleRef = useRef(null);
   const startReview = async () => {
     setMessage(null);
     setReviewBusy(true);
     try {
-      const answer = await api('/api/review/start', { symbol, rule: toBackendRule(rule), days: reviewDays, anySymbol: reviewAny });
+      // Lo que está en la mesa (03/12); sin nada que correr en ella, la regla de «Avanzado», como antes
+      const answer = await api('/api/review/start', { symbol, rule: reviewRuleRef.current || toBackendRule(rule), days: reviewDays, anySymbol: reviewAny });
       if (answer.success && answer.session.symbol !== symbol) {
         window.location.search = `?${TESTER_PARAM}=1&symbol=${answer.session.symbol}`; // La ventana de esa moneda la retoma al abrir
         return;
@@ -2622,7 +2635,7 @@ const RuleTesterApp = () => {
 
   const b = result?.breakdowns;
   const wl = result?.winnersVsLosers;
-  const patternsTab = !result || !s?.n ? (oneCoinHint || <div className="rt-note">Sin trades en esta fase.</div>) : (
+  const patternsTables = !result || !s?.n ? null : (
     <>
       <BriefTable title="Por año" rows={b.year} />
       <BriefTable title="Por lado" rows={b.side} />
@@ -2654,6 +2667,10 @@ const RuleTesterApp = () => {
         )}
       </div>
     </>
+  );
+  // Patrones en gráficos (03/12, prototipo E): las tablas de siempre quedan plegadas al final
+  const patternsTab = !result || !s?.n ? (oneCoinHint || <div className="rt-note">Sin trades en esta fase.</div>) : (
+    <PatternsView result={result} names={names} tables={patternsTables} />
   );
 
   const historyTab = (
@@ -2830,6 +2847,7 @@ const RuleTesterApp = () => {
 
   const reviewSummary = (s) => !s ? null : (
     <>
+      <CompareBars summary={s} />
       <table className="rt-table">
         <thead><tr><th style={{ textAlign: 'left' }}></th><th>Trades</th><th>Acierto</th><th>R medio</th><th>R total</th></tr></thead>
         <tbody>
@@ -2866,14 +2884,32 @@ const RuleTesterApp = () => {
   );
 
   const reviewPlan = reviewOn ? boxDecision(latestFreeBox(reviewShapes, [...usedBoxesRef.current].map(id => ({ status: 'open', tpslBoxId: id }))), review.candidate.entry, reviewLimit ? 'limit' : 'market') : null;
+  reviewRuleRef.current = mesaRule;
+  // Las teclas 1, 2 y 3 deciden la señal (03/12, prototipo H), salvo escribiendo en un campo
+  const reviewKeys = useRef(null);
+  reviewKeys.current = (event) => {
+    if (!reviewOn || reviewBusy || blindShown !== review?.session?.id) return;
+    const tag = (event.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable) return;
+    if (event.key === '1') decideReview('rule');
+    else if (event.key === '2' && reviewPlan && !reviewPlan.problem) decideReview(reviewPlan.action, reviewPlan);
+    else if (event.key === '3') decideReview('skip');
+  };
+  useEffect(() => {
+    if (tab !== 'revision') return undefined;
+    const onKey = (event) => reviewKeys.current?.(event);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab]);
   const reviewTab = (
     <>
       {!review?.session && (
         <>
+          <h4 style={{ margin: '0 0 6px' }}>¿Le suma tu criterio a la estrategia?</h4>
+          <Steps name={mesaRule ? `«${mesaShort(mesa)}»` : 'La regla de «Avanzado»'} />
           <div className="rt-note" style={{ marginBottom: 8 }}>
-            La regla de la pestaña «Avanzado» propone momentos y tú decides en cada uno si entras, sin ver lo que sigue. Una sesión es un tramo seguido
-            de la fase 1, con la fecha y el precio ocultos: decides un candidato, el gráfico avanza hasta el siguiente y ves cómo terminó lo anterior.
-            Sirve para medir qué agrega tu criterio sobre la regla. Conviene una regla floja, que proponga mucho.
+            Una sesión es un tramo seguido de la fase 1: decides una señal, el gráfico avanza hasta la siguiente y ves cómo terminó lo anterior.
+            Conviene una estrategia floja, que proponga mucho.{mesa?.kind === 'kitchen' && mesa.dirty ? ' Lo que está en la mesa tiene cambios sin guardar: la sesión usa la regla de «Avanzado».' : ''}
           </div>
           <div className="rt-row">
             <span>Tramo de</span><Num value={reviewDays} min={7} max={120} onChange={setReviewDays} /><span>días</span>
@@ -2887,23 +2923,24 @@ const RuleTesterApp = () => {
       {reviewOn && blindShown !== review.session.id && <div className="rt-note" style={{ marginBottom: 8 }}>Preparando el gráfico de la sesión…</div>}
       {reviewOn && blindShown === review.session.id && (
         <>
-          <div className="rt-warn">
-            <b>Candidato {review.session.position + 1} de {review.session.total}</b> · {review.session.name} · {TF_LABEL[review.session.tf]}<br />
+          <h4 style={{ margin: '0 0 2px' }}>Señal {review.session.position + 1} de {review.session.total} · {review.candidate.dir > 0 ? 'largo' : 'corto'}</h4>
+          <Dots decisions={review.decisions} total={review.session.total} current={review.candidate.i} />
+          <div className="rt-warn" style={{ marginTop: 6 }}>
+            {review.session.name} · {TF_LABEL[review.session.tf]}<br />
             {review.decisions.length > 0 && <>Ya estás en el candidato siguiente: es la última vela del gráfico, marcada "Candidato {review.candidate.i + 1}". Decide aquí y el gráfico vuelve a avanzar.<br /></>}
             La regla propone un <b>{review.candidate.dir > 0 ? 'largo' : 'corto'}</b>{review.candidate.votes?.length ? ` (${elementLabels(review.candidate.votes, ', ')})` : ''}:
             {' '}entrada {priceText(review.candidate.entry)}, stop {priceText(review.candidate.stop)}{review.candidate.target != null ? `, objetivo ${priceText(review.candidate.target)}` : ', sin objetivo fijo'}.
           </div>
-          <button type="button" className="rt-btn primary" style={{ width: '100%', padding: '6px 0' }} disabled={reviewBusy} onClick={() => decideReview('rule')}>Entro como propone la regla</button>
-          <button type="button" className="rt-btn" style={{ width: '100%', padding: '6px 0', marginTop: 4 }} disabled={reviewBusy || !reviewPlan || !!reviewPlan.problem}
-            onClick={() => decideReview(reviewPlan.action, reviewPlan)} title="Usa el lado, la entrada, el stop y el objetivo de la última caja TP/SL que dibujaste">
-            {reviewPlan && !reviewPlan.problem ? `Entro con mi caja: ${reviewPlan.side > 0 ? 'largo' : 'corto'} ${reviewPlan.limit != null ? `limit en ${priceText(reviewPlan.limit)}` : 'a mercado'}, stop ${priceText(reviewPlan.stop)}, objetivo ${priceText(reviewPlan.target)} (${reviewPlan.rr.toFixed(1)} a 1)` : 'Entro con mi caja TP/SL'}
-          </button>
+          <BigButton primary keyName="1" title="Entro como la regla" disabled={reviewBusy} onClick={() => decideReview('rule')}
+            sub={`Entrada ${priceText(review.candidate.entry)} · stop ${priceText(review.candidate.stop)}${review.candidate.target != null ? ` · objetivo ${priceText(review.candidate.target)}` : ''}`} />
+          <BigButton keyName="2" title="Entro con mi caja" disabled={reviewBusy || !reviewPlan || !!reviewPlan.problem} onClick={() => decideReview(reviewPlan.action, reviewPlan)}
+            sub={reviewPlan && !reviewPlan.problem ? `${reviewPlan.side > 0 ? 'Largo' : 'Corto'} ${reviewPlan.limit != null ? `limit en ${priceText(reviewPlan.limit)}` : 'a mercado'}, stop ${priceText(reviewPlan.stop)}, objetivo ${priceText(reviewPlan.target)} (${reviewPlan.rr.toFixed(1)} a 1)` : 'Dibuja tu caja TP/SL en el gráfico (abajo) y elige esta'} />
           {reviewPlan?.problem && <div className="rt-note" style={{ marginTop: 2 }}>{reviewPlan.problem}.</div>}
           <div className="rt-row" style={{ marginTop: 4 }}>
             <button type="button" className={`rt-btn${tool === 'tpsl' ? ' on' : ''}`} style={{ flex: 1 }} onClick={() => setTool(tool === 'tpsl' ? 'select' : 'tpsl')}>Dibujar caja larga</button>
             <button type="button" className={`rt-btn${tool === 'tpsl-short' ? ' on' : ''}`} style={{ flex: 1 }} onClick={() => setTool(tool === 'tpsl-short' ? 'select' : 'tpsl-short')}>Dibujar caja corta</button>
           </div>
-          <button type="button" className="rt-btn" style={{ width: '100%', padding: '6px 0', marginTop: 4 }} disabled={reviewBusy} onClick={() => decideReview('skip')}>No entro</button>
+          <BigButton keyName="3" title="No entro" sub="La regla sí habría entrado: al final se ve qué hizo" disabled={reviewBusy} onClick={() => decideReview('skip')} />
           <div className="rt-row" style={{ marginTop: 4 }}>
             <Check checked={reviewLimit} onChange={setReviewLimit} title="Marcada: la orden espera en el precio de entrada de tu caja, las velas que digas, y se llena cuando el precio lo cruza; si no llega, queda sin llenar. Si el mercado ya está mejor que ese precio, entra a mercado. Sin marcar: entra a mercado en la apertura de la vela siguiente, y de la caja solo usa el stop y el objetivo">Entrar en el precio de mi caja (limit)</Check>
             <span>y esperar</span><Num value={reviewWait} min={1} max={500} disabled={!reviewLimit} onChange={setReviewWait} /><span>velas ({Math.round((Number(reviewWait) || 0) * review.session.tf / 6) / 10} h)</span>
@@ -3039,7 +3076,6 @@ const RuleTesterApp = () => {
     const item = PLACES.find(entry => entry.key === key) || PLACES[0];
     setTab(lastViews[key] || item.views[0]);
   };
-  const mesaRule = mesa?.kind === 'kitchen' ? (mesa.meta && !mesa.dirty ? kitchenRule(mesa.meta) : null) : (mesa?.rule || null);
   const mesaKey = mesaRule ? JSON.stringify(mesaRule) : '';
   const mesaLoading = !!mesaKey && mesaRuns?.key !== mesaKey;
   const mesaRunsNow = mesaRuns?.key === mesaKey ? mesaRuns : null;
@@ -3198,11 +3234,12 @@ const RuleTesterApp = () => {
       </div>
 
       <div className="rt-body">
-        <div className="rt-side" style={{ width: sideWidth, flexDirection: 'row' }}>
-          <Rail place={place} onPlace={goPlace} />
+        <div className="rt-side" style={{ width: sideFull ? '100%' : sideWidth, flexDirection: 'row' }}>
+          <Rail place={place} onPlace={goPlace} full={sideFull} onFull={() => setSideFull(on => !on)} />
           <div style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <Mesa mesa={mesa} symbol={symbol} tf={mesaTf} phases={info?.phases} phase={phase} runs={mesaRunsNow?.phases} free={freeMode}
-            disabled={running} onPhase={pickPhase} onChange={() => setTab('estrategias')} />
+            disabled={running} onPhase={pickPhase} onChange={() => setTab('estrategias')}
+            tfChoices={tab === 'armar' ? CHART_TIMEFRAMES : null} onTf={setChartTf} />
           <Views views={placeViews} view={tab} onView={setTab} counts={{ trades: trades.length }} />
           <div className="rt-scroll">
             {message && <div className="rt-warn" onClick={() => setMessage(null)} style={{ cursor: 'pointer' }} title="Clic para cerrar">{message}</div>}
@@ -3215,7 +3252,14 @@ const RuleTesterApp = () => {
             {tab === 'historial' && historyTab}
             {tab === 'ordenes' && ordersTab}
             {tab === 'revision' && reviewTab}
-            {tab === 'regimen' && <RegimeTab symbol={symbol} chartTf={chartTf} onBands={setRegimeBands} onFocus={(time, price) => { setPhase(1); focusLater(time, price); }} />}
+            {tab === 'regimen' && <RegimeTab symbol={symbol} chartTf={chartTf} onBands={setRegimeBands} onFocus={(time, price) => { setPhase(1); focusLater(time, price); }}
+              mesaRun={resultIsMesa ? result : null} mesaName={`«${mesaShort(mesa)}»`}
+              onUse={(spec) => {
+                // El mercado de 4 horas al contexto de la estrategia: se abre en «Armar» como un cambio sin guardar (03/12)
+                const base = normalizeDoc({ ...(result.rule.kitchen.doc || {}), exit: result.rule.kitchen.exit });
+                const doc = addBlock(base, 'ctx', protoOf('mercado', { ...spec, dir: 'favor' }), null, 0);
+                openInArmar({ kitchen: { doc, exit: doc.exit }, kitchenRef: result.rule.kitchenRef, tf: result.rule.tf });
+              }} />}
             {tab === 'estrategias' && (
               <StrategiesTab onLoadRule={(saved) => { loadBackendRule(saved); setPhase(1); if (!saved?.kitchen) setTab('regla'); }}
                 onOpenReport={(saved, phaseNumber, group) => {
@@ -3267,9 +3311,9 @@ const RuleTesterApp = () => {
           </div>
         </div>
 
-        <div className={`rt-split${sideDragging ? ' on' : ''}`} onMouseDown={startSideDrag} onDoubleClick={() => setSideWidth(clampSide(SIDE_DEFAULT))}
-          title="Arrastra para cambiar el ancho del panel. Doble clic: el ancho de fábrica" />
-        <div className="rt-chart backtesting-main" style={sideDragging ? { pointerEvents: 'none' } : undefined} onMouseDown={() => { setShowList(false); setShowDraw(false); }}>
+        {!sideFull && <div className={`rt-split${sideDragging ? ' on' : ''}`} onMouseDown={startSideDrag} onDoubleClick={() => setSideWidth(clampSide(SIDE_DEFAULT))}
+          title="Arrastra para cambiar el ancho del panel. Doble clic: el ancho de fábrica" />}
+        <div className="rt-chart backtesting-main" style={sideFull ? { display: 'none' } : sideDragging ? { pointerEvents: 'none' } : undefined} onMouseDown={() => { setShowList(false); setShowDraw(false); }}>
           {status && <div className="rt-overlay">{status}</div>}
           {!status && phaseInfo && !chartOpen && !ordersView && (
             <div className="rt-overlay" style={{ zIndex: 5, background: 'var(--t-page, #fff)', opacity: 1, flexDirection: 'column', gap: 12 }}>

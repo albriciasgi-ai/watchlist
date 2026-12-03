@@ -910,7 +910,7 @@ def test_cada_variable_de_un_evento_queda_en_rango_y_llega_a_la_regla_del_probad
             facts.family = lambda name, extra=None: (asked.update(extra or {}), real(name, extra))[1]
             facts.events_of(code, block["p"])
             facts.family = real
-            want = (other == "si") if options in (kitchen.YES_NO, kitchen.NO_YES) else other
+            want = (other == "si") if options in (kitchen.YES_NO, kitchen.NO_YES) else int(other) if options and all(str(o).isdigit() for o in options) else other
             assert asked[rule_key][field] == want, f"{code}.{field} no llegó a la regla"
             # Y la regla que arma el probador lo conserva: el rango de la cocina es el suyo
             rule = facts.rule((code,), {rule_key: {field: want}})
@@ -1630,3 +1630,49 @@ def test_los_pedidos_cuya_ultima_vela_cae_en_el_mismo_bloque_comparten_el_tramo(
     b = kitchen.Facts("HIST", 60, hist[3500:4900])._history()[0]
     c = kitchen.Facts("HIST", 60, hist[7000:8100])._history()[0]
     assert a is b and a is not c and len(kitchen._history) == 2
+
+
+# ==================== El perfil de la sesión anterior (03/12) ====================
+
+def test_el_perfil_de_la_sesion_anterior_da_sus_elementos_y_sus_zonas_sin_mirar_el_futuro(monkeypatch):
+    """VR, VF, VX y VE salen de vp_sessions con el valor de la sesión anterior, y sus zonas (el área de valor y el POC)
+    cuentan en toda la sesión siguiente. Con menos velas, lo de antes del corte es igual. Sin almacén, nada."""
+    import vp_sessions
+    bars = walk(900, ms=3600000)   # Velas de 1 hora: 37 días
+
+    def fake_sessions(symbol, hours, start, end, rows=50, share=0.7):
+        out, length = {}, hours * vp_sessions.HOUR
+        s = vp_sessions.session_start(start, hours)
+        while s < end:
+            inside = [b for b in bars if s <= b["t"] < s + length]
+            if inside:
+                lo, hi = min(b["l"] for b in inside), max(b["h"] for b in inside)
+                out[s] = {"poc": (lo + hi) / 2, "vah": lo + (hi - lo) * 0.8, "val": lo + (hi - lo) * 0.2, "high": hi, "low": lo, "shape": "D"}
+            s += length
+        return out
+
+    kitchen._VP_LEVELS.clear()
+    monkeypatch.setattr(vp_sessions, "sessions", fake_sessions)
+    monkeypatch.setattr(kitchen.rt, "has_store", lambda symbol: True)
+    full = kitchen.Facts("TEST", 60, bars)
+    events = full.family("vps")
+    assert sum(len(v) for v in events.values()) > 0
+    zones = full.zones("sva")
+    assert zones and all(z["way"] == 0 and z["lo"] < z["hi"] for z in zones)
+    assert all(z["lo"] == z["hi"] for z in full.zones("spoc"))
+    # Cada zona es el valor de la sesión anterior a sus velas
+    first = zones[1]
+    start = vp_sessions.session_start(bars[first["a"]]["t"], 24)
+    prior = fake_sessions("TEST", 24, start - 24 * vp_sessions.HOUR, start - 24 * vp_sessions.HOUR + 1)
+    assert first["lo"] == pytest.approx(list(prior.values())[0]["val"])
+    kitchen._VP_LEVELS.clear()
+    cut = kitchen.Facts("TEST", 60, bars[:600])
+    before = cut.family("vps")
+    for code in events:
+        assert [e for e in events[code] if e[1] < 590] == [e for e in before[code] if e[1] < 590], code
+    kitchen._VP_LEVELS.clear()
+    monkeypatch.setattr(kitchen.rt, "has_store", lambda symbol: False)
+    assert kitchen.Facts("TEST", 60, bars).zones("sva") == []
+    doc = kitchen.clean_doc({"side": "long", "gat": [{"blocks": [{"uid": "a", "id": "VR", "p": {}}]}],
+                             "zone": {"picks": [{"type": "kind", "kind": "spoc", "dir": "favor"}]}})
+    assert kitchen.uses_profile(doc) and doc["zone"]["picks"][0]["dir"] == "any"

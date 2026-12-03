@@ -3,7 +3,7 @@
 // Lógica pura: se prueba con node tests/kitchen.test.mjs. El cálculo de lo que se cumple está en backend/kitchen.py.
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
 import { FEE_TAKER, orderQuantity } from '../backtesting/orderPlan.js';
-import { pageSource, STATE, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
+import { pageSource, STATE, SIDELESS_ZONES, ZONE_KINDS, ZONE_TYPES, isAbsDir, blockDef, blockText, lineLabel, pickText, zoneName } from './kitchenCatalog.js';
 
 export const MAX_STEPS = 4;
 export const MAX_BLOCKS = 8;
@@ -68,7 +68,7 @@ function normalizePick(raw) {
     };
   }
   if (!ZONE_KINDS.includes(raw.kind)) return null;
-  return { uid, type: 'kind', kind: raw.kind, dir: raw.kind !== 'liq' && ['favor', 'contra'].includes(raw.dir) ? raw.dir : 'any' };
+  return { uid, type: 'kind', kind: raw.kind, dir: !SIDELESS_ZONES.includes(raw.kind) && ['favor', 'contra'].includes(raw.dir) ? raw.dir : 'any' };
 }
 
 function normalizeZone(raw) {
@@ -161,7 +161,7 @@ export function pickFromZone(zone, mode, side, viewSide = 'short') {
   if (mode === 'one') {
     return { type: 'one', kind: zone.kind, lo: zone.lo, hi: zone.hi, from: zone.from, way: zone.way || 0, ...(finite(zone.edge) ? { edge: zone.edge } : {}) };
   }
-  return { type: 'kind', kind: zone.kind, dir: zone.kind === 'liq' || !zone.way ? 'any' : relativeDir(zone.way, side, viewSide) };
+  return { type: 'kind', kind: zone.kind, dir: SIDELESS_ZONES.includes(zone.kind) || !zone.way ? 'any' : relativeDir(zone.way, side, viewSide) };
 }
 
 /**
@@ -934,7 +934,7 @@ const stable = (value) => (Array.isArray(value) ? value.map(stable)
 export const sameSettings = (a, b) => JSON.stringify(stable(a ?? null)) === JSON.stringify(stable(b ?? null));
 
 /** Los tipos de zona que el motor calcula en cualquier fecha: «todas las de su tipo» se pueden probar en el histórico */
-export const KIND_ZONES = ['sr', 'fvg', 'ob', 'liq'];
+export const KIND_ZONES = ['sr', 'fvg', 'ob', 'liq', 'sva', 'spoc'];
 
 /**
  * Una zona fija («solo esta») como «todas las de su tipo», con su sentido frente al trade, o null si su tipo no se
@@ -942,7 +942,7 @@ export const KIND_ZONES = ['sr', 'fvg', 'ob', 'liq'];
  */
 export function asKindPick(pick, side, viewSide = 'short') {
   if (pick?.type !== 'one' || !KIND_ZONES.includes(pick.kind)) return null;
-  return { type: 'kind', kind: pick.kind, dir: pick.kind === 'liq' || !pick.way ? 'any' : relativeDir(pick.way, side, viewSide) };
+  return { type: 'kind', kind: pick.kind, dir: SIDELESS_ZONES.includes(pick.kind) || !pick.way ? 'any' : relativeDir(pick.way, side, viewSide) };
 }
 
 /**
