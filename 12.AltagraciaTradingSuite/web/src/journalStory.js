@@ -246,6 +246,16 @@ export function realGroups(trades) {
 }
 
 /** La línea que más ayuda a decidir: dónde pierde (si pierde con 5 señales o más en un mercado), o dónde gana */
+/**
+ * Cuánto ha trabajado una estrategia en el periodo (03/12, pedido del usuario: en Semáforos › Estrategias, primero las que
+ * ya hicieron trades): 2 con trades reales, 1 solo con señales en vivo, 0 sin nada o sin datos todavía
+ */
+export function workRank(health) {
+  if (!health) return 0;
+  if (health.realN) return 2;
+  return health.liveN ? 1 : 0;
+}
+
 export function decideWord(card) {
   const seen = card.regime.filter(c => c.n >= 5);
   const worst = seen.filter(c => c.avg <= -0.3).sort((a, b) => a.sum_r - b.sum_r)[0];

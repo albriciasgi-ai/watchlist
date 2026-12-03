@@ -107,10 +107,12 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 Los trades reales salen del journal del bot: no esperan al informe de ganadoras. `journalstory.test.mjs` suma 1 (13).
 
+**Después, el mismo día (pedido del usuario):** las armadas van primero ordenadas por lo que hicieron en 30 días: las que tienen trades reales, después las que solo dieron señales en vivo, al final las que no hicieron nada (`workRank`). `journalstory.test.mjs` suma 1 (14).
+
 **IMPORTANTE:**
 - La suite se reinicia sola al abrirla.
 - **Visto en pantalla** en una copia aislada con los datos reales, a 1366×768. Sin ver con los estilos oscuros ni en Electron.
-- **El medidor del dashboard que titila:** no se reprodujo. Ni en el navegador ni en Electron (cuadro a cuadro, con el estilo del usuario) cambia al pasar el mouse. La tarjeta del medidor ya no sube al pasar el mouse (`dashboard_styles.css`, 03/12), y el usuario dice que sigue titilando.
+- **El medidor del dashboard que titilaba (resuelto el 03/12):** era el de la derecha, Profit Factor. La librería del medidor (`react-gauge-chart`) borra y vuelve a armar su dibujo cada vez que la página se repinta, aunque nada cambie: con el pulso del bot, unas 23 veces en 40 s. Ahora el medidor solo se vuelve a dibujar si cambia lo que muestra (`StillGauge.jsx` de App 1, en sus dos medidores): medido en una copia aislada, 0 veces en 40 s. Vale también en App 1. Lo de que la tarjeta no suba al pasar el mouse queda.
 
 ---
 
