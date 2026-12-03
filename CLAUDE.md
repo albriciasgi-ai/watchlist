@@ -55,6 +55,32 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### App 1 - 3 Diciembre 2026: El Barrido de Señales con la Cocina
+
+**Pedido:** «lo mismo pero con el barrido»: que el barrido, como la búsqueda, parta de las estrategias de la cocina. Al proponérselo pidió «2 formatos del barrido, el actual y el que usa la cocina», con las estrategias ya hechas (como las de las pruebas) «o estrategias nuevas desde 0 y que se les puedan asignar su contexto, zonas, etc.», y las opciones «por familias».
+
+**Cambios** (`sweep_kitchen.py`, `SweepKitchen.jsx`; `signal_sweep.py` y `SweepTab.jsx`, al día):
+1. **Dos formatos** en la pestaña «Barrido»: «los elementos» (el de siempre, sin cambios) y «con la cocina».
+2. **La base:**
+   - una estrategia guardada con su versión (también las T01 a T50);
+   - o una nueva armada ahí: marco, lado, contexto (bloques del catálogo, a favor o en contra) y zona (los tipos que detecta el motor; cerca, la toca o sale de ella).
+3. **Qué se barre,** por familias (Williams, SMC, VPA, velas y volumen, FVG/impulso/cajas/canal, EMA y tramos; order flow aparte), cada una con sus bloques para quitar:
+   - **sumando a la estrategia:** en el contexto, dentro del último paso o como paso nuevo;
+   - **cada bloque como gatillo:** con el contexto y la zona de la estrategia (la única manera para una nueva);
+   - a favor o en contra, con los parámetros de fábrica o ×0.5, ×1.5, ×2. Hasta 300 pruebas.
+4. **La nota:** lo que el bloque deja contra lo que quita (a la estrategia sola, o al bloque sin el contexto y la zona), por los dos primeros tramos de la fase 1, sin la puerta, con el umbral por número de pruebas. Las pruebas con las mismas señales que otra cuentan una vez. Cada fila se abre en «Armar».
+5. **«Sin gasto»** también en el barrido: no suma a la cuenta de pruebas de los demás.
+6. **Pruebas:** `test_sweep_kitchen.py` (7). Pasan `test_signal_sweep.py`, `test_search_kitchen.py`, `test_kitchen_tester.py` y `test_search_funnel.py`.
+
+**IMPORTANTE:**
+- Basta recargar la página de App 1: el backend se recarga solo.
+- **Probado** en una copia aislada (9350/9351), sin tocar el registro, el tablero ni los barridos del usuario: con T02, T03 y T04 (4h) sumando cada bloque, T13 (1h) en su contexto, T04 como gatillo y una nueva (EMA 200 a favor y cerca de un FVG, 4h). **Ningún bloque pasa su umbral.** Lo más cerca: el medidor VPA en el contexto de T13, nota 1.26 contra un umbral de 1.78. Tiempos: de 9 s a 4.5 minutos (la primera vez de cada moneda en su marco).
+- **Visto en pantalla** a 800×600 en la copia: los dos formatos, una guardada (T02) y una nueva, las familias, un barrido de T02 lanzado desde la pestaña, su tabla, el detalle y «Abrir en «Armar»». Sin ver a 1366×768 ni en los estilos oscuros.
+
+**Ver:** `1.Altagracia_Crypto_Backtester/Backtester/CLAUDE.md` sección "BARRIDO DE SEÑALES (23/11/2026)", "Con la cocina (03/12)"
+
+---
+
 ### Altagracia Trading Suite - 3 Diciembre 2026: El Seguimiento del Journal (Radiografía, Diez Informes, Cabina y Semáforos)
 
 **Pedido:** la información nueva del journal era «difícil de entender, necesitamos algo más gráfico y atractivo» para el seguimiento, el feedback y la mejora. Vio los prototipos en un lienzo (https://claude.ai/artifact/U66rHhFBXgMsFrHRprkDXX) y pidió «me gustan todas, hazlas completas».

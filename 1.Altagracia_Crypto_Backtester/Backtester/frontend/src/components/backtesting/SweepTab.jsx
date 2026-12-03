@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../../config.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 import { TF_LABEL } from './ruleTester.js';
 import { elementLabel } from './elementLabels.js';
+import { KitchenSetup, KitchenResult, KITCHEN_DEFAULT, kitchenSent, kitchenReady } from './SweepKitchen.jsx';
 
 /**
  * Pestaña "Barrido" del backtesting global (23/11/2026, pedido del usuario): un mapa de qué elementos traen algo, sin
@@ -14,12 +15,15 @@ import { elementLabel } from './elementLabels.js';
  * - Segundo paso: marcar elementos y barrer sus parejas.
  * - Familias (23/11/2026): un clic marca los elementos de una familia (parejas dentro de ella), o se cruzan dos
  *   familias (cada elemento de una con cada uno de la otra).
+ * - Con la cocina (03/12/2026): dos formatos, el de siempre y el que parte de una estrategia de la cocina (guardada o
+ *   nueva desde cero) y barre bloques por familias sobre ella (SweepKitchen.jsx, sweep_kitchen.py).
+ * - «Sin gasto» (freeMode): el barrido no suma a la cuenta de pruebas de los demás.
  */
 
 const SWEEP_KEY = 'tester_sweep_v1';
 const TFS = [5, 15, 30, 45, 60, 240, 1440];
 const GROUPS = [['base', 'las 7 de siempre'], ['new', 'las nuevas'], ['all', 'todas']];
-const DEFAULT = { tf: 240, group: 'base', flow: true, minSignals: 50 };
+const DEFAULT = { tf: 240, group: 'base', flow: true, minSignals: 50, format: 'elements', kitchen: KITCHEN_DEFAULT };
 
 const api = async (path, body) => {
   const response = await fetch(`${API_BASE_URL}${path}`, body === undefined ? undefined : {
@@ -31,7 +35,7 @@ const api = async (path, body) => {
 const load = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(SWEEP_KEY)) || {};
-    return { config: { ...DEFAULT, ...saved.config }, last: saved.last || null };
+    return { config: { ...DEFAULT, ...saved.config, kitchen: { ...KITCHEN_DEFAULT, ...saved.config?.kitchen } }, last: saved.last || null };
   } catch {
     return { config: DEFAULT, last: null };
   }
@@ -66,7 +70,7 @@ const Spread = ({ scores }) => {
   );
 };
 
-export default function SweepTab() {
+export default function SweepTab({ freeMode = false, onOpenKitchen }) {
   const initial = useMemo(load, []);
   const [config, setConfig] = useState(initial.config);
   const [current, setCurrent] = useState(initial.last);
@@ -78,6 +82,23 @@ export default function SweepTab() {
   const [picked, setPicked] = useState([]);
   const [open, setOpen] = useState(null);
   const patch = (change) => setConfig(previous => ({ ...previous, ...change }));
+  const withKitchen = config.format === 'kitchen';
+  const [preview, setPreview] = useState(null);
+  const kitchenKey = JSON.stringify(kitchenSent(config.kitchen));
+  useEffect(() => {
+    if (!withKitchen) return undefined;
+    let alive = true;
+    const timer = setTimeout(() => {
+      api('/api/sweep/kitchen-preview', kitchenReady(config.kitchen) ? kitchenSent(config.kitchen) : {})
+        .then(r => {
+          if (!alive) return;
+          // Sin éxito, se conservan las familias de la respuesta anterior para que el formulario no se vacíe
+          setPreview(previous => (r.success ? r : { ...r, families: previous?.families, zoneKinds: previous?.zoneKinds }));
+        })
+        .catch(error => alive && setPreview(previous => ({ success: false, message: error.message, families: previous?.families, zoneKinds: previous?.zoneKinds })));
+    }, 250);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [withKitchen, kitchenKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     try {
@@ -116,7 +137,10 @@ export default function SweepTab() {
   const start = async (pairs, pairsB) => {
     setMessage('');
     try {
-      const answer = await api('/api/sweep/start', { config: { ...config, pairs: pairs || [], pairsB: pairsB || [] } });
+      const sent = { ...config, pairs: pairs || [], pairsB: pairsB || [], free: freeMode };
+      delete sent.kitchen;
+      if (withKitchen && !pairs) Object.assign(sent, { from: 'kitchen', kitchen: kitchenSent(config.kitchen) });
+      const answer = await api('/api/sweep/start', { config: sent });
       if (!answer.success) {
         setMessage(answer.message);
         return;
@@ -154,25 +178,31 @@ export default function SweepTab() {
     <>
       <div className="rt-group">
         <h4>Barrido de señales</h4>
+        <div className="rt-row">
+          <span title="Los elementos: el barrido de siempre, cada elemento solo y sus parejas. Con la cocina: una estrategia guardada o nueva, y cada bloque de las familias elegidas sumado a ella o como su gatillo">Formato</span>
+          <button type="button" className={`rt-btn${!withKitchen ? ' on' : ''}`} onClick={() => patch({ format: 'elements' })}>los elementos</button>
+          <button type="button" className={`rt-btn${withKitchen ? ' on' : ''}`} onClick={() => patch({ format: 'kitchen' })}>con la cocina</button>
+        </div>
         <div className="rt-note">
           Un mapa de qué elementos traen algo, sin entrada, stop ni objetivo. En cada señal se mira, desde la apertura de la vela siguiente, si el precio
           llega a +2 ATR antes que a −2 ATR (sin ventaja es 50%) y cuánto fue a favor y en contra, contra las velas de su mismo trimestre y lado.
           Solo la fase 1 y solo los dos primeros tramos del embudo: la puerta no se mira aquí. Sin comisiones: dice dónde buscar, no qué operar.
         </div>
-        <div className="rt-row" style={{ marginTop: 6 }}>
+        {withKitchen && <KitchenSetup value={config.kitchen} onChange={(kitchen) => patch({ kitchen })} preview={preview} />}
+        {!withKitchen && <div className="rt-row" style={{ marginTop: 6 }}>
           <span>Marco</span>
           {TFS.map(tf => (
             <button key={tf} type="button" className={`rt-btn${config.tf === tf ? ' on' : ''}`} onClick={() => patch({ tf })}>{TF_LABEL[tf] || `${tf}m`}</button>
           ))}
-        </div>
+        </div>}
         <div className="rt-row">
           <span>Monedas</span>
           <select value={config.group} onChange={(e) => patch({ group: e.target.value })}>
             {GROUPS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
           </select>
-          <label title="Los elementos de order flow (imbalances, absorción, barridos reales…) solo existen en las monedas con almacén de trades y hasta 4 horas. La primera vez de cada marco hay que detectarlos en toda la fase: varios minutos por moneda en 15 y 5 minutos">
+          {!withKitchen && <label title="Los elementos de order flow (imbalances, absorción, barridos reales…) solo existen en las monedas con almacén de trades y hasta 4 horas. La primera vez de cada marco hay que detectarlos en toda la fase: varios minutos por moneda en 15 y 5 minutos">
             <input type="checkbox" checked={config.flow !== false} onChange={(e) => patch({ flow: e.target.checked })} />con los de order flow
-          </label>
+          </label>}
         </div>
         <div className="rt-row">
           <span title="Con menos señales en alguno de los dos tramos, el elemento se muestra pero no se juzga">Mínimo</span>
@@ -180,8 +210,10 @@ export default function SweepTab() {
             onChange={(e) => patch({ minSignals: e.target.value === '' ? '' : Number(e.target.value) })} />
           <span>señales por tramo</span>
         </div>
-        <button type="button" className="rt-btn primary" style={{ width: '100%', padding: '6px 0', margin: '6px 0' }} disabled={running} onClick={() => start(null)}>
-          {running ? 'Barriendo…' : 'Barrer los elementos'}
+        {freeMode && <div className="rt-note"><b>Sin gasto:</b> este barrido no suma a la cuenta de pruebas de los demás.</div>}
+        <button type="button" className="rt-btn primary" style={{ width: '100%', padding: '6px 0', margin: '6px 0' }}
+          disabled={running || (withKitchen && (!kitchenReady(config.kitchen) || !preview?.success))} onClick={() => start(null)}>
+          {running ? 'Barriendo…' : withKitchen ? `Barrer sobre la estrategia${preview?.tests ? ` (${preview.tests} pruebas)` : ''}` : 'Barrer los elementos'}
         </button>
         {running && (
           <>
@@ -196,7 +228,7 @@ export default function SweepTab() {
             {past.sweeps.slice(0, 6).map(s => (
               <button key={s.id} type="button" className={`rt-btn${s.id === current ? ' on' : ''}`} style={{ marginRight: 4, marginTop: 4 }} onClick={() => setCurrent(s.id)}
                 title={`${date(s.at)} · ${s.tests} pruebas`}>
-                {TF_LABEL[s.tf] || s.tf}{s.cross ? ' entre familias' : s.pairs ? ' parejas' : ''} · {s.group === 'base' ? 'de siempre' : s.group === 'new' ? 'nuevas' : 'todas'}
+                {s.kitchen ? `${s.kitchen} · ` : ''}{TF_LABEL[s.tf] || s.tf}{s.cross ? ' entre familias' : s.pairs ? ' parejas' : ''} · {s.group === 'base' ? 'de siempre' : s.group === 'new' ? 'nuevas' : 'todas'}{s.free ? ' · sin gasto' : ''}
               </button>
             ))}
           </div>
@@ -205,7 +237,7 @@ export default function SweepTab() {
 
       {data && (
         <div className="rt-group">
-          <h4>{pairsMode ? 'Parejas' : 'Elementos'} · {TF_LABEL[cfg.tf] || cfg.tf} · {date(data.at)}</h4>
+          <h4>{data.kitchen ? 'Con la cocina' : pairsMode ? 'Parejas' : 'Elementos'} · {TF_LABEL[cfg.tf] || cfg.tf} · {date(data.at)}{cfg.free ? ' · sin gasto' : ''}</h4>
           <div className="rt-note">
             {data.symbols.length} monedas · tramos hasta el {day(cfg.split1)} y del {day(cfg.split1)} al {day(cfg.split)}, hueco de {cfg.gapDays} días.
             {data.skipped?.length > 0 && ` Sin velas de ese marco: ${data.skipped.length}.`}
@@ -220,10 +252,14 @@ export default function SweepTab() {
           <div className="rt-note">
             Cada barra es media unidad de error, de −3 a +3; las oscuras son las que pasan de ±2. <b>La nota</b> de cada fila es el peor de sus dos tramos
             (cero si van en sentidos contrarios). Con {data.tests} pruebas, no es suerte desde <b>±{data.need}</b>: {data.clear ? `la pasan ${data.clear}` : 'ninguna la pasa'}.
-            Una nota negativa dice que el elemento sirve al revés.
+            {' '}{data.kitchen ? 'Una nota negativa dice que el bloque quita las mejores señales.' : 'Una nota negativa dice que el elemento sirve al revés.'}
             {data.testsBefore > 0 && ` Antes de este barrido ya iban ${data.testsBefore.toLocaleString('es-CO')} pruebas en otros.`}
           </div>
-          <table className="rt-table" style={{ marginTop: 6 }}>
+          {data.kitchen && <KitchenResult data={data} onOpenKitchen={onOpenKitchen} open={open} setOpen={setOpen} />}
+          {data.kitchen && data.same?.length > 0 && (
+            <div className="rt-note">{data.same.length} pruebas dieron exactamente las mismas señales que otra y no cuentan: {data.same.slice(0, 6).map(x => `${x.label} (como ${x.as})`).join('; ')}{data.same.length > 6 ? '…' : ''}.</div>
+          )}
+          {!data.kitchen && <table className="rt-table" style={{ marginTop: 6 }}>
             <thead>
               <tr>
                 {!pairsMode && <th title="Marca los que quieras cruzar entre sí"></th>}
@@ -297,8 +333,8 @@ export default function SweepTab() {
                 );
               })}
             </tbody>
-          </table>
-          {!pairsMode && (
+          </table>}
+          {!pairsMode && !data.kitchen && (
             <>
               {families.length > 0 && (
                 <div className="rt-row" style={{ flexWrap: 'wrap' }}>

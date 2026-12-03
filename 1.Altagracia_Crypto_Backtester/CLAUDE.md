@@ -6,6 +6,10 @@ Sistema profesional de backtesting para criptomonedas con análisis avanzado de 
 
 ## HISTORIAL DE CAMBIOS RECIENTES
 
+### Diciembre 2026: El Barrido de Señales con la Cocina
+
+La pestaña «Barrido» tiene dos formatos: el de siempre y «con la cocina». Este parte de una estrategia guardada o de una nueva armada ahí (contexto y zona), y barre por familias cada bloque sumado a ella o como su gatillo, con la nota de lo que el bloque deja contra lo que quita. Respeta «Sin gasto». Detalle en `Backtester/CLAUDE.md`, "BARRIDO DE SEÑALES (23/11/2026)", "Con la cocina (03/12)".
+
 ### Diciembre 2026: La Búsqueda Genética desde una Estrategia de la Cocina
 
 La pestaña «Búsqueda» puede partir de una estrategia guardada de la cocina en vez de los elementos básicos: varía sus parámetros, sus pasos, su contexto, su zona y su salida alrededor de sus valores, con la estrategia tal como está como primera candidata y para comparar en el informe. Cada candidata se juzga como una regla de la búsqueda de siempre, y una finalista se abre en «Armar» o se guarda como versión nueva. Detalle en `Backtester/CLAUDE.md`, "BÚSQUEDA GENÉTICA DE REGLAS (18/11/2026)", "Desde una estrategia de la cocina (02/12)".

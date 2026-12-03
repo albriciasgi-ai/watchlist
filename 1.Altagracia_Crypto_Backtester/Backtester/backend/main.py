@@ -4111,6 +4111,18 @@ async def sweep_start(request: Request):
     return await run_in_threadpool(signal_sweep.start, body.get("config") or {})
 
 
+@app.post("/api/sweep/kitchen-preview")
+@limiter.limit("120/minute")
+async def sweep_kitchen_preview(request: Request):
+    """El barrido con la cocina (03/12): las familias del catálogo y cuántas pruebas daría lo elegido."""
+    import sweep_kitchen
+    body = await request.json()
+    try:
+        return {"success": True, **await run_in_threadpool(sweep_kitchen.preview, body if isinstance(body, dict) else {})}
+    except (ValueError, OSError) as error:
+        return {"success": False, "message": str(error)}
+
+
 @app.get("/api/sweep/job/{job_id}")
 @limiter.limit("600/minute")
 async def sweep_job(request: Request, job_id: str):
