@@ -209,19 +209,22 @@ const Field = ({ label, children }) => (
 const FormulaField = ({ label, value, onApply }) => {
   const [text, setText] = useState(value || '');
   const [state, setState] = useState({ busy: false, error: '', flow: false });
+  // Solo cuenta la última revisión: la de la fórmula guardada, al abrir el bloque, puede llegar después de la de «Aplicar»
+  const lastCheck = useRef(0);
   useEffect(() => { setText(value || ''); }, [value]);
   // La que ya está en la estrategia (pegada o de una versión guardada) se revisa al abrir el bloque
   useEffect(() => {
-    let alive = true;
-    checkFormula(value || '').then(out => { if (alive) setState({ busy: false, error: out.ok ? '' : out.error, flow: !!out.flow }); }).catch(() => {});
-    return () => { alive = false; };
+    const ticket = ++lastCheck.current;
+    checkFormula(value || '').then(out => { if (ticket === lastCheck.current) setState({ busy: false, error: out.ok ? '' : out.error, flow: !!out.flow }); }).catch(() => {});
   }, [value]);
   const apply = () => {
+    const ticket = ++lastCheck.current;
     setState(current => ({ ...current, busy: true }));
     checkFormula(text).then(out => {
+      if (ticket !== lastCheck.current) return;
       setState({ busy: false, error: out.ok ? '' : out.error, flow: !!out.flow });
       if (out.ok) onApply(text.trim());
-    }).catch(problem => setState({ busy: false, error: `No se pudo revisar: ${problem.message}`, flow: false }));
+    }).catch(problem => { if (ticket === lastCheck.current) setState({ busy: false, error: `No se pudo revisar: ${problem.message}`, flow: false }); });
   };
   const changed = text.trim() !== String(value || '').trim();
   return (

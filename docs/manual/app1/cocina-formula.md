@@ -66,6 +66,8 @@ Al pegar, la cocina avisa:
 
 > [nota] Sin IA también sirve: el JSON se puede escribir o cambiar a mano en cualquier editor y pegarlo igual.
 
+> [nota] Hay una guía en PDF con capturas, paso a paso: `docs/guias/GUIA_REGLAS_CON_SONNET.pdf`.
+
 ## Cómo funciona por dentro
 
 - La fórmula se lee con el árbol de Python (`ast`) en `backend/kitchen_formula.py`, pero nunca se ejecuta: solo se recorren números, series, las funciones de la lista y los operadores. Cualquier otra cosa da error.
