@@ -3,6 +3,29 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 (y la app 15) - 4 Diciembre 2026: Reglas Nuevas sin Código: Bloque por Fórmula y Kit para Sonnet
+
+**Pedido:** «cómo podemos hacer nuevas reglas para la cocina de estrategias en app 15 utilizando sonnet en un plan gratuito de claude en lugar del max?» y luego «ok, hagamos los 2. En la app 15» (el bloque por fórmula y el kit para pegar estrategias).
+
+**Cambios:**
+1. **Bloque por fórmula** (`backend/kitchen_formula.py`, nuevo): una condición escrita a mano sobre las velas, como `cierre > ema(cierre, 50) y volumen > 2 * media(ant(volumen, 1), 20)`.
+   - Dos bloques en la familia «Fórmula escrita a mano»: `fx` (estado) y `fxe` (evento: la vela en que pasa de no a sí).
+   - Series: apertura, alto, bajo, cierre, volumen, atr, hora, dia, lado y delta (real, con almacén). Funciones: ema, media, rsi, maximo, minimo, suma, mediana, desv, ant, cruza_arriba, cruza_abajo, mayor, menor, abs, signo.
+   - Se lee con `ast` y nunca se ejecuta. `ant` solo mira atrás; una vela sin dato no cuenta. `ema(cierre, 50)` es la EMA 50 de los demás bloques.
+   - La caja de la fórmula se revisa con «Aplicar» (Ctrl+Enter) en `POST /api/kitchen/formula/check`; el motivo sale en rojo.
+2. **Kit para Sonnet** (`kitchenKit.js`, nuevo), en la sección Guardar de la cocina:
+   - «Copiar kit para Sonnet» y «Bajar el kit (.md)»: el formato y todos los bloques, armados con el catálogo de la página (unos 42 KB). También en `docs/KIT_COCINA_SONNET.md` (`node tests/kitchen_kit.mjs`).
+   - «Pegar estrategia (JSON)»: toma el bloque JSON de la respuesta entera de la IA y lo abre como borrador sin guardar; dice qué bloques descartó, si faltaba la salida y qué fórmulas no valen.
+   - «Copiar como JSON»: la estrategia de la cocina, para guardarla aparte o pedir cambios.
+   - Si el sistema no deja copiar, el texto queda a la vista para copiarlo con Ctrl+C.
+3. **Manual:** página nueva `app1/cocina-formula.md`; `app1/cocina.md` y el síntoma `app1.cocina-formula` del diagnóstico, al día.
+4. **Pruebas:** `tests/test_kitchen_formula.py` (31, con «lo ya cerrado no cambia al llegar velas nuevas»); `test_kitchen.py` conoce el evento nuevo. Pasan las de la cocina (138), `kitchen.test.mjs` (46) y `test_search_kitchen.py` (11).
+
+**IMPORTANTE:**
+- La app 15 usa la misma cocina de App 1: hay que reiniciar el backend de App 1 y volver a armar su página (`build_app1.mjs`) para verlo ahí.
+- Nada de esto valida una estrategia: lo dice «Probar» en el backtesting global.
+- **Visto** en una copia aislada (backend del worktree en 9100 con estrategias en una carpeta temporal, página en 5180), a 1366×768, en el backtesting global: pegar con un bloque inventado y una fórmula mala, corregirla (14,730 de 129,214 velas en la fase 1), el evento por fórmula (11,445) y copiar el kit con un clic. Sin ver en la simulación manual (la copia no terminó de cargar las velas), en Electron ni en Oscuro. Sin capturas nuevas para el manual.
+
 ### App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
 
 **Pedido:** «Haz ahora las demás fases de manera completamente autónoma con gráficos claros y explicativos de cada parte de la app. Muéstrame el trabajo ya terminado.»

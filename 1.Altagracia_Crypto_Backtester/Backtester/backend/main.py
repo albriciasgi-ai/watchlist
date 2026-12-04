@@ -35,6 +35,7 @@ import structure
 import gaussian_channel
 import candidate_review
 import kitchen
+import kitchen_formula
 import kitchen_store
 import kitchen_tester
 import response_volume
@@ -3878,6 +3879,14 @@ app.include_router(kitchen_tester.make_router())
 async def kitchen_catalog(request: Request):
     """Los bloques de la cocina de estrategias y los rangos de sus parámetros."""
     return {"success": True, **kitchen.catalog()}
+
+
+@app.post("/api/kitchen/formula/check")
+@limiter.limit("600/minute")
+async def kitchen_formula_check(request: Request):
+    """Si una fórmula del bloque por fórmula vale (body: {f}): {ok, error, flow}. No calcula nada."""
+    body = await request.json()
+    return {"success": True, **kitchen_formula.check((body or {}).get("f"))}
 
 
 @app.post("/api/kitchen/evaluate/{symbol}")

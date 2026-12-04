@@ -71,7 +71,8 @@ Las familias de la lista:
 - Lo que venía pasando; Velas y volumen; Lector VPA; Estructura; Williams;
 - Zonas: lo que hace el precio en la capa de zona («+ llegue a la zona», «+ la rechace»);
 - Order flow, con trades reales (los Elementos OF y el delta de la vela); ver [Elementos OF](pagina:app1.of-elementos);
-- Perfil de la sesión anterior, con trades reales.
+- Perfil de la sesión anterior, con trades reales;
+- Fórmula escrita a mano: una condición propia sobre las velas; ver [Bloques por fórmula y estrategias armadas con Sonnet](pagina:app1.cocina-formula).
 
 Cada bloque entra con los valores de fábrica del backtesting global. En su capa, **Opciones** abre lo que se le cambia: velas, umbrales y **Lado** (el mismo bloque hacia el otro lado: borde verde con ▲ o rojo con ▼). **Espejar los bloques** da vuelta todos.
 
@@ -95,6 +96,7 @@ También:
 - **El nombre** (hasta 60 letras) y **Guardar versión**. Cada guardado suma una versión con su fecha.
 - **Guardar como nueva:** lo de la cocina como otra estrategia; la abierta queda como está.
 - **Espejar los bloques** y **Vaciar la cocina** (pide confirmación).
+- **Pegar estrategia (JSON)**, **Copiar como JSON**, **Copiar kit para Sonnet** y **Bajar el kit (.md):** traer una estrategia escrita fuera de la cocina (por otra IA o a mano) y llevarla afuera; ver [Bloques por fórmula y estrategias armadas con Sonnet](pagina:app1.cocina-formula).
 - **Probar en el backtesting global ↗:** la guarda si cambió y la abre en la pestaña «Armar» del backtesting global.
 - **Estrategias guardadas:** moneda, marco, versiones y fecha; **Abrir…** elige la versión y la × la borra con todas sus versiones.
 

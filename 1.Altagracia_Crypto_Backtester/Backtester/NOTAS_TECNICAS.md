@@ -997,6 +997,23 @@ Pasos 1.1 y 1.2 de la central de estrategias (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`
 
 **Lo que no hace todavía:** no pasa la estrategia al backtesting global (paso 1.4), ni tiene «Mis casos».
 
+### Bloque por fórmula y kit para otra IA (04/12/2026)
+
+- `backend/kitchen_formula.py`: la fórmula se lee con `ast` y se recorren solo los nodos permitidos (números, series,
+  funciones de `FUNCS`, + − × ÷, comparaciones, y/o/no); nunca `eval`. Cada valor es un arreglo con NaN donde no hay
+  dato; una comparación con NaN no vale ni sí ni no (tampoco con `no`). `ema` es la del probador (`rule_tester._line`:
+  arranca en el primer valor, dato desde su vela n), así `ema(cierre, 50)` = la línea `e50`.
+- Bloques `fx` (estado, en `STATE_IDS`) y `fxe` (evento, `FORMULA_EVENT_IDS`: `ahora & ~anterior`). `p.f` es el texto;
+  `lado` = el lado del bloque (d), así `dir` contra le da la vuelta. Con `delta` en la fórmula, `block_flow` lo trata
+  como bloque de order flow (espera el almacén).
+- Una fórmula que no vale se guarda igual y no se cumple nunca; la página la revisa con `POST /api/kitchen/formula/check`
+  al abrir el bloque, al «Aplicar» y al pegar.
+- `frontend/src/components/kitchen/kitchenKit.js`: `kitText()` arma el kit en Markdown desde `allBlocks()` (botón
+  «Copiar kit para Sonnet»; `node tests/kitchen_kit.mjs` lo escribe en `docs/KIT_COCINA_SONNET.md`); `pasteDoc()` saca
+  el JSON de una respuesta (bloque ```json o de la primera `{` a la última `}`), acepta una estrategia guardada o
+  `{doc}`, y dice qué bloques descartó; `copyDoc()` copia `docForEngine` + `exit`.
+- Pruebas: `tests/test_kitchen_formula.py` (31, con la de «lo ya cerrado no cambia al llegar velas nuevas»).
+
 ### Zonas (paso 1.2)
 
 - **Tipos:** soportes y resistencias, FVG abiertos, order blocks y zonas de liquidaciones. Y, como zona fija, lo que pone el usuario en el gráfico: un rectángulo o una línea horizontal dibujados, o un nivel de un perfil de volumen de rango fijo (VP fijo).
