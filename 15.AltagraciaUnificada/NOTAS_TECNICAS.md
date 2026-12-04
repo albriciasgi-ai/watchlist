@@ -148,3 +148,19 @@ Juntarlas en una sola página queda para después, si hace falta.
 - `tests/consola.py` comparó las dos formas. Desprendido: el proceso sin consola y su auxiliar con una **visible** (las ventanas negras). Con WMI: los dos con consola oculta. Esta prueba abrió una ventana negra unos segundos en la pantalla del usuario.
 - `run_checks.cjs`: 30 de 30.
 - La app de prueba: la suite arrancó en su puerto de prueba con su configuración, pasada con `set`. Al salir no quedó ningún `cmd`.
+
+## Lo lanzado sin consola por la versión anterior se reinicia solo (03/12)
+
+**Pedido:** «siguen abriéndose ventanas negras», tras subir la consola oculta.
+
+**Causa:** en su PC, la suite que corría era la que había lanzado la versión anterior, a las 21:51, sin consola. El usuario usó «Reiniciar» de la bandeja, que reinicia solo la ventana: los servidores siguen a propósito. App 1 y el bot sí estaban ya con la forma nueva (WMI, 22:13 y 22:16).
+
+**Cambio:**
+- `sysproc.resolveTarget` da también el padre vivo del proceso reconocido;
+- `control.adopt` marca `legacy` a uno propio (su pid guardado) cuyo padre no es el `cmd` del lanzador;
+- al abrir la app, la suite y App 1 `legacy` se reinician solos, con un aviso en la bandeja. El bot no: se marca (↻) y su menú lo dice;
+- en la bandeja y el menú, «Reiniciar» pasa a «Reiniciar la ventana (los servidores siguen)».
+
+**Probado:**
+- `run_checks.cjs`: 31 de 31, con una prueba que lanza un proceso como la versión anterior y lo reconoce;
+- en la app de prueba, una suite lanzada a la manera vieja, con su pid guardado: al abrir la app se reinició sola y quedó colgando del `cmd` del lanzador.

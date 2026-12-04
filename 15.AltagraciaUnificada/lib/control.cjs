@@ -85,7 +85,10 @@ class Control {
     if (t.root && saved && (saved === t.root.pid || saved === t.root.ppid)) {
       p.owned = true;
       p.orphanPid = saved;
-      p.set('en linea', 'lanzado por esta app (en una sesión anterior)');
+      // Lanzado por la primera version (03/12), sin consola: sin el cmd del lanzador como padre. Sus auxiliares
+      // abren ventanas negras: main.cjs lo reinicia
+      p.legacy = !(t.parent && /^cmd\.exe$/i.test(t.parent.name || ''));
+      p.set('en linea', p.legacy ? 'lanzado por esta app sin consola (versión anterior): conviene reiniciarlo' : 'lanzado por esta app (en una sesión anterior)');
     }
     return t.root;
   }

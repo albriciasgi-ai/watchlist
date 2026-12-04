@@ -17,6 +17,8 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 **Ver:** `15.AltagraciaUnificada/NOTAS_TECNICAS.md`, «Sin ventanas negras»
 
+**Después, el mismo día** («siguen abriéndose ventanas negras»): la suite que corría era la de la versión anterior y «Reiniciar» de la bandeja reinicia solo la ventana. Ahora la app, al abrirse, reinicia sola la suite y App 1 lanzados sin consola por la versión anterior; el bot solo se marca (↻). «Reiniciar» pasa a «Reiniciar la ventana (los servidores siguen)». `run_checks.cjs` suma 1 (31).
+
 ---
 
 ### App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe

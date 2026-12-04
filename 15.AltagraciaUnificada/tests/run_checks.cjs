@@ -377,6 +377,30 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     assert.deepStrictEqual(r.skipped, ['MALA', 'OTRA']);
   });
 
+  await check('lo lanzado sin consola por la version anterior se reconoce como tal', async () => {
+    // Como la primera version: desprendido, sin el cmd del lanzador como padre, con su pid guardado
+    const old = spawnOutside(15924);
+    await untilUp(15924);
+    fs.writeFileSync(path.join(TMP, 'aj10.json'), JSON.stringify({ pids: { app1: old.pid } }));
+    const p = fakeProc(15924, 'app1', { orphan: true, detached: true });
+    const ctl = new Control({ svc: { app1: p }, settingsFile: path.join(TMP, 'aj10.json') });
+    await p.ensure();
+    await ctl.adopt('app1');
+    assert.strictEqual(p.owned, true);
+    assert.strictEqual(p.legacy, true);
+    const r = await ctl.restart('app1', { ask: false });
+    assert.ok(r.ok, r.why);
+    assert.strictEqual(p.legacy, false);
+    // Ahora cuelga del cmd del lanzador: otra sesion ya no lo ve como de la version anterior
+    const q = fakeProc(15924, 'app1', { orphan: true, detached: true });
+    const ctl2 = new Control({ svc: { app1: q }, settingsFile: path.join(TMP, 'aj10.json') });
+    await q.ensure();
+    await ctl2.adopt('app1');
+    assert.strictEqual(q.owned, true);
+    assert.strictEqual(q.legacy, false);
+    await ctl2.stop('app1', { ask: false, hold: false });
+  });
+
   await check('confirmacion del bot: posiciones, sin stop y ordenes', async () => {
     const fb = { positions: [{ symbol: 'BTCUSDT', side: 'Sell', size: 0.01, stopLoss: 90000 }, { symbol: 'ETHUSDT', side: 'Buy', size: 1, stopLoss: null }], orders: [{}, {}] };
     const c = spawnOutside(15920, 'bot', { FAKE_BOT: JSON.stringify(fb) });

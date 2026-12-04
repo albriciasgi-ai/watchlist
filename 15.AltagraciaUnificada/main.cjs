@@ -405,7 +405,8 @@ function procMenu(name) {
   const items = [
     { label: `${p.label}: ${p.state === 'en linea' ? 'en línea' : p.state}`, enabled: false },
     ...(who ? [{ label: who.length > 90 ? `${who.slice(0, 87)}…` : who, enabled: false }] : []),
-    ...(codeOld[name] ? [{ label: name === 'bot' ? 'Tiene código nuevo: reinícialo cuando convenga' : 'Tiene código nuevo: reinícialo', enabled: false }] : []),
+    ...(p.legacy ? [{ label: 'Lanzado sin consola (versión anterior): sus auxiliares abren ventanas negras. Reinícialo', enabled: false }] : []),
+    ...(codeOld[name] && !p.legacy ? [{ label: name === 'bot' ? 'Tiene código nuevo: reinícialo cuando convenga' : 'Tiene código nuevo: reinícialo', enabled: false }] : []),
     { type: 'separator' },
     { label: 'Lanzar', enabled: !on && !working && p.launchable, click: () => runAction(name, 'lanzar') },
     { label: 'Reiniciar…', enabled: on && !working && p.launchable, click: () => runAction(name, 'reiniciar') },
@@ -544,17 +545,32 @@ async function start() {
     (async () => {
       if (!(await buildPage('suite'))) return;
       // Como la app de escritorio de la suite: un servidor que corre con codigo viejo se reinicia al abrir la app
-      if (await svc.suite.ensure() && !svc.suite.owned && (await control.adopt('suite'), true) && await refreshCodeOld('suite')) {
-        trayBalloon('El servidor de la suite tenía código viejo: se reinicia.');
-        await runAction('suite', 'reiniciar-sin-preguntar');
+      if (await svc.suite.ensure() && !svc.suite.owned) {
+        await control.adopt('suite');
+        const old = await refreshCodeOld('suite');
+        if (old || svc.suite.legacy) {
+          trayBalloon(old ? 'El servidor de la suite tenía código viejo: se reinicia.' : 'El servidor de la suite se reinicia con su consola oculta (sin ventanas negras).');
+          await runAction('suite', 'reiniciar-sin-preguntar');
+        }
       }
     })(),
     (async () => {
       const ok = await buildPage('app1');
-      if (await svc.app1.ensure()) await control.adopt('app1');
+      if (await svc.app1.ensure()) {
+        await control.adopt('app1');
+        if (svc.app1.legacy) {
+          trayBalloon('El backend de App 1 se reinicia con su consola oculta (sin ventanas negras).');
+          await runAction('app1', 'reiniciar-sin-preguntar');
+        }
+      }
       if (ok) await startWeb();
     })(),
-    svc.bot.ensure().then(async (ok) => { if (ok) { await control.adopt('bot'); await refreshCodeOld('bot'); } }),
+    svc.bot.ensure().then(async (ok) => {
+      if (!ok) return;
+      await control.adopt('bot');
+      await refreshCodeOld('bot');
+      if (svc.bot.legacy) codeOld.bot = true; // el bot no se reinicia solo: se marca (↻) y su menu lo dice
+    }),
   ]);
   pollTimer = setInterval(() => { for (const p of Object.values(svc)) p.poll().catch(() => {}); }, 10000);
 }
@@ -590,7 +606,7 @@ function createTray() {
     { label: 'Backtester', click: () => { setActive('app1'); showMain(); } },
     { label: 'Nueva ventana de la suite', click: openSuiteExtra },
     { label: 'Registros', submenu: logsMenu() },
-    { label: 'Reiniciar', click: () => restartApp('pedido desde la bandeja') },
+    { label: 'Reiniciar la ventana (los servidores siguen)', click: () => restartApp('pedido desde la bandeja') },
     { type: 'separator' },
     { label: 'Salir', click: quitForReal },
   ]));
@@ -614,7 +630,7 @@ function createMenu() {
         { type: 'separator' },
         { label: 'Registros', submenu: logsMenu() },
         { label: 'Ocultar en la bandeja', click: () => win && win.hide() },
-        { label: 'Reiniciar', click: () => restartApp('pedido desde el menu') },
+        { label: 'Reiniciar la ventana (los servidores siguen)', click: () => restartApp('pedido desde el menu') },
         { type: 'separator' },
         { label: 'Salir', accelerator: 'CmdOrCtrl+Q', click: quitForReal },
       ],

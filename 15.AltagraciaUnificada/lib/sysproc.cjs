@@ -46,7 +46,7 @@ async function portChain(port) {
 
 /**
  * Lo que se cerraria para liberar el puerto: el dueno reconocido y su ancestro reconocido mas alto.
- * @returns {{ root: object|null, owner: object|null, why: string }}
+ * @returns {{ root: object|null, owner: object|null, parent: object|null, why: string }}
  */
 async function resolveTarget(port, match) {
   const chain = await portChain(port);
@@ -55,12 +55,10 @@ async function resolveTarget(port, match) {
   if (!match(owner)) {
     return { root: null, owner, why: `el puerto ${port} lo tiene ${owner.name || 'otro programa'} (pid ${owner.pid}), que no se reconoce: no se toca` };
   }
-  let root = owner;
-  for (const p of chain.slice(1)) {
-    if (match(p)) root = p;
-    else break;
-  }
-  return { root, owner, why: '' };
+  let i = 0;
+  while (i + 1 < chain.length && match(chain[i + 1])) i += 1;
+  // parent: el padre vivo del proceso reconocido (el cmd del lanzador, la app que lo lanzo...) o null
+  return { root: chain[i], owner, parent: chain[i + 1] || null, why: '' };
 }
 
 function killTree(pid) {

@@ -79,7 +79,7 @@ class Proc extends EventEmitter {
    */
   constructor(o) {
     super();
-    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, launchable: true, held: false, orphan: false, orphanPid: null, port: 0, match: () => false, env: {} }, o);
+    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, launchable: true, held: false, legacy: false, orphan: false, orphanPid: null, port: 0, match: () => false, env: {} }, o);
     this.logFile = path.join(this.logDir, `${this.name}.log`);
     this.state = 'desconocido';
     this.detail = '';
@@ -160,6 +160,7 @@ class Proc extends EventEmitter {
     if (out.skipped && out.skipped.length) this.emit('log', `${this.label}: variables no pasadas (caracteres especiales): ${out.skipped.join(', ')}`);
     this.orphanPid = out.pid;
     this.owned = true;
+    this.legacy = false;
     return { pid: out.pid };
   }
 
