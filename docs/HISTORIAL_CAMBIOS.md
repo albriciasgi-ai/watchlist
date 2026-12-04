@@ -9,7 +9,8 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 **Cambios:**
 1. **Causa:** la barra lateral (`.backtesting-sidebar`) tiene `transform` para su animación, y eso encierra cualquier `position: fixed` de adentro en sus 340 px.
-2. **Arreglo:** el cuadro de confirmar de `TradingPanel.jsx` (criptos) y el de `StockTradingPanel.jsx` (acciones) se dibujan en el `body` con `createPortal`, centrados en la ventana. Sin cambios de estilo.
+2. **Arreglo:** el cuadro de confirmar de `TradingPanel.jsx` (criptos) y el de `StockTradingPanel.jsx` (acciones) se dibujan en el `body` con `createPortal`, centrados en la ventana.
+3. **Rayas a la derecha:** ya fuera de la barra, la tabla salía del cuadro (no parte el texto y «Pierde / gana» es más largo que el cuadro) y sus rayas pasaban del borde. La columna de los valores parte el texto solo en este cuadro (`suite.css`); comprobado en el navegador con el CSS real: la tabla mide lo mismo que el cuadro.
 
 **IMPORTANTE:**
 - Revisado con esbuild. La cocina ya usaba un portal para su cuadro emergente por lo mismo.
