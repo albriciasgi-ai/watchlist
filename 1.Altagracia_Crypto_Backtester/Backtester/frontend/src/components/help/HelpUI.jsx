@@ -149,9 +149,11 @@ export function PageView({ page, onLink, index = HELP }) {
           return url ? <Capture key={k} src={url} alt={block.alt} t={t} /> : <div key={k} style={{ fontSize: 13, color: t.muted }}>Imagen pendiente: {block.src}</div>;
         }
         if (block.type === 'marks') {
+          const own = block.captura ? index.images[block.captura] : src;
           return (
             <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {src && <Capture src={src} placed={placed} alt={page.titulo} t={t} />}
+              {own && <Capture src={own} placed={block.captura ? index.marks[block.captura] : placed} alt={page.titulo} t={t} />}
+              {block.captura && !own && <div style={{ padding: 12, border: `1px dashed ${t.line}`, borderRadius: 8, fontSize: 13, color: t.muted }}>Captura pendiente: {block.captura}</div>}
               {block.items.map(item => (
                 <div key={item.n} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', ...text }}>
                   <Num n={item.n} t={t} />

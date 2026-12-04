@@ -4,6 +4,26 @@ Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no 
 Las entradas nuevas van arriba, con el mismo formato.
 
 
+### Altagracia Trading Suite - 4 Diciembre 2026: Manual de la Suite, el Día a Día (fase 2, tanda 1)
+
+**Pedido:** la tanda 1 de la fase 2 del manual (`docs/PLAN_MANUALES.md`): las páginas del día a día de la suite, «con mucha más información, más específica y gráfica, para que no tenga que preguntar cómo funcionan las cosas», en el formato de `panel-trading.md`.
+
+**Cambios:**
+1. **Doce páginas nuevas en `docs/manual/suite/`:** el gráfico en vivo; Bot › Cabina, Actividad, Configuración y las cuentas de Bybit; Semáforos › armar y cómo le va a cada estrategia, ticket/semiautomática/automática/frenos (con el permiso de Real y el tope del día) y Señales; Journal › Resumen, Trades (ficha y radiografía), Días e Informes. Cada una con tareas paso a paso, qué revisar, los avisos con su texto exacto, errores comunes y cómo funciona por dentro, verificadas contra el código.
+2. **Al día:** el panel de trading (la Automática que anuncia «STOP» y la bloquea, y lo que viaja «Para el análisis»), el mapa de los Semáforos (la vista «Lista por etapa» y la diferencia entre «Ver su gráfico ↗» y «Abrir en el gráfico») y la página de inicio.
+3. **Corregido en el manual:** la cuenta DEMO se ve en ámbar, no en verde; el botón de la precisión se llama «Leer otra vez» (el aviso del panel dice «Sincronizar precisión»), también en el síntoma del diagnóstico; las letras de la barra de dibujo no son atajos en la suite.
+4. **Varias capturas numeradas por página:** el lector admite `[marcas otra.png]` (`helpMarkdown.js`, `helpIndex.js`, `HelpUI.jsx`); la prueba revisa que cada captura con números tenga su lugar y su entrada en `LISTA.json`. `help.test.mjs` suma 1 (16).
+5. **18 capturas nuevas** en `docs/manual/img/`, de una copia aislada: servidor en 13400 con copias de `data/`, página en 13401 y un bot falso con datos inventados («Cuenta de prueba», Demo) que rechaza todo cambio. No muestran la cuenta, el saldo ni los trades del usuario; los Semáforos sí muestran sus estrategias armadas y sus señales.
+
+**IMPORTANTE:**
+- Solo contenido y el lector de la ayuda: sin CSS. La suite se reinicia sola al abrirla; App 1, recargar.
+- **Visto** en la copia aislada a 1366×768: la ayuda de Bot › Configuración con sus tres capturas numeradas. Sin ver en Electron ni en Oscuro.
+- `capturar.cjs` toma una captura por llamada: con varios archivos solo hace el primero.
+- **Pendiente en el código (no tocado):** el aviso del panel nombra «Sincronizar precisión», que ya no existe; debería decir «Leer otra vez».
+- Sigue la tanda 2: App 1, la simulación manual.
+
+---
+
 ### Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
 
 **Pedido:** al abrir el centro de ayuda la suite «entra en un loop»: no dejaba hacer nada más, y al cerrarlo volvía a abrirse. Además, la información del manual era «muy básica y no es útil»; el diagnóstico sí servía como guía.

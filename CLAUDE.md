@@ -67,6 +67,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia Trading Suite - 4 Diciembre 2026: Manual de la Suite, el Día a Día (fase 2, tanda 1)
 - Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
 - Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
 - App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
@@ -81,4 +82,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite + App 1 - 3 Diciembre 2026: La Radiografía con Todas sus Señales
 - App 1 - 3 Diciembre 2026: El Informe Nuevo del Barrido y la Búsqueda
 - App 1 - 3 Diciembre 2026: El Barrido de Señales con la Cocina
-- Altagracia Trading Suite - 3 Diciembre 2026: El Seguimiento del Journal (Radiografía, Diez Informes, Cabina y Semáforos)

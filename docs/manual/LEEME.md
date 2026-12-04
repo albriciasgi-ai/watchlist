@@ -51,6 +51,8 @@ Una frase de qué es y para qué sirve.
 - **Enlaces:** `[texto](pagina:<id>)`, `[texto](diagnostico:<id>)`, `[texto](centro)` o una dirección `https://`.
 - **Marcas:** la lista numerada bajo `[marcas]` va con la captura de `captura:`. El lugar de cada número está en
   `img/<captura>.marks.json`, que arma `capturar.cjs`.
+- **Más capturas en la página** (04/12/2026): `[marcas otra.png]` pone otra captura con sus números donde va el bloque,
+  con su lista debajo. Cada una necesita su entrada en `img/LISTA.json`. Una imagen sin números: `![texto](foto.png)`.
 - Lo que el lector no reconoce sale como texto: no se escribe HTML.
 
 ## Cómo se escribe

@@ -53,7 +53,7 @@
     "sintoma": "El bot rechaza la orden de una moneda (404 o «no configurada»)",
     "preguntas": [
       { "pregunta": "¿La moneda está en Bot › Configuración › Monedas?", "pista": "", "malo": "no", "causa": "El bot no tiene esa moneda.", "hacer": "Agrégala ahí con su apalancamiento, o con «Agregarlas al bot…» del tablero de los Semáforos." },
-      { "pregunta": "¿El panel dice «Sincronizar precisión»?", "pista": "", "malo": "si", "causa": "El bot no tiene el tick o el paso de cantidad de esa moneda.", "hacer": "Pulsa «Sincronizar precisión»." }
+      { "pregunta": "¿El panel dice «Sincronizar precisión»?", "pista": "", "malo": "si", "causa": "El bot no tiene el tick o el paso de cantidad de esa moneda.", "hacer": "En Bot › Configuración › Monedas, abre la moneda y pulsa «Leer otra vez» en la línea «Precisión de Bybit» (el aviso lo llama «Sincronizar precisión»). Si no está en la lista, agrégala." }
     ]
   },
   {
