@@ -196,6 +196,8 @@ async def main():
 
         def login(self, user, password):
             seen["login"] = (user, password)
+            if password == "clave-normal1":
+                raise trade_notify.smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
 
         def send_message(self, msg, from_addr=None):
             seen["msg"], seen["from_addr"] = msg, from_addr
@@ -220,6 +222,16 @@ async def main():
                           "sender": "otro@x.com", "to": "a@b"}, parts, None)
         check("correo: un remitente con @ va en From y el envio sigue saliendo del usuario",
               seen["msg"]["From"] == "otro@x.com" and seen["from_addr"] == "bot@gmail.com")
+        await real.email({"host": "smtp.gmail.com", "port": 587, "security": "starttls", "user": "bot@gmail.com",
+                          "password": "abcd efgh ijkl mnop", "to": "a@b"}, parts, None)
+        check("Gmail: la contraseña de aplicación va sin los espacios", seen["login"] == ("bot@gmail.com", "abcdefghijklmnop"))
+        try:
+            await real.email({"host": "smtp.gmail.com", "port": 587, "security": "starttls", "user": "bot@gmail.com",
+                              "password": "clave-normal1", "to": "a@b"}, parts, None)
+            check("Gmail con la clave normal: dice el paso y pide la de aplicación", False)
+        except RuntimeError as e:
+            check("Gmail con la clave normal: dice el paso y pide la de aplicación",
+                  str(e).startswith("al iniciar sesión") and "contraseña de aplicación" in str(e) and "clave-normal1" not in str(e), str(e))
     finally:
         trade_notify.smtplib.SMTP, trade_notify.smtplib.SMTP_SSL = orig
 

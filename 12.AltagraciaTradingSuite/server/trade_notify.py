@@ -263,6 +263,12 @@ class Sender:
         if image:
             msg.add_attachment(image, maintype="image", subtype="png", filename="apertura.png")
 
+        password = cfg.get("password") or ""
+        gmail = "gmail" in str(cfg.get("host") or "").lower()
+        if gmail:
+            password = password.replace(" ", "")  # Google la muestra en grupos de 4: «abcd efgh ijkl mnop»
+        stage = ["al conectar"]
+
         def send():
             port = int(cfg.get("port") or 587)
             security = cfg.get("security") or "starttls"
@@ -273,9 +279,12 @@ class Sender:
                 server = smtplib.SMTP(cfg["host"], port, timeout=30)
             try:
                 if security == "starttls":
+                    stage[0] = "al cifrar (STARTTLS)"
                     server.starttls(context=context)
                 if cfg.get("user"):
-                    server.login(cfg["user"], cfg.get("password") or "")
+                    stage[0] = "al iniciar sesión"
+                    server.login(cfg["user"], password)
+                stage[0] = "al enviar"
                 server.send_message(msg, from_addr=cfg.get("user") if "@" in str(cfg.get("user") or "") else address)
             finally:
                 try:
@@ -286,7 +295,12 @@ class Sender:
         try:
             await asyncio.to_thread(send)
         except Exception as e:
-            raise RuntimeError(self._clean(e, [cfg.get("password") or ""])) from None
+            text = f"{stage[0]}: " + self._clean(e, [cfg.get("password") or "", password])
+            # Gmail corta (o dice 535) con la clave normal de la cuenta: pide una contrasena de aplicacion de 16 letras
+            if gmail and stage[0] == "al iniciar sesión" and not (len(password) == 16 and password.isalpha()):
+                text += (" · Gmail pide una «contraseña de aplicación» (16 letras), no la clave de tu cuenta: "
+                         "Cuenta de Google › Seguridad › Contraseñas de aplicaciones")
+            raise RuntimeError(text[:400]) from None
 
 
 # ---------- el vigilante ----------

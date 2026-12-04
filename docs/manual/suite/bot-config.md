@@ -111,7 +111,7 @@ Cada vez que se abre una posición (desde el panel, con un ticket de la central,
 
 - **«El bot no lo aceptó.»:** el bot rechazó el valor; mira que esté dentro de los rangos de arriba.
 - **Buscar cómo quitar una moneda:** en la suite no se quitan; se dejan «Desactivada».
-- **«SMTPServerDisconnected: Connection unexpectedly closed»:** antes del 04/12, un remitente sin @ cortaba el envío de Gmail; ya se usa como nombre. Si sigue, revisa el puerto y la seguridad (587 con STARTTLS o 465 con SSL).
+- **«al iniciar sesión: SMTPServerDisconnected…» o 535 con Gmail:** pusiste la clave de tu cuenta. Gmail pide una **contraseña de aplicación** de 16 letras (los espacios con que la muestra Google no importan). El error dice siempre en qué paso falló: al conectar, al cifrar, al iniciar sesión o al enviar.
 - **«La prueba no salió.» en Avisos:** el texto dice por qué: token o chat id mal (Telegram responde 401 o «chat not found»: escríbele primero a tu bot) o el correo rechaza el usuario (falta la contraseña de aplicación).
 - **Cambiar algo creyendo que es para otra cuenta:** todo vale para la cuenta activa (la de la barra de arriba).
 
