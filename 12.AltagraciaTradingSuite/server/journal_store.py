@@ -32,6 +32,8 @@ KINDS = {"decision", "open", "close", "after", "analysis"}
 REMOVED = "removed"  # linea que quita una imagen de analisis (no entra por /api/journal/context: no esta en KINDS)
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 MARK_STATES = {"excluded", "archived", "deleted"}  # trades apartados (04/12/2026): ver JournalStore.marks
+# "counted": un trade de prueba que el usuario devolvio a los analisis (de prueba, sin apartar). Solo se guarda
+STORED_STATES = MARK_STATES | {"counted"}
 MAX_MARKS_PER_CALL = 1000
 MAX_ANALYSIS_SHAPES = 300            # dibujos del analisis de un trade
 MAX_ANALYSIS_BYTES = 2 * 1024 * 1024
@@ -76,6 +78,10 @@ class JournalStore:
         self.marks_file = self.base / "marks.json"
         self._marks: Optional[Dict[str, Dict[str, Any]]] = None
         self._marks_key = None
+        # Ordenes de prueba (04/12/2026): las de un ticket o una automatica de prueba de la central, por su numero
+        self.tests_file = self.base / "test_orders.jsonl"
+        self._tests: Optional[set] = None
+        self._tests_key = None
 
     # ---------- imagenes ----------
     def save_image(self, session: str, content: bytes) -> str:
@@ -122,6 +128,8 @@ class JournalStore:
             if not isinstance(image, str) or not IMAGE_RE.match(image) or ".." in image:
                 raise ValueError("imagen invalida")
             event["image"] = image
+        if kind == "decision" and body.get("test") is True:
+            event["test"] = True   # orden de prueba elegida en el panel (04/12/2026)
         frame = _text(body.get("frame"), 8)
         if frame:
             event["frame"] = frame
@@ -262,7 +270,7 @@ class JournalStore:
         try:
             data = json.loads(self.marks_file.read_text(encoding="utf-8"))
             marks = {k: v for k, v in (data.get("marks") or {}).items()
-                     if isinstance(v, dict) and v.get("state") in MARK_STATES and TRADE_ID_RE.match(k)}
+                     if isinstance(v, dict) and v.get("state") in STORED_STATES and TRADE_ID_RE.match(k)}
         except (OSError, ValueError, AttributeError):
             marks = {}
         self._marks, self._marks_key = marks, key
@@ -270,8 +278,8 @@ class JournalStore:
 
     def set_marks(self, trade_ids: Any, state: Optional[str]) -> int:
         """Marca (o devuelve, con state vacio) una lista de trades. Devuelve cuantos cambiaron."""
-        if state not in MARK_STATES and state not in (None, ""):
-            raise ValueError("state debe ser excluded, archived, deleted o vacio")
+        if state not in STORED_STATES and state not in (None, ""):
+            raise ValueError("state debe ser excluded, archived, deleted, counted o vacio")
         if not isinstance(trade_ids, list) or not trade_ids or len(trade_ids) > MAX_MARKS_PER_CALL:
             raise ValueError(f"trade_ids: una lista de 1 a {MAX_MARKS_PER_CALL}")
         if not all(isinstance(t, str) and TRADE_ID_RE.match(t) for t in trade_ids):
@@ -298,6 +306,40 @@ class JournalStore:
             self._marks = None
         return changed
 
+    # ---------- trades de prueba (04/12/2026): elegidos al enviar la orden ----------
+    # Desde el panel, la decision lleva `test`; desde un ticket o una automatica de prueba, la central anota aqui el
+    # numero de la orden que salio. Un trade de prueba cuenta como excluido salvo que el usuario lo devuelva ("counted")
+    def note_test_order(self, order_id: Optional[str] = None, order_link_id: Optional[str] = None) -> None:
+        ids = [str(i) for i in (order_id, order_link_id) if i and ORDER_ID_RE.match(str(i))]
+        if not ids:
+            return
+        self.base.mkdir(parents=True, exist_ok=True)
+        with open(self.tests_file, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ids": ids, "at": int(time.time() * 1000)}) + "\n")
+        self._tests = None
+
+    def test_orders(self) -> set:
+        try:
+            key = self.tests_file.stat().st_mtime_ns
+        except OSError:
+            return set()
+        if self._tests is not None and key == self._tests_key:
+            return self._tests
+        ids = set()
+        for line in self.tests_file.read_text(encoding="utf-8").splitlines():
+            try:
+                ids.update(str(i) for i in (json.loads(line).get("ids") or []))
+            except (ValueError, AttributeError):
+                continue  # linea cortada por un apagon
+        self._tests, self._tests_key = ids, key
+        return ids
+
+    def is_test(self, t: Dict[str, Any], tests: Optional[set] = None) -> bool:
+        if t.get("test") is True or (t.get("decision") or {}).get("test") is True:
+            return True
+        tests = self.test_orders() if tests is None else tests
+        return bool(tests) and any(t.get(k) and str(t.get(k)) in tests for k in ("open_order_id", "open_order_link_id", "trade_id"))
+
     def apply_marks(self, trades: List[Dict[str, Any]], keep: str = "open") -> List[Dict[str, Any]]:
         """
         Pone `mark` en cada trade apartado y deja fuera los que no van. keep:
@@ -307,9 +349,15 @@ class JournalStore:
         - "none": los analisis: sin ningun apartado.
         """
         marks = self.marks()
+        tests = self.test_orders()
         out = []
         for t in trades:
             mark = (marks.get(t.get("trade_id")) or {}).get("state")
+            if self.is_test(t, tests):
+                t["test"] = True
+                mark = mark or "excluded"      # de prueba: no cuenta, salvo que se haya devuelto
+            if mark == "counted":
+                mark = None
             if mark:
                 t["mark"] = mark
                 if mark == "deleted" or keep == "none" or (keep == "open" and t.get("status") != "open"):

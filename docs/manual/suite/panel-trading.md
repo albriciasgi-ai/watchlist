@@ -77,6 +77,7 @@ Desde el gráfico o desde la pestaña **Posición** del panel:
 1. Con el **Cursor**, haz un clic (sin arrastrar) sobre un nivel de un indicador: un POC, un VAH o VAL, un soporte, un FVG, un footprint o un rombo.
 2. Sale el menú **«Incluir en el análisis»**: marca la casilla y elige su papel (Solo dato, Soporte, Resistencia, Entrada u Objetivo). En «¿Por qué es importante?» puedes escribir una línea.
 3. Al confirmar la orden, la fila **«Para el análisis»** lista lo elegido (o «nada elegido en el gráfico»). Abajo hay una nota opcional: «Por qué entro».
+   La fila **«Trade»** elige **En firme** o **De prueba** (desde el 04/12). Se recuerda para la próxima orden. Un trade de prueba sale con «PRUEBA» en el Journal y no cuenta en los análisis; la orden es de verdad.
 4. Al enviar, la suite guarda la **imagen de la decisión** con lo elegido. Todo aparece en la ficha del trade del [Journal](pagina:suite.journal-trades).
 
 > [nota] Los dibujos comunes (líneas, rectángulos) no se pueden elegir: solo los niveles de los indicadores. Lo elegido sale de la lista solo si la orden queda en Bybit; si cancelas la Limit, vuelve con el aviso «Lo elegido para esa orden volvió a la lista».

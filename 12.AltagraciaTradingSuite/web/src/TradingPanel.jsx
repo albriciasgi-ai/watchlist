@@ -66,6 +66,9 @@ function loadSize() {
 
 export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
   const [decisionNote, setDecisionNote] = useState(''); // por qué entro: va al journal con la imagen y los niveles
+  // En firme o de prueba (04/12/2026, pedido del usuario): se recuerda entre órdenes; el journal marca las de prueba
+  const [testTrade, setTestTrade] = useState(() => { try { return localStorage.getItem('suite_trade_test') === '1'; } catch { return false; } });
+  const chooseTest = (v) => { setTestTrade(v); try { localStorage.setItem('suite_trade_test', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
   const [tab, setTab] = useState('trading');
   const [status, setStatus] = useState(null);
   const [coins, setCoins] = useState(null);
@@ -246,7 +249,7 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
     // Journal (paso 4): la imagen de la decisión sale ya, con lo elegido para este trade. No se espera: la orden sale
     // igual aunque la imagen falle. Lo elegido sale de la lista solo si la orden queda en Bybit (settle, 12/11/2026)
     const decision = onDecision?.({
-      symbol: body.symbol, side: body.side, note: decisionNote.trim(),
+      symbol: body.symbol, side: body.side, note: decisionNote.trim(), test: testTrade,
       order: { type: body.order_type, qty: body.quantity, entry: body.limit_price ?? body.current_price, stop: body.stop_loss,
                target: body.take_profit, risk: confirm.preview?.loss },
     });
@@ -453,6 +456,14 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
                 <tr><td>Stop</td><td>{confirm.stop_loss}</td></tr>
                 <tr><td>Objetivo</td><td>{confirm.take_profit}</td></tr>
                 <tr><td>Pierde / gana</td><td>${fmt(confirm.preview.loss)} / ${fmt(confirm.preview.profit)} (con las comisiones de entrada y salida)</td></tr>
+                <tr>
+                  <td>Trade</td>
+                  <td>
+                    <label style={{ marginRight: 12 }}><input type="radio" name="suite-trade-test" checked={!testTrade} onChange={() => chooseTest(false)} /> En firme</label>
+                    <label><input type="radio" name="suite-trade-test" checked={testTrade} onChange={() => chooseTest(true)} /> De prueba</label>
+                    {testTrade && <div className="price-hint">Sale «PRUEBA» en el journal y no cuenta en los análisis. La orden es de verdad.</div>}
+                  </td>
+                </tr>
                 <tr>
                   <td>Para el análisis</td>
                   <td>

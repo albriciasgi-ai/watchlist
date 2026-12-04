@@ -3,6 +3,21 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Trades en Firme o de Prueba desde el Ticket y el Panel
+
+**Pedido:** «Podemos dejar una opción de los tickets para que se pueda escoger si son trades de prueba o en firmes? así es más fácil seleccionar luego cuáles se deben borrar».
+
+**Cambios** (`12.AltagraciaTradingSuite`):
+1. **Ticket y automática de la central:** «Sus trades: En firme / De prueba». Cada orden de prueba que sale queda anotada por su número (`data/journal/test_orders.jsonl`).
+2. **Panel de trading:** fila «Trade» en el cuadro de confirmar, que se recuerda; la decisión lleva `test`.
+3. **Journal:** los de prueba salen con «PRUEBA», no cuentan en los análisis desde el principio y tienen su filtro «De prueba» para borrarlos juntos. «Devolver» los hace contar sin quitarles la marca.
+4. Manual (Trades, panel de trading, Semáforos), notas técnicas y 7 pruebas nuevas.
+
+**IMPORTANTE:**
+- Una orden de prueba es de verdad: va a la cuenta activa del bot como cualquiera.
+- Los trades de antes no se marcan solos: se apartan a mano como hasta ahora.
+- El panel de acciones no tiene la opción.
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
 
 **Pedido:** «el proceso de borrado o de selección, etc es muy lento. Cómo lo podemos acelerar?»

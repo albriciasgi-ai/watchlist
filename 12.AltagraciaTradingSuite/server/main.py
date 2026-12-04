@@ -691,7 +691,8 @@ async def stocks_exec_config_save(request: Request):
         raise HTTPException(status_code=500, detail=f"no se pudo escribir config/suite.json: {e}")
     return {"success": True, "restart": True, **(await stocks_exec_config())}
 AUTO = kitchen_auto.KitchenAuto(Path(CONFIG["data_dir"]) / "kitchen", CENTRAL, lambda *a, **kw: _bot(*a, **kw), _last_price,
-                                sim=STOCK_EXEC)   # las senales de una accion van a su ejecutor (fase 5: el simulador)
+                                sim=STOCK_EXEC,   # las senales de una accion van a su ejecutor (fase 5: el simulador)
+                                on_test=JOURNAL.note_test_order)  # trades de prueba (04/12): el journal los marca
 app.include_router(kitchen_auto.make_router(AUTO))
 # El seguimiento del journal (03/12): la radiografia, el MFE/MAE, los stops, las señales no abiertas, lo amontonado,
 # el vivo contra el backtest, los bloques, el regimen, la radiografia en vivo y las lecciones. Solo lee

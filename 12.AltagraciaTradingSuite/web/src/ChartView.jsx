@@ -404,7 +404,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
   // Al enviar una orden desde el panel: la imagen de la decisión (con contexto) sale ya, con lo elegido; lo elegido
   // sale de la lista y queda en el journal solo cuando se sabe qué pasó con la orden (settle). Antes salía al enviar:
   // si el bot rechazaba la orden, o se cancelaba la Limit para cambiarla, la orden que sí abría no llevaba nada (12/11/2026)
-  const handleDecision = useCallback(({ symbol: sym, side, note, order }) => {
+  const handleDecision = useCallback(({ symbol: sym, side, note, order, test = false }) => {
     const at = Date.now();
     const levels = knownLevels(sym, Infinity);
     const shot = sym === symbolRef.current
@@ -418,7 +418,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
         // decisión se guarda con una copia y la lista sigue: el reintento lo lleva
         if (outcome === 'placed') dropLevels(sym, levels);
         saveContext({
-          kind: 'decision', symbol: sym, side, at, image, frame, note, levels, order, outcome,
+          kind: 'decision', symbol: sym, side, at, image, frame, note, levels, order, outcome, ...(test ? { test: true } : {}),
           ...(ids.order_id ? { order_id: String(ids.order_id) } : {}),
           ...(ids.order_link_id ? { order_link_id: String(ids.order_link_id) } : {}),
         });

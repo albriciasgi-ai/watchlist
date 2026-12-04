@@ -545,6 +545,30 @@ try:
     check("tres senales a la vez con tope 2: salen 2 ordenes y la tercera ve el tope",
           len(slow.trades()) == 2 and sum(1 for r in pw.rows if "tope" in (r["actions"][0].get("why") or "")) == 1,
           str([(r["key"], r["actions"][0].get("status"), r["actions"][0].get("why")) for r in pw.rows]))
+
+    # --- trades de prueba (04/12/2026): un ticket o una automatica de prueba anotan el numero de la orden ---
+    noted = []
+    tbot = Bot()
+    tbot.answer = None
+    twatch = kw.KitchenWatch(TMP / "kt", symbols_source=lambda: ["BTCUSDT", "ETHUSDT"], fetch_full=fetch_full, fetch_recent=fetch_recent, now=clock)
+    tauto = ka.KitchenAuto(TMP / "kt", twatch, tbot, last_price, now=clock, on_test=lambda oid, lid: noted.append((oid, lid)))
+    twatch.arm({"strategy": "kvol", "v": 1, "tf": "15m", "symbols": ["BTCUSDT", "ETHUSDT"]})
+    tauto.set_config({"enabled": True})
+    price["BTCUSDT"] = 100.0
+    tauto.set_ticket({**TICKET, "test": True})
+    out = run(tauto.on_signal(signal(700, known_at=clock.ms, detected_at=clock.ms)))
+    check("un ticket de prueba envia igual y anota su orden como de prueba", out["status"] == "sent" and out.get("test") is True
+          and noted == [(out["order_id"], out["order_link_id"])], str(out)[:200])
+    tauto.set_ticket({**TICKET, "test": False})
+    out = run(tauto.on_signal(signal(701, known_at=clock.ms, detected_at=clock.ms)))
+    check("uno en firme no anota nada", out["status"] == "sent" and "test" not in out and len(noted) == 1, str(out)[:200])
+    tauto.drop_ticket(TICKET["arm"], "BTCUSDT")
+    tauto.set_automatic({"arm": "kvol-v1-15m", "on": True, "test": True})
+    again_t = ka.KitchenAuto(TMP / "kt", twatch, tbot, last_price, now=clock)
+    check("el ticket y la automatica guardan si son de prueba al reiniciar",
+          again_t.automatic["kvol-v1-15m"]["test"] is True and ka.clean_ticket({**TICKET, "test": True})["test"] is True)
+    out = run(tauto.on_signal(signal(702, known_at=clock.ms, detected_at=clock.ms)))
+    check("la automatica de prueba tambien anota su orden", out["status"] == "sent" and out["via"] == "auto" and len(noted) == 2, str(out)[:200])
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

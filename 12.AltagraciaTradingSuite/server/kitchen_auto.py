@@ -111,20 +111,23 @@ def clean_ticket(body: dict) -> dict:
         raise ValueError("stop es atr, candle, zone o swing")
     if body.get("sizeMode") not in ("risk", "fixed"):
         raise ValueError("sizeMode es risk o fixed")
-    out = {"sides": sides, "stop": body["stop"], "sizeMode": body["sizeMode"]}
+    # test (04/12/2026, pedido del usuario): los trades de este ticket son de prueba; el journal los marca y no los cuenta
+    out = {"sides": sides, "stop": body["stop"], "sizeMode": body["sizeMode"], "test": body.get("test") is True}
     for key, (_, lo, hi) in kitchen.EXIT_LIMITS.items():
         out[key] = _num(body.get(key), key, lo, hi)
     return out
 
 
 class KitchenAuto:
-    def __init__(self, folder: Path, watch, bot, price, now=None, sim=None):
+    def __init__(self, folder: Path, watch, bot, price, now=None, sim=None, on_test=None):
         self.path = Path(folder) / "auto.json"
         self.watch = watch
         self.sim = sim             # el simulador de acciones (stock_sim.StockSim): las senales de una accion van a el
         self._bot = bot            # async (metodo, ruta, **kw) -> dict; HTTPException si el bot dice que no o no responde
         self._price = price        # async (moneda) -> ultimo precio
         self._now = now or _now_ms
+        # on_test(order_id, order_link_id): una orden de prueba que salio (04/12/2026), para que el journal la marque
+        self._on_test = on_test
         self.error = None
         # El tope del dia con senales a la vez (03/12/2026): el vigilante evalua hasta 3 estrategias en paralelo y cada
         # una veia el tope antes de que la anterior anotara su orden. Ahora se decide una a la vez: el vigilante anota lo
@@ -156,7 +159,7 @@ class KitchenAuto:
             automatic = raw.get("automatic") or {}
             if not isinstance(automatic, dict):
                 raise ValueError("automatic no es un objeto")
-            self.automatic = {k: {"arm": k, "on": a["on"] is True, "created_at": a.get("created_at")}
+            self.automatic = {k: {"arm": k, "on": a["on"] is True, "created_at": a.get("created_at"), "test": a.get("test") is True}
                               for k, a in automatic.items() if isinstance(k, str) and k and a["arm"] == k}
         except (ValueError, OSError, KeyError, AttributeError, TypeError) as e:
             # Un archivo ilegible deja todo apagado: nunca se opera con una configuracion a medias
@@ -215,7 +218,7 @@ class KitchenAuto:
             return {"arm": arm, "on": False}
         if self.exit_of(entry["strategy"], entry["v"]) is None:
             raise ValueError("la version armada ya no esta guardada: no hay de donde tomar su salida")
-        item = {"arm": arm, "on": True, "created_at": self._now()}
+        item = {"arm": arm, "on": True, "created_at": self._now(), "test": body.get("test") is True}
         self.automatic[arm] = item
         self._save()
         return item
@@ -320,10 +323,18 @@ class KitchenAuto:
             return skip("la estrategia tiene bloques que no cuentan en vivo")
         if self._send_lock is None:
             self._send_lock = asyncio.Lock()
+        test = bool(ticket["test"]) if ticket is not None else bool(automatic.get("test"))
         async with self._send_lock:
             out = await self._decide(signal, ticket, via, side, skip)
             if out and out.get("status") in SENT and signal.get("key"):
                 self._note_sent(signal["key"])
+            if out and test and out.get("status") in SENT:
+                out["test"] = True
+                if self._on_test is not None and (out.get("order_id") or out.get("order_link_id")):
+                    try:
+                        self._on_test(out.get("order_id"), out.get("order_link_id"))
+                    except Exception as e:  # nunca frena el envio
+                        self.error = f"no se pudo anotar la orden de prueba: {e}"[:200]
             return out
 
     async def _decide(self, signal, ticket, via, side, skip):
