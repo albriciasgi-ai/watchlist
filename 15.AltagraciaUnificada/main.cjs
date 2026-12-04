@@ -637,7 +637,8 @@ function quitForReal() {
 
 // ---------- acceso directo y arranque con Windows (04/12) ----------
 const ELECTRON_EXE = process.execPath;
-const LOGIN_ARGS = [path.resolve(__dirname), '--oculta'];
+// Instalada (Setup.exe), el programa es Altagracia.exe y no lleva la carpeta de la app como argumento
+const LOGIN_ARGS = app.isPackaged ? ['--oculta'] : [path.resolve(__dirname), '--oculta'];
 
 function startsWithWindows() {
   try { return app.getLoginItemSettings({ path: ELECTRON_EXE, args: LOGIN_ARGS }).openAtLogin; } catch { return false; }
@@ -653,12 +654,131 @@ function setStartWithWindows(on) {
 function createDesktopShortcut() {
   const lnk = path.join(app.getPath('desktop'), 'Altagracia.lnk');
   const ok = shell.writeShortcutLink(lnk, 'create', {
-    target: ELECTRON_EXE, args: `"${path.resolve(__dirname)}"`, cwd: path.resolve(__dirname),
+    target: ELECTRON_EXE, args: app.isPackaged ? '' : `"${path.resolve(__dirname)}"`, cwd: app.isPackaged ? path.dirname(ELECTRON_EXE) : path.resolve(__dirname),
     icon: ICON, iconIndex: 0, description: 'Altagracia: la suite en tiempo real, el Backtester y el bot',
   });
   dlog(ok ? `acceso directo creado: ${lnk}` : `no se pudo crear el acceso directo ${lnk}`);
   trayBalloon(ok ? 'Acceso directo «Altagracia» creado en el escritorio.' : 'No se pudo crear el acceso directo.');
 }
+
+// ---------- registros: exportar e importar (04/12, para tener los de otro PC) ----------
+// Los archivos los maneja lib/registros.py (con el Python de App 1); las sesiones de App 1 viven en el IndexedDB de su
+// pagina, asi que se leen y se suman desde ella.
+const IDB_JS = (body) => `(async () => {
+  const db = await new Promise((ok, ko) => { const r = indexedDB.open('backtestingSessions', 1);
+    r.onupgradeneeded = (e) => { const d = e.target.result; if (!d.objectStoreNames.contains('sessions')) {
+      const s = d.createObjectStore('sessions', { keyPath: 'sessionId' }); s.createIndex('symbol', 'symbol', { unique: false });
+      s.createIndex('timeframe', 'timeframe', { unique: false }); s.createIndex('createdAt', 'createdAt', { unique: false });
+      s.createIndex('lastModified', 'lastModified', { unique: false }); s.createIndex('symbolTimeframe', ['symbol', 'timeframe'], { unique: false }); } };
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+  const all = () => new Promise((ok, ko) => { const q = db.transaction('sessions').objectStore('sessions').getAll(); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); });
+  const put = (s) => new Promise((ok, ko) => { const t = db.transaction('sessions', 'readwrite'); t.objectStore('sessions').put(s); t.oncomplete = ok; t.onerror = () => ko(t.error); });
+  try { ${body} } finally { db.close(); }
+})()`;
+
+function app1Contents() {
+  return views && views.app1 && loaded.app1 ? views.app1.webContents : null;
+}
+
+function runRegistros(args) {
+  return new Promise((resolve) => {
+    const { spawn } = require('child_process');
+    const R = CFG.registros;
+    const argv = ['-I', '-B', path.join(__dirname, 'lib', 'registros.py'), ...args, '--datos', R.orderflowData,
+      '--suite', R.suiteData, '--bot', R.botJournal, '--app1', R.app1Dir, '--app1-backend', CFG.app1.backendDir];
+    let out = '';
+    let child;
+    try { child = spawn(CFG.app1.python, argv, { windowsHide: true, env: process.env }); } catch (e) { resolve({ ok: false, error: e.message }); return; }
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => dlog(`registros: ${String(d).trim()}`));
+    child.on('error', (e) => resolve({ ok: false, error: e.message }));
+    child.on('close', () => {
+      const last = out.trim().split(/\r?\n/).pop() || '';
+      try { resolve(JSON.parse(last)); } catch { resolve({ ok: false, error: last || 'sin respuesta' }); }
+    });
+  });
+}
+
+const nfo = (title, message, type = 'info') => dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type, title: APP_NAME, message: title, detail: message });
+
+async function exportRegistros() {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const pc = process.env.COMPUTERNAME || 'PC';
+  const r0 = await dialog.showSaveDialog(win, { title: 'Exportar mis registros', defaultPath: path.join(app.getPath('documents'), `Altagracia_registros_${pc}_${stamp}.zip`), filters: [{ name: 'Registros de Altagracia', extensions: ['zip'] }] });
+  if (r0.canceled || !r0.filePath) return;
+  const tmp = path.join(app.getPath('temp'), `altagracia_sesiones_${Date.now()}.json`);
+  let sesiones = null;
+  const wc = app1Contents();
+  if (wc) {
+    try { sesiones = await wc.executeJavaScript(IDB_JS('return await all();')); } catch (e) { dlog(`sesiones de App 1: ${e.message}`); }
+  }
+  if (sesiones) fs.writeFileSync(tmp, JSON.stringify(sesiones));
+  trayBalloon('Exportando los registros...');
+  const r = await runRegistros(['exportar', r0.filePath, '--pc', pc, ...(sesiones ? ['--sesiones', tmp] : [])]);
+  try { fs.unlinkSync(tmp); } catch { /* no estaba */ }
+  dlog(`exportar registros: ${JSON.stringify(r)}`);
+  if (!r.ok) { nfo('No se pudieron exportar los registros', r.error, 'error'); return; }
+  const c = r.cuenta || {};
+  nfo('Registros exportados', `${r.zip} (${r.mb} MB)\n\nObservador: ${c.observer || 0} archivos\nEstrategias de la cocina: ${c.estrategias || 0}\n`
+    + `Sesiones de App 1: ${sesiones ? sesiones.length : 'no se leyeron (abre el Backtester y vuelve a exportar)'}\n`
+    + `Journal de la suite: ${c.journal_suite || 0} archivos · central: ${c.central_suite || 0} · bot: ${c.bot || 0}`);
+}
+
+async function importRegistros() {
+  const r0 = await dialog.showOpenDialog(win, { title: 'Importar registros de otro PC', properties: ['openFile'], filters: [{ name: 'Registros de Altagracia', extensions: ['zip'] }] });
+  if (r0.canceled || !r0.filePaths.length) return;
+  const zip = r0.filePaths[0];
+  const wc = app1Contents();
+  // Las sesiones: se leen del .zip con el mismo Python (sin paquetes de Node para zip)
+  const leer = await new Promise((resolve) => {
+    const { execFile } = require('child_process');
+    execFile(CFG.app1.python, ['-I', '-c', 'import sys,zipfile,json;z=zipfile.ZipFile(sys.argv[1]);n=z.namelist();m=json.loads(z.read("registros.json"));s=json.loads(z.read("app1/sesiones.json")) if "app1/sesiones.json" in n else [];sys.stdout.write(json.dumps({"pc":m.get("pc"),"s":s}))', zip],
+      { windowsHide: true, maxBuffer: 1024 * 1024 * 512 }, (err, stdout) => {
+        if (err) resolve({ error: err.message }); else { try { resolve(JSON.parse(stdout)); } catch (e) { resolve({ error: e.message }); } }
+      });
+  });
+  if (leer.error) { nfo('No se pudo leer el archivo', leer.error, 'error'); return; }
+  const pc = leer.pc || 'otro PC';
+  const sesiones = Array.isArray(leer.s) ? leer.s : [];
+  if (sesiones.length && !wc) {
+    const b = await dialog.showMessageBox(win, { type: 'question', buttons: ['Importar sin las sesiones', 'Cancelar'], defaultId: 1, cancelId: 1, title: APP_NAME,
+      message: 'La página del Backtester no está abierta', detail: `Trae ${sesiones.length} sesiones de App 1 que se suman desde esa página. Abre «Backtester» y vuelve a importar, o sigue sin ellas.` });
+    if (b.response !== 0) return;
+  }
+  const tag = String(pc).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 30) || 'otro_pc';
+  const mapa = {};
+  let nuevas = 0;
+  let repetidas = 0;
+  if (sesiones.length && wc) {
+    const payload = sesiones.filter((s) => s && s.sessionId && s.symbol && s.timeframe).map((s) => {
+      const id = `${s.sessionId}_${tag}`;
+      mapa[s.sessionId] = id;
+      return { ...s, sessionId: id, sessionName: `${s.sessionName || 'Sesión'} (del otro PC: ${pc})`, importadoDe: s.sessionId, origenPC: pc };
+    });
+    try {
+      const r = await wc.executeJavaScript(IDB_JS(`const have = new Set((await all()).map((s) => s.sessionId)); let n = 0, r = 0;
+        for (const s of ${JSON.stringify(payload)}) { if (have.has(s.sessionId)) { r++; continue; } await put(s); n++; } return [n, r];`));
+      [nuevas, repetidas] = r;
+    } catch (e) { dlog(`importar sesiones: ${e.message}`); nfo('No se pudieron sumar las sesiones de App 1', e.message, 'error'); }
+  }
+  const tmp = path.join(app.getPath('temp'), `altagracia_mapa_${Date.now()}.json`);
+  fs.writeFileSync(tmp, JSON.stringify(mapa));
+  const r = await runRegistros(['importar', zip, '--mapa', tmp]);
+  try { fs.unlinkSync(tmp); } catch { /* no estaba */ }
+  dlog(`importar registros: ${JSON.stringify(r)}`);
+  if (!r.ok) { nfo('No se pudieron importar los registros', r.error, 'error'); return; }
+  const e = r.estrategias || {};
+  const c = r.cuenta || {};
+  nfo(`Registros de ${pc} importados`, `Estrategias de la cocina: ${e.nuevas || 0} nuevas${e.versiones_nuevas ? `, ${e.versiones_nuevas} versiones nuevas` : ''} (de ${e.recibidas || 0}; las que ya estaban no se repiten)\n`
+    + `Sesiones de App 1: ${nuevas} nuevas${repetidas ? `, ${repetidas} ya estaban` : ''}, con «(del otro PC: ${pc})» en el nombre\n\n`
+    + `Aparte, sin tocar los de este PC (${r.aparte}):\nObservador: ${c.observer} archivos · journal de la suite: ${c.journal_suite} · central: ${c.central_suite} · bot: ${c.bot}`);
+  if (nuevas && wc) wc.reload();
+}
+
+const registrosItems = () => [
+  { label: 'Exportar mis registros…', click: () => exportRegistros().catch((e) => dlog(`exportar: ${e.stack || e}`)) },
+  { label: 'Importar registros de otro PC…', click: () => importRegistros().catch((e) => dlog(`importar: ${e.stack || e}`)) },
+];
 
 const startupItems = () => [
   { label: 'Abrir al iniciar Windows (en la bandeja)', type: 'checkbox', checked: startsWithWindows(), click: (i) => setStartWithWindows(i.checked) },
@@ -715,6 +835,9 @@ function createMenu() {
         { type: 'separator' },
         { label: 'Registros', submenu: logsMenu() },
         ...startupItems(),
+        { type: 'separator' },
+        ...registrosItems(),
+        { type: 'separator' },
         { label: 'Ocultar en la bandeja', click: () => win && win.hide() },
         { label: 'Reiniciar la ventana (los servidores siguen)', click: () => restartApp('pedido desde el menu') },
         { type: 'separator' },

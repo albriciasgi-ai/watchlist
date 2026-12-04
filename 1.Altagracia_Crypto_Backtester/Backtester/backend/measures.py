@@ -15,6 +15,8 @@ import gzip
 import json
 import math
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import subprocess
 import sys
 import threading
@@ -113,12 +115,12 @@ _builds = {}
 
 
 def table_dir():
-    return Path(os.environ.get("ORDERFLOW_OBSERVER", r"C:\Users\inven\OrderFlowData\observer")) / "measures"
+    return Path(os.environ.get("ORDERFLOW_OBSERVER", of_paths.data("observer"))) / "measures"
 
 
 def _cache_path(symbol):
     # Junto a este archivo, no relativa a la carpeta de trabajo: así la encuentra también quien lo importa desde otra
-    return Path(__file__).resolve().parent / "backtesting_cache" / f"{symbol}_backtesting_data.json.gz"
+    return (of_paths.HOME / "app1" if of_paths.HOME else Path(__file__).resolve().parent) / "backtesting_cache" / f"{symbol}_backtesting_data.json.gz"
 
 
 # ==================== CALCULO ====================

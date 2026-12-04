@@ -36,6 +36,8 @@ import io
 import json
 import math
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import re
 import sys
 import time
@@ -45,7 +47,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-DATA = Path(os.environ.get("ORDERFLOW_DATA", r"C:\Users\inven\OrderFlowData"))
+DATA = Path(os.environ.get("ORDERFLOW_DATA", str(of_paths.DATA)))
 LIQ_DIR = Path(os.environ.get("ORDERFLOW_LIQ", str(DATA / "liquidations")))
 RESEARCH = DATA / "research" / "liq"
 UA = {"User-Agent": "app1-liquidations/1.0"}

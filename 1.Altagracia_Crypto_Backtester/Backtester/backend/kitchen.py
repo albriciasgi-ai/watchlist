@@ -30,6 +30,7 @@ from collections import OrderedDict
 import numpy as np
 
 import flow_filters
+import kitchen_formula as kf
 import liq_store
 import liq_sweeps
 import of_elements as oe
@@ -73,7 +74,11 @@ ABS_DIRS = ("up", "down", "any")   # Un sentido que no depende del lado del trad
 PAGE_LINE = "p:"          # Una línea del gráfico (el VWAP y sus bandas): "p:<clave>"
 PAGE_SERIES = 16          # Series de cada clase por pedido
 PAGE_MARKS = 4000         # Marcas por serie
-STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "mercado", "vpam") + FLOW_STATE_IDS + PAGE_STATE_IDS
+# El bloque por fórmula (04/12, kitchen_formula.py): una condición escrita a mano. Como estado, se cumple en cada vela
+# en que la fórmula dice sí; como evento, en la vela en que pasa de no a sí
+FORMULA_IDS = ("fx", "fxe")
+FORMULA_EVENT_IDS = ("fxe",)
+STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "mercado", "vpam", "fx") + FLOW_STATE_IDS + PAGE_STATE_IDS
 # Eventos de las líneas: ocurren en una vela
 LINE_EVENT_IDS = ("cross", "bounce", "xline")
 # Eventos de la capa de zona: el precio llega a una de sus zonas, o la toca y cierra de vuelta
@@ -309,10 +314,12 @@ def clean_block(raw, place):
         return None
     bid = str(raw.get("id") or "")
     is_state = bid in STATE_IDS
-    if not is_state and bid not in LINE_EVENT_IDS and bid not in ZONE_EVENT_IDS and bid not in EVENT_CODES and bid not in PAGE_EVENT_IDS:
+    if not is_state and bid not in LINE_EVENT_IDS and bid not in ZONE_EVENT_IDS and bid not in EVENT_CODES and bid not in PAGE_EVENT_IDS and bid not in FORMULA_EVENT_IDS:
         return None
     given = raw.get("p") if isinstance(raw.get("p"), dict) else {}
     p = {}
+    if bid in FORMULA_IDS:
+        p["f"] = kf.clean_text(given.get("f"))   # Una fórmula que no vale se guarda igual: no se cumple, y la página dice por qué
     if bid in PAGE_IDS:
         p["s"] = clean_key(given.get("s"))
         if p["s"] is None:
@@ -455,7 +462,8 @@ def clean_session(raw):
 
 def block_flow(block):
     """Si el bloque sale del almacén de trades: un Elemento OF, el delta o el CVD reales, o una casilla de la tabla de la vela."""
-    return block["id"] in OF_CODES or block["id"] in FLOW_STATE_IDS or (block["id"] in PAGE_IDS and block["p"].get("s") in OF_TABLE)
+    return (block["id"] in OF_CODES or block["id"] in FLOW_STATE_IDS or (block["id"] in PAGE_IDS and block["p"].get("s") in OF_TABLE)
+            or (block["id"] in FORMULA_IDS and kf.uses_flow(block["p"].get("f"))))
 
 
 def uses_page(block):
@@ -1500,6 +1508,8 @@ class Facts:
                 low = np.lib.stride_tricks.sliding_window_view(self.L, count).min(axis=1)
                 out[count - 1:] = (high - low) <= p["atr"] * atr[count - 1:]
             return out
+        if bid == "fx":
+            return self.formula(p.get("f"), d)
         if bid == "vpam":
             meter = self.meter()
             ok = np.isfinite(meter)
@@ -1531,6 +1541,17 @@ class Facts:
                 out &= np.isfinite(share) & (np.where(np.isfinite(share), share, 0.0) >= least)
             return out
         return out
+
+    def formula(self, text, d):
+        """Dónde dice sí una fórmula del bloque por fórmula, para un trade del lado d (la serie `lado`)."""
+        times = np.array([b["t"] for b in self.bars], dtype=np.int64)
+        series = {"O": self.O, "H": self.H, "L": self.L, "C": self.C, "V": self.Vol, "ATR": self.atr,
+                  "HOUR": ((times // 3600000) % 24).astype(float), "DOW": (((times // 86400000) + 3) % 7).astype(float),
+                  "SIDE": np.full(self.n, float(d or 1))}
+        if "DELTA" in kf.uses(text):
+            flow = self.flow()
+            series["DELTA"] = flow["delta"] if flow["state"] == "ready" else None
+        return kf.evaluate(text, series, self.n)
 
     def num(self, name):
         """Una serie de un panel: el volumen de las velas, que el motor ya tiene, o lo que manda la página."""
@@ -1676,6 +1697,11 @@ class Facts:
                 out = self.line_event(bid, p, d)
             elif bid in ZONE_EVENT_IDS:
                 out = np.zeros(self.n, dtype=bool)    # Salen de la capa de zona de cada estrategia: ver side()
+            elif bid in FORMULA_EVENT_IDS:
+                # La vela en que la fórmula pasa de no a sí
+                now = self.formula(p.get("f"), d)
+                out = now.copy()
+                out[1:] &= ~now[:-1]
             elif bid in ("pgrande", "pcruza", "pgiro"):
                 out = self.series_event(bid, p, d)
             elif bid in PAGE_EVENT_IDS:
@@ -2397,9 +2423,13 @@ def catalog():
             out[key] = {"line": spec} if isinstance(spec, str) else {"options": spec} if isinstance(spec, list) else {"default": spec[0], "min": spec[1], "max": spec[2]}
         for _, key, default, low, high, options in event_fields(bid):
             out[key] = {"options": options} if options is not None else {"default": default, "min": low, "max": high}
+        if bid in FORMULA_IDS:
+            out["f"] = {"text": True, "maxLen": kf.MAX_LEN}
         return out
     return {"states": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in STATE_IDS],
-            "events": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in LINE_EVENT_IDS + ZONE_EVENT_IDS + PAGE_EVENT_IDS + EVENT_CODES],
+            "events": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in LINE_EVENT_IDS + ZONE_EVENT_IDS + PAGE_EVENT_IDS + FORMULA_EVENT_IDS + EVENT_CODES],
+            # El bloque por fórmula: sus series y funciones (kitchen_formula.py)
+            "formula": {"ids": list(FORMULA_IDS), "series": sorted(kf.SERIES), "funcs": sorted(kf.FUNCS), "maxLen": kf.MAX_LEN},
             # Lo que manda la página de sus indicadores: series, marcas y líneas ("p:<clave>")
             "page": {"states": list(PAGE_STATE_IDS), "events": list(PAGE_EVENT_IDS), "line": PAGE_LINE, "series": PAGE_SERIES},
             # Con trades reales: solo en las monedas con almacén y en estos marcos

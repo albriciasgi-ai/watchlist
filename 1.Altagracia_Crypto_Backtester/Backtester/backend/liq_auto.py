@@ -31,7 +31,9 @@ import liq_update as L  # noqa: E402
 SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "TRXUSDT", "ARBUSDT", "GALAUSDT"]
 # Las monedas de la suite (03/12, para la radiografia de su journal): las de su lista y las de sus estrategias armadas.
 # Solo Coinalyze, con 15min, 1hour y daily: lo que cubre los 30 dias que mira el journal. Sin MarginPad.
-SUITE_DATA = Path(os.environ.get("SUITE_DATA") or Path(__file__).resolve().parents[3] / "12.AltagraciaTradingSuite" / "data")
+import of_paths  # noqa: E402
+# Instalado (of_paths.HOME), los datos de la suite estan en la carpeta de datos
+SUITE_DATA = Path(os.environ.get("SUITE_DATA") or (of_paths.HOME / "suite" if of_paths.HOME else Path(__file__).resolve().parents[3] / "12.AltagraciaTradingSuite" / "data"))
 SUITE_INTERVALS = ("15min", "1hour", "daily")
 
 

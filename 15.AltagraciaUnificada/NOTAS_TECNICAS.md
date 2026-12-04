@@ -197,3 +197,16 @@ Juntarlas en una sola página queda para después, si hace falta.
 - la barra es una fila de 32 px: **☰ Altagracia ▾** (un menú con Tiempo real, Backtester, Procesos ▸ con el menú de cada uno, Altagracia ▸ y Ver ▸), el nombre del módulo a la vista y los tres puntos de estado (un clic abre el menú de cada proceso).
 
 **Probado** a 1366×768: la página de la suite pasa de 693 a 736 px de alto.
+
+## 04/12: instalada en otro PC, y exportar e importar registros
+
+- `lib/config.cjs`: `installHome()` lee `ALTAGRACIA_HOME` o `<raíz>/instalacion.json`; con ella `dataDir` es
+  `<home>/unificada`, `config/unificada.json` y `suite.json` salen de `<home>/config`, el Python de los tres es
+  `<raíz>/python/python.exe`, App 1 va sin `--reload` y la variable pasa a los procesos lanzados. `cfg.registros` dice
+  dónde están los registros. `main.cjs`: empaquetada, «Abrir con Windows» y el acceso directo apuntan al .exe sin la
+  carpeta de la app.
+- Registros: las sesiones de App 1 se leen y escriben con `executeJavaScript` en la vista de App 1 (IndexedDB
+  `backtestingSessions`, con el mismo esquema de `SessionManager.js` por si la base no existe). Ojo al probar: abrir la
+  base sin ese esquema la crea vacía en versión 1 y `SessionManager` ya no crea su almacén.
+- Probado: `registros_checks.py` 9 de 9; `run_checks.cjs` 32 de 32; en la app instalada, las sesiones en su página y
+  exportar e importar con el Python del programa. Los cuadros de exportar e importar no se recorrieron con clics.

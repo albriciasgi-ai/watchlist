@@ -14,11 +14,13 @@ una celda con known posterior a known_until: lo que todavia no se conocia no sal
 import csv
 import datetime as dt
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 from pathlib import Path
 
 import numpy as np
 
-LIQ_DIR = Path(os.environ.get("ORDERFLOW_LIQ", r"C:\Users\inven\OrderFlowData\liquidations"))
+LIQ_DIR = Path(os.environ.get("ORDERFLOW_LIQ", of_paths.data("liquidations")))
 DAY_MS = 86_400_000
 MAX_SPAN_MS = 400 * DAY_MS  # Una ventana de 90 dias con margen cabe de sobra
 MAX_CELLS = 250_000

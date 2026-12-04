@@ -2683,3 +2683,8 @@ lienzo de claude.ai y después en la ficha, con el rojo en pastel.
 - **Colores:** clases `jv-*` en `ux.css` con `color-mix` sobre `--ux-*` (Chromium 111+). Rojo: `--jv-down` (42% de
   `--ux-down` con la tarjeta) y celdas de 9 a 30%; verde de 14 a 54%.
 - **Guía:** `docs/guias/GUIA_REGLA_Y_MEDIDAS.pdf`, se rehace como dice `docs/guias/regla-y-medidas/LEEME.md`.
+## Instalada en otro PC (04/12/2026)
+
+`server/settings.py`: `orderflow_data` de fábrica es `ORDERFLOW_DATA` (o la ruta de siempre); con `ALTAGRACIA_HOME` o
+`<raíz>/instalacion.json` (instalador de la carpeta 16), `config/suite.json` (con Alpaca) es `<home>/config/suite.json`,
+los datos `<home>/suite` y el almacén `<home>/OrderFlowData`. `SUITE_CONFIG` y las demás `SUITE_*` siguen mandando.

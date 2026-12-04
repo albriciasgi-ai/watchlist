@@ -6,11 +6,13 @@ asi que cada marco sale de tomar el dato en el inicio de su vela.
 """
 import datetime as dt
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 from pathlib import Path
 
 import numpy as np
 
-OI_DIR = Path(os.environ.get("ORDERFLOW_OI", r"C:\Users\inven\OrderFlowData\oi"))
+OI_DIR = Path(os.environ.get("ORDERFLOW_OI", of_paths.data("oi")))
 COLOMBIA = dt.timezone(dt.timedelta(hours=-5))
 BASE_MINUTES = 5
 

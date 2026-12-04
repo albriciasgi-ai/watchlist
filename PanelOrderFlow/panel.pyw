@@ -44,7 +44,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import messagebox, ttk
 
-DEFAULT_DATA = r'C:\Users\inven\OrderFlowData'
+DEFAULT_DATA = __import__('os').environ.get('ORDERFLOW_DATA') or r'C:\Users\inven\OrderFlowData'  # ORDERFLOW_DATA, como App 1
 CLOUD_URL = os.environ.get('PANEL_NUBE_URL', 'https://p01--altagracia--rxv8nrbhxln9.code.run').rstrip('/')
 BACKEND_URL = os.environ.get('PANEL_BACKEND_URL', 'http://127.0.0.1:11000').rstrip('/')
 BYBIT_TRADES = 'https://public.bybit.com/trading/'

@@ -35,6 +35,7 @@ import structure
 import gaussian_channel
 import candidate_review
 import kitchen
+import kitchen_formula
 import kitchen_store
 import kitchen_tester
 import response_volume
@@ -52,11 +53,13 @@ limiter = Limiter(key_func=get_remote_address)
 
 # Configuración global
 COLOMBIA_TZ = timezone(timedelta(hours=-5))
-CACHE_DIR = Path("cache")
-CACHE_DIR.mkdir(exist_ok=True)
-BACKTESTING_CACHE_DIR = Path("backtesting_cache")
-BACKTESTING_CACHE_DIR.mkdir(exist_ok=True)
-SCREENSHOTS_DIR = Path("screenshots/sessions")
+# Relativas a la carpeta del backend, como siempre; instalado (of_paths.HOME), en la carpeta de datos
+import of_paths  # noqa: E402
+CACHE_DIR = of_paths.app1("cache")
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+BACKTESTING_CACHE_DIR = of_paths.app1("backtesting_cache")
+BACKTESTING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+SCREENSHOTS_DIR = of_paths.app1("screenshots") / "sessions"
 SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -2757,8 +2760,8 @@ async def update_backtesting_data(symbol: str):
 
 # ==================== DRAWING TOOLS ENDPOINTS ====================
 
-DRAWINGS_DIR = Path("drawings")
-DRAWINGS_DIR.mkdir(exist_ok=True)
+DRAWINGS_DIR = of_paths.app1("drawings")
+DRAWINGS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @app.get("/api/drawings/{symbol}")
@@ -3648,8 +3651,8 @@ async def get_orderflow_historical(
         # 3. Determinar ruta del archivo (simular estructura de OrderFlowDesktop)
         # En producción, esto debería apuntar a la carpeta real de userData
         # Por ahora, usar carpeta local en el proyecto
-        archive_dir = Path("orderflow_archive")
-        archive_dir.mkdir(exist_ok=True)
+        archive_dir = of_paths.app1("orderflow_archive")
+        archive_dir.mkdir(parents=True, exist_ok=True)
 
         safe_symbol = sanitize_filename(symbol)
         archive_file = archive_dir / f"{safe_symbol}_1.json"
@@ -3878,6 +3881,14 @@ app.include_router(kitchen_tester.make_router())
 async def kitchen_catalog(request: Request):
     """Los bloques de la cocina de estrategias y los rangos de sus parámetros."""
     return {"success": True, **kitchen.catalog()}
+
+
+@app.post("/api/kitchen/formula/check")
+@limiter.limit("600/minute")
+async def kitchen_formula_check(request: Request):
+    """Si una fórmula del bloque por fórmula vale (body: {f}): {ok, error, flow}. No calcula nada."""
+    body = await request.json()
+    return {"success": True, **kitchen_formula.check((body or {}).get("f"))}
 
 
 @app.post("/api/kitchen/evaluate/{symbol}")

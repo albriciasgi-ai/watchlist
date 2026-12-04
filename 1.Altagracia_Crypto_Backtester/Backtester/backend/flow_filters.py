@@ -27,6 +27,8 @@ Filtros de flujo del probador, sin futuro, sobre las velas de la regla:
 """
 import json
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 from pathlib import Path
 
 import numpy as np
@@ -35,7 +37,7 @@ import oi_store
 
 Z_BARS = 20
 DAY_MS = 86400000
-FUNDING_DIR = Path(os.environ.get("TESTER_FUNDING", "C:/Users/inven/OrderFlowData/funding"))
+FUNDING_DIR = Path(os.environ.get("TESTER_FUNDING", of_paths.data("funding")))
 NEUTRAL_FUNDING = 0.0001   # 0.01% por 8 horas: el funding normal de Bybit cuando nadie está cargado
 CROWD_MODES = ("nocon", "contra")
 
