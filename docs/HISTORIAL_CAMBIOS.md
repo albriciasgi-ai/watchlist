@@ -3,6 +3,20 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
+
+**Pedido:** la app 15 no abría: «Servidor de la suite: error · no respondió el arranque en curso».
+
+**Causa:** el servidor de la suite seguía vivo (grabando) pero ya no escuchaba en el 13000. En `suite.log`: «Accept failed on a socket» con `OSError [WinError 64] El nombre de red especificado ya no está disponible`. En Windows, asyncio (Proactor, Python 3.14) cierra el socket que escucha ante cualquier error al aceptar, y un cliente que se va a mitad del accept da ese error. No venía del cambio del journal; las pruebas en el navegador de esa tarde pudieron ser el cliente que se fue.
+
+**Cambios:**
+1. **`server/accept_guard.py` (nuevo):** reemplaza el bucle de accept de asyncio por uno igual que, con WinError 64, 1236, 10053 o 10054, descarta esa conexión, lo anota en el registro («accept: el cliente se fue… sigue escuchando») y sigue aceptando. Cualquier otro error se comporta como antes.
+2. **`server/main.py`:** lo instala antes de `uvicorn.run`.
+
+**IMPORTANTE:**
+- Probado con un servidor de asyncio y un accept que falla con WinError 64: sin la protección, las conexiones siguientes no entran; con ella, sí.
+- Después, a pedido del usuario («Sí, en los dos»), el mismo `accept_guard.py` va en el bot (`3.TradingBot_Python/backend`, Python 3.13, lo instala antes de `uvicorn.run` con la etiqueta BOT) y en el backend de App 1 (Python 3.14, al cargar `main.py`, que también vale con `--reload`, etiqueta APP1). Cambiar otra versión de Python no ayudaba: la falla está en 3.13 y en 3.14. Probado con el Python de cada uno. Toma efecto al reiniciar cada proceso.
+
 ### Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB
 
 **Pedido:** llevar en una USB solo BTC y ETH para empezar, y después ir copiando las otras monedas hasta completar el almacén.
