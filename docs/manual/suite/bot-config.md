@@ -106,6 +106,8 @@ Cada vez que se abre o se cierra una posición (desde el panel, con un ticket de
 - El aviso espera la imagen hasta **75 s**. La imagen la toma la página (también la de una moneda que no está a la vista): con la app cerrada no hay imagen y el aviso sale con el texto. Con la suite cerrada no hay aviso: al volver avisa lo abierto en los últimos 15 minutos, no lo anterior.
 - Un canal que falla se reintenta una vez a los 10 s y no frena al otro.
 
+La guía paso a paso, con el diagnóstico de cada error: `docs/guias/GUIA_AVISOS_TELEGRAM_CORREO.pdf`.
+
 > [cuidado] El token y la contraseña quedan en este PC (`data/notify/config.json` de la suite) y la página nunca los vuelve a mostrar: «guardado · escribe otro para cambiarlo». Usa una contraseña de aplicación, no la clave de tu correo.
 
 ## Errores comunes

@@ -42,13 +42,13 @@ class FakeSender:
         self.sent = []
         self.fail = set()
 
-    async def telegram(self, cfg, text, image):
+    async def telegram(self, cfg, text, image, filename="apertura.png"):
         if "telegram" in self.fail:
             raise RuntimeError("caido")
-        self.sent.append(("telegram", text, image))
+        self.sent.append(("telegram", text, image, filename))
 
-    async def email(self, cfg, parts, image):
-        self.sent.append(("email", parts, image))
+    async def email(self, cfg, parts, image, filename="apertura.png"):
+        self.sent.append(("email", parts, image, filename))
 
 
 class FakeCentral:
@@ -181,6 +181,7 @@ async def main():
     check("cierre: correo con asunto, salida y duración", em and em[0][1]["subject"].startswith("[Altagracia] Cerrada: Long BTCUSDT +19.50 USDT")
           and "Salida: 99,000.00" in em[0][1]["plain"] and "Duración: 10 min" in em[0][1]["plain"] and em[0][2] == PNG + b"cierre",
           em and em[0][1]["plain"])
+    check("cierre: la imagen se llama cierre.png", tg[0][3] == "cierre.png" and em[0][3] == "cierre.png")
     check("cierre: anotado como cierre con su P&L", out["event"] == "close" and out["pnl"] == 19.5 and n.status()["sent"][0]["event"] == "close")
 
     sender.sent.clear()

@@ -328,7 +328,7 @@ class Sender:
                 text = text.replace(s, "***")
         return text[:300]
 
-    async def telegram(self, cfg: Dict[str, Any], text: str, image: Optional[bytes]) -> None:
+    async def telegram(self, cfg: Dict[str, Any], text: str, image: Optional[bytes], filename: str = "apertura.png") -> None:
         token, chat = cfg.get("token"), cfg.get("chat_id")
         if not token or not chat:
             raise ValueError("falta el token del bot de Telegram o el chat")
@@ -341,7 +341,7 @@ class Sender:
                 method = "sendPhoto" if len(image) <= TELEGRAM_PHOTO_MAX else "sendDocument"
                 field = "photo" if method == "sendPhoto" else "document"
                 r = await http.post(f"{base}/{method}", data={"chat_id": chat, "caption": text, "parse_mode": "HTML"},
-                                    files={field: ("apertura.png", image, "image/png")}, timeout=60)
+                                    files={field: (filename, image, "image/png")}, timeout=60)
             else:
                 r = await http.post(f"{base}/sendMessage", json={"chat_id": chat, "text": text, "parse_mode": "HTML",
                                                                  "disable_web_page_preview": True}, timeout=20)
@@ -354,7 +354,7 @@ class Sender:
         if r.status_code != 200 or not data.get("ok"):
             raise RuntimeError(f"Telegram respondio {r.status_code}: {str(data.get('description') or r.text)[:200]}".replace(token, "***"))
 
-    async def email(self, cfg: Dict[str, Any], parts: Dict[str, str], image: Optional[bytes]) -> None:
+    async def email(self, cfg: Dict[str, Any], parts: Dict[str, str], image: Optional[bytes], filename: str = "apertura.png") -> None:
         for key, name in (("host", "el servidor SMTP"), ("to", "el destinatario")):
             if not cfg.get(key):
                 raise ValueError(f"falta {name}")
@@ -374,7 +374,7 @@ class Sender:
         msg.set_content(parts["plain"])
         msg.add_alternative(parts["html"], subtype="html")
         if image:
-            msg.add_attachment(image, maintype="image", subtype="png", filename="apertura.png")
+            msg.add_attachment(image, maintype="image", subtype="png", filename=filename)
 
         password = cfg.get("password") or ""
         gmail = "gmail" in str(cfg.get("host") or "").lower()
@@ -613,10 +613,11 @@ class TradeNotifier:
         for channel in channels:
             for attempt in (1, 2):
                 try:
+                    name = "cierre.png" if out.get("event") == "close" else "apertura.png"
                     if channel == "telegram":
-                        await self.sender.telegram(cfg["telegram"], tg_text, image)
+                        await self.sender.telegram(cfg["telegram"], tg_text, image, name)
                     else:
-                        await self.sender.email(cfg["email"], mail, image)
+                        await self.sender.email(cfg["email"], mail, image, name)
                     out[channel] = "enviado"
                     break
                 except Exception as e:

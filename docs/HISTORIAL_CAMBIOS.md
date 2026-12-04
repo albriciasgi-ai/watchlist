@@ -3,6 +3,20 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
+
+**Pedido:** «haz ahora una guía en pdf con un paso a paso sobre lo que debemos hacer con el tema de las notificaciones de telegram y correo, también con pasos a seguir para troubleshooting».
+
+**Cambios:**
+1. **`docs/guias/GUIA_AVISOS_TELEGRAM_CORREO.pdf`** (11 hojas): cómo funciona y dónde está; Telegram paso a paso (@BotFather, escribirle al bot, chat id, prueba); el correo con Brevo (remitente verificado, SMTP key) o Gmail (contraseña de aplicación), y por qué Hotmail no sirve; qué se avisa y el registro; el mensaje y el correo al abrir y al cerrar; probar de punta a punta en Demo, y el diagnóstico en tablas (síntoma, por qué, qué hacer) para Telegram, correo, ninguno y «llega pero no cuadra», con dónde mirar.
+2. **`docs/guias/avisos-telegram-correo/`**: `guia.html`, `ejemplos.py` (el mensaje y los correos con las funciones del servidor), `capturar.cjs`, `pdf.cjs` y `LEEME.md`. Capturas de una suite aislada con datos de ejemplo (nada del usuario).
+3. **Arreglo encontrado al armarla:** el aviso de cierre adjuntaba la imagen como `apertura.png`; ahora `cierre.png` (42 de 42 pruebas).
+4. **Manual:** `suite/bot-config.md` remite a la guía.
+
+**IMPORTANTE:**
+- **Visto** el PDF hoja por hoja. El Telegram de cierre de ejemplo repite la imagen de apertura (lo dice la guía).
+- Las rutas de los menús de Brevo pueden cambiar; la guía da también las direcciones directas.
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
 
 **Pedido:** «enviar mensajes a telegram y a un correo electrónico cada que se abra una posición, ya sea de manera manual, semiautomática o automática»; el correo con la información del trade y Telegram con la orden y la imagen del journal. Y revisar qué tipos de órdenes manda la app a Bybit.
