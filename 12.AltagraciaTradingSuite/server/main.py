@@ -127,6 +127,37 @@ book_defense.ZONE_SOURCES.append(DX.zones)   # las limit de DX en la defensa de 
 # vivo del order flow, y un bloque al que le falta la ultima vela se vuelve a detectar pronto (el almacen va 1-2 min atras)
 kitchen.LIVE = True
 kitchen.FLOW_STALE_S = 20
+_OI_LIVE_CACHE = {}       # moneda -> (hora del pedido, desde, tiempos, valores)
+_OI_LIVE_PAGES = 8        # De 200 datos de 5 minutos: unas 133 horas
+
+
+def _kitchen_oi_live(symbol: str, start: int, end: int):
+    """El OI de 5 minutos de Bybit entre start y end (ms), para los bloques del Contexto OI de la cocina (04/12): el archivo
+    de App 1 solo se pone al dia al arrancar su backend. Corre en el hilo de la cocina (sincronico); se guarda un minuto."""
+    cached = _OI_LIVE_CACHE.get(symbol)
+    now = time.time()
+    if cached and now - cached[0] < 60 and cached[1] <= start:
+        return cached[2], cached[3]
+    points, cursor = {}, end
+    with httpx.Client(timeout=8) as http:
+        for _ in range(_OI_LIVE_PAGES):
+            r = http.get(CONFIG["bybit_url"] + "/v5/market/open-interest", params={
+                "category": "linear", "symbol": symbol, "intervalTime": "5min", "limit": 200, "startTime": start, "endTime": cursor})
+            batch = ((r.json().get("result") or {}).get("list") or []) if r.status_code == 200 else []
+            if not batch:
+                break
+            for row in batch:
+                points[int(row["timestamp"])] = float(row["openInterest"])
+            oldest = min(int(row["timestamp"]) for row in batch)
+            if oldest <= start or len(batch) < 200:
+                break
+            cursor = oldest - 1
+    times = sorted(points)
+    _OI_LIVE_CACHE[symbol] = (now, start, times, [points[t] for t in times])
+    return _OI_LIVE_CACHE[symbol][2], _OI_LIVE_CACHE[symbol][3]
+
+
+kitchen.OI_LIVE = _kitchen_oi_live
 async def _central_oi(symbol: str, minutes: int, start: int, end: int) -> list:
     """El interes abierto que lee el indicador del grafico (/api/open-interest: local + Bybit), para esas velas."""
     data = await market_routes.open_interest(symbol, str(minutes), start_timestamp_ms=start, end_timestamp_ms=end)

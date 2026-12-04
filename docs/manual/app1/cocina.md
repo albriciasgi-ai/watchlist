@@ -14,6 +14,7 @@ archivos:
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/kitchen/kitchenDoc.js
   - 1.Altagracia_Crypto_Backtester/Backtester/backend/kitchen.py
   - 1.Altagracia_Crypto_Backtester/Backtester/backend/kitchen_store.py
+  - 1.Altagracia_Crypto_Backtester/Backtester/backend/oi_context.py
 ---
 
 La cocina arma una estrategia con lo que ves en el gráfico y dice enseguida dónde se cumple. Está en la pestaña **🍳 Cocina** del panel derecho de la simulación manual, junto al Observador.
@@ -70,6 +71,7 @@ Las familias de la lista:
 - Lo que calcula tu gráfico, con tus ajustes (VWAP, interés abierto, delta, CVD, Swing);
 - Lo que venía pasando; Velas y volumen; Lector VPA; Estructura; Williams;
 - Zonas: lo que hace el precio en la capa de zona («+ llegue a la zona», «+ la rechace»);
+- Contexto OI: respaldo y liquidaciones («Respaldo OI», «Nace el respaldo OI» y «Liquidación OI», con la regla del indicador); ver [Interés abierto](pagina:app1.ind-oi);
 - Order flow, con trades reales (los Elementos OF y el delta de la vela); ver [Elementos OF](pagina:app1.of-elementos);
 - Perfil de la sesión anterior, con trades reales;
 - Fórmula escrita a mano: una condición propia sobre las velas; ver [Bloques por fórmula y estrategias armadas con Sonnet](pagina:app1.cocina-formula).

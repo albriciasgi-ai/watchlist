@@ -18,6 +18,21 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Los trades de antes no se marcan solos: se apartan a mano como hasta ahora.
 - El panel de acciones no tiene la opción.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI en la Cocina
+
+**Pedido:** «incluir este nuevo indicador en la cocina tanto en el modo en vivo como en los dos de backtesting, con bloques para armar estrategias basadas en él».
+
+**Cambios:**
+1. **`backend/oi_context.py`** (nuevo): la regla del indicador en Python, igual a la del gráfico (prueba de paridad por node con 3 juegos de ajustes).
+2. **`kitchen.py`:** tres bloques en la familia «Contexto OI: respaldo y liquidaciones»: «Respaldo OI» (estado), «Nace el respaldo OI» y «Liquidación OI» (eventos), con los ajustes del indicador; la liquidación con sus condiciones (zona de liquidaciones, iguales del SMC, swing; cualquiera o todas). La tarjeta de la vela los ofrece. Sirven en la simulación manual, el backtesting global y la central en vivo (mismo motor).
+3. **OI:** el de 5 minutos de Bybit al cierre de cada vela; en la suite, las últimas velas se completan con Bybit en vivo (`kitchen.OI_LIVE` en `server/main.py`).
+4. **Página:** los bloques en `kitchenCatalog.js`; el kit para Sonnet se volvió a escribir.
+5. **Pruebas:** `tests/test_oi_context.py` (7) y las de la cocina siguen pasando. Manual (`cocina.md`, `ind-oi.md`) y notas técnicas.
+
+**IMPORTANTE:**
+- Con BTC 15m real (dos meses): la liquidación del lado contrario a un largo, 83 veces sin condiciones, 16 en zona, 8 con SMC.
+- Diferencias con el gráfico: las zonas de liquidaciones son las de la apertura de cada vela (en la simulación, solo en las últimas 1,300 velas), el delta es el estimado salvo «real», y Hyperliquid no cuenta.
+- Probado en la pantalla de la cocina (copia aislada, BTC 15m al 11/10/2025): la familia aparece en el buscador, «Liquidación OI» en el paso 1 se cumple 15 veces y su fila marca las velas del desplome. Sin probar en la central en vivo de la suite; el OI en vivo (Bybit) no se probó contra la red.
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
 
 **Pedido:** «el proceso de borrado o de selección, etc es muy lento. Cómo lo podemos acelerar?»
