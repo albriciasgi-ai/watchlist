@@ -40,6 +40,8 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Las sesiones, el Observador y las estrategias ya están en el backend.
 - **Visto en la app de prueba:** los dos botones en el menú de inicio. La importación entre dos direcciones, solo con las pruebas.
 
+**Después:** en App 1 (la simulación manual, su 2.º gráfico y el backtesting global) también queda solo «VP fijo» sobre el gráfico, como en la suite (`minimalButtons` pasa a ser lo de fábrica). Los ajustes de cada indicador siguen con su engranaje en Indicadores; salen los presets de zoom (1D, 3D, 1W, ALL) y «ir a la última vela».
+
 ---
 
 ### Altagracia unificada + Suite + App 1 - 4 Diciembre 2026: Más Gráfico, y el VP Fijo con Dos Clics

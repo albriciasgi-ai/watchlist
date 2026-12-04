@@ -95,6 +95,8 @@ El botón 🔄 (a la izquierda de 2.º gráfico) pregunta «¿Actualizar datos h
 
 ## VP fijo con dos puntos
 
+Sobre el gráfico, arriba a la derecha, queda solo el botón **VP fijo** (04/12/2026). Los ajustes de cada indicador (VWAP, S&R, Rechazos, Rangos, DTB, OI-Vol, el perfil de volumen…) se abren con su engranaje en **Indicadores**.
+
 El botón **VP fijo** de arriba a la derecha del gráfico (en la simulación manual y en el backtesting global) trae **Marcar dos puntos** (04/12/2026):
 
 1. Pulsa **VP fijo** y luego **Marcar dos puntos**.
