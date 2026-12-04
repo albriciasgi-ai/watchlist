@@ -8,12 +8,13 @@ import { getJson, postJson } from './api.js';
 import AlpacaConfig from './AlpacaConfig.jsx';
 import BotAccounts from './BotAccounts.jsx';
 import MobileDevices from './MobileDevices.jsx';
+import NotifyConfig from './NotifyConfig.jsx';
 import { usePoll, usePulse } from './botPulse.js';
 import { dailyRisk, originsSummary } from './botCabin.js';
 import { DIRECTION_WORDS, ORIGIN_LIST, accountInfo, directionWord, fixed, num } from './ux.js';
 import { askText, confirmAction, notify } from './uxDialogs.jsx';
 import { EmptyState, Pill } from './uxParts.jsx';
-import { IconBell, IconCoins, IconGear, IconPhone, IconPlus, IconSearch, IconShield, IconWallet, IconWarn, IconX } from './uxIcons.jsx';
+import { IconBell, IconCoins, IconGear, IconNote, IconPhone, IconPlus, IconSearch, IconShield, IconWallet, IconWarn, IconX } from './uxIcons.jsx';
 
 const CONFIG_WORD = 'CAMBIAR_CONFIG';
 const LEVERAGE_WORD = 'CAMBIAR_APALANCAMIENTO';
@@ -29,6 +30,7 @@ export const SECTIONS = [
   ['cuentas', 'Cuentas de Bybit', IconWallet],
   ['alpaca', 'Acciones (Alpaca)', IconWallet],
   ['celulares', 'Celulares', IconPhone],
+  ['avisos', 'Avisos (Telegram y correo)', IconNote],
   ['ejecucion', 'Ejecución', IconGear],
 ];
 
@@ -454,6 +456,7 @@ export default function BotConfig({ active = true, section = 'monedas', onSectio
     cuentas: accounts.error ? 'sin respuesta' : `${list.length} · activa: ${activeAccount?.name || '—'}`,
     alpaca: 'Cuenta paper o live, datos en vivo y ejecutor',
     celulares: mobile.error ? 'sin respuesta' : `${devices.length === 1 ? '1 emparejado' : `${devices.length} emparejados`} · puerta ${mobile.data?.gate?.enabled ? 'encendida' : 'apagada'}`,
+    avisos: 'Cada posición abierta, con su imagen',
     ejecucion: !settings ? '…' : settings.use_integrated_tpsl ? 'Integrado: TP y SL con la orden' : 'Secuencial: orden y luego TP y SL',
   };
   const account = accountInfo(pulse.overview?.status?.account, pulse.overview?.status?.mode);
@@ -479,6 +482,7 @@ export default function BotConfig({ active = true, section = 'monedas', onSectio
         </section>
       );
     }
+    if (section === 'avisos') return <NotifyConfig active={active} />;
     if (section === 'ejecucion') return <ExecutionSection settings={settings} onChanged={read} />;
     return <CoinsSection coins={coins} directions={directions} positions={pulse.book.positions || []} onChanged={read} />;
   };

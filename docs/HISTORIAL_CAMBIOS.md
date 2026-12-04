@@ -3,6 +3,21 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
+
+**Pedido:** «enviar mensajes a telegram y a un correo electrónico cada que se abra una posición, ya sea de manera manual, semiautomática o automática»; el correo con la información del trade y Telegram con la orden y la imagen del journal. Y revisar qué tipos de órdenes manda la app a Bybit.
+
+**Cambios:**
+1. **`server/trade_notify.py`** (nuevo): vigila el journal del bot cada 5 s y, en cada apertura nueva, espera la imagen de apertura del journal (hasta 75 s; si no, la de la decisión) y manda Telegram (foto con la orden) y correo (todo el trade, la imagen adjunta). Distingue manual, semiautomática (ticket), automática y otras alertas, cada una con su interruptor. Rutas `/api/notify`, `/api/notify/config` y `/api/notify/test`.
+2. **Bot › Configuración › «Avisos (Telegram y correo)»** (`NotifyConfig.jsx`): token y chat id, servidor de correo, prueba de cada canal, qué aperturas se avisan y los últimos avisos. Con las piezas de estilo de las otras secciones.
+3. **Pruebas:** `tests/notify_checks.py` (26 de 26); `run_checks.py` sigue 55 de 55.
+4. **Manual:** `suite/bot-config.md` con la sección de avisos y el diagnóstico «No me llegó el aviso…».
+
+**IMPORTANTE:**
+- Sin probar con Telegram ni un correo reales: faltan el token del bot de Telegram y la contraseña de aplicación del correo del usuario. La captura del manual (`suite-bot-monedas.png`) no muestra la sección nueva.
+- Los avisos los manda el servidor de la suite: con la suite cerrada no hay aviso, y con la ventana cerrada no hay imagen (sale el texto).
+- Revisión de los tipos de orden (sin cambios en el bot): el panel elige Market o Limit (en «Automática», Market si la entrada está a 0.1 % del precio, Limit si está del lado bueno; nunca stop); la central (ticket y automática) siempre Market; las alertas de otras apps, Market salvo que traigan Limit. Market sale IOC y Limit GTC; Limit fuerza el método integrado; SL y TP se disparan por el último precio y salen a mercado; cerrar es Market reduceOnly.
+
 ### App 1 (y la app 15) - 4 Diciembre 2026: Guía en PDF de las Reglas con Sonnet
 
 **Pedido:** «puedes hacer una guía pdf con el procedimiento para las reglas con sonnet?»

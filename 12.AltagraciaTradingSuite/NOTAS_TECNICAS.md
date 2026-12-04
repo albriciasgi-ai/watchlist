@@ -2696,3 +2696,30 @@ cierra el socket que escucha ante cualquier `OSError` del accept. Con WinError 6
 el proceso seguía vivo y grabando, pero el 13000 no aceptaba a nadie. El bucle de reemplazo descarta esa conexión con
 64, 1236, 10053 y 10054 y sigue; el resto, igual que Python. Si una versión nueva de Python cambia `_start_serving`,
 revisar que la copia siga igual a la suya.
+
+## Avisos de posiciones abiertas por Telegram y correo (04/12)
+
+Pedido para la app 15: avisar cada posición que se abre (manual, semiautomática o automática), a Telegram con la orden y
+la imagen del journal, y al correo con la información del trade.
+
+- **`server/trade_notify.py`** (`TradeNotifier`): cada 5 s lee `/api/journal/trades?days=3` del bot (solo lee). Un
+  `trade_id` nuevo, no `pre_existing` y abierto hace menos de 15 min (`FRESH_MS`) dispara el aviso. La primera vuelta es
+  línea de base; los vistos quedan en `data/notify/seen.json` (al reiniciar avisa lo abierto en los últimos 15 min).
+  Corre siempre, aparte del vigilante del celular (que solo corre con la puerta móvil); `SUITE_NOTIFY=0` lo apaga.
+- **Grupo:** `MANUAL` → manual; `CENTRAL` → `central.order_reading(...)["action"]["via"]`: `auto` automática, si no
+  semiautomática (ticket); lo demás (Watchlist, Analizador, Order Flow, externa) → otras. Cada grupo con su interruptor.
+- **Imagen:** une el trade con `JournalStore.merge` cada 5 s hasta 75 s (`IMAGE_WAIT_S`) esperando la `open` (la toma la
+  página, también fuera de pantalla con `OffscreenCapture`, hasta ~35 s); sin ella usa la de la `decision`. En esa espera
+  también llega el SL del método secuencial.
+- **Telegram:** `sendPhoto` (o `sendDocument` si pasa de 10 MB) con pie en HTML de hasta 1024 caracteres; sin imagen,
+  `sendMessage`. Por el `httpx` del servidor. Los errores no muestran el token.
+- **Correo:** `smtplib` en un hilo (STARTTLS, SSL o nada), texto y HTML con la tabla del trade (`summary()`), la imagen
+  adjunta. Cada canal se reintenta una vez a los 10 s y uno que falla no frena al otro.
+- **Ajustes:** `data/notify/config.json` (token y clave en claro en este PC; `GET /api/notify` solo dice si están).
+  `POST /api/notify/config` (`GUARDAR_AVISOS`; un secreto vacío deja el guardado) y `POST /api/notify/test`
+  (`ENVIAR_AVISO_PRUEBA`, con un trade de ejemplo). Lo enviado, en `data/notify/sent.jsonl` (últimos 20 en la página).
+- **Página:** Bot › Configuración › «Avisos (Telegram y correo)» (`web/src/NotifyConfig.jsx`).
+- **Pruebas:** `tests/notify_checks.py` (26): base, grupos, imagen, sin imagen, canal caído, secretos, Telegram falso
+  (`httpx.MockTransport`) y SMTP falso. `run_checks.py` corre con `SUITE_NOTIFY=0`. La sección se vio en el navegador con
+  una suite aislada (puerto 13700, datos temporales, bot falso): guardar y encender sin errores. **Sin probar** contra
+  Telegram ni un correo reales (faltan el token y la cuenta del usuario).

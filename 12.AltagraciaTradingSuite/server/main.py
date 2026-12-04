@@ -90,6 +90,7 @@ import stock_assets  # noqa: E402  las acciones en el módulo «Activos» (02/12
 import mobile_devices  # noqa: E402  celulares emparejados y pedidos firmados
 import mobile_events  # noqa: E402  vigilante del bot para el celular y avisos push
 import mobile_gate  # noqa: E402  puerta movil: otro puerto, apagada de fabrica
+import trade_notify  # noqa: E402  aviso de cada posicion abierta por Telegram y correo (04/12)
 import quiet_log  # noqa: E402  el registro sin los pedidos que salen bien, sin repetir errores y con los lentos (23/11)
 import coins  # noqa: E402  registro de monedas (23/11): que se graba de cada una y la historia de su almacen
 import cpu_sampler  # noqa: E402  en que gasta el servidor su tiempo (01/12), solo cuando se pide
@@ -302,6 +303,8 @@ async def _startup():
     if MOBILE_GATE.host and os.environ.get("SUITE_MOBILE", "1") != "0":
         MOBILE_EVENTS.start()
         MOBILE_GATE.start()
+    if os.environ.get("SUITE_NOTIFY", "1") != "0":
+        NOTIFY.start()
     print(f"[SUITE] Servidor en http://{CONFIG['host']}:{CONFIG['port']} | almacen {DATA} | bot {CONFIG['bot_url']}")
 
 
@@ -310,6 +313,7 @@ async def _shutdown():
     await COINS.stop()
     await MOBILE_GATE.stop()
     await MOBILE_EVENTS.stop()
+    await NOTIFY.stop()
     await SWING.stop()
     await WSMC.stop()
     await DX.stop()
@@ -615,6 +619,11 @@ MOBILE_GATE = mobile_gate.Gate(
     mobile_gate.make_app(MOBILE_DEVICES, MOBILE_EVENTS, lambda *a, **kw: _bot(*a, **kw), JOURNAL, app.version),
     CONFIG["mobile_host"], CONFIG["mobile_port"])
 app.include_router(mobile_gate.make_local_router(MOBILE_DEVICES, MOBILE_GATE, MOBILE_EVENTS))
+
+# ---------- aviso de cada posicion abierta por Telegram y por correo (04/12/2026) ----------
+NOTIFY = trade_notify.TradeNotifier(Path(CONFIG["data_dir"]) / "notify", lambda *a, **kw: _bot(*a, **kw), JOURNAL,
+                                    central=CENTRAL, http_source=lambda: _http)
+app.include_router(trade_notify.make_router(NOTIFY))
 
 
 # ---------- central de estrategias: la semiautomatica y el aviso al celular (28/11) ----------

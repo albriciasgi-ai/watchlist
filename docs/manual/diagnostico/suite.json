@@ -93,6 +93,18 @@
     ]
     },
   {
+    "id": "suite.avisos",
+    "app": "suite",
+    "sintoma": "No me llegó el aviso de Telegram o del correo al abrir una posición",
+    "preguntas": [
+      { "pregunta": "¿Está encendido ese canal en Bot › Configuración › Avisos?", "pista": "Su etiqueta dice ENCENDIDO.", "malo": "no", "causa": "El canal está apagado.", "hacer": "Enciéndelo; antes guarda sus datos y pulsa «Enviar prueba»." },
+      { "pregunta": "¿«Enviar prueba» falla?", "pista": "El aviso rojo dice por qué.", "malo": "si", "causa": "Token, chat id o datos del correo equivocados.", "hacer": "En Telegram, escríbele primero a tu bot y revisa el chat id; en Gmail usa una contraseña de aplicación." },
+      { "pregunta": "¿Ese tipo de apertura está apagado en «Qué aperturas se avisan»?", "pista": "Manual, Semiautomática, Automática u Otras alertas.", "malo": "si", "causa": "Ese grupo no se avisa.", "hacer": "Enciéndelo." },
+      { "pregunta": "¿La suite estaba cerrada cuando se abrió la posición?", "pista": "", "malo": "si", "causa": "Sin la suite no hay quien avise; al volver solo avisa lo abierto en los últimos 15 minutos.", "hacer": "Deja la app 15 abierta (o en la bandeja)." },
+      { "pregunta": "¿Llegó, pero sin imagen?", "pista": "Dice «sin imagen del journal».", "malo": "si", "causa": "La página no tomó la imagen en 75 s (la ventana cerrada o el gráfico sin velas).", "hacer": "Con la app abierta la toma sola, aunque la moneda no esté a la vista. La imagen queda igual en el journal si llega después." }
+    ]
+  },
+  {
     "id": "suite.regla-parcial",
     "app": "suite",
     "sintoma": "La regla del laboratorio de un trade no sale, o sale parcial",
