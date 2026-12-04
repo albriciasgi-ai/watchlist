@@ -97,7 +97,7 @@ function push() {
     pushPending = false;
     if (!views) return;
     const s = snapshot();
-    for (const v of [views.bar, views.status]) {
+    for (const v of [views.bar, views.status, ...[...tabWindows.values()].map((t) => t.bar)]) {
       if (!v.webContents.isDestroyed()) v.webContents.send('uni:state', s);
     }
     syncViews();
@@ -197,14 +197,33 @@ function reloadModule(name) {
 const MAX_TABS = 5;
 const tabWindows = new Map();
 
-function extraWindow(url) {
-  const w = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 900, minHeight: 600, title: APP_NAME, icon: ICON, show: false, ...testPos(),
-    backgroundColor: '#ffffff', autoHideMenuBar: true, webPreferences: { ...WEB_PREFS },
+// Cada pestana lleva la misma barra arriba: «Backtester» trae la ventana principal con App 1 (03/12: el usuario abrio
+// pestanas desde el menu «Pestanas» de la suite y no tenia como volver al Backtester)
+function extraWindow(n, url) {
+  const w = new BaseWindow({
+    width: 1400, height: 900, minWidth: 900, minHeight: 600, title: `${APP_NAME} · Tiempo real · pestaña ${n}`,
+    icon: ICON, show: false, backgroundColor: '#ffffff', ...testPos(),
   });
-  w.once('ready-to-show', () => w.show());
-  w.loadURL(url);
-  return w;
+  const bar = new WebContentsView({ webPreferences: { ...WEB_PREFS, preload: path.join(__dirname, 'preload.cjs') } });
+  const page = new WebContentsView({ webPreferences: { ...WEB_PREFS } });
+  w.contentView.addChildView(page);
+  w.contentView.addChildView(bar);
+  const lay = () => {
+    if (w.isDestroyed()) return;
+    const { width, height } = w.getContentBounds();
+    bar.setBounds({ x: 0, y: 0, width, height: BAR_HEIGHT });
+    page.setBounds({ x: 0, y: BAR_HEIGHT, width, height: Math.max(0, height - BAR_HEIGHT) });
+  };
+  lay();
+  w.on('resize', lay);
+  bar.webContents.loadFile(path.join(__dirname, 'shell', 'barra.html'), { query: { pestana: String(n) } });
+  bar.webContents.on('did-finish-load', push);
+  page.webContents.loadURL(url);
+  page.webContents.once('did-finish-load', () => { if (!w.isDestroyed()) w.show(); });
+  w.on('closed', () => {
+    for (const v of [bar, page]) { try { v.webContents.close(); } catch { /* ya cerrada */ } }
+  });
+  return { win: w, bar, page };
 }
 
 function tabOf(url) {
@@ -219,16 +238,16 @@ function tabOf(url) {
 
 function openTabWindow(n, url) {
   const open = tabWindows.get(n);
-  if (open && !open.isDestroyed()) {
-    open.loadURL(url);
-    if (open.isMinimized()) open.restore();
-    open.show();
-    open.focus();
+  if (open && !open.win.isDestroyed()) {
+    open.page.webContents.loadURL(url);
+    if (open.win.isMinimized()) open.win.restore();
+    open.win.show();
+    open.win.focus();
     return;
   }
-  const w = extraWindow(url);
-  tabWindows.set(n, w);
-  w.on('closed', () => { if (tabWindows.get(n) === w) tabWindows.delete(n); });
+  const t = extraWindow(n, url);
+  tabWindows.set(n, t);
+  t.win.on('closed', () => { if (tabWindows.get(n) === t) tabWindows.delete(n); });
   dlog(`pestana ${n} de la suite abierta`);
 }
 
@@ -236,7 +255,7 @@ function openSuiteExtra() {
   if (!ready('suite')) return;
   for (let n = 2; n <= MAX_TABS; n += 1) {
     const open = tabWindows.get(n);
-    if (!open || open.isDestroyed()) {
+    if (!open || open.win.isDestroyed()) {
       openTabWindow(n, `${CFG.suite.origin}/?pestana=${n}`);
       return;
     }
@@ -280,7 +299,13 @@ app.on('web-contents-created', (_e, contents) => {
 
 // ---------- barra y estado ----------
 ipcMain.handle('uni:get', () => snapshot());
-ipcMain.on('uni:show', (_e, name) => setActive(name));
+ipcMain.on('uni:show', (e, name) => {
+  // Desde la barra de una pestana: «Tiempo real» se queda en ella; «Backtester» trae la ventana principal con App 1
+  const fromTab = views && e.sender !== views.bar.webContents;
+  if (fromTab && name === 'suite') return;
+  setActive(name);
+  if (fromTab) showMain();
+});
 ipcMain.on('uni:retry', (_e, name) => retry(name));
 ipcMain.on('uni:log', (_e, name) => openLog(name));
 ipcMain.on('uni:reload', (_e, name) => reloadModule(name));
@@ -429,8 +454,8 @@ function createMenu() {
     {
       label: 'Altagracia',
       submenu: [
-        { label: 'Tiempo real', accelerator: 'CmdOrCtrl+1', click: () => setActive('suite') },
-        { label: 'Backtester', accelerator: 'CmdOrCtrl+2', click: () => setActive('app1') },
+        { label: 'Tiempo real', accelerator: 'CmdOrCtrl+1', click: () => { setActive('suite'); showMain(); } },
+        { label: 'Backtester', accelerator: 'CmdOrCtrl+2', click: () => { setActive('app1'); showMain(); } },
         { label: 'Nueva ventana de la suite', accelerator: 'CmdOrCtrl+N', click: openSuiteExtra },
         { type: 'separator' },
         { label: 'Registros', submenu: logsMenu() },

@@ -75,3 +75,15 @@ Juntarlas en una sola página queda para después, si hace falta.
   bandeja?). No se repitió en cuatro pruebas más. Se suma el registro de `window-all-closed`, `session-end` y `SIGTERM`,
   y con `UNI_DEBUG=1` la pila de la salida.
 - La prueba del enlace externo abrió example.com en el navegador del usuario.
+
+## La barra también en las pestañas de la suite (03/12)
+
+**Pedido:** al probarla, el usuario abrió las pestañas 2 a 4 desde el menú «Pestañas» de la suite y no tenía cómo pasar al Backtester: esas ventanas iban sin la barra.
+
+**Cambio** (`main.cjs`, `shell/barra.js`):
+- cada pestaña es una ventana con la misma barra, que dice «Tiempo real · pestaña N»;
+- su «Backtester», y Ctrl+1 o Ctrl+2 en cualquier ventana, traen la ventana principal con ese módulo.
+
+**Probado** en la copia aislada: la pestaña 2 con su barra, y su «Backtester» dejó la principal en App 1.
+
+**Visto en su registro, sin cambiar:** con la app de escritorio de la suite abierta a la vez, las dos relanzan el servidor de la suite cuando cambia el código. La que llega segunda se cierra («código 1»), porque el puerto ya está tomado.
