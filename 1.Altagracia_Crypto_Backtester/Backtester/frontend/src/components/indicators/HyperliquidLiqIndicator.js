@@ -10,6 +10,7 @@
 import IndicatorBase from './IndicatorBase.js';
 import { API_BASE_URL } from '../../config.js';
 import { THEME } from '../uiTheme.js';
+import { legendChip } from './overlayHover.js';
 import { HL_DEFAULTS, pickBands, bandLabel, bandAlpha, ageText } from '../hlLiquidations.js';
 
 const REFRESH_MS = 60000;
@@ -113,24 +114,19 @@ export default class HyperliquidLiqIndicator extends IndicatorBase {
 
     ctx.save();
     // estado, bajo los de los otros indicadores de la suite
-    let text = 'Liquidaciones Hyperliquid';
+    // Ficha corta en la fila de arriba (04/12/2026); el detalle, al pasar el mouse
+    let text = 'Liq. HL';
+    const lines = ['Liquidaciones Hyperliquid'];
     if (this.error) text += ` · ${this.error}`;
     else if (!d) text += ' · cargando…';
-    else if (!d.t) text += ' · la primera vuelta todavía no termina';
+    else if (!d.t) lines.push('La primera vuelta todavía no termina');
     else {
-      text += ` · ${d.near} posiciones a menos de ${d.band_pct}% · ${ageText(d.t)}`;
-      if (!all.length) text += ` · ninguna franja de ${Math.round(this.config.minUsd / 1000)}k o más`;
+      lines.push(`${d.near} posiciones a menos de ${d.band_pct}% · ${ageText(d.t)}`);
+      if (!all.length) lines.push(`Ninguna franja de ${Math.round(this.config.minUsd / 1000)}k o más`);
     }
-    ctx.font = `12px ${font}`;
-    const tw = ctx.measureText(text).width + 12;
-    ctx.fillStyle = THEME.labelBg || 'rgba(255,255,255,0.85)';
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(bounds.x + 6, bounds.y + 70, Math.min(tw, bounds.width - 12), 18);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = THEME.textMuted || '#555';
+    legendChip(ctx, bounds, priceContext, { text, full: lines });
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText(text, bounds.x + 12, bounds.y + 79);
     if (!all.length || !priceToY) { ctx.restore(); return; }
 
     ctx.beginPath();
@@ -186,7 +182,7 @@ export default class HyperliquidLiqIndicator extends IndicatorBase {
       if (!count) continue;
       const txt = where === 'above' ? `▲ ${count} franja${count > 1 ? 's' : ''} de cortos HL más arriba` : `▼ ${count} franja${count > 1 ? 's' : ''} de largos HL más abajo`;
       const w = ctx.measureText(txt).width + 10;
-      const y = where === 'above' ? bounds.y + 96 : bounds.y + bounds.height - 12;
+      const y = where === 'above' ? bounds.y + 36 : bounds.y + bounds.height - 12;
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = halo;
       ctx.fillRect(right - w - 6, y - 7, w, 14);

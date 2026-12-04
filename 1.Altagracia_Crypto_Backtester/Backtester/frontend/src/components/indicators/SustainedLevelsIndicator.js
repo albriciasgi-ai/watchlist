@@ -12,6 +12,7 @@
 import IndicatorBase from './IndicatorBase.js';
 import { API_BASE_URL } from '../../config.js';
 import { THEME } from '../uiTheme.js';
+import { legendChip } from './overlayHover.js';
 import { levelLabel, needsFetch, visibleLevels, nearLabel, lastNear, bigOnly } from '../sustainedLevels.js';
 
 const FRAME_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000 };
@@ -247,25 +248,17 @@ export default class SustainedLevelsIndicator extends IndicatorBase {
   }
 
   // Encima de todo: el estado, bajo el del mapa
-  renderOverlay(ctx, bounds, visibleCandles) {
+  // Ficha corta en la fila de arriba (04/12/2026); la explicación de las marcas, al pasar el mouse
+  renderOverlay(ctx, bounds, visibleCandles, allCandles, priceContext) {
     if (!this.enabled || !visibleCandles?.length) return;
-    let text = `Niveles sostenidos ≥ ${this.config.minutes} min · ● consumido  × retirado  ✕ retiro cerca`;
+    let text = `Niveles ≥ ${this.config.minutes} min`;
+    const lines = [`Niveles sostenidos ≥ ${this.config.minutes} min`, '● consumido · × retirado · ✕ retiro cerca'];
     const recent = lastNear(this.levels, Date.now());
-    if (recent) text += ` · último retiro cerca: ${recent}`;
+    if (recent) lines.push(`Último retiro cerca: ${recent}`);
     if (this.error) text += ` · ${this.error}`;
     else if (this.loading && !this.loaded) text += ' · cargando…';
-    else if (this.loaded && !this.levels.length) text += ' · ninguno a la vista';
-    if (this.truncated) text += ' · solo los mayores';
-    ctx.save();
-    ctx.font = `12px ${THEME.font || 'Segoe UI, sans-serif'}`;
-    const w = ctx.measureText(text).width + 12;
-    ctx.fillStyle = THEME.labelBg || 'rgba(255,255,255,0.85)';
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(bounds.x + 6, bounds.y + 27, w, 18);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = THEME.textMuted || '#555';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, bounds.x + 12, bounds.y + 36);
-    ctx.restore();
+    else if (this.loaded && !this.levels.length) text += ' · ninguno';
+    if (this.truncated) lines.push('Solo los mayores');
+    legendChip(ctx, bounds, priceContext, { text, full: lines });
   }
 }

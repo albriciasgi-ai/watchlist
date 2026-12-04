@@ -3,6 +3,21 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
+
+**Pedido:** «mirando el heatmap de la app15, veo que aparecen muchos mensajes encima del gráfico y no se ve lo que ocurre»; eligió mostrar el detalle solo al pasar el mouse y juntar las leyendas de arriba en una fila corta («haz a+d, para la app 15, las otras las estamos dejando atrás»).
+
+**Cambios:**
+1. **`indicators/overlayHover.js` (nuevo):** fichas cortas en una sola fila arriba (`legendChip`) y globos de detalle que se dibujan al final, encima de todo (`addTip`, `drawTips`). La fila y los globos viven en el `priceContext` de cada cuadro.
+2. **El gráfico (`MiniChart.jsx`)** pasa la posición del mouse a los indicadores (`priceContext.mouse`, null al salir o al arrastrar); `IndicatorManager.renderOverlays` dibuja los globos al final.
+3. **Defensa de zona:** solo los círculos con su letra; el detalle de una visita (cuánto quedó, lo negociado, la antigüedad) al pasar el mouse por ella. Las zonas cercanas al precio, una marca chica en el borde derecho («DX ◂»), con su estado al pasar el mouse. Antes, la última visita de cada zona y cada zona cercana llevaban una etiqueta larga siempre a la vista.
+4. **Las cuatro leyendas** (mapa, niveles sostenidos, defensa y liquidaciones de Hyperliquid), antes una línea larga cada una, son fichas: «Mapa 30 min ■ compra ■ venta», «Niveles ≥ 30 min», «Defensa 12/31», «Liq. HL»; con ⓘ, la explicación al pasar el mouse. Error y «cargando…» siguen a la vista.
+5. **Manual:** `suite/mapa-liquidez.md` al día.
+
+**IMPORTANTE:**
+- El código es de App 1 (lo usan la suite y la app 15): App 1 también lo ve así donde tenga esas capas.
+- Probado en el navegador con datos inventados (círculos, fichas, globos de una letra, una zona y una ficha). Sin ver en la app 15 con libro real ni en Oscuro. La captura `suite-mapa.png` del manual sigue con las leyendas viejas.
+
 ### Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai
 
 **Pedido:** «revisa los artefactos y guarda una copia en la carpeta de la app15», por si la cuenta deja el plan Max (la ayuda de Anthropic no dice qué pasa con ellos al bajar al plan gratuito).

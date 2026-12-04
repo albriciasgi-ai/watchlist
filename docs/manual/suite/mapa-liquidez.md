@@ -56,7 +56,12 @@ Con las pestañas 2 a 5 ocupadas: «Las pestañas 2 a 5 están abiertas: cierra 
 Qué hizo la liquidez cuando el precio llegó a tus líneas y rectángulos de esa moneda, y a zonas automáticas (POC, VAH y VAL del día anterior, FVG de 1h abiertos y niveles del journal).
 
 - Un círculo en cada llegada, con su letra: verde **D** defensa y **A** absorción; ámbar **B** barrido y **R** retiro y rebote; rojo **X** retiro y cruce y **C** consumida; gris **…** en curso.
-- Las zonas a 2 ATR o menos del precio muestran su estado antes de que llegue.
+- **Pasa el mouse por una letra** para ver su detalle: cuánto quedó de la liquidez al llegar, lo negociado y su antigüedad.
+- Las zonas a 2 ATR o menos del precio llevan una **marca chica en el borde derecho** («DX ◂», «POC ◂»…). Al pasar el mouse muestra su estado antes de que llegue: lo que hay de su lado contra hace 30 minutos, su antigüedad y a cuántas ATR está.
+
+## La fila de arriba
+
+Cada capa pone una ficha corta arriba a la izquierda: «Mapa 30 min» con sus colores, «Niveles ≥ 30 min», «Defensa 12/31» (cuántas visitas aguantaron) y «Liq. HL». Al pasar el mouse por una ficha con **ⓘ** sale su explicación completa (las letras de la defensa, los símbolos de los niveles). Si algo falla o está cargando, la ficha lo dice sin pasar el mouse.
 
 > [cuidado] Ni los niveles, ni la defensa, ni el mapa están validados contra el azar. Son para mirar, no señales.
 
@@ -81,4 +86,5 @@ Qué hizo la liquidez cuando el precio llegó a tus líneas y rectángulos de es
 - Sostenida: solo lo que se quedó N minutos.
 - Niveles: ● consumido, × retirado, ✕ retiro cerca.
 - Defensa: D, A verdes; B, R ámbar; X, C rojas.
+- El detalle de cada letra, zona o ficha: al pasar el mouse.
 - Nada validado contra el azar: solo para mirar.
