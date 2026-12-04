@@ -68,6 +68,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- App 1 + Altagracia unificada - 4 Diciembre 2026: Pasar los Ajustes de App 1 a la App 15, y la Medición en 5m
 - Altagracia unificada + Suite + App 1 - 4 Diciembre 2026: Más Gráfico, y el VP Fijo con Dos Clics
 - Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Sin Ventanas Negras
 - Altagracia Trading Suite - 4 Diciembre 2026: Manual de la Suite, el Día a Día (fase 2, tanda 1)
@@ -82,4 +83,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
 - App 1 - 3 Diciembre 2026: El Perfil de la Sesión Anterior en la Cocina, Zonas por Tipo, el Marco y la Pantalla Completa
 - Altagracia Trading Suite + TradingBot - 3 Diciembre 2026: El Permiso de Real lo Comprueba el Bot, y el Tope del Día en Disco
-- App 1 - 3 Diciembre 2026: El Panel del Backtesting Global, Rehecho

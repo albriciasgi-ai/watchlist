@@ -3,6 +3,26 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Altagracia unificada - 4 Diciembre 2026: Pasar los Ajustes de App 1 a la App 15, y la Medición en 5m
+
+**Pedido:** «súbelo y sigue» (el paso 1 de la fusión: los ajustes de App 1 del navegador a la app 15); y un fallo: al medir con el mouse en 5m, el tiempo cuadraba pero las velas se contaban como de 15 minutos.
+
+**Cambios:**
+1. **Exportar e Importar** en el menú de inicio de App 1 (`settingsTransfer.js`):
+   - «Exportar» guarda todo lo que App 1 tiene en el navegador (estilo, dibujos, indicadores, ajustes de la simulación) en `app1-ajustes-AAAA-MM-DD.json`;
+   - «Importar» lo lee en otra dirección, como la app 15: pregunta antes y recarga. Lo de igual nombre se reemplaza; lo demás queda.
+2. **La medición** (`MeasurementTool.js`, `MeasurementShape.js`) conoce los marcos de la suite («5m», «1h»…). Antes, con uno que no conocía, contaba velas de 15 minutos.
+3. **Manual:** `app1/inicio.md`, al día. Pruebas: `tests/settingstransfer.test.mjs` (4).
+
+**IMPORTANTE:**
+- **Para pasarlos:**
+  1. abre App 1 en tu navegador de siempre (localhost:9001) y pulsa **Exportar** en su menú de inicio;
+  2. en la app 15, en Backtester, pulsa **Importar** y elige el archivo.
+- Las sesiones, el Observador y las estrategias ya están en el backend.
+- **Visto en la app de prueba:** los dos botones en el menú de inicio. La importación entre dos direcciones, solo con las pruebas.
+
+---
+
 ### Altagracia unificada + Suite + App 1 - 4 Diciembre 2026: Más Gráfico, y el VP Fijo con Dos Clics
 
 **Pedido:** quitar los botones de arriba a la derecha del gráfico de la suite menos pantalla completa y «VP fijo»; un VP fijo con dos puntos del gráfico, sin dibujar el rectángulo, en vivo y en el backtester (manual y global); y la fila de arriba de la app 15 plegada en un menú, con el gráfico más alto.
