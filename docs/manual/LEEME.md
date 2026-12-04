@@ -55,6 +55,20 @@ Una frase de qué es y para qué sirve.
   con su lista debajo. Cada una necesita su entrada en `img/LISTA.json`. Una imagen sin números: `![texto](foto.png)`.
 - Lo que el lector no reconoce sale como texto: no se escribe HTML.
 
+## Un tutorial
+
+Como una página, con `tipo: tutorial`, `duracion: 10 minutos` y un `## Paso N · …` por paso. Cada paso lleva su captura
+(`[marcas archivo.png]`, que puede usar solo algunos números de una captura de otra página) y tres líneas fijas:
+`**Deberías ver:**`, `**Si no lo ves:**` (con su enlace al diagnóstico) y `**Por qué importa:**`. Van en el capítulo
+«12 · Tutoriales» de su app.
+
+## El tour
+
+Sale solo la primera vez que se abre una pantalla, y con «Ver el tour» en el panel de ayuda. No se escribe aparte: son
+los números de las capturas de esa pantalla (las de su `pantalla` exacta que no piden clics en `LISTA.json`), cada uno
+con su texto de la lista `[marcas]`, sobre el mismo elemento donde `capturar.cjs` pone el número. Si una pantalla cambia
+y un elemento ya no se encuentra, ese paso sale centrado; volver a tomar la captura lo pone al día.
+
 ## Cómo se escribe
 
 - En español, con frases cortas. Una idea por línea.
@@ -91,3 +105,14 @@ python docs/manual/revisar.py
 Dice qué páginas tienen su código cambiado después de su fecha `actualizado`. La regla 6 de `CLAUDE.md` pide ponerlas al
 día con cada cambio de pantalla. Las pruebas del manual (`frontend/tests/help.test.mjs` de App 1) comprueban enlaces,
 marcas, capturas y síntomas.
+
+## Los PDF
+
+```powershell
+node docs/manual/herramientas/pdf.cjs
+```
+
+(o `npm run manual:pdf` en `12.AltagraciaTradingSuite/desktop`). Arma en `pdf/` los dos manuales (portada, índice y todas
+las páginas con sus capturas numeradas), las dos fichas rápidas y el diagnóstico, con el mismo lector de la app. Se
+vuelven a armar después de cambiar páginas o capturas.
+

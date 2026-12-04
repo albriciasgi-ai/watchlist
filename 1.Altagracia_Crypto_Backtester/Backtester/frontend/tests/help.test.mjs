@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBlocks, parseFrontmatter, parseInline, parsePage } from '../src/components/help/helpMarkdown.js';
-import { buildIndex, diagnose, fold, linkTarget, pagesFor, problems, search } from '../src/components/help/helpIndex.js';
+import { buildIndex, diagnose, fold, linkTarget, pagesFor, problems, search, tourFor } from '../src/components/help/helpIndex.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../../..');
@@ -30,7 +30,8 @@ function loadManual() {
   const marks = Object.fromEntries(all.filter(file => file.endsWith('.marks.json'))
     .map(file => [path.basename(file).replace(/\.marks\.json$/, '.png'), JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'))]));
   const images = Object.fromEntries(all.filter(file => file.endsWith('.png') && file.includes('/img/')).map(file => [path.basename(file), file]));
-  return buildIndex({ pages, diagnoses, marks, images });
+  const lista = JSON.parse(fs.readFileSync(path.join(MANUAL, 'img', 'LISTA.json'), 'utf8')).capturas;
+  return buildIndex({ pages, diagnoses, marks, images, lista });
 }
 
 t('el encabezado: claves, valores entre comillas y listas', () => {
@@ -101,6 +102,32 @@ ${extra}` }],
   assert.ok(problems(page('\n[marcas c.png]\n1. x')).join('\n').includes('«c.png» no está'));
   assert.ok(problems(page('\n[marcas b.png]\n1. x')).join('\n').includes('b.png tiene dos [marcas]'));
   assert.ok(problems(page('\n![foto](d.png)')).join('\n').includes('«d.png» no está'));
+});
+
+t('el tour: los números de las capturas sin clics, con su texto, sin repetir elementos', () => {
+  const index = buildIndex({
+    pages: [{ path: 'z.md', src: '---\nid: z\napp: suite\npantalla: suite:bot/cabina\ntipo: referencia\ntitulo: Z\nactualizado: 2026-12-04\ncaptura: a.png\n---\n[marcas]\n1. **Uno.** a\n2. **Dos.** b\n\n[marcas b.png]\n1. con clic' }],
+    lista: [
+      { archivo: 'a.png', pasos: [{ hasta: { selector: '.x' } }], marcas: [{ n: 1, selector: '.uno' }, { n: 2, texto: 'Dos', etiqueta: 'button' }] },
+      { archivo: 'b.png', pasos: [{ clic: { selector: '.y' } }], marcas: [{ n: 1, selector: '.tres' }] }
+    ]
+  });
+  const steps = tourFor(index, 'suite', 'suite:bot/cabina');
+  assert.deepEqual(steps.map(s => s.n), [1, 2]);
+  assert.equal(steps[0].spec.selector, '.uno');
+  assert.equal(steps[1].spec.texto, 'Dos');
+  assert.equal(steps[1].text, '**Dos.** b');
+  assert.deepEqual(tourFor(index, 'suite', 'suite:bot'), []);
+});
+
+t('las tablas: cabecera, filas y su texto para el buscador', () => {
+  const blocks = parseBlocks(['Antes', '| A | **B** |', '|---|---|', '| 1 | [x](pagina:y) |', '| 3 | 4 |', 'Después'].join('\n'));
+  assert.deepEqual(blocks.map(b => b.type), ['p', 'table', 'p']);
+  assert.deepEqual(blocks[1].head, ['A', '**B**']);
+  assert.deepEqual(blocks[1].rows, [['1', '[x](pagina:y)'], ['3', '4']]);
+  const index = buildIndex({ pages: [{ path: 't.md', src: '---\nid: t\napp: suite\npantalla: suite:bot\ntipo: referencia\ntitulo: T\nactualizado: 2026-12-04\n---\n| a | [b](pagina:no) |\n|---|---|\n| celda única | 2 |' }] });
+  assert.ok(index.pages[0].text.includes('celda única'));
+  assert.ok(problems(index).join('\n').includes('«no», que no existe'));
 });
 
 t('los destinos de los enlaces', () => {
@@ -196,11 +223,11 @@ t('los archivos de código de cada página existen (revisar.py los usa)', () => 
 t('las capturas de la lista tienen su página, y sus marcas su número', () => {
   const list = JSON.parse(fs.readFileSync(path.join(MANUAL, 'img', 'LISTA.json'), 'utf8'));
   for (const item of list.capturas) {
-    const page = index.pages.find(p => p.capturas.includes(item.archivo));
-    assert.ok(page, item.archivo);
-    const marks = page.blocks.find(b => b.type === 'marks' && (b.captura || page.captura) === item.archivo);
-    assert.ok(marks, `${item.archivo}: sin [marcas] en ${page.id}`);
-    assert.deepEqual((item.marcas || []).map(m => m.n).sort((a, b) => a - b), marks.items.map(m => m.n), item.archivo);
+    // Una página (la de referencia) explica todos sus números; un tutorial puede usar solo algunos
+    const blocks = index.pages.flatMap(p => p.blocks.filter(b => b.type === 'marks' && (b.captura || p.captura) === item.archivo));
+    assert.ok(blocks.length, `${item.archivo}: ninguna página la usa`);
+    const all = (item.marcas || []).map(m => m.n).sort((a, b) => a - b);
+    assert.ok(blocks.some(b => JSON.stringify(b.items.map(m => m.n)) === JSON.stringify(all)), `${item.archivo}: ninguna página explica sus números ${all.join(', ')}`);
   }
   // Y cada captura con números de una página está en la lista, para poder repetirla
   for (const page of index.pages) for (const shot of page.capturas) {

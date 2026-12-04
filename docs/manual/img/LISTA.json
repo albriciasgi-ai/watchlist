@@ -1252,6 +1252,6968 @@
           "donde": "izquierda"
         }
       ]
+    },
+    {
+      "archivo": "suite-tut-ticket.png",
+      "pagina": "suite.tut-ticket-demo",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".sem-detail .sem-ticket button"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 4000
+        },
+        {
+          "clic": {
+            "selector": ".sem-detail .sem-ticket button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-drawer"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-drawer",
+          "donde": "esquina"
+        },
+        {
+          "n": 2,
+          "texto": "Guardar apagado",
+          "etiqueta": "button",
+          "donde": "arriba"
+        },
+        {
+          "n": 3,
+          "texto": "Dejar listo",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-tut-real.png",
+      "pagina": "suite.tut-demo-real",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".sem-tile"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": "button[title^=\"La central solo envía\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-dialog"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-dialog-title",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-dialog",
+          "donde": "esquina"
+        },
+        {
+          "n": 3,
+          "texto": "Permitir Real",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-tut-cuenta.png",
+      "pagina": "suite.tut-demo-real",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Configuración",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "texto": "Cuentas de Bybit",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": ".bot-table"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "texto": "Usar esta",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-dialog"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-dialog-title",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-dialog",
+          "donde": "esquina"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-inicio.png",
+      "pagina": "app1.inicio",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 800
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Simulación manual",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Backtesting global",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Ayuda: manual y problemas",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".backtesting-setup .subtitle",
+          "indice": 1,
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-inicio-global.png",
+      "pagina": "app1.inicio",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Backtesting global",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Abrir backtesting global de",
+            "etiqueta": "button"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 800
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Abrir backtesting global de",
+          "etiqueta": "button",
+          "caja": true,
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-iniciar.png",
+      "pagina": "app1.iniciar",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "esperar": 800
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".setup-form input[placeholder=\"BTCUSDT\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "selector": ".setup-form input[type=date]",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "Fecha al azar y oculta",
+          "etiqueta": "label",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "selector": ".setup-form .btn-primary",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-fecha-oculta.png",
+      "pagina": "app1.iniciar",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "clic": {
+            "texto": "Fecha al azar y oculta",
+            "etiqueta": "label"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn",
+            "indice": 4
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "hasta": {
+            "selector": ".observer-blind"
+          },
+          "max": 30000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".backtesting-header .current-time-compact",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".backtesting-header .current-price-compact",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".observer-blind",
+          "caja": true,
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-menu.png",
+      "pagina": "app1.encabezado",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .menu-trigger"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".actions-dropdown"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 800
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".actions-dropdown button",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".actions-dropdown button",
+          "indice": 1,
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".actions-dropdown button",
+          "indice": 2,
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".actions-dropdown button",
+          "indice": 3,
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".actions-dropdown button",
+          "indice": 4,
+          "donde": "izquierda"
+        },
+        {
+          "n": 6,
+          "selector": ".actions-dropdown button",
+          "indice": 5,
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ventanas.png",
+      "pagina": "app1.segundo-grafico",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "button[title^=\"Abrir un segundo gráfico\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "button[title^=\"Abrir el panel de trading en una ventana aparte\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "button[title^=\"Maximizar panel\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": "button[title^=\"Ocultar panel\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": ".sidebar-tabs .tab-btn",
+          "indice": 4,
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-dibujo.png",
+      "pagina": "app1.dibujo",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".drawing-sidebar .sidebar-tool-btn",
+          "indice": 0,
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "selector": ".drawing-sidebar .sidebar-tool-btn",
+          "indice": 1,
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "selector": ".drawing-sidebar .sidebar-tool-btn",
+          "indice": 4,
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "selector": ".drawing-sidebar .sidebar-tool-btn",
+          "indice": 5,
+          "donde": "derecha"
+        },
+        {
+          "n": 5,
+          "selector": ".drawing-sidebar .sidebar-tool-btn",
+          "indice": 7,
+          "donde": "derecha"
+        },
+        {
+          "n": 6,
+          "selector": ".drawing-sidebar .sidebar-tool-btn",
+          "indice": 8,
+          "donde": "derecha"
+        },
+        {
+          "n": 7,
+          "selector": ".drawing-sidebar .sidebar-actions",
+          "caja": true,
+          "donde": "derecha"
+        },
+        {
+          "n": 8,
+          "selector": ".drawing-sidebar .btn-collapse-draw",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-caja-tpsl.png",
+      "pagina": "app1.dibujo",
+      "url": "app1:/",
+      "alto": 1700,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".drawing-sidebar .sidebar-tool-btn",
+            "indice": 7
+          }
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".timeframe-panel canvas"
+          }
+        },
+        {
+          "esperar": 800
+        },
+        {
+          "clic": {
+            "selector": ".drawing-sidebar .sidebar-tool-btn",
+            "indice": 0
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Caja TP/SL del gráfico",
+            "etiqueta": "label"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".timeframe-panel canvas",
+          "donde": "centro"
+        },
+        {
+          "n": 2,
+          "texto": "Caja TP/SL del gráfico",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".trading-controls .side-buttons",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".btn-create-order",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-trading.png",
+      "pagina": "app1.trading",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".pending-orders",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".trading-controls select",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".trading-controls .side-buttons",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".trading-controls .quick-sltp",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".trading-controls input[placeholder=\"Precio\"]",
+          "donde": "izquierda"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-trading-abajo.png",
+      "pagina": "app1.trading",
+      "url": "app1:/",
+      "alto": 1700,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".trading-controls input[placeholder=\"Ej: 0.5 (= 0.5%)\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".trading-controls .quick-sltp",
+          "indice": 1,
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".trading-controls textarea",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "Niveles y marcas en análisis",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".btn-create-order",
+          "donde": "izquierda"
+        },
+        {
+          "n": 6,
+          "selector": ".btn-close-all",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-historial.png",
+      "pagina": "app1.historial",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn",
+            "indice": 2
+          }
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".sidebar-tabs .tab-btn",
+          "indice": 1,
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".sidebar-tabs .tab-btn",
+          "indice": 2,
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".sidebar-tabs .tab-btn",
+          "indice": 3,
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".history-filters",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".history-header h3",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-metricas.png",
+      "pagina": "app1.historial",
+      "url": "app1:/",
+      "alto": 1000,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn",
+            "indice": 1
+          }
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Balance",
+          "etiqueta": "h3",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Métricas",
+          "etiqueta": "h3",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Órdenes Abiertas",
+          "etiqueta": "h3",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-estilos.png",
+      "pagina": "app1.estilos",
+      "url": "app1:/",
+      "alto": 1000,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": "button[title=\"Estilo y colores\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".theme-settings"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 800
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ts-styles .ts-style",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".ts-styles .ts-style",
+          "indice": 1,
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".ts-styles .ts-style",
+          "indice": 2,
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".ts-styles .ts-style",
+          "indice": 3,
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".ts-styles .ts-style",
+          "indice": 4,
+          "donde": "izquierda"
+        },
+        {
+          "n": 6,
+          "selector": ".ts-note",
+          "donde": "izquierda"
+        },
+        {
+          "n": 7,
+          "selector": ".ts-colors",
+          "caja": true,
+          "donde": "esquina"
+        },
+        {
+          "n": 8,
+          "selector": ".ts-reset",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-estilos-oscuro.png",
+      "pagina": "app1.estilos",
+      "url": "app1:/",
+      "alto": 1000,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": "button[title=\"Estilo y colores\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".theme-settings"
+          },
+          "max": 10000
+        },
+        {
+          "clic": {
+            "selector": ".ts-styles .ts-style",
+            "indice": 1
+          }
+        },
+        {
+          "esperar": 1200
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ts-colors .ts-field",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".ts-reset",
+          "donde": "arriba"
+        },
+        {
+          "n": 3,
+          "selector": ".ts-done",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-observador.png",
+      "pagina": "app1.observador",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn",
+            "indice": 4
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "hasta": {
+            "selector": ".observer-panel .observer-header"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".sidebar-tabs .tab-btn",
+          "indice": 4,
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Ventana aparte",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Probador de reglas",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Ver informe",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": ".observer-panel .observer-order-head, .observer-panel .observer-note",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-observador-informe.png",
+      "pagina": "app1.observador",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn",
+            "indice": 4
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "texto": "Ver informe",
+            "etiqueta": "button"
+          },
+          "max": 30000
+        },
+        {
+          "hasta": {
+            "selector": ".observer-report .observer-filters"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 5000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".observer-filters select",
+          "indice": 0,
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".observer-filters label",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".observer-report .observer-kpis, .observer-report .observer-report-note",
+          "caja": true,
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "Descargar registro (CSV)",
+          "etiqueta": "a",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-niveles.png",
+      "pagina": "app1.niveles",
+      "url": "app1:/",
+      "alto": 1700,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".floating-panel-toggle"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-sidebar .sidebar-tabs"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Niveles y marcas en análisis",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".analysis-levels-hint",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".btn-create-order",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-mesa.png",
+      "pagina": "app1.global-mesa",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"]"
+          },
+          "max": 90000
+        },
+        {
+          "hasta": {
+            "selector": "button[title^=\"Exploración:\"]"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 8000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "nav[aria-label=\"Lugares del backtesting global\"]",
+          "donde": "derecha",
+          "caja": true
+        },
+        {
+          "n": 2,
+          "texto": "En la mesa",
+          "etiqueta": "span",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "selector": "button[title^=\"Exploración:\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": "button[title^=\"Validación:\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": "button[title^=\"Final:\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 6,
+          "selector": "button.rt-btn.primary",
+          "donde": "arriba",
+          "caja": true
+        },
+        {
+          "n": 7,
+          "selector": ".rt-head button[title^=\"Las fases se gastan\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 8,
+          "selector": ".rt-head [data-help=ayuda]",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-fase-oculta.png",
+      "pagina": "app1.global-mesa",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "button[title^=\"Validación:\"]"
+          },
+          "max": 90000
+        },
+        {
+          "esperar": 5000
+        },
+        {
+          "clic": {
+            "selector": "button[title^=\"Validación:\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".rt-chart .rt-overlay"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "button[title^=\"Validación:\"]",
+          "donde": "abajo",
+          "caja": true
+        },
+        {
+          "n": 2,
+          "selector": ".rt-chart .rt-overlay",
+          "donde": "centro"
+        },
+        {
+          "n": 3,
+          "selector": "button.rt-btn.primary",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-avanzado.png",
+      "pagina": "app1.global-armar",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "[role=tab]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 1
+          }
+        },
+        {
+          "hasta": {
+            "selector": "input[placeholder=\"Nombre de la regla\"]"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "input[placeholder=\"Nombre de la regla\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "#rt-opt-tf",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "selector": "#rt-sec-elementos .rt-sec-head",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "selector": ".rt-plan-head",
+          "donde": "arriba"
+        },
+        {
+          "n": 5,
+          "selector": "button.rt-btn.primary",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-informe.png",
+      "pagina": "app1.global-informe",
+      "url": "app1:/?probador=1",
+      "nota": "Abre la primera corrida del Historial de la copia (BTCUSDT). Sin corridas en la copia, correr antes la regla de fábrica de «Avanzado» en la fase 1.",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"] button",
+            "indice": 3
+          }
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 1
+          }
+        },
+        {
+          "clic": {
+            "texto": "Ver",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "¿Gana algo?",
+            "etiqueta": "b"
+          },
+          "max": 120000
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "¿Gana algo?",
+          "etiqueta": "b",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "¿Es más que suerte?",
+          "etiqueta": "b",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "¿Se aguanta?",
+          "etiqueta": "b",
+          "donde": "derecha"
+        },
+        {
+          "n": 5,
+          "selector": ".rt-chart",
+          "donde": "centro"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-global-trades.png",
+      "pagina": "app1.global-informe",
+      "url": "app1:/?probador=1",
+      "nota": "Como app1-global-informe.png: necesita una corrida en el Historial de la copia.",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"] button",
+            "indice": 3
+          }
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 1
+          }
+        },
+        {
+          "clic": {
+            "texto": "Ver",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "¿Gana algo?",
+            "etiqueta": "b"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 1
+          }
+        },
+        {
+          "clic": {
+            "selector": "tr.pick",
+            "indice": 0
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Ver en el gráfico lo que usó la regla",
+            "etiqueta": "label"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Trade ",
+          "etiqueta": "b",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "Ver en el gráfico lo que usó la regla",
+          "etiqueta": "label",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "selector": ".rt-chart",
+          "donde": "centro"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-patrones.png",
+      "pagina": "app1.global-patrones",
+      "url": "app1:/?probador=1",
+      "nota": "Como app1-global-informe.png: necesita una corrida con trades en el Historial de la copia.",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"] button",
+            "indice": 3
+          }
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 1
+          }
+        },
+        {
+          "clic": {
+            "texto": "Ver",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "¿Gana algo?",
+            "etiqueta": "b"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 2
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Por año",
+            "etiqueta": "span"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Por año",
+          "etiqueta": "span",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "Por lado",
+          "etiqueta": "span",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Por hora de entrada",
+          "etiqueta": "span",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-todas.png",
+      "pagina": "app1.global-patrones",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "[role=tab]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 1
+          }
+        },
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Monedas\"]"
+          },
+          "max": 30000
+        },
+        {
+          "clic": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"] button",
+            "indice": 1
+          }
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 3
+          }
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select[aria-label=\"Monedas\"]",
+          "donde": "arriba"
+        },
+        {
+          "n": 3,
+          "texto": "Correr en estas monedas",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-archivo.png",
+      "pagina": "app1.global-archivo",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"] button",
+            "indice": 3
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Actualizar",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "input[placeholder=\"Buscar por nombre o regla\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "label[title=\"Oculta las reglas que solo se corrieron en una moneda\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Actualizar",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        }
+      ],
+      "nota": "La marca 5 («Las más sólidas») sale solo si la copia tiene estrategias corridas; si no, quitarla.",
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-global-historial.png",
+      "pagina": "app1.global-archivo",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"] button",
+            "indice": 3
+          }
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 1
+          }
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".rt-scroll .rt-note",
+          "indice": 0,
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".rt-scroll .rt-table thead",
+          "donde": "derecha"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-global-ordenes.png",
+      "pagina": "app1.global-archivo",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"]"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "selector": "nav[aria-label=\"Lugares del backtesting global\"] button",
+            "indice": 3
+          }
+        },
+        {
+          "clic": {
+            "selector": "[role=tab]",
+            "indice": 2
+          }
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".rt-scroll .rt-note",
+          "indice": 0,
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-barrido.png",
+      "pagina": "app1.explorar-barrido",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Barrido",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "texto": "los elementos",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 1000
+        },
+        {
+          "js": "(()=>{const s=document.querySelector('.rt-scroll');if(!s)return;const el=[...s.querySelectorAll('h4')].find(e=>e.textContent.trim().startsWith(\"Barrido de se\\u00f1ales\"));if(el)s.scrollTop+=el.getBoundingClientRect().top-s.getBoundingClientRect().top-8;})()"
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "los elementos",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "con la cocina",
+          "etiqueta": "button",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Marco",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Monedas",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 6,
+          "texto": "Mínimo",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 7,
+          "texto": "Barrer los elementos",
+          "etiqueta": "button",
+          "donde": "arriba",
+          "caja": true
+        }
+      ]
+    },
+    {
+      "archivo": "app1-barrido-cocina.png",
+      "pagina": "app1.explorar-barrido",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Barrido",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "texto": "con la cocina",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "js": "(()=>{const s=document.querySelector('.rt-scroll');if(!s)return;const el=[...s.querySelectorAll('span')].find(e=>e.textContent.trim().startsWith(\"Estrategia\"));if(el)s.scrollTop+=el.getBoundingClientRect().top-s.getBoundingClientRect().top-8;})()"
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "una guardada",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "sumando a la estrategia",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "cada bloque como gatillo",
+          "etiqueta": "button",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Dónde",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Familias",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 6,
+          "texto": "Barrer sobre la estrategia",
+          "etiqueta": "button",
+          "donde": "arriba",
+          "caja": true
+        }
+      ]
+    },
+    {
+      "archivo": "app1-busqueda.png",
+      "pagina": "app1.explorar-busqueda",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Búsqueda",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "texto": "Una estrategia de la cocina",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "js": "(()=>{const s=document.querySelector('.rt-scroll');if(!s)return;const el=[...s.querySelectorAll('div')].find(e=>e.textContent.trim().startsWith(\"\\u00bfDe d\\u00f3nde parte?\"));if(el)s.scrollTop+=el.getBoundingClientRect().top-s.getBoundingClientRect().top-8;})()"
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Los elementos básicos",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Una estrategia de la cocina",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Estrategia",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "¿Qué puede cambiar?",
+          "etiqueta": "div",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-busqueda-embudo.png",
+      "pagina": "app1.explorar-busqueda",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Búsqueda",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "texto": "Los elementos básicos",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "js": "(()=>{const s=document.querySelector('.rt-scroll');if(!s)return;const el=[...s.querySelectorAll('div')].find(e=>e.textContent.trim().startsWith(\"\\u00bfC\\u00f3mo la juzga?\"));if(el)s.scrollTop+=el.getBoundingClientRect().top-s.getBoundingClientRect().top-8;})()"
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Tramo 1",
+          "etiqueta": "div",
+          "donde": "arriba"
+        },
+        {
+          "n": 2,
+          "texto": "Embudo: tres tramos",
+          "etiqueta": "label",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "Primer corte",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "Cupo de la puerta",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Puerta desde",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 6,
+          "texto": "Empezar la búsqueda",
+          "etiqueta": "button",
+          "donde": "arriba",
+          "caja": true
+        }
+      ]
+    },
+    {
+      "archivo": "app1-regimen.png",
+      "pagina": "app1.explorar-regimen",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Régimen",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "texto": "4H",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".rt-scroll > .rt-note",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "selector": ".rt-scroll select",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Detectar en",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Afinados",
+          "etiqueta": "button",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-regimen-ajustes.png",
+      "pagina": "app1.explorar-regimen",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Régimen",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "texto": "4H",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "js": "(()=>{const s=document.querySelector('.rt-scroll');if(!s)return;const el=[...s.querySelectorAll('label')].find(e=>e.textContent.trim().startsWith(\"Construir el rango mayor\"));if(el)s.scrollTop+=el.getBoundingClientRect().top-s.getBoundingClientRect().top-8;})()"
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Construir el rango mayor",
+          "etiqueta": "label",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "texto": "Ventana de",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "referencia",
+          "etiqueta": "label",
+          "donde": "arriba"
+        },
+        {
+          "n": 4,
+          "texto": "Ver en el gráfico",
+          "etiqueta": "button",
+          "donde": "arriba",
+          "caja": true
+        }
+      ]
+    },
+    {
+      "archivo": "app1-revision.png",
+      "pagina": "app1.explorar-revision",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "clic": {
+            "texto": "Explorar",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Revisión a mano",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[role=tab][aria-selected=true]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "En cada una decides",
+          "etiqueta": "span",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "Tramo de",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "moneda al azar",
+          "etiqueta": "label",
+          "donde": "derecha"
+        },
+        {
+          "n": 5,
+          "texto": "Empezar una sesión de revisión",
+          "etiqueta": "button",
+          "donde": "arriba",
+          "caja": true
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-fases-almacen.png",
+      "pagina": "app1.datos-orderflow",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Fase 1",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "esperar": 5000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".rt-head > select, .rt-head > strong",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Fase 1",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Fase 2",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Fase 3",
+          "etiqueta": "button",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-almacen-avanzado.png",
+      "pagina": "app1.datos-orderflow",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Fase 1",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "esperar": 5000
+        },
+        {
+          "clic": {
+            "texto": "Avanzado (formulario)",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".rt-chips .rt-chip"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Marco de la regla",
+          "etiqueta": "h4",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "selector": ".rt-chips",
+          "donde": "derecha",
+          "caja": true
+        },
+        {
+          "n": 3,
+          "selector": "select[aria-label=\"Monedas\"]",
+          "donde": "arriba"
+        },
+        {
+          "n": 4,
+          "texto": "Correr en estas monedas",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-global-acciones.png",
+      "pagina": "app1.datos-acciones",
+      "url": "app1:/?probador=1",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Fase 1",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "esperar": 5000
+        },
+        {
+          "clic": {
+            "texto": "Avanzado (formulario)",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".rt-chips .rt-chip"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".rt-head > select, .rt-head > strong",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select[aria-label=\"Monedas\"]",
+          "donde": "arriba"
+        },
+        {
+          "n": 3,
+          "texto": "Correr en estas monedas",
+          "etiqueta": "button",
+          "donde": "arriba"
+        },
+        {
+          "n": 4,
+          "selector": ".rt-btn.primary",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-liquidaciones-ajustes.png",
+      "pagina": "app1.datos-liquidaciones",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": "button.btn-action-compact.indicators"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Liquidaciones",
+            "etiqueta": "label"
+          }
+        },
+        {
+          "esperar": 4000
+        },
+        {
+          "clic": {
+            "selector": "span[title=\"Configurar Liquidaciones\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-settings-modal"
+          },
+          "max": 30000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Zonas",
+          "etiqueta": "h4",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "texto": "Ventana hacia atrás",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Qué se muestra",
+          "etiqueta": "h4",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Restablecer",
+          "etiqueta": "button",
+          "donde": "arriba"
+        },
+        {
+          "n": 5,
+          "texto": "Aplicar y cerrar",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-liquidaciones-datos.png",
+      "pagina": "app1.datos-liquidaciones",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": "button.btn-action-compact.indicators"
+          }
+        },
+        {
+          "clic": {
+            "texto": "Liquidaciones",
+            "etiqueta": "label"
+          }
+        },
+        {
+          "esperar": 4000
+        },
+        {
+          "clic": {
+            "selector": "span[title=\"Configurar Liquidaciones\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-settings-modal"
+          },
+          "max": 30000
+        },
+        {
+          "js": "document.querySelectorAll('.indicator-settings-modal, .indicator-settings-modal .settings-content').forEach(e => { e.scrollTop = 1e6; })"
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Datos disponibles",
+          "etiqueta": "h4",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "selector": ".indicator-settings-modal select",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "Aplicar y cerrar",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-barra.png",
+      "pagina": "suite.barra",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "nav[aria-label=\"Módulos\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Más",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".ux-account",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".ux-stat",
+          "indice": 0,
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": ".ux-stat",
+          "indice": 1,
+          "donde": "abajo"
+        },
+        {
+          "n": 6,
+          "selector": ".ux-health",
+          "donde": "abajo"
+        },
+        {
+          "n": 7,
+          "selector": ".ux-pause",
+          "donde": "abajo"
+        },
+        {
+          "n": 8,
+          "selector": "button[data-help=\"ayuda\"]",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-pestanas.png",
+      "pagina": "suite.pestanas",
+      "url": "suite:/?pestana=2&modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": "button[title^=\"Abrir otra pestaña\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".tabs-menu"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "button[title^=\"Abrir otra pestaña\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".tabs-menu-row",
+          "indice": 2,
+          "donde": "izquierda",
+          "caja": true
+        },
+        {
+          "n": 3,
+          "texto": "la ventana principal",
+          "etiqueta": "span",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "selector": ".tabs-menu-row",
+          "indice": 5,
+          "donde": "izquierda",
+          "caja": true
+        },
+        {
+          "n": 5,
+          "selector": ".tabs-menu-note",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-watchlist-mapa.png",
+      "pagina": "suite.watchlist",
+      "url": "suite:/?modulo=watchlist",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".wl2-tile"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Mercado\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Watchlist\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".wl2-tile"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-segmented[aria-label=\"Watchlist\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-segmented[aria-label=\"Mercado\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".wl2-pick",
+          "indice": 0,
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".ux-segmented[aria-label=\"La línea de cada cuadro\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": ".wl2-tile",
+          "indice": 0,
+          "donde": "esquina",
+          "caja": true
+        },
+        {
+          "n": 6,
+          "selector": ".wl2-scale",
+          "donde": "arriba"
+        },
+        {
+          "n": 7,
+          "selector": "button[aria-label=\"Panel\"]",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-watchlist-graficos.png",
+      "pagina": "suite.watchlist",
+      "url": "suite:/?modulo=watchlist",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".wl2-tile"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Mercado\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Watchlist\"] button",
+            "indice": 1
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".wl-head"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 10000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-segmented[aria-label=\"Marco de los gráficos\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select[aria-label=\"Días\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Indicadores",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".wl-head",
+          "indice": 0,
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-watchlist-mercado.png",
+      "pagina": "suite.watchlist",
+      "url": "suite:/?modulo=watchlist",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".wl2-tile"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Mercado\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Watchlist\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".wl2-tabs button",
+            "indice": 0
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".wl2-reading"
+          },
+          "max": 900000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".wl2-tabs",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".wl2-reading",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".wl2-kpis",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".wl2-foot",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-scanner.png",
+      "pagina": "suite.scanner",
+      "url": "suite:/?modulo=watchlist",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".wl2-tile"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Mercado\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Watchlist\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".wl2-tabs button",
+            "indice": 1
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".wl2-scan-row:not(.wl2-scan-head)"
+          },
+          "max": 900000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".wl2-scan-status",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Seguimiento",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".wl2-listtabs",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".wl2-rule-line",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".wl2-scan-row:not(.wl2-scan-head)",
+          "indice": 0,
+          "donde": "izquierda",
+          "caja": true
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "suite-watchlist-detectores.png",
+      "pagina": "suite.scanner",
+      "url": "suite:/?modulo=watchlist",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".wl2-tile"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Mercado\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Watchlist\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".wl2-tabs button",
+            "indice": 2
+          }
+        },
+        {
+          "hasta": {
+            "selector": "section.wl2-det"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 4000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "section[aria-label=\"Swing del servidor\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": "section[aria-label=\"Sabios de Williams y SMC\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": "section[aria-label=\"DX en vivo\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": "section[aria-label=\"Reglas en vivo\"]",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-activos.png",
+      "pagina": "suite.activos",
+      "url": "suite:/?modulo=monedas",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "table.bot-table"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 4000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Mercado\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".bot-cards",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "input[aria-label=\"Moneda nueva\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": "table.bot-table",
+          "donde": "esquina"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-seguimiento.png",
+      "pagina": "suite.seguimiento",
+      "url": "suite:/?modulo=seguimiento",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".bot-cards"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 5000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Hallazgos",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".bot-cards",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "select[aria-label=\"Qué mostrar\"]",
+          "donde": "abajo"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "suite-seguimiento-informe.png",
+      "pagina": "suite.seguimiento",
+      "url": "suite:/?modulo=seguimiento",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".bot-cards"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Informe",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Qué pasó en 24 h",
+            "etiqueta": "h3"
+          },
+          "max": 300000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Sumar los del arranque",
+          "etiqueta": "label",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Qué pasó en 24 h",
+          "etiqueta": "h3",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Los ocho cortes del plan",
+          "etiqueta": "h3",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "Elementos al hallazgo",
+          "etiqueta": "h3",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-mapa.png",
+      "pagina": "suite.mapa-liquidez",
+      "url": "suite:/?modulo=mapa",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Moneda\"]"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 20000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Moneda\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "texto": "Capas",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "input[aria-label=\"Solo lo grande\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".wl-chart",
+          "donde": "centro"
+        },
+        {
+          "n": 5,
+          "texto": "Ladder",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-mapa-capas.png",
+      "pagina": "suite.mapa-liquidez",
+      "url": "suite:/?pestana=2&modulo=mapa",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Moneda\"]"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 5000
+        },
+        {
+          "clic": {
+            "texto": "Capas",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Qué liquidez mostrar\"]"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Qué liquidez mostrar\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "selector": "select[aria-label=\"Colores del mapa\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "selector": "select[aria-label=\"Minutos de los niveles sostenidos\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Defensa de zona",
+          "etiqueta": "label",
+          "donde": "derecha"
+        },
+        {
+          "n": 5,
+          "texto": "Seguir al gráfico principal",
+          "etiqueta": "label",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-mapa-ladder.png",
+      "pagina": "suite.ladder-cinta",
+      "url": "suite:/?modulo=mapa",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Step del ladder\"]"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 15000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Step del ladder\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select[aria-label=\"Ventana de lo negociado\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Centrar",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Clic pone:",
+          "etiqueta": "span",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-mapa-cinta.png",
+      "pagina": "suite.ladder-cinta",
+      "url": "suite:/?modulo=mapa",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Tamaño mínimo de la cinta\"]"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 15000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Tamaño mínimo de la cinta\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "button[title=\"Estilo de las líneas de la cinta en el gráfico\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "div[title^=\"Lo comprado y lo vendido a mercado\"]",
+          "donde": "izquierda"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "suite-acciones-grafico.png",
+      "pagina": "suite.acciones",
+      "url": "suite:/?modulo=chart",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Panel de trading",
+            "etiqueta": "button"
+          },
+          "max": 180000
+        },
+        {
+          "escribir": {
+            "selector": "select[aria-label=\"Mercado\"]"
+          },
+          "valor": "stocks"
+        },
+        {
+          "hasta": {
+            "selector": ".sidebar-title"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 15000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Mercado\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select.symbol-select",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Diferido",
+          "etiqueta": "span",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".sidebar-title",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-acciones-panel.png",
+      "pagina": "suite.acciones",
+      "url": "suite:/?modulo=chart",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Panel de trading",
+            "etiqueta": "button"
+          },
+          "max": 180000
+        },
+        {
+          "escribir": {
+            "selector": "select[aria-label=\"Mercado\"]"
+          },
+          "valor": "stocks"
+        },
+        {
+          "hasta": {
+            "selector": ".trading-controls"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 8000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".sidebar-tabs",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".trading-controls select",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "LONG",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "Monto fijo",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Cerrar antes del cierre",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "suite-acciones-watchlist.png",
+      "pagina": "suite.acciones",
+      "url": "suite:/?modulo=watchlist",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".wl2-tile"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Watchlist\"] button",
+            "indice": 0
+          }
+        },
+        {
+          "clic": {
+            "selector": ".ux-segmented[aria-label=\"Mercado\"] button",
+            "indice": 1
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-segmented[aria-label=\"Qué acciones\"]"
+          },
+          "max": 120000
+        },
+        {
+          "esperar": 12000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-segmented[aria-label=\"Mercado\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-segmented[aria-label=\"Qué acciones\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".wl2-map-head",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": "aside.wl2-side",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-alpaca-config.png",
+      "pagina": "suite.acciones-alpaca",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Configuración",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "texto": "Acciones (Alpaca)",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "texto": "1. La cuenta de Alpaca",
+            "etiqueta": "h2"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 4000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-well",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "1. La cuenta de Alpaca",
+          "etiqueta": "h2",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "2. Los datos",
+          "etiqueta": "h2",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "3. El ejecutor",
+          "etiqueta": "h2",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-celulares.png",
+      "pagina": "suite.android",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Configuración",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "texto": "Celulares",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": "input[placeholder^=\"Nombre del celular\"]"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".bot-warning, .bot-empty",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": "input[placeholder^=\"Nombre del celular\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Emparejar celular",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Enviar aviso de prueba",
+          "etiqueta": "button",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-indicadores.png",
+      "pagina": "app1.indicadores",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".backtesting-header .indicator-selector-compact button.indicators",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".indicator-list-panel h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".indicator-list-panel input[type=checkbox]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".indicator-list-panel [title^=\"Configurar\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 5,
+          "texto": "Restablecer orden y altura de paneles",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-indicadores-paneles.png",
+      "pagina": "app1.indicadores",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"CVD\"], off = []; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".fixed-range-manager-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "button[title=\"Bajar CVD\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": "[title=\"Arrastra para cambiar la altura de CVD\"]",
+          "donde": "centro"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-volumen.png",
+      "pagina": "app1.ind-volumen",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"CVD\"], off = [\"Open Interest\", \"OI-Volume Confluence\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".vp-chart-settings-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".fixed-range-manager-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".mini-chart canvas",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "selector": "button[title=\"Bajar Volume Delta\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": "button[title=\"Bajar CVD\"]",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-volumen-fijo.png",
+      "pagina": "app1.ind-volumen",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".fixed-range-manager-btn"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".fixed-range-profiles-manager"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".fixed-range-profiles-manager h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".fixed-range-profiles-manager .create-profile-btn",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-niveles.png",
+      "pagina": "app1.ind-niveles",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"VWAP\", \"S&R v2\", \"EMA\"], off = [\"Volume Profile\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".vwap-chart-settings-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".sr-chart-settings-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".rd-chart-settings-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".mini-chart canvas",
+          "donde": "centro"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-niveles-vwap.png",
+      "pagina": "app1.ind-niveles",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".vwap-chart-settings-btn"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".vwap-settings"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".vwap-settings select",
+          "indice": 0,
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "selector": ".vwap-settings input[type=checkbox]",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".vwap-settings .toggle-advanced-btn",
+          "indice": 0,
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-niveles-rangos.png",
+      "pagina": "app1.ind-niveles",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Rangos horizontales\"], off = []; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Rangos horizontales\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-settings-modal"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".indicator-settings-modal select",
+          "indice": 0,
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "texto": "Rango mayor",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Perfil de volumen",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".indicator-settings-modal .btn-primary",
+          "donde": "arriba"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-ind-patrones.png",
+      "pagina": "app1.ind-patrones",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Rejection Patterns\", \"Double Top/Bottom\"], off = [\"Volume Profile\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        },
+        {
+          "esperar": 20000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".rejection-pattern-settings-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".dtb-chart-settings-btn",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".mini-chart canvas",
+          "donde": "centro"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-patrones-rechazos.png",
+      "pagina": "app1.ind-patrones",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".rejection-pattern-settings-btn"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".rejection-pattern-settings"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "📊 Show All Patterns",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "📊 Patterns to Detect",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "🎯 Reference Contexts",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "🔍 Filters & Confidence",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-ind-williams-smc.png",
+      "pagina": "app1.ind-williams-smc",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Alligator\", \"Fractales\", \"Tres sabios\", \"AO\", \"Estructura SMC\"], off = [\"Volume Profile\", \"Open Interest\", \"OI-Volume Confluence\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".mini-chart canvas",
+          "donde": "centro"
+        },
+        {
+          "n": 2,
+          "selector": "button[title=\"Bajar AO\"]",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-smc-ajustes.png",
+      "pagina": "app1.ind-williams-smc",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Estructura SMC\"], off = []; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Estructura SMC\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-settings-modal"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Estructura",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Order blocks",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Iguales (EQH y EQL)",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".indicator-settings-modal .btn-primary",
+          "donde": "arriba"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-ind-vpa.png",
+      "pagina": "app1.ind-vpa",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Lector VPA\", \"Volumen de Respuesta\"], off = [\"Volume Profile\", \"Open Interest\", \"OI-Volume Confluence\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".mini-chart canvas",
+          "donde": "centro"
+        },
+        {
+          "n": 2,
+          "selector": "button[title=\"Bajar Lector VPA\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": "button[title=\"Bajar Volumen de Respuesta\"]",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-vpa-ajustes.png",
+      "pagina": "app1.ind-vpa",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Lector VPA\"], off = []; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Lector VPA\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-settings-modal"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Qué es",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Lo normal y el tramo",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Grados",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-ind-liquidaciones.png",
+      "pagina": "app1.ind-liquidaciones",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Liquidaciones\"], off = [\"Volume Profile\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        },
+        {
+          "esperar": 8000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".backtesting-header .indicator-selector-compact button.indicators",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".mini-chart canvas",
+          "donde": "centro"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-liquidaciones-ajustes.png",
+      "pagina": "app1.ind-liquidaciones",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [\"Liquidaciones\"], off = []; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Liquidaciones\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-settings-modal"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Zonas",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Qué se muestra",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Velas fijadas",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": ".indicator-settings-modal .btn-primary",
+          "donde": "arriba"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-ind-oi.png",
+      "pagina": "app1.ind-oi",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const on = [], off = [\"Volume Profile\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "esperar": 6000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "button[title=\"Bajar Open Interest\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": "button[title=\"Bajar OI-Volume Confluence\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".oivolume-chart-settings-btn",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-oi-modo.png",
+      "pagina": "app1.ind-oi",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".indicator-list-panel select",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-ind-oi-ajustes.png",
+      "pagina": "app1.ind-oi",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".oivolume-chart-settings-btn"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".oivolume-confluence-settings"
+          },
+          "max": 15000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "🎯 Detectar Clusters",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "📊 Filtros de Señales",
+          "etiqueta": "h5",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "🎨 Visualización",
+          "etiqueta": "h5",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".oivolume-confluence-settings .toggle-advanced-btn",
+          "donde": "izquierda"
+        }
+      ],
+      "alto": 1100
+    },
+    {
+      "archivo": "app1-of-footprints.png",
+      "pagina": "app1.of-footprints",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": "button[title=\"Cambiar a timeframe 1h\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".timeframe-tab.active[title=\"Cambiar a timeframe 1h\"]"
+          },
+          "max": 600000
+        },
+        {
+          "esperar": 5000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const l = [...document.querySelectorAll('.indicator-list-panel label')].find(x => x.textContent.trim().startsWith('Order Flow')); const i = l && l.querySelector('input'); if (i && !i.checked) i.click(); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "clic": {
+            "selector": "button[title=\"Zoom a 1 día(s)\"]"
+          }
+        },
+        {
+          "esperar": 10000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".backtesting-header .indicator-selector-compact button.indicators",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".timeframe-tab.active",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "button[title=\"Zoom a 1 día(s)\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".mini-chart canvas",
+          "donde": "centro"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-of-footprints-lista.png",
+      "pagina": "app1.of-footprints",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const l = [...document.querySelectorAll('.indicator-list-panel label')].find(x => x.textContent.trim().startsWith('Order Flow')); const i = l && l.querySelector('input'); if (i && !i.checked) i.click(); return true; })()"
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Order Flow",
+          "etiqueta": "label",
+          "donde": "izquierda",
+          "caja": true
+        },
+        {
+          "n": 2,
+          "selector": ".indicator-list-panel [title=\"Configurar Order Flow\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 3,
+          "texto": "Elementos OF",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-of-footprints-ajustes.png",
+      "pagina": "app1.of-footprints",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Order Flow\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-settings-modal"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Tamaño de celda",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Máximo de niveles por vela",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Imbalances",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "Qué se compara",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Aplicar y cerrar",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-of-elementos.png",
+      "pagina": "app1.of-elementos",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": "button[title=\"Cambiar a timeframe 1h\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".timeframe-tab.active[title=\"Cambiar a timeframe 1h\"]"
+          },
+          "max": 600000
+        },
+        {
+          "esperar": 5000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const l = [...document.querySelectorAll('.indicator-list-panel label')].find(x => x.textContent.trim().startsWith('Elementos OF')); const i = l && l.querySelector('input'); if (i && !i.checked) i.click(); return true; })()"
+        },
+        {
+          "esperar": 500
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "clic": {
+            "selector": "button[title=\"Zoom a 3 día(s)\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": "div[title=\"Arrastra para cambiar la altura de Elementos OF\"]"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 10000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".mini-chart canvas",
+          "donde": "centro"
+        },
+        {
+          "n": 2,
+          "selector": "div[title=\"Arrastra para cambiar la altura de Elementos OF\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "button[title=\"Subir Elementos OF\"]",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-of-elementos-ajustes.png",
+      "pagina": "app1.of-elementos",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const l = [...document.querySelectorAll('.indicator-list-panel label')].find(x => x.textContent.trim().startsWith('Elementos OF')); const i = l && l.querySelector('input'); if (i && !i.checked) i.click(); return true; })()"
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Elementos OF\"]"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Elementos Order Flow",
+            "etiqueta": "h3"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Cómo se detectan",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Zonas",
+          "etiqueta": "h4",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Todos",
+          "etiqueta": "button",
+          "indice": 0,
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Setups (recetas)",
+          "etiqueta": "button",
+          "donde": "arriba"
+        },
+        {
+          "n": 5,
+          "texto": "Aplicar y cerrar",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-of-setups.png",
+      "pagina": "app1.of-setups",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const l = [...document.querySelectorAll('.indicator-list-panel label')].find(x => x.textContent.trim().startsWith('Elementos OF')); const i = l && l.querySelector('input'); if (i && !i.checked) i.click(); return true; })()"
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Elementos OF\"]"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Setups (recetas)",
+            "etiqueta": "button"
+          },
+          "max": 10000
+        },
+        {
+          "clic": {
+            "texto": "Setups (recetas)",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Setups de Order Flow",
+            "etiqueta": "h3"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".indicator-settings-modal input[type=date]",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "texto": "Activos",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "texto": "Evaluar los",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".indicator-settings-modal input[type=checkbox]",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Comprobación final",
+          "etiqueta": "button",
+          "indice": 0,
+          "donde": "abajo"
+        },
+        {
+          "n": 6,
+          "texto": "Apagar todos",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-of-setups-editor.png",
+      "pagina": "app1.of-setups",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "clic": {
+            "selector": ".backtesting-header .indicator-selector-compact button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 10000
+        },
+        {
+          "js": "(() => { const l = [...document.querySelectorAll('.indicator-list-panel label')].find(x => x.textContent.trim().startsWith('Elementos OF')); const i = l && l.querySelector('input'); if (i && !i.checked) i.click(); return true; })()"
+        },
+        {
+          "esperar": 3000
+        },
+        {
+          "clic": {
+            "selector": ".indicator-list-panel [title=\"Configurar Elementos OF\"]"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Setups (recetas)",
+            "etiqueta": "button"
+          },
+          "max": 10000
+        },
+        {
+          "clic": {
+            "texto": "Setups (recetas)",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Setups de Order Flow",
+            "etiqueta": "h3"
+          },
+          "max": 10000
+        },
+        {
+          "clic": {
+            "texto": "+ Receta propia",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "Cómo se combinan",
+            "etiqueta": "label"
+          },
+          "max": 10000
+        },
+        {
+          "esperar": 1000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Lado",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "Cómo se combinan",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Ventana (velas)",
+          "etiqueta": "label",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "+ Casilla",
+          "etiqueta": "button",
+          "donde": "derecha"
+        },
+        {
+          "n": 5,
+          "texto": "Cancelar",
+          "etiqueta": "button",
+          "donde": "derecha"
+        }
+      ],
+      "alto": 1700
+    },
+    {
+      "archivo": "app1-cocina.png",
+      "pagina": "app1.cocina",
+      "url": "app1:/",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "js": "(() => { const doc = { side: 'both', ctx: [{ uid: 'uman1', id: 'order', p: { dir: 'favor' } }], ctxWhen: 'first', zone: { picks: [], rel: 'near', atr: 0.5, when: 'first' }, gat: [{ mode: 'all', min: 1, win: 5, blocks: [{ uid: 'uman2', id: 'cross', p: { line: 'e20', dir: 'favor' } }] }], links: [], exit: { stop: 'atr', atr: 1.5, buf: 0.1, rr: 2, maxAtr: 5, sizeMode: 'risk', amount: 10 } }; const at = Date.now(); localStorage.setItem('kitchen_strategies_v1', JSON.stringify({ list: [{ id: 'kmanual1', name: 'Ejemplo del manual', symbol: 'BTCUSDT', tf: '15m', versions: [{ v: 1, at, doc }] }] })); localStorage.setItem('kitchen_draft_v1_BTCUSDT', JSON.stringify({ doc, name: 'Ejemplo del manual', id: 'kmanual1', version: 1 })); return true; })()"
+        },
+        {
+          "clic": {
+            "selector": "button[title^=\"Mostrar panel de trading\"]"
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn[title^=\"Cocina de estrategias\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".kt-panel .kt-head"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 8000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".kt-panel .kt-head",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "app1-cocina-guardar.png",
+      "pagina": "app1.cocina",
+      "url": "app1:/",
+      "alto": 1600,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "js": "(() => { const doc = { side: 'both', ctx: [{ uid: 'uman1', id: 'order', p: { dir: 'favor' } }], ctxWhen: 'first', zone: { picks: [], rel: 'near', atr: 0.5, when: 'first' }, gat: [{ mode: 'all', min: 1, win: 5, blocks: [{ uid: 'uman2', id: 'cross', p: { line: 'e20', dir: 'favor' } }] }], links: [], exit: { stop: 'atr', atr: 1.5, buf: 0.1, rr: 2, maxAtr: 5, sizeMode: 'risk', amount: 10 } }; const at = Date.now(); localStorage.setItem('kitchen_strategies_v1', JSON.stringify({ list: [{ id: 'kmanual1', name: 'Ejemplo del manual', symbol: 'BTCUSDT', tf: '15m', versions: [{ v: 1, at, doc }] }] })); localStorage.setItem('kitchen_draft_v1_BTCUSDT', JSON.stringify({ doc, name: 'Ejemplo del manual', id: 'kmanual1', version: 1 })); return true; })()"
+        },
+        {
+          "clic": {
+            "selector": "button[title^=\"Mostrar panel de trading\"]"
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn[title^=\"Cocina de estrategias\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".kt-panel .kt-head"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 8000
+        }
+      ],
+      "marcas": []
+    },
+    {
+      "archivo": "app1-cocina-salida.png",
+      "pagina": "app1.cocina-armar",
+      "url": "app1:/",
+      "alto": 1400,
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "js": "(() => { const doc = { side: 'both', ctx: [{ uid: 'uman1', id: 'order', p: { dir: 'favor' } }], ctxWhen: 'first', zone: { picks: [], rel: 'near', atr: 0.5, when: 'first' }, gat: [{ mode: 'all', min: 1, win: 5, blocks: [{ uid: 'uman2', id: 'cross', p: { line: 'e20', dir: 'favor' } }] }], links: [], exit: { stop: 'atr', atr: 1.5, buf: 0.1, rr: 2, maxAtr: 5, sizeMode: 'risk', amount: 10 } }; const at = Date.now(); localStorage.setItem('kitchen_strategies_v1', JSON.stringify({ list: [{ id: 'kmanual1', name: 'Ejemplo del manual', symbol: 'BTCUSDT', tf: '15m', versions: [{ v: 1, at, doc }] }] })); localStorage.setItem('kitchen_draft_v1_BTCUSDT', JSON.stringify({ doc, name: 'Ejemplo del manual', id: 'kmanual1', version: 1 })); return true; })()"
+        },
+        {
+          "clic": {
+            "selector": "button[title^=\"Mostrar panel de trading\"]"
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn[title^=\"Cocina de estrategias\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".kt-panel .kt-head"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 8000
+        }
+      ],
+      "marcas": []
+    },
+    {
+      "archivo": "app1-tut-cocina-vela.png",
+      "pagina": "app1.tut-cocina-grafico",
+      "url": "app1:/",
+      "nota": "El clic en el centro del gráfico tiene que abrir la ventana de la vela; si no la abre, probar otro selector del lienzo o quitar esta captura y su bloque del tutorial.",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        },
+        {
+          "js": "(() => { const doc = { side: 'both', ctx: [{ uid: 'uman1', id: 'order', p: { dir: 'favor' } }], ctxWhen: 'first', zone: { picks: [], rel: 'near', atr: 0.5, when: 'first' }, gat: [{ mode: 'all', min: 1, win: 5, blocks: [{ uid: 'uman2', id: 'cross', p: { line: 'e20', dir: 'favor' } }] }], links: [], exit: { stop: 'atr', atr: 1.5, buf: 0.1, rr: 2, maxAtr: 5, sizeMode: 'risk', amount: 10 } }; const at = Date.now(); localStorage.setItem('kitchen_strategies_v1', JSON.stringify({ list: [{ id: 'kmanual1', name: 'Ejemplo del manual', symbol: 'BTCUSDT', tf: '15m', versions: [{ v: 1, at, doc }] }] })); localStorage.setItem('kitchen_draft_v1_BTCUSDT', JSON.stringify({ doc, name: 'Ejemplo del manual', id: 'kmanual1', version: 1 })); return true; })()"
+        },
+        {
+          "clic": {
+            "selector": "button[title^=\"Mostrar panel de trading\"]"
+          }
+        },
+        {
+          "esperar": 1500
+        },
+        {
+          "clic": {
+            "selector": ".sidebar-tabs .tab-btn[title^=\"Cocina de estrategias\"]"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".kt-panel .kt-head"
+          },
+          "max": 60000
+        },
+        {
+          "esperar": 8000
+        },
+        {
+          "clic": {
+            "selector": ".timeframe-panel canvas"
+          }
+        },
+        {
+          "hasta": {
+            "texto": "¿Qué hay en la vela del",
+            "etiqueta": "strong"
+          },
+          "max": 30000
+        },
+        {
+          "esperar": 4000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[aria-label=\"Lo que hay en la vela elegida\"] .kt-card-head",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": "[aria-label=\"Lo que hay en la vela elegida\"] .kt-verdict",
+          "indice": 0,
+          "donde": "izquierda",
+          "caja": true
+        },
+        {
+          "n": 3,
+          "selector": "[aria-label=\"Lo que hay en la vela elegida\"] .kt-row .kt-seg",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": "[aria-label=\"Lo que hay en la vela elegida\"] .kt-offer",
+          "indice": 0,
+          "donde": "izquierda",
+          "caja": true
+        }
+      ]
     }
   ]
 }

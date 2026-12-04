@@ -2,13 +2,15 @@
  * La ayuda dentro de la app (03/12/2026, fase 1 de docs/PLAN_MANUALES.md): el botón «?» de arriba a la derecha, el
  * panel con la página de la pantalla a la vista, el centro de ayuda con el buscador y el diagnóstico de problemas.
  * App 1 y la Suite usan esta misma pieza. Toma los colores del estilo elegido (THEME) y no usa hojas de estilo.
+ * El tour (fase 5, 04/12/2026): globos sobre los elementos numerados de las capturas, la primera vez que se abre una
+ * pantalla y con «Ver el tour» en el panel.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { THEME } from '../uiTheme.js';
 import { useUiTheme } from '../useUiTheme.js';
 import { CALLOUTS, parseInline } from './helpMarkdown.js';
-import { APPS, KINDS, chapters, diagnose, inApp, linkTarget, pagesFor, search } from './helpIndex.js';
+import { APPS, KINDS, chapters, diagnose, inApp, linkTarget, pagesFor, search, tourFor } from './helpIndex.js';
 import { HELP } from './helpContent.js';
 
 const FONT = '"Segoe UI", system-ui, sans-serif';
@@ -126,7 +128,7 @@ export function PageView({ page, onLink, index = HELP }) {
   return (
     <article style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ fontSize: 12, color: t.muted }}>
-        {APPS[page.app]}{page.capitulo ? ` › ${page.capitulo}` : ''} · {KINDS[page.tipo] || page.tipo} · al día el {page.actualizado.split('-').reverse().join('/')}
+        {APPS[page.app]}{page.capitulo ? ` › ${page.capitulo}` : ''} · {KINDS[page.tipo] || page.tipo}{page.duracion ? ` · ${page.duracion}` : ''} · al día el {page.actualizado.split('-').reverse().join('/')}
       </div>
       <h2 style={{ margin: 0, fontSize: 22, lineHeight: 1.25, color: t.text }}>{page.titulo}</h2>
       {page.captura && !src && (
@@ -169,6 +171,17 @@ export function PageView({ page, onLink, index = HELP }) {
             <div key={k} style={{ borderRadius: 8, padding: '10px 12px', background: c.bg, border: `1px solid ${c.border}55` }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: c.title, marginBottom: 2 }}>{CALLOUTS[block.kind]}</div>
               <div style={text}><Inline text={block.text} onLink={onLink} t={t} /></div>
+            </div>
+          );
+        }
+        if (block.type === 'table') {
+          const cell = { border: `1px solid ${t.line}`, padding: '5px 7px', textAlign: 'left', verticalAlign: 'top' };
+          return (
+            <div key={k} style={{ overflowX: 'auto' }}>
+              <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13, lineHeight: 1.45, color: t.text }}>
+                {block.head && <thead><tr>{block.head.map((c, j) => <th key={j} style={{ ...cell, background: t.hover }}><Inline text={c} onLink={onLink} t={t} /></th>)}</tr></thead>}
+                <tbody>{block.rows.map((row, r) => <tr key={r}>{row.map((c, j) => <td key={j} style={cell}><Inline text={c} onLink={onLink} t={t} /></td>)}</tr>)}</tbody>
+              </table>
             </div>
           );
         }
@@ -368,7 +381,7 @@ export function HelpCenter({ app = 'app1', open = { kind: 'home' }, onClose, asP
 }
 
 /** El panel de la derecha: la página de la pantalla a la vista, con las demás de esa pantalla */
-export function HelpPanel({ app, screen, onClose, onCenter, index = HELP }) {
+export function HelpPanel({ app, screen, onClose, onCenter, onTour, index = HELP }) {
   useUiTheme();
   const t = tone();
   const { pages, exact } = useMemo(() => pagesFor(index, app, screen), [index, app, screen]);
@@ -387,7 +400,7 @@ export function HelpPanel({ app, screen, onClose, onCenter, index = HELP }) {
   const diags = index.diagnoses.filter(item => inApp({ app: item.app }, app));
   const pill = (on) => ({ padding: '3px 9px', borderRadius: 999, border: `1px solid ${on ? t.accent : t.line}`, background: on ? t.accentSoft : t.bg, color: t.text, cursor: 'pointer', font: 'inherit', fontSize: 12 });
   return createPortal(
-    <aside role="dialog" aria-label="Ayuda de esta pantalla"
+    <aside role="dialog" aria-label="Ayuda de esta pantalla" data-help-ui="panel"
       style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(460px, 100vw)', zIndex: 99999, background: t.page, color: t.text, borderLeft: `1px solid ${t.line}`, boxShadow: '-8px 0 24px rgba(0,0,0,0.18)', display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: `1px solid ${t.line}`, background: t.bg }}>
         <span style={{ color: t.accent, display: 'inline-flex' }}><HelpIcon size={18} /></span>
@@ -413,6 +426,10 @@ export function HelpPanel({ app, screen, onClose, onCenter, index = HELP }) {
       <div style={{ display: 'flex', gap: 8, padding: '10px 14px', borderTop: `1px solid ${t.line}`, background: t.bg }}>
         <button type="button" onClick={() => onCenter?.({ kind: 'home' })}
           style={{ flex: 1, height: 36, borderRadius: 8, border: 'none', background: t.accent, color: '#FFFFFF', fontWeight: 600, cursor: 'pointer', font: 'inherit', fontSize: 13 }}>Centro de ayuda</button>
+        {onTour && (
+          <button type="button" onClick={onTour}
+            style={{ flex: 1, height: 36, borderRadius: 8, border: `1px solid ${t.line}`, background: t.bg, color: t.text, fontWeight: 600, cursor: 'pointer', font: 'inherit', fontSize: 13 }}>Ver el tour</button>
+        )}
         {diags.length > 0 && (
           <button type="button" onClick={() => onCenter?.({ kind: 'diag', id: diags[0].id })}
             style={{ flex: 1, height: 36, borderRadius: 8, border: `1px solid ${t.line}`, background: t.bg, color: t.text, fontWeight: 600, cursor: 'pointer', font: 'inherit', fontSize: 13 }}>Algo no funciona</button>
@@ -424,6 +441,120 @@ export function HelpPanel({ app, screen, onClose, onCenter, index = HELP }) {
 }
 
 /**
+ * El elemento de un paso del tour, como lo busca capturar.cjs: por selector CSS o por el comienzo de su texto (el más
+ * chico), solo entre los visibles en la ventana. Devuelve su caja o null.
+ */
+export function findTarget(spec) {
+  if (!spec || typeof document === 'undefined') return null;
+  const visible = (el) => {
+    const r = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none'
+      && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+  };
+  let list = [];
+  try {
+    if (spec.selector) list = [...document.querySelectorAll(spec.selector)];
+    else if (spec.texto) {
+      const tags = spec.etiqueta || 'button,a,label,select,span,div,h1,h2,h3,h4,b,strong,input';
+      list = [...document.querySelectorAll(tags)].filter(el => (el.textContent || el.value || '').trim().startsWith(spec.texto));
+      list.sort((a, b) => a.getBoundingClientRect().width * a.getBoundingClientRect().height - b.getBoundingClientRect().width * b.getBoundingClientRect().height);
+    }
+  } catch { return null; }
+  // Lo de la ayuda (panel, centro, el propio tour) no cuenta
+  list = list.filter(el => visible(el) && !el.closest('[data-help-ui]'));
+  const el = list[spec.indice || 0];
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+}
+
+/** Los globos del tour: uno por paso, sobre su elemento, con Anterior, Siguiente y Terminar (o Esc) */
+export function HelpTour({ steps, onClose }) {
+  useUiTheme();
+  const t = tone();
+  // Todos los pasos: uno cuyo elemento todavía no está a la vista sale centrado, con una nota
+  const [list] = useState(() => steps || []);
+  const [k, setK] = useState(0);
+  const [box, setBox] = useState(null);
+  useEffect(() => { if (!list.length) onClose?.(); }, [list, onClose]);
+  useEffect(() => {
+    const update = () => setBox(list[k] ? findTarget(list[k].spec) : null);
+    update();
+    const id = setInterval(update, 400);
+    window.addEventListener('resize', update);
+    return () => { clearInterval(id); window.removeEventListener('resize', update); };
+  }, [k, list]);
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose?.();
+      if (event.key === 'ArrowRight') setK(i => Math.min(i + 1, list.length - 1));
+      if (event.key === 'ArrowLeft') setK(i => Math.max(i - 1, 0));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [list, onClose]);
+  if (!list.length) return null;
+  const step = list[k];
+  const width = 320;
+  const pad = 6;
+  const below = box ? box.y + box.h + 190 < innerHeight : true;
+  const top = box ? (below ? box.y + box.h + 12 : Math.max(8, box.y - 12 - 180)) : innerHeight / 2 - 90;
+  const left = box ? Math.min(Math.max(8, box.x + box.w / 2 - width / 2), innerWidth - width - 8) : innerWidth / 2 - width / 2;
+  const last = k === list.length - 1;
+  const btn = (primary) => ({ height: 30, padding: '0 12px', borderRadius: 7, border: primary ? 'none' : `1px solid ${t.line}`, background: primary ? t.accent : t.bg, color: primary ? '#FFFFFF' : t.text, fontWeight: 600, cursor: 'pointer', font: 'inherit', fontSize: 12.5 });
+  return createPortal(
+    <div data-help-ui="tour" style={{ position: 'fixed', inset: 0, zIndex: 100001, pointerEvents: 'none', fontFamily: FONT }}>
+      {box && (() => {
+        // El fondo se oscurece con cuatro franjas alrededor del elemento, que queda a la vista y enmarcado
+        const x0 = Math.max(0, box.x - pad);
+        const y0 = Math.max(0, box.y - pad);
+        const x1 = Math.min(innerWidth, box.x + box.w + pad);
+        const y1 = Math.min(innerHeight, box.y + box.h + pad);
+        const dim = { position: 'fixed', background: 'rgba(10,12,18,0.45)' };
+        return (
+          <>
+            <div style={{ ...dim, left: 0, top: 0, width: '100vw', height: y0 }} />
+            <div style={{ ...dim, left: 0, top: y1, width: '100vw', bottom: 0 }} />
+            <div style={{ ...dim, left: 0, top: y0, width: x0, height: y1 - y0 }} />
+            <div style={{ ...dim, left: x1, top: y0, right: 0, height: y1 - y0 }} />
+            <div data-help-ui="tour-box" style={{ position: 'fixed', left: x0, top: y0, width: x1 - x0, height: y1 - y0, borderRadius: 8, border: `2px solid ${t.accent}` }} />
+          </>
+        );
+      })()}
+      <div role="dialog" aria-label="Tour de esta pantalla"
+        style={{ position: 'fixed', left, top, width, pointerEvents: 'auto', background: t.page, color: t.text, borderRadius: 10, border: `1px solid ${t.line}`,
+          boxShadow: '0 10px 30px rgba(0,0,0,0.28)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: t.muted }}>
+          <Num n={step.n} t={t} size={20} />
+          <span style={{ flex: 1 }}>{step.titulo} · {k + 1} de {list.length}</span>
+          <button type="button" onClick={onClose} aria-label="Terminar el tour" title="Terminar (Esc)"
+            style={{ width: 24, height: 24, borderRadius: 6, border: `1px solid ${t.line}`, background: t.bg, color: t.text, cursor: 'pointer', fontSize: 14, lineHeight: 1 }}>×</button>
+        </div>
+        <div style={{ fontSize: 13.5, lineHeight: 1.5 }}><Inline text={step.text} onLink={() => {}} t={t} /></div>
+        {!box && <div style={{ fontSize: 12, color: t.muted }}>No está a la vista ahora: puede estar más abajo, en otra pestaña o aparecer al abrir algo.</div>}
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+          {k > 0 && <button type="button" style={btn(false)} onClick={() => setK(k - 1)}>Anterior</button>}
+          <button type="button" style={btn(true)} onClick={() => (last ? onClose?.() : setK(k + 1))}>{last ? 'Terminar' : 'Siguiente'}</button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/** Un tour a la vez, aunque haya dos botones «?» montados (la barra común y el encabezado del gráfico) */
+const TOUR = { busy: false };
+
+/** ¿Se puede abrir solo el tour de esta pantalla? No en las capturas del manual ni si ya se vio */
+function tourAllowed(screen) {
+  try {
+    if (window.__manualFind || localStorage.getItem('help_tour_off') === '1') return false;
+    return localStorage.getItem(`help_tour_${screen}`) !== '1';
+  } catch { return false; }
+}
+
+/**
  * El botón «?» con su panel y su centro. app: 'app1' o 'suite'. screen: la pantalla a la vista («suite:bot/cabina»).
  * className y children: el aspecto de los botones de esa barra. onOpenCenter: si se da, el centro lo abre la app (el
  * centro de quien lo usa); si no, se abre encima.
@@ -431,6 +562,29 @@ export function HelpPanel({ app, screen, onClose, onCenter, index = HELP }) {
 export function HelpButton({ app, screen, className, style, children, onOpenCenter }) {
   const [panel, setPanel] = useState(false);
   const [center, setCenter] = useState(null);
+  const [tour, setTour] = useState(null);
+  const ref = useRef(null);
+  const steps = useMemo(() => (screen ? tourFor(HELP, app, screen) : []), [app, screen]);
+  // La primera vez que se abre una pantalla con tour, se ofrece solo; nunca con este botón oculto (un módulo que la
+  // suite deja montado detrás) y solo si alguno de sus elementos está a la vista
+  useEffect(() => {
+    if (!steps.length) return undefined;
+    const id = setTimeout(() => {
+      const r = ref.current?.getBoundingClientRect();
+      if (TOUR.busy || !r || !r.width || !tourAllowed(screen) || !steps.some(step => findTarget(step.spec))) return;
+      try { localStorage.setItem(`help_tour_${screen}`, '1'); } catch { /* sin almacenamiento: se ofrece otra vez */ }
+      TOUR.busy = true;
+      setTour(steps);
+    }, 2500);
+    return () => clearTimeout(id);
+  }, [steps, screen]);
+  const closeTour = () => { TOUR.busy = false; setTour(null); };
+  const startTour = () => {
+    if (TOUR.busy) return;
+    setPanel(false);
+    TOUR.busy = true;
+    setTour(steps);
+  };
   const openCenter = (view) => {
     setPanel(false);
     if (onOpenCenter) onOpenCenter(view);
@@ -438,11 +592,12 @@ export function HelpButton({ app, screen, className, style, children, onOpenCent
   };
   return (
     <>
-      <button type="button" className={className} style={style} onClick={() => setPanel(open => !open)}
+      <button ref={ref} type="button" className={className} style={style} onClick={() => setPanel(open => !open)}
         title="Ayuda de esta pantalla" aria-label="Ayuda de esta pantalla" aria-expanded={panel} data-help="ayuda">
         {children || <HelpIcon />}
       </button>
-      {panel && <HelpPanel app={app} screen={screen} onClose={() => setPanel(false)} onCenter={openCenter} />}
+      {panel && <HelpPanel app={app} screen={screen} onClose={() => setPanel(false)} onCenter={openCenter} onTour={steps.length ? startTour : null} />}
+      {tour && <HelpTour steps={tour} onClose={closeTour} />}
       {center && <HelpCenter app={app} open={center} onClose={() => setCenter(null)} />}
     </>
   );

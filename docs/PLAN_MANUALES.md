@@ -286,3 +286,14 @@ Cada fase se prueba en una copia aislada a 1366×768 y queda en main como las de
 - **El contenido:** dos páginas de inicio, tres de referencia con su captura y sus números, y 20 síntomas (10 por app).
 - **Las pruebas:** `frontend/tests/help.test.mjs` (el lector y el manual real: sin problemas, cada pantalla existe, cada archivo existe, cada captura tiene sus números) y `docs/manual/revisar.py`.
 - **Visto** en copias aisladas a 1366×768, en Nítido y en Oscuro (la Suite).
+
+---
+
+## 12. Fases 2 a 5, hechas (04/12)
+
+- **Fase 2:** 62 páginas de referencia (las de la Suite del día a día primero, después el resto de App 1 y la Suite), cada una con varias capturas numeradas (`[marcas otra.png]`) y tablas.
+- **Fase 3:** los 8 tutoriales de la sección 8.2.
+- **Fase 4:** `docs/manual/herramientas/pdf.cjs` y los cinco PDF en `docs/manual/pdf/`.
+- **Fase 5:** el tour sale de las marcas de las capturas (sección 3.4 cambiada: no hay `data-help` ni archivos de tour; así no se toca ninguna pantalla).
+- Detalle en la entrada del 04/12 de `docs/HISTORIAL_CAMBIOS.md`.
+

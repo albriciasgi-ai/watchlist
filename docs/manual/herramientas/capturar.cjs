@@ -37,6 +37,8 @@ const { app, BrowserWindow } = require('electron');
 
 // Lo que corre en la página: encontrar un elemento visible por selector o por su texto
 const FINDER = `
+// El tour de la ayuda no se abre solo en las capturas
+try { localStorage.setItem('help_tour_off', '1'); } catch (e) {}
 window.__manualFind = (spec, anywhere) => {
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && (anywhere || (r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth)); };
@@ -154,7 +156,8 @@ async function shoot(item, base) {
   const marks = [];
   for (const mark of item.marcas || []) {
     const box = await win.webContents.executeJavaScript(`window.__manualFind(${JSON.stringify(mark)})`);
-    if (!box) throw new Error(`${item.archivo}: la marca ${mark.n} no encuentra ${JSON.stringify(mark)}`);
+    // Una marca que no se encuentra se salta (04/12/2026): la imagen sale igual y la prueba del manual avisa
+    if (!box) { console.warn(`aviso ${item.archivo}: la marca ${mark.n} no encuentra ${JSON.stringify(mark)}`); continue; }
     const at = place(box, mark.donde);
     marks.push({
       n: mark.n,
@@ -175,6 +178,8 @@ async function shoot(item, base) {
 }
 
 app.disableHardwareAcceleration();
+// Cada captura abre y cierra su ventana: sin esto, Electron se cerraba tras la primera (04/12/2026)
+app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const list = JSON.parse(fs.readFileSync(path.join(IMG, 'LISTA.json'), 'utf8'));
   const only = process.argv.slice(2).filter(arg => arg.endsWith('.png'));
