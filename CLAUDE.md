@@ -46,6 +46,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 | `12.AltagraciaTradingSuite/` | **App nueva en tiempo real (gráfico de App 1 en vivo + bot), en construcción** | 13000 | 13001 (Vite) |
 | `13.AltagraciaMobile/` | **App Android (Capacitor) para seguir los trades del bot, solo lectura** | puerta móvil de la suite, 13002 | 13010 (Vite, desarrollo) |
 | `15.AltagraciaUnificada/` | **App 1, la suite y el bot en una sola ventana de Electron (03/12), sin copiarlas** | usa las de cada una | 9002 (página de App 1) |
+| `16.AltagraciaInstalador/` | **Instalador (Setup.exe) de la app 15 para otro PC (04/12)** | — | — |
 
 **Stack comun:**
 - Frontend: React 18 + Vite + uPlot
@@ -69,6 +70,12 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 ### Últimos cambios
 
 - Guías de indicadores - 4 Diciembre 2026: Interés Abierto, VPA, SMC, El Libro, Order Flow y VWAP
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
+- Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
+- Altagracia unificada + instalador (carpeta 16) - 4 Diciembre 2026: Instalar Altagracia en Otro PC
+- App 1 (y la app 15) - 4 Diciembre 2026: Reglas Nuevas sin Código: Bloque por Fórmula y Kit para Sonnet
+- Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
 - Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai
 - App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
 - App 1 + Altagracia unificada - 4 Diciembre 2026: Pasar los Ajustes de App 1 a la App 15, y la Medición en 5m
@@ -77,9 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite - 4 Diciembre 2026: Manual de la Suite, el Día a Día (fase 2, tanda 1)
 - App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe
 - Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Todo se Maneja desde la App, con los Procesos Sueltos
-- Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
-- Altagracia unificada (carpeta 15) - 3 Diciembre 2026: App 1, la Suite y el Bot en una Sola App de Electron
-- Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
-- App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
-- App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
-- Altagracia Trading Suite - 3 Diciembre 2026: Cómo le va a Cada Estrategia, en los Semáforos

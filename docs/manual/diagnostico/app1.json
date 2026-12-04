@@ -85,6 +85,19 @@
     ]
   },
   {
+    "id": "app1.cocina-formula",
+    "app": "app1",
+    "sintoma": "Un bloque por fórmula no cuenta, o lo pegado no abre",
+    "preguntas": [
+      { "pregunta": "¿Al abrir las opciones del bloque sale un aviso en rojo bajo la fórmula?", "pista": "La fórmula se revisa al abrir el bloque y al pulsar «Aplicar».", "malo": "si", "causa": "La fórmula no vale: una fórmula así no se cumple nunca.", "hacer": "Corrígela con lo que dice el aviso y pulsa «Aplicar»." },
+      { "pregunta": "¿Dice «Sin aplicar» bajo la caja?", "pista": "", "malo": "si", "causa": "Lo escrito todavía no entró a la estrategia.", "hacer": "Pulsa «Aplicar» (o Ctrl+Enter)." },
+      { "pregunta": "¿La fórmula usa «delta» y la moneda no tiene almacén de trades?", "pista": "El delta real sale del almacén.", "malo": "si", "causa": "Sin almacén no hay delta: la fórmula no se cumple.", "hacer": "Baja los días de esa moneda en el Panel Order Flow, o quita «delta» de la fórmula." },
+      { "pregunta": "¿Usa una media o una EMA larga y lo recorrido es poco?", "pista": "Mientras una serie no tiene dato, la vela no cuenta.", "malo": "si", "causa": "La serie todavía se está calentando en esas velas.", "hacer": "Avanza la reproducción o usa menos velas." },
+      { "pregunta": "¿Al pegar dice «No encontré un JSON» o «El JSON no se puede leer»?", "pista": "", "malo": "si", "causa": "La respuesta de la IA vino cortada o con un error.", "hacer": "Pídele que repita solo el bloque JSON, completo." },
+      { "pregunta": "¿Al pegar dice «Se descartaron N bloques»?", "pista": "", "malo": "si", "causa": "La IA usó bloques que no están en el kit.", "hacer": "Pídele que use solo los id del kit, o escribe esa parte como fórmula." }
+    ]
+  },
+  {
     "id": "app1.orden-no-abre",
     "app": "app1",
     "sintoma": "Una señal de la cocina no abrió la orden",

@@ -29,6 +29,96 @@ Las entradas nuevas van arriba, con el mismo formato.
 - **Los grupos de la confluencia** cuentan barras seguidas entre las dibujadas, no velas seguidas. Un «4x» real abarca cuatro días.
 - **Medido para la guía** (BTC 4h, 2021-2026): después de un día en cada cuadrante de precio y OI, ninguno se separa del promedio en las 6 velas siguientes.
 - El backend aislado reescribe `backtesting_cache/BTCUSDT_backtesting_data.json.gz` (restaurado con git). También manda las alertas de Rejection Patterns a `localhost:5000` sin que se pueda cambiar: las guías con ese indicador deben evitarlo.
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
+
+**Pedido:** la app 15 no abría: «Servidor de la suite: error · no respondió el arranque en curso».
+
+**Causa:** el servidor de la suite seguía vivo (grabando) pero ya no escuchaba en el 13000. En `suite.log`: «Accept failed on a socket» con `OSError [WinError 64] El nombre de red especificado ya no está disponible`. En Windows, asyncio (Proactor, Python 3.14) cierra el socket que escucha ante cualquier error al aceptar, y un cliente que se va a mitad del accept da ese error. No venía del cambio del journal; las pruebas en el navegador de esa tarde pudieron ser el cliente que se fue.
+
+**Cambios:**
+1. **`server/accept_guard.py` (nuevo):** reemplaza el bucle de accept de asyncio por uno igual que, con WinError 64, 1236, 10053 o 10054, descarta esa conexión, lo anota en el registro («accept: el cliente se fue… sigue escuchando») y sigue aceptando. Cualquier otro error se comporta como antes.
+2. **`server/main.py`:** lo instala antes de `uvicorn.run`.
+
+**IMPORTANTE:**
+- Probado con un servidor de asyncio y un accept que falla con WinError 64: sin la protección, las conexiones siguientes no entran; con ella, sí.
+- Después, a pedido del usuario («Sí, en los dos»), el mismo `accept_guard.py` va en el bot (`3.TradingBot_Python/backend`, Python 3.13, lo instala antes de `uvicorn.run` con la etiqueta BOT) y en el backend de App 1 (Python 3.14, al cargar `main.py`, que también vale con `--reload`, etiqueta APP1). Cambiar otra versión de Python no ayudaba: la falla está en 3.13 y en 3.14. Probado con el Python de cada uno. Toma efecto al reiniciar cada proceso.
+
+### Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB
+
+**Pedido:** llevar en una USB solo BTC y ETH para empezar, y después ir copiando las otras monedas hasta completar el almacén.
+
+**Cambios:**
+1. `EXPORTAR_DATOS.bat F:\Altagracia BTCUSDT ETHUSDT`: solo el almacén (store y flow) de esas monedas, más lo liviano y las velas del backtester, sin las acciones de Alpaca (unos 5 GB con BTC y ETH). Sin monedas, todo como antes.
+2. Por tandas: otras monedas a la USB y el mismo Setup otra vez en el otro PC; copia solo lo que falta y conserva claves y registros.
+
+**IMPORTANTE:** la suite pone al día sola solo las monedas que ya tienen almacén. Probado con la copia de prueba (4 casos).
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
+
+**Pedido:** en la ficha del trade del journal, «Regla del laboratorio» y «Medidas» eran todo texto y no eran fáciles de entender; pidió un prototipo visual que cupiera en el panel. Tras verlo en el lienzo: «hagámoslo así pero que el rojo sea más suave, como en tonos pastel», y un PDF que explique cada aspecto con imágenes de lo construido.
+
+**Cambios:**
+1. **`web/src/JournalVisual.jsx` (nuevo):** `ReadingVisual` dibuja la lectura de la regla: el puntaje (x de 8 partes, barra de segmentos y lista ✓/×, franja de lectura parcial), los tres marcos (contexto, eficiencia, volumen a favor e impulso), «Dónde entró» (regla de precio con la entrada, la zona y los impulsos, y lo que daría el azar), el OI por hora, el volumen de 15m contra 1x y el medidor VPA de −2 a +2 con cada marco. `MeasuresVisual` dibuja las medidas: el balance (a favor, sin inclinarse, en contra), las 4 que más empujan de cada lado, cada grupo plegable como mapa de calor por marco (15m, 1h, 4h) o en fichas con su barra (percentil, posición, hora, parejas delante/detrás, con dirección, veces lo normal).
+2. **`JournalParts.jsx`:** `ReadingTable` y `MeasuresTable` usan esos dibujos; los avisos (abierto, leyendo, sin lectura) y los momentos siguen igual. «Los tres» pasa a **Comparar**: cada celda con su valor al decidir y al cerrarse. Lo que calculan el servidor y App 1 no cambió.
+3. **`ux.css`:** las clases `jv-*`, con las variables `--ux-*` del estilo elegido; el rojo es pastel (`--ux-down` mezclado con la tarjeta, 9-30% en las celdas), el verde más vivo.
+4. **Guía PDF:** `docs/guias/GUIA_REGLA_Y_MEDIDAS.pdf` (14 páginas, 36 capturas a 2x): cada parte de la regla con su umbral sacado de `observer.py` de App 1, los momentos, el balance con su tabla de escalas, la leyenda y cada grupo de medidas. Fuente en `docs/guias/regla-y-medidas/` (`guia.html`, `capturar.cjs`, `pdf.cjs`, la página de muestra y `LEEME.md`).
+5. **Manual:** `suite/journal-trades.md` al día, síntoma nuevo `suite.regla-parcial` en el diagnóstico y los PDF del manual rehechos.
+
+**IMPORTANTE:**
+- Qué medida tiene dirección se decide en el dibujo por su nombre («a favor», más `ctx_` y `vol_bias_`), sin posiciones, distancias ni conteos. La escala de cada color está en `scaleOf` de `JournalVisual.jsx`.
+- Probado en el navegador con los trades reales (LPTUSDT y otros) en Nítido y con colores oscuros puestos a mano en la página; sin probar en la app 15 de Electron ni en los otros estilos guardados.
+- Las capturas de la guía salen de la lectura guardada de dos trades (LPTUSDT largo, INJUSDT corto) en una página de muestra, sin el bot ni la cuenta. Sus datos (`muestraDatos.json`) no van al repositorio.
+
+### Altagracia unificada + instalador (carpeta 16) - 4 Diciembre 2026: Instalar Altagracia en Otro PC
+
+**Pedido:** el instalador profesional de la app 15 para otro PC (otra cuenta de Windows, sin OneDrive, otra cuenta Bybit Demo y otra de Alpaca paper), en una carpeta nueva, hecho de forma autónoma y probado en cada etapa.
+
+**Cambios:**
+1. **`ORDERFLOW_DATA` en un solo lugar:** `of_paths.py` en el backend de App 1 (13 archivos lo usan, y las carpetas que App 1 guardaba junto a su backend), `settings.py` de la suite, el panel de Order Flow. De fábrica, la ruta de siempre.
+2. **Carpeta de la instalación (`ALTAGRACIA_HOME`):** la variable o `instalacion.json` en la raíz del programa. Con ella, App 1, la suite, el bot, la tarea de liquidaciones y la app 15 leen sus datos, claves y configuración de esa carpeta. Sin ella, nada cambia.
+3. **App 15:** «Exportar mis registros…» e «Importar registros de otro PC…» en el menú Altagracia (`lib/registros.py`): el Observador, la cocina, las sesiones de App 1 (de su IndexedDB), el journal y la central de la suite y los trades del bot. Las estrategias se suman sin repetir; lo demás entra aparte en `OrderFlowData/del_otro_pc/<pc>_<fecha>`; las sesiones con «(del otro PC: …)».
+4. **`16.AltagraciaInstalador/`:** `ARMAR.bat` arma `Altagracia-Setup-1.0.0.exe` (NSIS con desinstalador; Python 3.14 con todos los paquetes, las dos páginas armadas, Electron y el código). El asistente pide la carpeta del programa y la de datos, «Copiar la historia de mercado del disco», las claves (Bybit Demo, Alpaca paper, Coinalyze) y las opciones (acceso directo, menú Inicio, abrir con Windows, tarea diaria). `EXPORTAR_DATOS.bat` arma `datos\` en el disco externo. Actualizar = otro Setup encima.
+
+**IMPORTANTE:**
+- Probado de punta a punta en este PC, en otra carpeta y con otra carpeta de datos, puertos aparte y claves falsas: instalar, la app con la suite y App 1, el bot en Demo, exportar e importar, actualizar y desinstalar. Ninguna orden; los procesos del usuario sin tocar.
+- **Sin probar con otro usuario de Windows** (no creé una cuenta) ni el asistente con ventanas (se probó en silencio). El Setup no está firmado: SmartScreen avisa.
+- Las pruebas de App 1 y de la suite dan lo mismo antes y después. Detalle en `16.AltagraciaInstalador/NOTAS_TECNICAS.md`.
+### App 1 (y la app 15) - 4 Diciembre 2026: Reglas Nuevas sin Código: Bloque por Fórmula y Kit para Sonnet
+
+**Pedido:** «cómo podemos hacer nuevas reglas para la cocina de estrategias en app 15 utilizando sonnet en un plan gratuito de claude en lugar del max?» y luego «ok, hagamos los 2. En la app 15» (el bloque por fórmula y el kit para pegar estrategias).
+
+**Cambios:**
+1. **Bloque por fórmula** (`backend/kitchen_formula.py`, nuevo): una condición escrita a mano sobre las velas, como `cierre > ema(cierre, 50) y volumen > 2 * media(ant(volumen, 1), 20)`.
+   - Dos bloques en la familia «Fórmula escrita a mano»: `fx` (estado) y `fxe` (evento: la vela en que pasa de no a sí).
+   - Series: apertura, alto, bajo, cierre, volumen, atr, hora, dia, lado y delta (real, con almacén). Funciones: ema, media, rsi, maximo, minimo, suma, mediana, desv, ant, cruza_arriba, cruza_abajo, mayor, menor, abs, signo.
+   - Se lee con `ast` y nunca se ejecuta. `ant` solo mira atrás; una vela sin dato no cuenta. `ema(cierre, 50)` es la EMA 50 de los demás bloques.
+   - La caja de la fórmula se revisa con «Aplicar» (Ctrl+Enter) en `POST /api/kitchen/formula/check`; el motivo sale en rojo.
+2. **Kit para Sonnet** (`kitchenKit.js`, nuevo), en la sección Guardar de la cocina:
+   - «Copiar kit para Sonnet» y «Bajar el kit (.md)»: el formato y todos los bloques, armados con el catálogo de la página (unos 42 KB). También en `docs/KIT_COCINA_SONNET.md` (`node tests/kitchen_kit.mjs`).
+   - «Pegar estrategia (JSON)»: toma el bloque JSON de la respuesta entera de la IA y lo abre como borrador sin guardar; dice qué bloques descartó, si faltaba la salida y qué fórmulas no valen.
+   - «Copiar como JSON»: la estrategia de la cocina, para guardarla aparte o pedir cambios.
+   - Si el sistema no deja copiar, el texto queda a la vista para copiarlo con Ctrl+C.
+3. **Manual:** página nueva `app1/cocina-formula.md`; `app1/cocina.md` y el síntoma `app1.cocina-formula` del diagnóstico, al día.
+4. **Pruebas:** `tests/test_kitchen_formula.py` (31, con «lo ya cerrado no cambia al llegar velas nuevas»); `test_kitchen.py` conoce el evento nuevo. Pasan las de la cocina (138), `kitchen.test.mjs` (46) y `test_search_kitchen.py` (11).
+
+**IMPORTANTE:**
+- La app 15 usa la misma cocina de App 1: hay que reiniciar el backend de App 1 y volver a armar su página (`build_app1.mjs`) para verlo ahí.
+- Nada de esto valida una estrategia: lo dice «Probar» en el backtesting global.
+- **Visto** en una copia aislada (backend del worktree en 9100 con estrategias en una carpeta temporal, página en 5180), a 1366×768, en el backtesting global: pegar con un bloque inventado y una fórmula mala, corregirla (14,730 de 129,214 velas en la fase 1), el evento por fórmula (11,445) y copiar el kit con un clic. Sin ver en la simulación manual (la copia no terminó de cargar las velas), en Electron ni en Oscuro. Sin capturas nuevas para el manual.
+- **Después (04/12, al revisar «pruebaSonnet»):** al pegar, un estado dentro de un paso quedaba sin su «se cumple en esas velas» y un evento en el contexto sin su «en las últimas N velas»: el motor lo ponía solo, pero la página lo rotulaba distinto. `normalizeDoc` lo saca ahora de la capa, como `addBlock`.
+### Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
+
+**Pedido:** «mirando el heatmap de la app15, veo que aparecen muchos mensajes encima del gráfico y no se ve lo que ocurre»; eligió mostrar el detalle solo al pasar el mouse y juntar las leyendas de arriba en una fila corta («haz a+d, para la app 15, las otras las estamos dejando atrás»).
+
+**Cambios:**
+1. **`indicators/overlayHover.js` (nuevo):** fichas cortas en una sola fila arriba (`legendChip`) y globos de detalle que se dibujan al final, encima de todo (`addTip`, `drawTips`). La fila y los globos viven en el `priceContext` de cada cuadro.
+2. **El gráfico (`MiniChart.jsx`)** pasa la posición del mouse a los indicadores (`priceContext.mouse`, null al salir o al arrastrar); `IndicatorManager.renderOverlays` dibuja los globos al final.
+3. **Defensa de zona:** solo los círculos con su letra; el detalle de una visita (cuánto quedó, lo negociado, la antigüedad) al pasar el mouse por ella. Las zonas cercanas al precio, una marca chica en el borde derecho («DX ◂»), con su estado al pasar el mouse. Antes, la última visita de cada zona y cada zona cercana llevaban una etiqueta larga siempre a la vista.
+4. **Las cuatro leyendas** (mapa, niveles sostenidos, defensa y liquidaciones de Hyperliquid), antes una línea larga cada una, son fichas: «Mapa 30 min ■ compra ■ venta», «Niveles ≥ 30 min», «Defensa 12/31», «Liq. HL»; con ⓘ, la explicación al pasar el mouse. Error y «cargando…» siguen a la vista.
+5. **Manual:** `suite/mapa-liquidez.md` al día.
+
+**IMPORTANTE:**
+- El código es de App 1 (lo usan la suite y la app 15): App 1 también lo ve así donde tenga esas capas.
+- Probado en el navegador con datos inventados (círculos, fichas, globos de una letra, una zona y una ficha). Sin ver en la app 15 con libro real ni en Oscuro. La captura `suite-mapa.png` del manual sigue con las leyendas viejas.
 
 ### Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai
 
@@ -36,7 +126,7 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 **Cambios:**
 1. **`15.AltagraciaUnificada/artefactos/`:** los 12 artefactos de la cuenta en su última versión, uno por carpeta (`01_` a `12_`), con `LEEME.md` (título, fecha y enlace de cada uno). 75 archivos, 6,8 MB; las huellas sha256 coinciden con las del servidor. Ninguno tenía imágenes ni archivos subidos aparte.
-2. **Tres páginas web** (Gimnasio Trading, Price ladder y footprint, Laboratorio de Order Flow): un `index.html` completo cada una. El laboratorio (4,7 MB) es la copia local de `OrderFlowData\research\lab\laboratorio.html`, igual a la publicada salvo las primeras líneas que pone el servidor.
+2. **Tres páginas web** (Gimnasio Trading, Price ladder y footprint, Laboratorio de Order Flow): un `index.html` completo cada una. El laboratorio (4,7 MB) es la copia local de `OrderFlowData\research\lab\laboratorio.html`, igual a la publicada salvo las primeras líneas que pone el servidor. Cada una se abre con su `.bat` en la carpeta de la app 15 (`ABRIR_GIMNASIO_TRADING.bat`, `ABRIR_PRICE_LADDER.bat`, `ABRIR_LABORATORIO_ORDER_FLOW.bat`), pedidos después.
 3. **Nueve lienzos** (manuales, panel del backtesting global, informes del journal, barrido y búsqueda, radiografía del trade, tira de los semáforos, watchlist, concepto de Bot/Journal/Semáforos, editor por bloques): sus pantallas `project/*.dc.html` y `project/canvas.json`.
 
 **IMPORTANTE:**

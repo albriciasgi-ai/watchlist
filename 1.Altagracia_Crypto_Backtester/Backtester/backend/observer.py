@@ -14,6 +14,8 @@ import datetime as dt
 import json
 import math
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import random
 import re
 import threading
@@ -25,7 +27,7 @@ import footprint_store
 import oi_store
 import vpa
 
-OBSERVER_DIR = Path(os.environ.get("ORDERFLOW_OBSERVER", r"C:\Users\inven\OrderFlowData\observer"))
+OBSERVER_DIR = Path(os.environ.get("ORDERFLOW_OBSERVER", of_paths.data("observer")))
 JOURNAL_NAME = "journal.jsonl"
 
 RULE = {

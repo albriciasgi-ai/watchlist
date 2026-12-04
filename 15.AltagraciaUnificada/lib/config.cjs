@@ -14,6 +14,18 @@ const SUITE_DIR = path.join(REPO, '12.AltagraciaTradingSuite');
 const APP1_DIR = path.join(REPO, '1.Altagracia_Crypto_Backtester', 'Backtester');
 const BOT_DIR = path.join(REPO, '3.TradingBot_Python');
 
+// Instalada con Setup.exe (16.AltagraciaInstalador, 04/12/2026): REPO es la carpeta resources del programa y el
+// instalador deja ahi instalacion.json con la carpeta de datos (ALTAGRACIA_HOME). Con ella, la configuracion, los
+// registros y los datos van en esa carpeta, y los tres procesos usan el Python que trae el programa. La variable
+// pasa a los procesos que se lanzan: App 1, la suite y el bot leen de ahi lo suyo. Sin ella (este PC), nada cambia.
+const INSTALL_FILE = path.join(REPO, 'instalacion.json');
+function installHome(env = process.env) {
+  if (env.ALTAGRACIA_HOME) return env.ALTAGRACIA_HOME;
+  try { return JSON.parse(fs.readFileSync(INSTALL_FILE, 'utf-8').replace(BOM, '')).home || ''; } catch { return ''; }
+}
+const BOM = /^\uFEFF/;
+const BUNDLED_PY = path.join(REPO, 'python', 'python.exe');
+
 function readJson(file) {
   try {
     if (file && fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf-8'));
@@ -30,8 +42,11 @@ const first = (...vals) => vals.find((v) => v !== undefined && v !== null && v !
 const fromCfg = (p) => (p ? (path.isAbsolute(p) ? p : path.resolve(APP_DIR, p)) : undefined);
 
 function loadConfig(env = process.env) {
-  const cfg = readJson(env.UNI_CONFIG || path.join(APP_DIR, 'config', 'unificada.json'));
-  const suiteCfg = readJson(env.SUITE_CONFIG || path.join(SUITE_DIR, 'config', 'suite.json'));
+  const home = installHome(env);
+  if (home && !env.ALTAGRACIA_HOME) env.ALTAGRACIA_HOME = home; // la heredan los procesos que se lanzan
+  const py = home && fs.existsSync(BUNDLED_PY) ? BUNDLED_PY : undefined;
+  const cfg = readJson(env.UNI_CONFIG || (home ? path.join(home, 'config', 'unificada.json') : path.join(APP_DIR, 'config', 'unificada.json')));
+  const suiteCfg = readJson(env.SUITE_CONFIG || (home ? path.join(home, 'config', 'suite.json') : path.join(SUITE_DIR, 'config', 'suite.json')));
   const c = { suite: cfg.suite || {}, app1: cfg.app1 || {}, bot: cfg.bot || {} };
 
   const suitePort = first(int(env.SUITE_PORT), int(c.suite.port), int(suiteCfg.port), 13000);
@@ -42,13 +57,23 @@ function loadConfig(env = process.env) {
   return {
     appDir: APP_DIR,
     repo: REPO,
-    dataDir: first(env.UNI_DATA_DIR, cfg.data_dir, path.join(APP_DIR, 'data')),
+    home: home || null,
+    // Instalada: las paginas vienen armadas y el codigo no cambia (no hay npm ni --reload)
+    installed: !!home,
+    // Donde estan los registros que se exportan e importan (lib/registros.py): las mismas reglas de cada app
+    registros: {
+      orderflowData: first(env.ORDERFLOW_DATA, home ? path.join(home, 'OrderFlowData') : undefined, suiteCfg.orderflow_data, 'C:\\Users\\inven\\OrderFlowData'),
+      suiteData: first(env.SUITE_DATA_DIR, suiteCfg.data_dir, home ? path.join(home, 'suite') : path.join(SUITE_DIR, 'data')),
+      botJournal: first(env.BOT_JOURNAL_DIR, home ? path.join(home, 'bot', 'journal') : path.join(BOT_DIR, 'journal')),
+      app1Dir: home ? path.join(home, 'app1') : path.join(APP1_DIR, 'backend'),
+    },
+    dataDir: first(env.UNI_DATA_DIR, cfg.data_dir, home ? path.join(home, 'unificada') : path.join(APP_DIR, 'data')),
     suite: {
       dir: SUITE_DIR,
       webDir: path.join(SUITE_DIR, 'web'),
       port: suitePort,
       origin: `http://127.0.0.1:${suitePort}`,
-      python: first(env.SUITE_PYTHON, c.suite.python, suiteCfg.python, 'C:\\Python314\\python.exe'),
+      python: first(env.SUITE_PYTHON, c.suite.python, suiteCfg.python, py, 'C:\\Python314\\python.exe'),
       script: path.join(SUITE_DIR, 'server', 'main.py'),
       launch: flag(first(env.UNI_SUITE_LAUNCH, c.suite.launch), true),
     },
@@ -58,9 +83,9 @@ function loadConfig(env = process.env) {
       frontendDir: path.join(APP1_DIR, 'frontend'),
       port: app1Port,
       origin: `http://127.0.0.1:${app1Port}`,
-      python: first(env.UNI_APP1_PYTHON, fromCfg(c.app1.python), path.join(APP1_DIR, 'backend', '.venv', 'Scripts', 'python.exe')),
+      python: first(env.UNI_APP1_PYTHON, fromCfg(c.app1.python), py, path.join(APP1_DIR, 'backend', '.venv', 'Scripts', 'python.exe')),
       // Como lo arranca su .bat: con --reload, asi el backend toma solo el codigo nuevo
-      reload: flag(first(env.UNI_APP1_RELOAD, c.app1.reload), true),
+      reload: flag(first(env.UNI_APP1_RELOAD, c.app1.reload), !home),
       launch: flag(first(env.UNI_APP1_LAUNCH, c.app1.launch), true),
       webPort: app1WebPort,
       webOrigin: `http://127.0.0.1:${app1WebPort}`,
@@ -69,7 +94,7 @@ function loadConfig(env = process.env) {
     bot: {
       dir: BOT_DIR,
       url: botUrl,
-      python: first(env.UNI_BOT_PYTHON, fromCfg(c.bot.python), path.join(BOT_DIR, 'backend', '.venv', 'Scripts', 'python.exe')),
+      python: first(env.UNI_BOT_PYTHON, fromCfg(c.bot.python), py, path.join(BOT_DIR, 'backend', '.venv', 'Scripts', 'python.exe')),
       script: path.join(BOT_DIR, 'backend', 'main.py'),
       // El bot escucha siempre en 127.0.0.1:5000: solo se puede lanzar si su direccion es esa
       launchable: /^http:\/\/(127\.0\.0\.1|localhost):5000$/.test(botUrl),

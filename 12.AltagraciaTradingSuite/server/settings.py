@@ -10,16 +10,35 @@ from pathlib import Path
 SUITE_DIR = Path(__file__).resolve().parents[1]
 REPO_DIR = SUITE_DIR.parent
 
+
+def _altagracia_home():
+    """Carpeta de datos de una instalacion de Altagracia (16.AltagraciaInstalador, 04/12/2026): ALTAGRACIA_HOME o el
+    instalacion.json que el instalador deja en la raiz del programa. Sin ninguno (este PC), None y todo sigue igual."""
+    if os.environ.get("ALTAGRACIA_HOME"):
+        return Path(os.environ["ALTAGRACIA_HOME"])
+    try:
+        home = json.loads((REPO_DIR / "instalacion.json").read_text(encoding="utf-8-sig")).get("home")
+        return Path(home) if home else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+HOME = _altagracia_home()
+# Datos de mercado: ORDERFLOW_DATA (la misma variable de App 1); instalado, HOME/OrderFlowData
+ORDERFLOW_DATA = os.environ.get("ORDERFLOW_DATA") or (str(HOME / "OrderFlowData") if HOME else r"C:\Users\inven\OrderFlowData")
+# Instalado: config/suite.json (con las claves de Alpaca) y los datos (journal, central...) en la carpeta de datos
+DEFAULT_CONFIG = HOME / "config" / "suite.json" if HOME else SUITE_DIR / "config" / "suite.json"
+
 DEFAULTS = {
     "host": "127.0.0.1",
     "port": 13000,
     # Bot (3.TradingBot_Python): sigue siendo su propio proceso; la suite lo lee y lo maneja por su API
     "bot_url": "http://127.0.0.1:5000",
     # Almacen de order flow: oficial (store/), nube y PC (live/store, que arma el backend 11000)
-    "orderflow_data": r"C:\Users\inven\OrderFlowData",
+    "orderflow_data": ORDERFLOW_DATA,
     # Backend de App 1: sus lectores (footprint_store, liq_store) son la pieza compartida
     "app1_backend": str(REPO_DIR / "1.Altagracia_Crypto_Backtester" / "Backtester" / "backend"),
-    "data_dir": str(SUITE_DIR / "data"),
+    "data_dir": str(HOME / "suite" if HOME else SUITE_DIR / "data"),
     "bybit_url": "https://api.bybit.com",
     # Paginas que pueden usar la API (el frontend de desarrollo y el servido por este mismo servidor)
     "allowed_origin_hosts": ["localhost", "127.0.0.1"],
@@ -49,7 +68,7 @@ DEFAULTS = {
 
 def load() -> dict:
     cfg = dict(DEFAULTS)
-    path = Path(os.environ.get("SUITE_CONFIG", SUITE_DIR / "config" / "suite.json"))
+    path = Path(os.environ.get("SUITE_CONFIG") or DEFAULT_CONFIG)
     if path.exists():
         try:
             cfg.update(json.loads(path.read_text(encoding="utf-8")))
@@ -63,7 +82,7 @@ def load() -> dict:
 
 
 def config_path() -> Path:
-    return Path(os.environ.get("SUITE_CONFIG", SUITE_DIR / "config" / "suite.json"))
+    return Path(os.environ.get("SUITE_CONFIG") or DEFAULT_CONFIG)
 
 
 def save_keys(changes: dict) -> dict:

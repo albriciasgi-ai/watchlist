@@ -48,7 +48,21 @@ from trading.trade_journal import TRADE_ID_RE, TradeJournal, now_ms
 # Rutas absolutas: el backend funciona aunque se arranque desde otra carpeta
 BACKEND_DIR = Path(__file__).resolve().parent
 # BOT_CONFIG_DIR y BOT_LOG_DIR solo para pruebas: asi nunca tocan la configuracion ni las claves reales
-CONFIG_DIR = Path(os.environ.get("BOT_CONFIG_DIR") or (BACKEND_DIR.parent / "config"))
+def _altagracia_home():
+    """Carpeta de datos de una instalacion de Altagracia (16.AltagraciaInstalador, 04/12/2026): ALTAGRACIA_HOME o el
+    instalacion.json que el instalador deja en la raiz del programa. Sin ninguno (este PC), None y todo sigue igual."""
+    if os.environ.get("ALTAGRACIA_HOME"):
+        return Path(os.environ["ALTAGRACIA_HOME"])
+    try:
+        home = json.loads((BACKEND_DIR.parents[1] / "instalacion.json").read_text(encoding="utf-8-sig")).get("home")
+        return Path(home) if home else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+ALTAGRACIA_HOME = _altagracia_home()
+# Instalado: las claves, la configuracion, el journal y los registros del bot van en ALTAGRACIA_HOME/bot
+CONFIG_DIR = Path(os.environ.get("BOT_CONFIG_DIR") or (ALTAGRACIA_HOME / "bot" / "config" if ALTAGRACIA_HOME else BACKEND_DIR.parent / "config"))
 TRADING_CONFIG_FILE = CONFIG_DIR / "trading_config.json"
 # Journal de trades reales (paso 4): junto a config/, fuera de git. Con BOT_CONFIG_DIR de pruebas queda en su carpeta
 JOURNAL_FILE = Path(os.environ.get("BOT_JOURNAL_DIR") or (CONFIG_DIR.parent / "journal")) / "trades.jsonl"
@@ -56,7 +70,7 @@ JOURNAL_FILE = Path(os.environ.get("BOT_JOURNAL_DIR") or (CONFIG_DIR.parent / "j
 ALPACA_JOURNAL_FILE = JOURNAL_FILE.parent / "alpaca_trades.jsonl"
 
 # Alert log file for received alerts
-ALERT_LOG_DIR = Path(os.environ.get("BOT_LOG_DIR") or (BACKEND_DIR / "logs"))
+ALERT_LOG_DIR = Path(os.environ.get("BOT_LOG_DIR") or (ALTAGRACIA_HOME / "bot" / "logs" if ALTAGRACIA_HOME else BACKEND_DIR / "logs"))
 ALERT_RECEIVED_LOG = ALERT_LOG_DIR / "alerts_received.log"
 
 # Aplicaciones autorizadas a enviar alertas automaticas. Cualquier otro origen,
@@ -3732,5 +3746,8 @@ async def websocket_endpoint(websocket: WebSocket):
 
 if __name__ == "__main__":
     import uvicorn
+    import accept_guard
+    # En Windows, un cliente que se va a mitad del accept cerraba el puerto para siempre (04/12/2026, accept_guard.py)
+    accept_guard.install("BOT")
     # Solo este PC: ningun otro equipo de la red puede enviar ordenes
     uvicorn.run(app, host="127.0.0.1", port=5000, log_level="info")

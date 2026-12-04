@@ -1,0 +1,28 @@
+{
+  "appId": "com.altagracia.app",
+  "productName": "Altagracia",
+  "copyright": "Altagracia",
+  "directories": { "app": "build/stage/app", "output": "build/dist", "buildResources": "instalador" },
+  "electronDist": "node_modules/electron/dist",
+  "asar": false,
+  "npmRebuild": false,
+  "extraResources": [{ "from": "build/stage/res", "to": ".", "filter": ["**/*"] }],
+  "win": { "target": ["nsis"], "icon": "build/stage/app/icon.ico", "signAndEditExecutable": false },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": false,
+    "createStartMenuShortcut": false,
+    "deleteAppDataOnUninstall": false,
+    "runAfterFinish": true,
+    "language": "3082",
+    "installerLanguages": ["es_ES"],
+    "include": "instalador/instalador.nsh",
+    "artifactName": "Altagracia-Setup-${version}.exe",
+    "installerIcon": "build/stage/app/icon.ico",
+    "uninstallerIcon": "build/stage/app/icon.ico",
+    "uninstallDisplayName": "Altagracia"
+  }
+}

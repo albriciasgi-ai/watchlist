@@ -2663,3 +2663,36 @@ Lo que faltaba de programar para el «paso a real», con lo de la fase 8 del bot
   LISTO; CENTRAL permitido en el bot falso; Activos con la sección del periodo y la columna de las fases.
 - **Sin ver:** una orden real a Alpaca paper (pide el visto bueno del usuario), el bot real con esta sección, el periodo
   bajando de verdad, Electron y los estilos oscuros.
+
+## La regla del laboratorio y las medidas en dibujos (04/12)
+
+Pedido del usuario: las pestañas «Regla del laboratorio» y «Medidas» de la ficha del trade eran texto. Prototipo en un
+lienzo de claude.ai y después en la ficha, con el rojo en pastel.
+
+- **`web/src/JournalVisual.jsx`:** `ReadingVisual({ data, symbol })` recibe lo de `/api/journal/reading/<id>` tal cual
+  (`rows`, `conditions`, `coverage`, `reading.oi.blocks`, `reading.vpa.frames`); `MeasuresVisual({ catalog, values,
+  closeValues, empty, compare })` recibe las medidas de un momento (las de `momentValues`). `JournalParts.jsx` conserva
+  los avisos y el selector de momentos; «Comparar» (antes «Los tres») parte cada celda en decidir | cerrar.
+- **Dirección de una medida (`isDirectional`):** su nombre dice «a favor», o es `ctx_`/`vol_bias_`; no cuentan
+  `value_pos`, `smc_place`, `smc_ob`, `w_of_` ni el libro salvo el desequilibrio. El catálogo de App 1 (`measures.py`,
+  cuarto campo) dice qué se voltea en un corto, que no es lo mismo: `poc_dist` se voltea pero no es «a favor».
+- **Fuerza:** `|valor| / scaleOf` hasta 1; menos de 0.15 es «sin inclinarse»; las de −1/0/1 llegan como máximo a 0.8
+  para no tapar a las continuas en «Lo que más empuja». Fuera de lo normal (ámbar): «veces» o «contra sus últimas» ≥ 1.5.
+- **Mapa por marco:** un grupo va a mapa si tiene medidas de dos marcos o más que llevan el marco en su nombre
+  (` 15m`, ` 1h`, ` 4h`); el resto va a fichas. Así el OI («en 1 hora») y el delta de 4 horas quedan en fichas.
+- **Colores:** clases `jv-*` en `ux.css` con `color-mix` sobre `--ux-*` (Chromium 111+). Rojo: `--jv-down` (42% de
+  `--ux-down` con la tarjeta) y celdas de 9 a 30%; verde de 14 a 54%.
+- **Guía:** `docs/guias/GUIA_REGLA_Y_MEDIDAS.pdf`, se rehace como dice `docs/guias/regla-y-medidas/LEEME.md`.
+## Instalada en otro PC (04/12/2026)
+
+`server/settings.py`: `orderflow_data` de fábrica es `ORDERFLOW_DATA` (o la ruta de siempre); con `ALTAGRACIA_HOME` o
+`<raíz>/instalacion.json` (instalador de la carpeta 16), `config/suite.json` (con Alpaca) es `<home>/config/suite.json`,
+los datos `<home>/suite` y el almacén `<home>/OrderFlowData`. `SUITE_CONFIG` y las demás `SUITE_*` siguen mandando.
+
+## El servidor ya no deja de escuchar (04/12)
+
+`server/accept_guard.py`, instalado en `main.py` antes de `uvicorn.run`: en Windows, `BaseProactorEventLoop._start_serving`
+cierra el socket que escucha ante cualquier `OSError` del accept. Con WinError 64 (el cliente se fue a mitad del accept)
+el proceso seguía vivo y grabando, pero el 13000 no aceptaba a nadie. El bucle de reemplazo descarta esa conexión con
+64, 1236, 10053 y 10054 y sigue; el resto, igual que Python. Si una versión nueva de Python cambia `_start_serving`,
+revisar que la copia siga igual a la suya.

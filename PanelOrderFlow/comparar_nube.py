@@ -30,7 +30,7 @@ sys.path.append(site.getusersitepackages())  # numpy tambien con python -I, como
 import numpy as np  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_DATA = Path(r"C:\Users\inven\OrderFlowData")
+DEFAULT_DATA = Path(__import__('os').environ.get('ORDERFLOW_DATA') or r"C:\Users\inven\OrderFlowData")  # ORDERFLOW_DATA, como App 1
 BASE = "https://public.bybit.com/trading/"
 DAY_MS = 86_400_000
 MIN_MS = 60_000

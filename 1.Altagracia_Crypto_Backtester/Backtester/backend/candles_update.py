@@ -13,13 +13,15 @@ elementos hechos con velas (rule_tester.CANDLE_CODES).
 import gzip
 import json
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import sys
 import time
 from pathlib import Path
 
 import httpx
 
-DIR = Path(os.environ.get("TESTER_CANDLES", r"C:\Users\inven\OrderFlowData\candles"))
+DIR = Path(os.environ.get("TESTER_CANDLES", of_paths.data("candles")))
 BASE = "https://api.bybit.com/v5/market"
 FIRST = 1577836800000          # 2020-01-01
 LISTED_BEFORE = 1640995200000  # 2022-01-01: así la moneda tiene las tres fases del probador

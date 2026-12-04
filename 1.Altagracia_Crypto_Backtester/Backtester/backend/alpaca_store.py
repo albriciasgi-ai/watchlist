@@ -26,13 +26,15 @@ Uso (claves de Alpaca en el config/suite.json de la suite, o SUITE_CONFIG con su
 import asyncio
 import datetime as dt
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
 
-DATA = Path(os.environ.get("ORDERFLOW_DATA", r"C:\Users\inven\OrderFlowData"))
+DATA = Path(os.environ.get("ORDERFLOW_DATA", str(of_paths.DATA)))
 ROOT = DATA / "alpaca"
 STORE_DIR = Path(os.environ.get("ALPACA_STORE", str(ROOT / "store")))
 FLOW_DIR = Path(os.environ.get("ALPACA_FLOW", str(ROOT / "flow")))

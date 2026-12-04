@@ -17,6 +17,8 @@ máximo en una roja). A = lado agresor a favor del color, P = lado contrario.
 import datetime as dt
 import math
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -94,7 +96,7 @@ CATALOG.update({
     "GR": ("Orden grande", "band", True, None),
 })
 FLOW_CODES = {"XD", "SM", "BR", "GR"}
-FLOW_DIR = Path(os.environ.get("ORDERFLOW_FLOW", r"C:\Users\inven\OrderFlowData\flow"))
+FLOW_DIR = Path(os.environ.get("ORDERFLOW_FLOW", of_paths.data("flow")))
 # Flujo de las acciones de Alpaca (alpaca_store.py): OrderFlowData/alpaca/flow, junto a alpaca/store
 ALPACA_FLOW_DIR = Path(os.environ.get("ALPACA_FLOW", str(fs.ALPACA_STORE_DIR.parent / "flow")))
 # Flujo de los dias de la nube (live=True), como footprint_store: OrderFlowData/live/flow, junto a live/store.

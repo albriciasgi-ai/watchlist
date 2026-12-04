@@ -1,0 +1,13 @@
+# Un solo Python 3.14 para App 1, la suite y el bot (las versiones de App 1, que estan fijas en su requirements.txt)
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+httpx==0.27.2
+slowapi==0.1.9
+numpy>=2.3
+pydantic>=2.10
+pydantic-settings>=2.6
+python-multipart>=0.0.12
+websockets>=13.1
+# Avisos push de la puerta movil de la suite (apagada de fabrica)
+google-auth>=2.30
+requests>=2.32

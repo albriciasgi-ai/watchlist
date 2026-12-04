@@ -1675,3 +1675,17 @@ if (indicatorStates['Rejection Patterns'] === true) {
 
 ---
 
+## Instalado en otro PC (04/12/2026)
+
+`backend/main.py`: con `ALTAGRACIA_HOME` o `<raíz>/instalacion.json` (instalador de la carpeta 16), la configuración y las
+claves (`credentials.json`, `accounts.json`…) van en `<home>/bot/config`, el journal en `<home>/bot/journal` y los
+registros de alertas en `<home>/bot/logs`. `BOT_CONFIG_DIR`, `BOT_JOURNAL_DIR` y `BOT_LOG_DIR` siguen mandando.
+
+
+## El servidor ya no deja de escuchar (04/12/2026)
+
+`backend/accept_guard.py` (el mismo archivo que en el servidor de la suite y el backend de App 1; cambiar los tres
+juntos). En Windows, asyncio cierra el socket que escucha ante cualquier error del accept, y un cliente que se va a
+mitad del accept (WinError 64) dejaba el puerto cerrado con el proceso vivo. El reemplazo descarta esa conexión con
+64, 1236, 10053 y 10054, lo anota («[BOT] accept: el cliente se fue…») y sigue. Lo instala `main.py` antes de abrir el
+puerto; toma efecto al reiniciar el proceso.
