@@ -250,3 +250,10 @@ había tocado).
 
 **Sin probar:** con los procesos reales del usuario; el aviso de la bandeja cuando el Backtester ya se usó; el sordo de
 verdad en Electron (solo en `run_checks`, con un falso que no escucha).
+
+## Errores de la página en el registro (04/12)
+
+Una pantalla en blanco en el Backtester (al abrir una estrategia de la cocina) no dejaba rastro: es un error de
+JavaScript de la página, y la app no lo anotaba. `main.cjs` escucha `console-message` de cada página y anota en
+`data/registros/app.log` los de nivel error («error de la pagina <url>: <mensaje> (<archivo>:<línea>)»), a lo sumo 200
+por página. Electron 33 pasa el nivel como número (3 = error); las versiones nuevas, como texto en el evento: sirven las dos.

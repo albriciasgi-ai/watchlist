@@ -3,6 +3,16 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Los Errores de la Página Quedan en el Registro
+
+**Pedido:** «en el backtester manual, al intentar abrir una estrategia hecha en la cocina del en vivo, se sigue crasheando la app» (pantalla en blanco).
+
+**Cambios:**
+1. **`main.cjs`:** los errores de JavaScript de cada página van a `data/registros/app.log`, para ver el mensaje de una pantalla en blanco. Notas técnicas de la carpeta 15.
+
+**IMPORTANTE:**
+- No se pudo reproducir: con la estrategia «prueba_OI_delta» (copia), abierta con «Abrir…» y con «Ver su gráfico», en 15m y 5m, el 11/10/2025 y el 31/05/2026, con la página de desarrollo y con la página armada de la app 15 del usuario, abre bien y sin errores. El backend respondió bien en el registro del usuario. Falta que el usuario lo reproduzca para leer el error.
+
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI de la Cocina ya no Traba la App
 
 **Pedido:** «hice una estrategia en la cocina de la app en vivo y parece que quedó bien pero al pasar al backtester, armarla y pedir a la app que la use, se crashea».

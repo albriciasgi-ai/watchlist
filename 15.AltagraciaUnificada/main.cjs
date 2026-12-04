@@ -319,6 +319,16 @@ app.on('web-contents-created', (_e, contents) => {
     if (quitting || d.reason === 'clean-exit') return;
     setTimeout(() => { if (!contents.isDestroyed()) contents.reload(); }, 1500);
   });
+  // Los errores de la pagina van al registro de la app (04/12): una pantalla en blanco es un error de JavaScript al
+  // dibujar, y sin esto no quedaba rastro. A lo sumo 200 por pagina, para no llenar el registro
+  let pageErrors = 0;
+  contents.on('console-message', (ev, level, message, line, source) => {
+    const lvl = typeof level === 'number' ? level : ev && ev.level;   // Electron 33: numero (3 = error); mas nuevo: texto
+    if (!(lvl === 3 || lvl === 'error') || pageErrors >= 200) return;
+    pageErrors += 1;
+    const text = typeof message === 'string' ? message : (ev && ev.message) || '';
+    dlog(`error de la pagina ${contents.getURL()}: ${String(text).slice(0, 2000)}${source ? ` (${source}:${line})` : ''}`);
+  });
 });
 
 // ---------- barra y estado ----------
