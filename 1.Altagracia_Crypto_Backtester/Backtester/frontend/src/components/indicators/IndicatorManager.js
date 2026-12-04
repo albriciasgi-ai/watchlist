@@ -127,6 +127,7 @@ class IndicatorManager {
     // Liquidaciones Hyperliquid (21/11): lo enciende el gráfico principal de la suite; App 1 no tiene esos datos
     this.hyperliquidLiqIndicator = new HyperliquidLiqIndicator(this.symbol, this.interval, this.days);
     this.hyperliquidLiqIndicator.requestRedraw = () => this.requestRedraw?.();
+    this.oiContextIndicator.setZoneSources(this.liquidationsIndicator, this.hyperliquidLiqIndicator);
     // Bill Williams (20/11): los ocho leen un solo cálculo de la ventana a la vista
     this.williamsHub = new WilliamsHub(this.symbol, this.interval);
     const hub = this.williamsHub;

@@ -4,7 +4,11 @@
 // liquidaciones. Prototipo elegido por el usuario: el «E» del lienzo de prototipos.
 import IndicatorBase from './IndicatorBase.js';
 import { candleItemId } from './analysisLevels.js';
-import { OI_CONTEXT_DEFAULTS, cleanOIContextConfig, computeOIContext } from './oiContext.js';
+import { OI_CONTEXT_DEFAULTS, cleanOIContextConfig, computeOIContext, equalSweeps, liqChecks, liqQualifies, zonesTouched } from './oiContext.js';
+import { legPivots, loadSmcSettings, mergeSmcConfig } from './smcStructure.js';
+import { atrOf } from './williams.js';
+import { DAY_MS, activeSource, binWidthFor, buildZones, money, pickZones, windowRange } from './liquidationZones.js';
+import { pickBands } from '../hlLiquidations.js';
 import { TF_MS } from '../backtesting/replayClock.js';
 import { volumeText } from '../backtesting/blindClock.js';
 import { alignY, crispWidth } from '../chartPixels.js';
@@ -19,7 +23,7 @@ const TITLE_H = 18;
 const MIN_MARK_WIDTH = 2;
 // Cambiar estos ajustes obliga a calcular de nuevo; los demás solo cambian el dibujo
 const CALC_KEYS = ['window', 'oiRisePct', 'volBars', 'volRise', 'requireVolume', 'liqRef', 'liqOiX', 'liqDeltaX', 'liqVolX',
-  'swingBars', 'swingLookback', 'swingTolPct', 'onlyAtSwing'];
+  'swingBars', 'swingLookback', 'swingTolPct', 'liqAtZone', 'liqAtSmc', 'liqAtSwing', 'liqCombine', 'useLiqZones', 'useHyperliquid', 'zoneTolPct'];
 
 export function loadOIContextSettings(symbol) {
   try {
@@ -49,6 +53,9 @@ class OIContextIndicator extends IndicatorBase {
     this.volumeIndicator = null;
     this.oiIndicator = null;
     this.orderFlowIndicator = null;
+    this.liquidationsIndicator = null; // Sus zonas y las franjas de Hyperliquid deciden la señal ámbar (04/12)
+    this.hyperliquidIndicator = null;
+    this.zoneStatus = null; // Por qué no hay zonas, para la tarjeta
     this.readings = new Map(); // Inicio de vela → lectura
     this.order = [];           // Inicios de vela calculados, en orden
     this._cacheKey = '';
@@ -62,6 +69,11 @@ class OIContextIndicator extends IndicatorBase {
     this.volumeIndicator = volumeIndicator;
     this.oiIndicator = oiIndicator;
     this.orderFlowIndicator = orderFlowIndicator;
+  }
+
+  setZoneSources(liquidationsIndicator, hyperliquidIndicator) {
+    this.liquidationsIndicator = liquidationsIndicator;
+    this.hyperliquidIndicator = hyperliquidIndicator;
   }
 
   async fetchData() {
@@ -133,7 +145,7 @@ class OIContextIndicator extends IndicatorBase {
   }
 
   /** Calcula las velas a la vista con la historia que piden sus ventanas, solo si algo cambió */
-  _update(known, visibleCandles, knownUntil) {
+  _update(known, visibleCandles, knownUntil, live = false) {
     if (!known?.length || !visibleCandles?.length) return;
     const first = visibleCandles[0].timestamp;
     const lastVisible = visibleCandles[visibleCandles.length - 1].timestamp;
@@ -150,12 +162,13 @@ class OIContextIndicator extends IndicatorBase {
     const last = known[to];
     const key = [from, known[from]?.timestamp, last?.timestamp, last?.close, last?.volume, this.oiIndicator?.dataMap?.size || 0,
       this.orderFlowIndicator?.enabled ? this.orderFlowIndicator.footprintMap?.size || 0 : -1, last?.in_progress ? Math.floor(knownUntil / 60000) : 0,
-      this._calcVersion].join('|');
+      this._calcVersion, this._zoneStamp(live), this.config.liqAtSmc ? JSON.stringify(mergeSmcConfig(loadSmcSettings(this.symbol)).equal) : ''].join('|');
     if (key === this._cacheKey) return;
     this._cacheKey = key;
     const candles = known.slice(from, to + 1);
     const rows = this._rows(candles, knownUntil);
     const out = computeOIContext(rows, c);
+    this._placeLiqs(rows, out, knownUntil, live);
     this.readings = new Map();
     this.order = [];
     rows.forEach((row, i) => {
@@ -163,6 +176,86 @@ class OIContextIndicator extends IndicatorBase {
       this.order.push(row.timestamp);
     });
     this.hasOI = rows.some(row => Number.isFinite(row.oi));
+  }
+
+  // ---------- zonas de liquidación (04/12) ----------
+
+  _needsZones() {
+    return this.config.liqAtZone && (this.config.useLiqZones || this.config.useHyperliquid);
+  }
+
+  /** Lo que cambia las zonas: al llegar datos nuevos se vuelve a decidir cada señal */
+  _zoneStamp(live) {
+    if (!this._needsZones()) return '';
+    const L = this.liquidationsIndicator;
+    const H = this.hyperliquidIndicator;
+    let cells = 0;
+    if (L) for (const list of L.bySource.values()) cells += list.length;
+    return [L?.loadedTo, cells, L?.sources?.length, L?.config?.lookbackDays, L?.config?.binPct, live && H?.enabled ? H.data?.t : 0].join(':');
+  }
+
+  /** Zonas que dibujaría Liquidaciones en esa hora y a ese precio, solo con lo conocido entonces */
+  _liqZonesAt(time, price) {
+    const L = this.liquidationsIndicator;
+    if (!L?.sources?.length || L.loadedTo === null || time > L.loadedTo) return [];
+    const lookback = L.config.lookbackDays * DAY_MS;
+    const source = activeSource(L.sources, time, lookback, L.config.source);
+    if (!source) return [];
+    const cells = L.bySource.get(source.id) || [];
+    const [from, to] = windowRange(cells, time, lookback);
+    const width = binWidthFor(price, L.config.binPct, source.cell_width || 0);
+    const zones = buildZones(cells, from, to, width, L.config);
+    return pickZones(zones, price, L.config).zones.map(zone => ({
+      kind: 'liq', low: zone.low, high: zone.high, usd: zone.total, side: zone.side, source: source.label || source.id
+    }));
+  }
+
+  /** Franjas de Hyperliquid del lado que se liquidó: solo en vivo y si el mapa es de la hora de la vela */
+  _hlBandsAt(time, price, side) {
+    const H = this.hyperliquidIndicator;
+    if (!H?.enabled || !H.data?.buckets?.length || !H.data.t) return [];
+    const near = Math.max(TF_MS[this.interval] || 0, 15 * 60000);
+    if (Math.abs(time - H.data.t) > near) return [];
+    const bands = pickBands(H.data.buckets, price, H.config);
+    const list = side === 'largos' ? bands.below : bands.above;
+    return list.map(band => ({ kind: 'hl', low: band.lo, high: band.hi, usd: band.usd, side: band.side, wallets: band.wallets }));
+  }
+
+  /** Cada candidata del modo 2: busca su zona y su barrido del SMC, y se queda solo si cumple lo marcado */
+  _placeLiqs(rows, out, knownUntil, live) {
+    const c = this.config;
+    const step = TF_MS[this.interval] || 0;
+    // Los iguales con los ajustes del indicador SMC de la moneda (los que dibuja), aunque esté apagado
+    const sweeps = c.liqAtSmc && out.some(r => r.liq)
+      ? equalSweeps(rows, mergeSmcConfig(loadSmcSettings(this.symbol)).equal, legPivots, atrOf) : null;
+    rows.forEach((row, i) => {
+      const liq = out[i].liq;
+      if (!liq) return;
+      if (sweeps) {
+        // El barrido en esta vela o en la anterior, del lado que se liquidó: cortos arriba (EQH), largos abajo (EQL)
+        const dir = liq.side === 'cortos' ? 1 : -1;
+        const hit = [i, i - 1].map(k => sweeps.get(k)).find(s => s && s.dir === dir);
+        liq.smc = hit || null;
+      }
+      if (this._needsZones()) {
+        const time = Math.min(row.timestamp + step, knownUntil);
+        const zones = [];
+        if (c.useLiqZones) zones.push(...this._liqZonesAt(time, row.close));
+        if (c.useHyperliquid && live) zones.push(...this._hlBandsAt(time, row.close, liq.side));
+        liq.zone = zonesTouched(row.low, row.high, zones, c.zoneTolPct)[0] || null;
+      }
+      if (!liqQualifies(liq, c)) out[i].liq = null;
+      else liq.hits = liqChecks(liq, c).filter(k => k.ok).length;
+    });
+    // Para la tarjeta: si no hay de dónde sacar zonas, decirlo
+    const L = this.liquidationsIndicator;
+    this.zoneStatus = null;
+    if (this._needsZones()) {
+      const hlOn = c.useHyperliquid && live && this.hyperliquidIndicator?.enabled && this.hyperliquidIndicator.data;
+      if (c.useLiqZones && L?.error && !hlOn) this.zoneStatus = 'Zonas de liquidaciones: sin respuesta';
+      else if (c.useLiqZones && L && L.loadedTo !== null && !L.sources?.length && !hlOn) this.zoneStatus = 'Sin zonas de liquidaciones para esta moneda';
+      else if (!c.useLiqZones && !hlOn) this.zoneStatus = 'Sin Hyperliquid en vivo: no hay zonas';
+    }
   }
 
   // ---------- colores ----------
@@ -200,9 +293,18 @@ class OIContextIndicator extends IndicatorBase {
     return `Sin respaldo · ${reading.points}/3`;
   }
 
+  zoneText(zone) {
+    if (zone.kind === 'hl') return `en franja HL de ${zone.side === 'long' ? 'largos' : 'cortos'} ${money(zone.usd)}`;
+    return `en zona de liq. ${money(zone.usd)}`;
+  }
+
   liqText(liq) {
-    const where = liq.swing ? ` · ${liq.swing.swept ? 'barrió' : 'tocó'} el swing ${liq.swing.kind}` : ' · sin swing cerca';
-    return `Liq. de ${liq.side}${where}`;
+    const parts = [];
+    if (liq.zone) parts.push(this.zoneText(liq.zone));
+    if (liq.smc) parts.push(`barrió ${liq.smc.dir > 0 ? 'EQH' : 'EQL'} del SMC${liq.smc.reclaimed ? ' ↩' : ''}`);
+    if (liq.swing) parts.push(`${liq.swing.swept ? 'barrió' : 'tocó'} el swing ${liq.swing.kind}`);
+    if (!parts.length) parts.push('sin zona, barrido ni swing');
+    return `Liq. de ${liq.side} · ${parts.join(' · ')}`;
   }
 
   liqDetail(liq) {
@@ -233,7 +335,14 @@ class OIContextIndicator extends IndicatorBase {
     if (!visibleCandles?.length) return;
     this.oiIndicator?._loadVisibleRange?.(visibleCandles);
     const knownUntil = priceContext?.knownUntil ?? Date.now();
-    this._update(priceContext?.knownCandles || allCandles, visibleCandles, knownUntil);
+    // Las zonas de Liquidaciones se piden aunque ese indicador esté apagado: la señal ámbar las necesita
+    const L = this.liquidationsIndicator;
+    if (this._needsZones() && this.config.useLiqZones && L && !L.enabled) {
+      if (priceContext?.requestRedraw) L.requestRedraw = priceContext.requestRedraw;
+      L._sync(knownUntil);
+    }
+    const live = !priceContext?.knownCandles;
+    this._update(priceContext?.knownCandles || allCandles, visibleCandles, knownUntil, live);
     if (!priceContext?.priceToY || !priceContext.timeToX) return;
     const colors = this._colors();
 
@@ -248,7 +357,7 @@ class OIContextIndicator extends IndicatorBase {
         if (x === null || x === undefined) return;
         const above = reading.liq.side === 'cortos';
         const y = priceContext.priceToY(above ? reading.high : reading.low) + (above ? -r - 5 : r + 5);
-        this._badge(ctx, x, y, r, String(k + 1), colors, reading.liq.swing ? 1 : 0.55);
+        this._badge(ctx, x, y, r, String(k + 1), colors, reading.liq.zone || reading.liq.smc || reading.liq.swing ? 1 : 0.55, reading.liq.hits >= 2);
         const id = candleItemId(this.name, `Liquidación de ${reading.liq.side}`, timestamp, null, this.interval);
         this.marks.push({ id, source: this.name, kind: `Liquidación de ${reading.liq.side}`, price: above ? reading.high : reading.low, time: timestamp, mark: true, x, y, r: r + 2 });
       });
@@ -257,13 +366,21 @@ class OIContextIndicator extends IndicatorBase {
     if (this.config.showCard) this._card(ctx, bounds, visibleCandles, colors);
   }
 
-  _badge(ctx, x, y, r, label, colors, alpha = 1) {
+  /** Círculo ámbar con su número; con dos condiciones o más (zona y barrido del SMC, por ejemplo), un aro marcado */
+  _badge(ctx, x, y, r, label, colors, alpha = 1, strong = false) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = colors.liq;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
+    if (strong) {
+      ctx.strokeStyle = colors.text;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#111';
     ctx.font = `bold ${Math.round(r * 1.25)}px Inter, sans-serif`;
     ctx.textAlign = 'center';
@@ -291,6 +408,7 @@ class OIContextIndicator extends IndicatorBase {
       lines.push({ text: `${check(current.deltaOk)} Delta ${volumeText(current.deltaSum, true)}${current.realDelta ? '' : ' (estimado)'} · ${current.deltaOk ? `el precio ${move}` : 'contra el precio'}`, color: colors.text, font: '11px' });
       lines.push({ text: `${check(current.volOk)} Volumen creciendo (${this.config.volBars} contra ${this.config.volBars})`, color: colors.text, font: '11px' });
     }
+    if (this.zoneStatus) lines.push({ text: this.zoneStatus, color: colors.faint, font: '10px' });
     const liqs = (this.visibleLiqs || []).slice(-2);
     const lastIndex = visibleCandles.length - 1;
     const indexOf = new Map(visibleCandles.map((c, i) => [c.timestamp, i]));
@@ -407,7 +525,7 @@ class OIContextIndicator extends IndicatorBase {
             if (i === undefined || !reading || !Number.isFinite(reading.doi)) return;
             const end = zero + Math.abs(reading.doi) / max * half;
             const cy = Math.max(top + r, Math.min(bottom - r, end - r));
-            this._badge(ctx, x + i * barWidth + barWidth / 2 + Math.max(r + 3, barWidth), cy, r, String(k + 1), colors);
+            this._badge(ctx, x + i * barWidth + barWidth / 2 + Math.max(r + 3, barWidth), cy, r, String(k + 1), colors, 1, reading.liq?.hits >= 2);
           });
         }
       }

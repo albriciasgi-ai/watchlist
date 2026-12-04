@@ -541,7 +541,23 @@ Datos de cada vela:
   historia de sus ventanas, y se repite solo si cambia la clave (rango, última vela, tamaño del OI y de los footprints,
   ajustes de cálculo).
 
-Reglas: ver el comentario de `oiContext.js` y `docs/manual/app1/ind-oi.md`. Swing: pivote de `swingBars` a cada lado,
+Reglas: ver el comentario de `oiContext.js` y `docs/manual/app1/ind-oi.md`.
+
+**Señal ámbar en zonas (04/12, pedido: «el de liquidaciones no es tan efectivo»):** `computeOIContext` deja la candidata
+con su swing; `OIContextIndicator._placeLiqs()` le busca zona y la quita si no cumple `liqWhere` (`liqQualifies`). Zonas de
+Liquidaciones: con los datos ya cargados por ese indicador (`bySource`, `sources`; si está apagado se llama a su
+`_sync(knownUntil)`), se repite lo que dibujaría a la hora de cierre de la vela: `activeSource` → `windowRange` →
+`buildZones` → `pickZones`. Una vela más vieja que lo cargado (30 días antes de la hora) ve solo parte de su ventana.
+Hyperliquid: `pickBands` del mapa actual, solo en vivo (`knownCandles` nulo), con ese indicador encendido y si el mapa es de
+menos de max(marco, 15 min) de la vela; solo el lado liquidado (largos → franjas de abajo). La clave del caché suma el
+estado de esos datos.
+
+**Barrido de iguales del SMC (04/12, «combinémoslo de una vez con el SMC»):** `equalSweeps()` en `oiContext.js` repite la
+regla de iguales de `smcStructure.js` (pivotes de `legPivots`, ATR de 200 de `atrOf`, primer cruce del nivel) sobre las
+filas calculadas, con los ajustes `equal` guardados del SMC de la moneda. Coincide con `computeSmc().equals` en 21 de 21
+barridos de 2,000 velas al azar. La candidata cuenta si el barrido del lado liquidado (EQH cortos, EQL largos) es de esa
+vela o la anterior. Condiciones: `liqAtZone`, `liqAtSmc`, `liqAtSwing` con `liqCombine` 'any'/'all' (`liqChecks`,
+`liqQualifies`); `liq.hits` ≥ 2 dibuja el aro. Sale `liqWhere`. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
 confirmado antes de la vela, sin superar después, al que la mecha llega con `swingTolPct` de margen.
 
 Probado el 04/12 en una copia aislada (backend 9350, página 9351, receta de `docs/guias/indicadores/LEEME.md`) con BTC 15m

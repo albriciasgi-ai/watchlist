@@ -71,17 +71,33 @@ const OIContextSettings = ({ symbol, indicator, onApply, onClose }) => {
             {number('liqOiX', 'Caída del OI desde (veces su cambio medio)', 0.5)}
             {number('liqDeltaX', 'Delta desde (veces su media)', 0.5, 'Positivo: se liquidan cortos, lectura bajista. Negativo: largos, lectura alcista.')}
             {number('liqVolX', 'Volumen desde (veces su media)', 0.5)}
+            <span className="hint" style={{ display: 'block', marginBottom: '8px' }}>
+              La señal ámbar sale donde la vela cumple las condiciones marcadas. Sin ninguna marcada, sale siempre (tenue).
+            </span>
+            {check('liqAtZone', 'En una zona de liquidaciones (la mecha la toca)')}
+            {check('liqAtSmc', 'Barriendo unos iguales del SMC (EQH para cortos, EQL para largos), en esa vela o la anterior')}
+            {check('liqAtSwing', 'Barriendo un swing que nadie había superado')}
+            <div className="setting-row">
+              <label>Combinar las marcadas</label>
+              <select value={values.liqCombine} onChange={(e) => set('liqCombine', e.target.value)}>
+                <option value="any">Cualquiera de ellas (con dos o más, el número lleva un aro)</option>
+                <option value="all">Todas a la vez</option>
+              </select>
+              <span className="hint">Los iguales usan los ajustes del indicador SMC de la moneda, aunque esté apagado.</span>
+            </div>
+            {check('useLiqZones', 'Zonas del indicador Liquidaciones (las conocidas antes de la vela; se cargan aunque esté apagado)')}
+            {check('useHyperliquid', 'Franjas de Liquidaciones Hyperliquid del mismo lado (solo en vivo en la suite, con ese indicador encendido)')}
+            {number('zoneTolPct', 'Margen para tocar la zona (%)', 0.05)}
             {number('swingBars', 'Velas a cada lado de un swing', 1, 'Un swing cuenta desde que cierra la última vela de su derecha.')}
             {number('swingLookback', 'Swings de hasta (velas atrás)', 10)}
             {number('swingTolPct', 'La mecha llega al swing desde (%)', 0.05, '0 = tiene que pasarlo. Solo cuentan swings que nadie superó antes.')}
-            {check('onlyAtSwing', 'Marcar solo las liquidaciones en un swing (sin esto, las que no tocan uno se dibujan tenues)')}
           </div>
 
           <div className="settings-section">
             <h4>Cómo leerlo</h4>
             <span className="hint" style={{ display: 'block' }}>
               Verde o rojo: el OI sube, el delta va con el precio y el volumen crece. Tenue: OI y delta sin el volumen. Gris: sin respaldo.
-              Ámbar: caída brusca del OI con delta y volumen grandes; el número es el mismo en el precio, en el histograma y en la tarjeta.
+              Ámbar: caída brusca del OI con delta y volumen grandes, en una zona de liquidaciones o barriendo iguales del SMC (de fábrica; con las dos, un aro); el número es el mismo en el precio, en el histograma y en la tarjeta.
             </span>
             <span className="hint" style={{ display: 'block', marginTop: '8px' }}>
               El OI se lee al cierre de cada vela (viene cada 5 minutos: en 1m y 5m la caída dentro de la vela no se ve).

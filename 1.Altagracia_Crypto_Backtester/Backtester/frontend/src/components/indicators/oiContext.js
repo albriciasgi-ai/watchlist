@@ -9,6 +9,10 @@
  * delta pasa de `liqDeltaX` veces su media y el volumen de `liqVolX` veces la suya. Delta positivo = se liquidan
  * cortos (lectura bajista); negativo = se liquidan largos (lectura alcista). Se busca el swing que barrió: un máximo
  * (o mínimo) confirmado antes de la vela, sin haber sido superado después, al que la mecha llega o pasa.
+ * Desde el 04/12 (pedido del usuario: «el de liquidaciones no es tan efectivo») la señal ámbar se muestra solo donde
+ * las condiciones marcadas lo piden: la mecha en una zona del indicador Liquidaciones o en una franja de Hyperliquid
+ * (eso lo decide OIContextIndicator, que tiene esos datos), y desde el mismo día un barrido de iguales del SMC (EQH/EQL)
+ * o un swing. Se combinan con «cualquiera» o «todas». Aquí se calcula la candidata con su swing y su barrido.
  *
  * Nada mira al futuro: cada vela usa el OI a su cierre (o el último conocido si sigue abierta), y un swing solo cuenta
  * desde que cierra la última vela de su derecha.
@@ -29,7 +33,15 @@ export const OI_CONTEXT_DEFAULTS = {
   swingBars: 5,
   swingLookback: 150,
   swingTolPct: 0.15,
-  onlyAtSwing: false,
+  // Dónde vale la señal ámbar: las condiciones marcadas, combinadas con 'any' (cualquiera) o 'all' (todas).
+  // Sin ninguna marcada sale siempre
+  liqAtZone: true,      // En una zona de liquidaciones (Liquidaciones o Hyperliquid)
+  liqAtSmc: true,       // Barriendo unos iguales del SMC (EQH para cortos, EQL para largos) en esa vela o la anterior
+  liqAtSwing: false,    // Barriendo un swing intacto
+  liqCombine: 'any',
+  useLiqZones: true,    // Zonas del indicador Liquidaciones (las ya ocurridas, conocidas antes de la vela)
+  useHyperliquid: true, // Franjas de Liquidaciones Hyperliquid (solo en vivo, en la suite, con ese indicador encendido)
+  zoneTolPct: 0.1,      // Margen para que la mecha toque la zona
   // Dibujo
   showStrip: true,
   showHisto: true,
@@ -48,10 +60,11 @@ export const OI_CONTEXT_LIMITS = {
   liqVolX: [1, 10],
   swingBars: [2, 15],
   swingLookback: [20, 500],
-  swingTolPct: [0, 2]
+  swingTolPct: [0, 2],
+  zoneTolPct: [0, 1]
 };
 
-const BOOL_KEYS = ['requireVolume', 'onlyAtSwing', 'showStrip', 'showHisto', 'showCard', 'showMarks'];
+const BOOL_KEYS = ['requireVolume', 'liqAtZone', 'liqAtSmc', 'liqAtSwing', 'useLiqZones', 'useHyperliquid', 'showStrip', 'showHisto', 'showCard', 'showMarks'];
 const INT_KEYS = ['window', 'volBars', 'liqRef', 'swingBars', 'swingLookback'];
 
 /** Ajustes dentro de sus límites; lo que no es número vuelve al de fábrica */
@@ -64,6 +77,7 @@ export function cleanOIContextConfig(values = {}) {
     out[key] = INT_KEYS.includes(key) ? Math.round(bounded) : bounded;
   }
   for (const key of BOOL_KEYS) if (key in values) out[key] = !!values[key];
+  if (['any', 'all'].includes(values.liqCombine)) out.liqCombine = values.liqCombine;
   return out;
 }
 
@@ -175,7 +189,7 @@ export function computeOIContext(rows, config = OI_CONTEXT_DEFAULTS) {
         && refDelta > 0 && Math.abs(delta) >= config.liqDeltaX * refDelta) {
         const shorts = delta > 0;
         const swing = sweptSwing(rows, i, shorts ? 'high' : 'low', config);
-        if (swing || !config.onlyAtSwing) {
+        {
           reading.liq = {
             side: shorts ? 'cortos' : 'largos',
             bias: shorts ? -1 : 1,
@@ -188,6 +202,59 @@ export function computeOIContext(rows, config = OI_CONTEXT_DEFAULTS) {
         }
       }
     }
+  }
+  return out;
+}
+
+/** Zonas que toca la vela: su rango [low, high] se monta en la zona con `tolPct` de margen. La más cargada primero */
+export function zonesTouched(low, high, zones, tolPct = 0) {
+  const tol = (low + high) / 2 * tolPct / 100;
+  return (zones || [])
+    .filter(zone => high >= zone.low - tol && low <= zone.high + tol)
+    .sort((a, b) => (b.usd || 0) - (a.usd || 0));
+}
+
+/** Condiciones que cumple la candidata, de las marcadas: [{key, ok}] */
+export function liqChecks(liq, config) {
+  const out = [];
+  if (config.liqAtZone) out.push({ key: 'zone', ok: !!liq?.zone });
+  if (config.liqAtSmc) out.push({ key: 'smc', ok: !!liq?.smc });
+  if (config.liqAtSwing) out.push({ key: 'swing', ok: !!liq?.swing });
+  return out;
+}
+
+/** Si la liquidación candidata cuenta: cualquiera o todas las condiciones marcadas (sin ninguna, siempre) */
+export function liqQualifies(liq, config) {
+  if (!liq) return false;
+  const checks = liqChecks(liq, config);
+  if (!checks.length) return true;
+  return config.liqCombine === 'all' ? checks.every(c => c.ok) : checks.some(c => c.ok);
+}
+
+/**
+ * Barridos de iguales del SMC, con su regla (smcStructure.js): dos pivotes de `length` velas seguidos del mismo lado a
+ * menos de `threshold` ATR de 200 velas; el barrido es la primera vela que pasa el nivel, después de saberse el segundo.
+ * Devuelve un Map índice de la vela del barrido → {dir, level, reclaimed, first, second}. `legPivots` y `atrOf` se
+ * pasan para no atar este archivo a los del SMC y Williams.
+ */
+export function equalSweeps(rows, equalCfg, legPivots, atrOf) {
+  const n = rows.length;
+  const h = rows.map(r => r.high), l = rows.map(r => r.low), c = rows.map(r => r.close);
+  const atr = atrOf(h, l, c, 200);
+  const out = new Map();
+  let lastHigh = null, lastLow = null;
+  for (const p of legPivots(h, l, equalCfg.length)) {
+    const previous = p.type > 0 ? lastHigh : lastLow;
+    if (previous && atr[p.known] > 0 && Math.abs(p.price - previous.price) < equalCfg.threshold * atr[p.known]) {
+      const level = p.type > 0 ? Math.max(p.price, previous.price) : Math.min(p.price, previous.price);
+      for (let u = p.known + 1; u < n; u++) {
+        if (p.type > 0 ? h[u] > level : l[u] < level) {
+          if (!out.has(u)) out.set(u, { dir: p.type, level, reclaimed: p.type > 0 ? c[u] < level : c[u] > level, first: rows[previous.index].timestamp, second: rows[p.index].timestamp });
+          break;
+        }
+      }
+    }
+    if (p.type > 0) lastHigh = p; else lastLow = p;
   }
   return out;
 }

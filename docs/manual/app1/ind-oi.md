@@ -15,6 +15,7 @@ archivos:
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/OIContextIndicator.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/oiContext.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/OIContextSettings.jsx
+  - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/smcStructure.js
   - 1.Altagracia_Crypto_Backtester/Backtester/backend/oi_store.py
 ---
 
@@ -63,8 +64,17 @@ posiciones nuevas detrás? y ¿alguien acaba de ser sacado a la fuerza en un swi
   **Gris:** sin respaldo.
 - **Liquidación (ámbar, numerada):** en una vela el OI cae más de **3** veces su cambio medio de las **20** anteriores, el
   delta pasa de **2** veces su media y el volumen de **2.5** veces la suya. Delta positivo: se liquidan cortos, lectura
-  bajista. Negativo: se liquidan largos, lectura alcista. Si la mecha llega a un swing que nadie había superado (de
-  **5** velas a cada lado, hasta **150** velas atrás, con **0.15 %** de margen), dice cuál; sin swing cerca, el número sale tenue.
+  bajista. Negativo: se liquidan largos, lectura alcista. La señal solo sale donde la vela cumple las condiciones
+  marcadas en sus ajustes; de fábrica, **cualquiera** de estas dos:
+  - la mecha toca (con **0.1 %** de margen) una **zona del indicador Liquidaciones** (las que dibujaría en esa hora, solo
+    con lo ya conocido; se cargan aunque Liquidaciones esté apagado) o, en vivo en la suite, una **franja de
+    Liquidaciones Hyperliquid** del mismo lado (con ese indicador encendido);
+  - barre unos **iguales del SMC** (EQH si se liquidan cortos, EQL si largos) en esa vela o en la anterior, con los
+    ajustes de iguales del indicador Estructura SMC de la moneda, aunque esté apagado.
+
+  Con las dos a la vez el número lleva un **aro**. También se puede marcar «barriendo un swing» (de **5** velas a cada
+  lado, hasta **150** velas atrás, que nadie había superado) y pedir **todas** en vez de cualquiera. Sin ninguna marcada
+  sale siempre, tenue.
 
 Lo que dibuja:
 
@@ -73,7 +83,8 @@ Lo que dibuja:
    Con las dos apagadas el panel desaparece y el precio gana ese alto.
 2. **Tarjeta «Contexto ahora»** arriba a la izquierda del precio: el estado de la última vela cerrada a la vista
    («Respaldo alcista · 3/3») y por qué, con ✓ o ✗ en el OI, el delta y el volumen; debajo, las dos últimas liquidaciones
-   a la vista («1. Liq. de largos · barrió el swing bajo · hace 5 velas»).
+   a la vista («8. Liq. de largos · en zona de liq. 61.9M · barrió EQL del SMC ↩ · hace 31 velas»). Si no hay de dónde sacar zonas lo dice
+   («Sin zonas de liquidaciones para esta moneda»).
 3. **Números ámbar** en las velas de liquidación: el mismo número en el precio, en el histograma y en la tarjeta.
 
 En sus ajustes (⚙️ en la lista) se cambian los umbrales de los dos modos y lo que se dibuja. Valen para todos los
@@ -89,6 +100,8 @@ liquidaciones se pueden elegir como marcas.
 
 - **El Contexto OI está encendido pero no veo su panel:** apagaste la barra de confluencia y el histograma en sus ajustes; enciende al menos uno.
 - **La tarjeta dice «Sin datos de OI para estas velas»:** la fecha está fuera del OI guardado de la moneda.
+- **No sale ninguna señal ámbar:** de fábrica necesita una zona de liquidaciones o un barrido de iguales del SMC. Liquidaciones solo tiene datos desde julio de 2021 y en las monedas con Coinalyze. Marca también el swing, o ninguna condición, en los ajustes.
+- **Hyperliquid no cuenta en la simulación:** su mapa es el de ahora; solo sirve para las últimas velas en vivo.
 - **En 1m o 5m casi no salen liquidaciones:** el OI viene cada 5 minutos; la caída dentro de la vela no se ve.
 - **«Requiere Volume Delta y Open Interest activos»** en el panel de la confluencia: enciende los dos.
 - **«Sin datos de OI para este periodo (Bybit no tiene datos tan antiguos)»:** la fecha es anterior al primer dato. Si dice «Datos de OI disponibles desde: …», avanza hasta esa fecha.
@@ -110,5 +123,5 @@ liquidaciones se pueden elegir como marcas.
 - Confluencia: verde los dos suben, rojo los dos bajan; z de 1.5 o más.
 - Requiere Volume Delta y Open Interest encendidos.
 - Los ajustes de la confluencia no se guardan.
-- Contexto OI: verde o rojo con OI, delta y volumen a favor; ámbar numerado, liquidación en un swing.
+- Contexto OI: verde o rojo con OI, delta y volumen a favor; ámbar numerado, liquidación en una zona de liquidaciones o barriendo iguales del SMC (con las dos, aro).
 - Barra de confluencia e histograma se apagan por separado; la tarjeta dice el estado de ahora.

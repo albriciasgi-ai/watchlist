@@ -3,6 +3,21 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, la Señal Ámbar en Zonas de Liquidaciones y Barridos del SMC
+
+**Pedido:** «es más útil cuando pinta de rojo o verde… el de liquidaciones no es tan efectivo»; combinarlo con el indicador de Liquidaciones y/o el de Hyperliquid para que la señal amarilla salga solo cuando el precio esté en una de esas zonas. Después: «combinémoslo de una vez con el SMC».
+
+**Cambios:**
+1. **`oiContext.js`:** ajustes `liqWhere` (zona, zona o swing, swing, siempre), `useLiqZones`, `useHyperliquid` y `zoneTolPct`; `zonesTouched()` y `liqQualifies()`. Sale `onlyAtSwing`.
+2. **`OIContextIndicator.js`:** cada candidata busca la zona que dibujaría Liquidaciones a la hora de la vela (solo con lo conocido) o, en vivo, una franja de Hyperliquid del mismo lado; si no cumple, no se marca. La tarjeta dice la zona («en zona de liq. 61.9M») o por qué no hay zonas.
+3. **Barrido de iguales del SMC:** `equalSweeps()` repite la regla de EQH/EQL del SMC (con sus ajustes, aunque esté apagado); coincide con el SMC en 21 de 21 barridos de una prueba con 2,000 velas. La candidata cuenta si barre los iguales del lado liquidado en esa vela o la anterior.
+4. **Condiciones combinables** (`liqAtZone`, `liqAtSmc`, `liqAtSwing`, «cualquiera» o «todas»); de fábrica zona o SMC, y con las dos el número lleva un aro.
+5. **`OIContextSettings.jsx`:** las condiciones y las dos fuentes de zonas. **Manual** y notas técnicas al día.
+
+**IMPORTANTE:**
+- Probado en la copia aislada con BTC 15m el 10/10/2025 (las liquidaciones del desplome salen en zonas de 60-62M), sin errores. Hyperliquid sin probar (solo en vivo en la suite).
+- Ese día de desplome salieron 9 señales: las zonas cerca del precio son varias y angostas, y un día violento toca muchas. Sin medir.
+
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: Indicador Contexto OI (Respaldo y Liquidaciones)
 
 **Pedido:** un indicador con el open interest, el delta y el volumen, con dos modos: movimientos con respaldo (OI subiendo, delta a favor y volumen creciendo como filtro) y liquidaciones (caída brusca del OI con delta y volumen grandes, normalmente barriendo un swing). Primero 3 prototipos; eligió el C con el histograma de A, y después pidió poder apagar la barra y el histograma por separado, con los colores del histograma iguales a los de la barra (prototipo E, https://claude.ai/artifact/SjjFAcWRaPvibyYjnKar6S).
