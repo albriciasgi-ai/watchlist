@@ -37,6 +37,13 @@ test('nunca esta misma pestaña, aunque sea la del scanner', () => {
   assert.equal(scannerTabNumber(s, 3), 2);
 });
 
+test('el Bot y los Semáforos usan cada uno su pestaña, no la del scanner (03/12)', () => {
+  const t = tabs({ 1: { module: 'bot' }, 2: { module: 'chart', role: 'scanner' }, 3: { module: 'chart', role: 'bot' } });
+  assert.equal(scannerTabNumber(t, 1, 'bot'), 3);
+  assert.equal(scannerTabNumber(t, 1, 'semaforos'), 4);
+  assert.equal(scannerTabNumber(t, 1), 2);
+});
+
 test('todas ocupadas: null', () => {
   const t = tabs({ 1: { module: 'chart' }, 2: { module: 'chart' }, 3: { module: 'bot' }, 4: { module: 'mapa' }, 5: { module: 'watchlist' } });
   assert.equal(scannerTabNumber(t, 1), null);

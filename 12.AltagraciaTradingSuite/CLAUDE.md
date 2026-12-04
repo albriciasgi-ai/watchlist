@@ -782,6 +782,8 @@ El usuario pidió seis cosas al probar la Watchlist.
 
 **VWAP que no se detenía** (hallado en el mismo registro): al cambiar de moneda, el VWAP de la anterior seguía pidiendo sus datos cada 30 s, en los cinco marcos, hasta cerrar la página; XRP se pidió 117 veces. `IndicatorManager.destroy()` de App 1 no detenía su temporizador, y un pedido en camino lo volvía a arrancar al llegar. Arreglado en App 1 con `dispose()` del VWAP. Medido en la copia: tras pasar de BTC a ETH, ningún pedido del VWAP de BTC en 40 s.
 
+**El Bot y los Semáforos abren el gráfico en otra pestaña** (03/12, pedido del usuario): «Gráfico» de cada posición de la Cabina, y en los Semáforos «Abrir en el gráfico» del menú de una fila y del detalle del mapa, las señales de hoy y la tabla de Señales. Antes cambiaban esta pestaña al gráfico. Ahora van como las monedas del scanner (`openCoinTab` de `tabs.js`, `scannerTabNumber` con `role`): cada módulo reusa su pestaña (`origen=bot` u `origen=semaforos`; el título dice «Pestaña N · Bot» o «· Semáforos») o toma la primera libre de la 2 a la 5, sin tocar un gráfico abierto a mano. Con las cuatro ocupadas se abre en esta, como antes, con un aviso. «Ver su gráfico ↗» de una estrategia ya iba en otra pestaña y no cambia. `tabchoice.test.mjs` suma 1 (7). La página se arma; sin ver en pantalla ni en Electron (el panel de pruebas no abre ventanas).
+
 ## Nube contra el archivo oficial (13/11)
 
 Pedido del usuario: comparar un día completo de la nube con el archivo oficial de Bybit. El 13/11 (UTC) fue el primer día entero grabado en la nube, con 8 huecos:

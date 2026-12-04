@@ -106,7 +106,7 @@ function BoardRow({ row, ticket, automatic = false, onView, onChart, onTicket, o
       </span>
       <RowMenu items={[
         { label: 'Ver su gráfico ↗', text: 'En otra pestaña, con la cocina en esta estrategia y sus indicadores', onClick: onView },
-        { label: 'Abrir en el gráfico', text: `${row.symbol} en ${row.tf}, en esta pestaña`, onClick: onChart },
+        { label: 'Abrir en el gráfico', text: `${row.symbol} en ${row.tf}, en otra pestaña`, onClick: onChart },
         { sep: true },
         { label: ticket ? 'Editar el ticket…' : 'Poner un ticket…', text: ticket ? ticketText(ticket)
           : automatic ? 'En esta moneda, el ticket manda sobre la automática' : 'La orden que sale con una señal, si la semiautomática está encendida', onClick: onTicket },
@@ -367,7 +367,7 @@ function SignalsTab({ signals, onChart }) {
                 const notes = [s.late > 0 && `${s.late} vela(s) tarde`, s.gap && 'hueco en las velas', s.flow_late && 'order flow atrasado', s.unavailable > 0 && 'bloques sin contar',
                   action.phone && 'avisó al celular'].filter(Boolean).join(' · ');
                 return (
-                  <tr key={s.key} onClick={() => onChart(s.symbol, s.tf)} title="Abrir en el gráfico, en su marco">
+                  <tr key={s.key} onClick={() => onChart(s.symbol, s.tf)} title="Abrir en el gráfico, en su marco, en otra pestaña">
                     <td>{shortDate(s.known_at)}</td>
                     <td><b>{s.symbol}</b> <span className="ux-small ux-muted">{s.tf}</span></td>
                     <td>{s.name} v{s.v}</td>

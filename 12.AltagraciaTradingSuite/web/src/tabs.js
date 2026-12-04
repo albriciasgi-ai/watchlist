@@ -43,15 +43,19 @@ export const URL_CHART_TIMEFRAME = ['1m', '5m', '15m', '1h', '4h', '1D', '1W', '
 // La pestaña que abre el scanner (23/11) lo anota en su ventana: lo sigue siendo al recargarla, y deja de serlo si se abre
 // desde el menú "Pestañas". Así el scanner reusa su pestaña y nunca reemplaza un gráfico abierto a mano
 const ROLE_KEY = 'suite_tab_role';
+// Desde el 03/12 también el Bot y los Semáforos abren sus monedas en una pestaña suya, como el scanner
+export const TAB_ROLES = ['scanner', 'bot', 'semaforos'];
+const ROLE_NAME = { scanner: 'Watchlist', bot: 'Bot', semaforos: 'Semáforos' };
 export const TAB_ROLE = (() => {
   if (TAB === 1) return null;
-  const fromUrl = params.get('origen') === 'scanner' ? 'scanner' : null;
+  const fromUrl = TAB_ROLES.includes(params.get('origen')) ? params.get('origen') : null;
   try {
     if (MODULE_PARAM) {
       if (fromUrl) sessionStorage.setItem(ROLE_KEY, fromUrl);
       else sessionStorage.removeItem(ROLE_KEY);
     }
-    return sessionStorage.getItem(ROLE_KEY) === 'scanner' ? 'scanner' : null;
+    const kept = sessionStorage.getItem(ROLE_KEY);
+    return TAB_ROLES.includes(kept) ? kept : null;
   } catch {
     return fromUrl;
   }
@@ -60,7 +64,7 @@ export const TAB_ROLE = (() => {
 // En la barra de tareas (y en las pestañas del navegador) cada ventana dice cuál es. Desde el 29/11 la pestaña del
 // scanner es la de todas las monedas que se abren desde la Watchlist (un clic en el mapa): su papel sigue siendo
 // 'scanner', pero se llama «Watchlist»
-if (TAB > 1 && typeof document !== 'undefined') document.title = `Pestaña ${TAB}${TAB_ROLE === 'scanner' ? ' · Watchlist' : ''} · ${document.title}`;
+if (TAB > 1 && typeof document !== 'undefined') document.title = `Pestaña ${TAB}${TAB_ROLE ? ` · ${ROLE_NAME[TAB_ROLE]}` : ''} · ${document.title}`;
 
 /** Dirección de la pestaña n, abierta en `module` (extra: moneda y marco) */
 export function tabUrl(n, module = null, extra = null) {
@@ -145,6 +149,19 @@ export function openScannerTab(symbol, timeframe) {
   const n = scannerTabNumber(openTabsNow(), TAB);
   if (!n) return null;
   openTab(n, 'chart', { moneda: symbol, marco: timeframe, origen: 'scanner' });
+  return n;
+}
+
+/**
+ * Una moneda del Bot o de los Semáforos (03/12/2026, pedido del usuario) en otra pestaña, con el gráfico: la que ya
+ * abrió ese módulo o la primera libre de la 2 a la 5, como el scanner. timeframe puede ir vacío (el gráfico usa el suyo).
+ * Devuelve el número de pestaña, o null si no hay libre
+ */
+export function openCoinTab(symbol, timeframe, role) {
+  if (!TAB_ROLES.includes(role)) return null;
+  const n = scannerTabNumber(openTabsNow(), TAB, role);
+  if (!n) return null;
+  openTab(n, 'chart', { moneda: symbol, marco: timeframe, origen: role });
   return n;
 }
 
