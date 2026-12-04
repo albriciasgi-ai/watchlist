@@ -2,6 +2,7 @@
 // ✅ SOLUCIÓN COMPLETA: Fixed Ranges con instancias persistentes (no async)
 // ✅ SOLUCIÓN 1: hideWhenFixedRanges funcional - Oculta VolumeProfile cuando hay Fixed Ranges activos
 
+import { drawTips } from './overlayHover.js';
 import VolumeProfileIndicator from "./VolumeProfileIndicator";
 import VolumeIndicator from "./VolumeIndicator";
 import CVDIndicator from "./CVDIndicator";
@@ -671,6 +672,9 @@ class IndicatorManager {
 
     // ✅ NUEVO: Renderizar Fixed Range Profiles (SÍNCRONO) con contexto de precio
     this.renderFixedRangeProfiles(ctx, bounds, visibleCandles, allCandles, priceContext);
+
+    // Los globos de detalle (al pasar el mouse por una ficha o una marca), encima de todo
+    drawTips(ctx, bounds, priceContext);
   }
 
   // ✅ NUEVO: Método SÍNCRONO para renderizar Fixed Range Profiles

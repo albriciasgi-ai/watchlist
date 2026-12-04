@@ -17,6 +17,54 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Probado de punta a punta en este PC, en otra carpeta y con otra carpeta de datos, puertos aparte y claves falsas: instalar, la app con la suite y App 1, el bot en Demo, exportar e importar, actualizar y desinstalar. Ninguna orden; los procesos del usuario sin tocar.
 - **Sin probar con otro usuario de Windows** (no creé una cuenta) ni el asistente con ventanas (se probó en silencio). El Setup no está firmado: SmartScreen avisa.
 - Las pruebas de App 1 y de la suite dan lo mismo antes y después. Detalle en `16.AltagraciaInstalador/NOTAS_TECNICAS.md`.
+### App 1 (y la app 15) - 4 Diciembre 2026: Reglas Nuevas sin Código: Bloque por Fórmula y Kit para Sonnet
+
+**Pedido:** «cómo podemos hacer nuevas reglas para la cocina de estrategias en app 15 utilizando sonnet en un plan gratuito de claude en lugar del max?» y luego «ok, hagamos los 2. En la app 15» (el bloque por fórmula y el kit para pegar estrategias).
+
+**Cambios:**
+1. **Bloque por fórmula** (`backend/kitchen_formula.py`, nuevo): una condición escrita a mano sobre las velas, como `cierre > ema(cierre, 50) y volumen > 2 * media(ant(volumen, 1), 20)`.
+   - Dos bloques en la familia «Fórmula escrita a mano»: `fx` (estado) y `fxe` (evento: la vela en que pasa de no a sí).
+   - Series: apertura, alto, bajo, cierre, volumen, atr, hora, dia, lado y delta (real, con almacén). Funciones: ema, media, rsi, maximo, minimo, suma, mediana, desv, ant, cruza_arriba, cruza_abajo, mayor, menor, abs, signo.
+   - Se lee con `ast` y nunca se ejecuta. `ant` solo mira atrás; una vela sin dato no cuenta. `ema(cierre, 50)` es la EMA 50 de los demás bloques.
+   - La caja de la fórmula se revisa con «Aplicar» (Ctrl+Enter) en `POST /api/kitchen/formula/check`; el motivo sale en rojo.
+2. **Kit para Sonnet** (`kitchenKit.js`, nuevo), en la sección Guardar de la cocina:
+   - «Copiar kit para Sonnet» y «Bajar el kit (.md)»: el formato y todos los bloques, armados con el catálogo de la página (unos 42 KB). También en `docs/KIT_COCINA_SONNET.md` (`node tests/kitchen_kit.mjs`).
+   - «Pegar estrategia (JSON)»: toma el bloque JSON de la respuesta entera de la IA y lo abre como borrador sin guardar; dice qué bloques descartó, si faltaba la salida y qué fórmulas no valen.
+   - «Copiar como JSON»: la estrategia de la cocina, para guardarla aparte o pedir cambios.
+   - Si el sistema no deja copiar, el texto queda a la vista para copiarlo con Ctrl+C.
+3. **Manual:** página nueva `app1/cocina-formula.md`; `app1/cocina.md` y el síntoma `app1.cocina-formula` del diagnóstico, al día.
+4. **Pruebas:** `tests/test_kitchen_formula.py` (31, con «lo ya cerrado no cambia al llegar velas nuevas»); `test_kitchen.py` conoce el evento nuevo. Pasan las de la cocina (138), `kitchen.test.mjs` (46) y `test_search_kitchen.py` (11).
+
+**IMPORTANTE:**
+- La app 15 usa la misma cocina de App 1: hay que reiniciar el backend de App 1 y volver a armar su página (`build_app1.mjs`) para verlo ahí.
+- Nada de esto valida una estrategia: lo dice «Probar» en el backtesting global.
+- **Visto** en una copia aislada (backend del worktree en 9100 con estrategias en una carpeta temporal, página en 5180), a 1366×768, en el backtesting global: pegar con un bloque inventado y una fórmula mala, corregirla (14,730 de 129,214 velas en la fase 1), el evento por fórmula (11,445) y copiar el kit con un clic. Sin ver en la simulación manual (la copia no terminó de cargar las velas), en Electron ni en Oscuro. Sin capturas nuevas para el manual.
+### Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
+
+**Pedido:** «mirando el heatmap de la app15, veo que aparecen muchos mensajes encima del gráfico y no se ve lo que ocurre»; eligió mostrar el detalle solo al pasar el mouse y juntar las leyendas de arriba en una fila corta («haz a+d, para la app 15, las otras las estamos dejando atrás»).
+
+**Cambios:**
+1. **`indicators/overlayHover.js` (nuevo):** fichas cortas en una sola fila arriba (`legendChip`) y globos de detalle que se dibujan al final, encima de todo (`addTip`, `drawTips`). La fila y los globos viven en el `priceContext` de cada cuadro.
+2. **El gráfico (`MiniChart.jsx`)** pasa la posición del mouse a los indicadores (`priceContext.mouse`, null al salir o al arrastrar); `IndicatorManager.renderOverlays` dibuja los globos al final.
+3. **Defensa de zona:** solo los círculos con su letra; el detalle de una visita (cuánto quedó, lo negociado, la antigüedad) al pasar el mouse por ella. Las zonas cercanas al precio, una marca chica en el borde derecho («DX ◂»), con su estado al pasar el mouse. Antes, la última visita de cada zona y cada zona cercana llevaban una etiqueta larga siempre a la vista.
+4. **Las cuatro leyendas** (mapa, niveles sostenidos, defensa y liquidaciones de Hyperliquid), antes una línea larga cada una, son fichas: «Mapa 30 min ■ compra ■ venta», «Niveles ≥ 30 min», «Defensa 12/31», «Liq. HL»; con ⓘ, la explicación al pasar el mouse. Error y «cargando…» siguen a la vista.
+5. **Manual:** `suite/mapa-liquidez.md` al día.
+
+**IMPORTANTE:**
+- El código es de App 1 (lo usan la suite y la app 15): App 1 también lo ve así donde tenga esas capas.
+- Probado en el navegador con datos inventados (círculos, fichas, globos de una letra, una zona y una ficha). Sin ver en la app 15 con libro real ni en Oscuro. La captura `suite-mapa.png` del manual sigue con las leyendas viejas.
+
+### Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai
+
+**Pedido:** «revisa los artefactos y guarda una copia en la carpeta de la app15», por si la cuenta deja el plan Max (la ayuda de Anthropic no dice qué pasa con ellos al bajar al plan gratuito).
+
+**Cambios:**
+1. **`15.AltagraciaUnificada/artefactos/`:** los 12 artefactos de la cuenta en su última versión, uno por carpeta (`01_` a `12_`), con `LEEME.md` (título, fecha y enlace de cada uno). 75 archivos, 6,8 MB; las huellas sha256 coinciden con las del servidor. Ninguno tenía imágenes ni archivos subidos aparte.
+2. **Tres páginas web** (Gimnasio Trading, Price ladder y footprint, Laboratorio de Order Flow): un `index.html` completo cada una. El laboratorio (4,7 MB) es la copia local de `OrderFlowData\research\lab\laboratorio.html`, igual a la publicada salvo las primeras líneas que pone el servidor. Cada una se abre con su `.bat` en la carpeta de la app 15 (`ABRIR_GIMNASIO_TRADING.bat`, `ABRIR_PRICE_LADDER.bat`, `ABRIR_LABORATORIO_ORDER_FLOW.bat`), pedidos después.
+3. **Nueve lienzos** (manuales, panel del backtesting global, informes del journal, barrido y búsqueda, radiografía del trade, tira de los semáforos, watchlist, concepto de Bot/Journal/Semáforos, editor por bloques): sus pantallas `project/*.dc.html` y `project/canvas.json`.
+
+**IMPORTANTE:**
+- El visor «Design» que dibuja los lienzos en claude.ai es de Anthropic y no se descarga: fuera de claude.ai se ve el contenido, pero lo interactivo o la colocación pueden fallar.
 
 ### App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
 

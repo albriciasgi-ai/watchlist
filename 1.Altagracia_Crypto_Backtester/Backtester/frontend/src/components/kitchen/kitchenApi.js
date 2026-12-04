@@ -79,3 +79,13 @@ export const importStrategies = (list) => strategiesCall('/import', json('POST',
 /** Guarda una estrategia con sus versiones (las que ya estaban en el disco no cambian) */
 export const putStrategy = (item) => strategiesCall(`/${encodeURIComponent(item.id)}`, json('PUT', item));
 export const deleteStrategy = (id) => strategiesCall(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+// ==================== El bloque por fórmula (04/12) ====================
+
+/** Si una fórmula vale: { ok, error, flow }. Un backend de antes la deja pasar sin revisar (y lo dice) */
+export async function checkFormula(f) {
+  const response = await fetch(`${API_BASE_URL}/api/kitchen/formula/check`, json('POST', { f }));
+  if (response.status === 404) return { ok: false, error: 'El backend de App 1 que está corriendo no conoce las fórmulas: hay que reiniciarlo.', flow: false };
+  if (!response.ok) throw new Error(`El backend respondió ${response.status}`);
+  return response.json();
+}

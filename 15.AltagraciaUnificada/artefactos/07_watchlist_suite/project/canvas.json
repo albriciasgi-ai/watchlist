@@ -1,0 +1,150 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-30T01:45:00Z"
+ },
+ "title": "Watchlist de la suite · prototipos",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1366,
+   "h": 768,
+   "title": "1 · Gráficos (base): menú de la suite, celdas renovadas y panel por pestañas",
+   "is_interactive": true
+  },
+  "Panel-Scanner.dc.html": {
+   "x": 1446,
+   "y": 0,
+   "w": 380,
+   "h": 768,
+   "title": "2 · Panel › Scanner"
+  },
+  "Panel-Detectores.dc.html": {
+   "x": 1906,
+   "y": 0,
+   "w": 380,
+   "h": 768,
+   "title": "3 · Panel › Detectores"
+  },
+  "Opcion-Tarjetas.dc.html": {
+   "x": 0,
+   "y": 1368,
+   "w": 1366,
+   "h": 768,
+   "title": "4 · Tarjetas: muchas monedas con la misma escala",
+   "is_interactive": true
+  },
+  "Opcion-Lista.dc.html": {
+   "x": 1446,
+   "y": 1368,
+   "w": 1366,
+   "h": 768,
+   "title": "5 · Lista + gráfico grande",
+   "is_interactive": true
+  },
+  "Opcion-Mapa.dc.html": {
+   "x": 0,
+   "y": 2256,
+   "w": 1366,
+   "h": 768,
+   "title": "6 · Mapa de calor + lo que se mueve",
+   "is_interactive": true
+  },
+  "Piezas.dc.html": {
+   "x": 1446,
+   "y": 2256,
+   "w": 1366,
+   "h": 768,
+   "title": "7 · Piezas: la celda por dentro y sus marcas"
+  },
+  "Mapa-Curvas.dc.html": {
+   "x": 0,
+   "y": -1368,
+   "w": 1366,
+   "h": 768,
+   "title": "8 · Lo pedido: el mapa de calor con la curva de cada moneda, y el panel por pestañas",
+   "is_interactive": true
+  },
+  "Semaforos-Mapa.dc.html": {
+   "x": 1446,
+   "y": -1368,
+   "w": 1366,
+   "h": 768,
+   "title": "9 · Semáforos como mapa: qué tan lista está cada estrategia",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Mapa-Curvas.dc.html",
+  "Semaforos-Mapa.dc.html",
+  "Main.dc.html",
+  "Panel-Scanner.dc.html",
+  "Panel-Detectores.dc.html",
+  "Opcion-Tarjetas.dc.html",
+  "Opcion-Lista.dc.html",
+  "Opcion-Mapa.dc.html",
+  "Piezas.dc.html"
+ ],
+ "notes": {
+  "titulo1": {
+   "x": 0,
+   "y": -300,
+   "text": "La base: el menú de la suite, celdas que dicen más y un panel por pestañas",
+   "kind": "title1",
+   "maxW": 2286
+  },
+  "titulo2": {
+   "x": 0,
+   "y": 1068,
+   "text": "Otras formas de ver la misma Watchlist (se pueden sumar como vistas)",
+   "kind": "title1",
+   "maxW": 2812
+  },
+  "leer": {
+   "x": 2366,
+   "y": 0,
+   "w": 440,
+   "size": "m",
+   "fill": "blue",
+   "text": "Cómo leer este lienzo\n\nArriba, la base que propongo para cualquier opción: la barra de la suite (igual a la del Bot), una franja con los controles de la Watchlist, celdas con más información y el panel derecho en tres pestañas: Mercado, Scanner y Detectores.\n\nAbajo, otras tres vistas de las mismas monedas. No se excluyen: pueden convivir como pestañas («Gráficos · Tarjetas · Lista · Mapa»). En el modo Play, las pestañas de la franja llevan de una vista a otra.\n\nPrecios y velas: reales de Bybit (29/11, 20:35, velas de 15 min). El estado del mercado es el de tu captura. Las razones del scanner (vol ×, costo en R) y las señales son de ejemplo."
+  },
+  "hallado": {
+   "x": 2866,
+   "y": 0,
+   "w": 440,
+   "size": "m",
+   "fill": "orange",
+   "text": "Lo que encontré afuera\n\n• Cuadrículas de gráficos con ajustes sincronizados (CrypView «Multi 9», Barchart Grid Charts): un solo marco e indicadores para todos.\n• Lista + gráfico (TradingView): la lista a un lado, el gráfico grande al otro, secciones y vista compacta o de tabla.\n• Hotlists: listas listas para usar por volumen o cambio, como tu scanner.\n• Mapas de calor (TradingView, Hyblock): todas las monedas de un vistazo; elegir qué pinta el color.\n• Paneles de widgets (Koyfin).\n• Tablas densas: líneas finas, encabezado fijo, curvas pequeñas sin ejes, y nunca solo rojo/verde: también signo y flecha.\n• Pequeños múltiplos: misma escala, ordenados por una medida, hasta unos 20.\n• Amplitud del mercado: cuántas suben y cuántas bajan, al lado de la lectura."
+  },
+  "titulo0": {
+   "x": 0,
+   "y": -1668,
+   "kind": "title1",
+   "maxW": 2812,
+   "text": "Segunda ronda: el mapa con curvas, y los Semáforos como mapa"
+  },
+  "curvas": {
+   "x": 2892,
+   "y": -1368,
+   "w": 440,
+   "size": "m",
+   "fill": "green",
+   "text": "El mapa con curvas\n\n• El color dice cuánto se movió en 24 h, con la misma escala para todas.\n• La línea dice cómo: cada cuadro con su propia escala, para ver la forma.\n• La franja gris es ±1 %: si llena el cuadro, la moneda casi no se movió.\n• A la derecha, el panel de la base (Mercado, Scanner, Detectores), con la moneda elegida arriba.\n• Precios, cambios y curvas, reales de Bybit (29/11, 20:07). Las razones del scanner y el costo en R, de ejemplo."
+  },
+  "semaforos": {
+   "x": 3392,
+   "y": -1368,
+   "w": 440,
+   "size": "m",
+   "fill": "orange",
+   "text": "Los Semáforos como mapa\n\n• Un cuadro por moneda, con su estrategia más avanzada: lo que está por pasar, no lo que ya pasó.\n• El color sigue las capas de la Cocina: contexto azul, zona verde azulado, pasos naranja, «a punto» y la señal en negro.\n• La línea son sus últimas velas y la franja, su zona. Abajo, sus luces y en cuánto cierra su próxima vela: una señal solo llega al cierre.\n• Las etapas son las del tablero que ya está en la suite.\n• Estrategias y lecturas de ejemplo: hoy tienes armadas 2 de prueba, en BTC 5m. Las líneas de precio sí son reales."
+  }
+ },
+ "designSystems": []
+}

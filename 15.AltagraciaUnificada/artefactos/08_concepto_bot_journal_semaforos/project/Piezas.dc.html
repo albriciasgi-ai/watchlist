@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Piezas del sistema visual</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 1180px; box-sizing: border-box; padding: 40px 56px; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 22px">
+
+<header style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.3px">Piezas del sistema visual</h1>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4A5059; max-width: 980px">Las mismas piezas en el Bot, el Journal y los Semáforos. Los colores salen del estilo elegido de App 1: aquí se ven con Nítido, y con Oscuro, Personalizado o Muhammad cambian solos. Nada de esto toca el gráfico.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start">
+
+<div style="display: flex; flex-direction: column; gap: 22px">
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Colores</h2>
+<div style="font-size: 11px; font-weight: 600; color: #5F6670">Interfaz y datos</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; font-size: 11px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #2962FF"></span><b>Acento</b><span style="color: #5F6670">#2962FF · texto #1F4FE0</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #089981"></span><b>Sube, gana</b><span style="color: #5F6670">#089981 · texto #067D69</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #F23645"></span><b>Baja, pierde</b><span style="color: #5F6670">#F23645 · texto #D21F35</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #F59E0B"></span><b>Atención</b><span style="color: #5F6670">#F59E0B · texto #B45309</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #1F2328"></span><b>Texto</b><span style="color: #5F6670">#1F2328 · segundo #5F6670</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #F5F6F8; border: 1px solid #E4E5E5"></span><b>Fondo de página</b><span style="color: #5F6670">#F5F6F8</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E4E5E5"></span><b>Tarjeta</b><span style="color: #5F6670">#FFFFFF · borde #E4E5E5</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #EAEFFF"></span><b>Elegido</b><span style="color: #5F6670">#EAEFFF</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #FEF3C7; display: flex; align-items: center; justify-content: center; color: #92400E; font-weight: 700">DEMO</span><b>Cuenta DEMO</b><span style="color: #5F6670">ámbar, siempre a la vista</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="height: 34px; border-radius: 6px; background: #FDECEE; display: flex; align-items: center; justify-content: center; color: #B4232F; font-weight: 700">REAL</span><b>Cuenta REAL</b><span style="color: #5F6670">rojo, imposible de pasar</span></div>
+</div>
+<div style="font-size: 11px; font-weight: 600; color: #5F6670">Capas de una estrategia (los colores de las filas de la Cocina)</div>
+<div style="display: flex; gap: 14px; font-size: 12px">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #2962FF"></span>Contexto</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #00796B"></span>Zona</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #F57C00"></span>Paso del gatillo</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #212529"></span>Señal</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #7B1FA2"></span>Lo elegido para el análisis</span>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Letra: Segoe UI, como App 1</h2>
+<div style="display: grid; grid-template-columns: 150px 1fr; gap: 10px 16px; align-items: baseline">
+<span style="font-size: 11px; color: #5F6670">Cifra de tarjeta · 22/600</span><span style="font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; color: #067D69">+99.15 <span style="font-size: 12px; font-weight: 400; color: #5F6670">USDT</span></span>
+<span style="font-size: 11px; color: #5F6670">Título de panel · 15/600</span><span style="font-size: 15px; font-weight: 600">Armar «Absorción en el VAH»</span>
+<span style="font-size: 11px; color: #5F6670">Sección · 13/600</span><span style="font-size: 13px; font-weight: 600">Posiciones y órdenes</span>
+<span style="font-size: 11px; color: #5F6670">Texto · 12/400</span><span style="font-size: 12px">Tablas, botones y filtros: el 12 de siempre de App 1.</span>
+<span style="font-size: 11px; color: #5F6670">Etiqueta · 11/400</span><span style="font-size: 11px; color: #5F6670">Notas y etiquetas, en gris de contraste 5.9 a 1.</span>
+</div>
+<div style="font-size: 11px; color: #4A5059">Los números van tabulares (cada cifra del mismo ancho), así las columnas de precios y de P&amp;L quedan alineadas.</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Botones</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<button type="button" style="padding: 6px 12px; border-radius: 6px; border: 0; background: #2962FF; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Guardar en el bot…</button>
+<button type="button" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px; cursor: pointer">Ver en el gráfico ↗</button>
+<button type="button" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 12px; cursor: pointer">Cerrar posición…</button>
+<button type="button" style="padding: 6px 12px; border-radius: 6px; border: 0; background: #D21F35; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Poner SL…</button>
+<button type="button" style="padding: 6px 4px; border: 0; background: transparent; color: #1F4FE0; font-family: inherit; font-size: 12px; cursor: pointer">Cambiar</button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" disabled style="padding: 6px 12px; border-radius: 6px; border: 0; background: #C9D6FF; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600">Enviar orden</button>
+<span style="font-size: 11px; color: #B45309">Un botón desactivado siempre dice por qué: «el bot está en pausa».</span>
+</div>
+<div style="font-size: 11px; color: #4A5059">Los «…» avisan que pide confirmar. Lo que mueve dinero va en rojo y nunca es el botón principal de la pantalla.</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Pastillas: palabras en lugar de códigos</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 7px; align-items: center">
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #FDECEE; color: #D21F35; font-weight: 700">CORTO</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #D21F35; color: #FFFFFF; font-weight: 700">SIN STOP</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LIMIT COMPRA</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">ORDEN ENVIADA</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048; font-weight: 700">SOLO AVISÓ</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-weight: 700">FRENADA</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">ARMADA</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #5F6670; font-weight: 700">SIN ARMAR</span>
+<span style="font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048; font-weight: 700">≈ ESTIMADO</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 7px; align-items: center; font-size: 11px">
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF"></span>Panel</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00796B"></span>Central · estrategia</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2"></span>Watchlist · Swing</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #F57C00"></span>Order Flow</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #9FA3A9"></span>Externa</span>
+</div>
+<div style="display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 11px; color: #4A5059">
+<span style="font-family: Consolas, monospace; color: #5F6670">BLOCKED_ORIGIN:ORDERFLOW</span><span>→ «Bloqueada: el origen Order Flow no está permitido»</span>
+<span style="font-family: Consolas, monospace; color: #5F6670">Buy / Sell</span><span>→ «Largo» / «Corto»</span>
+<span style="font-family: Consolas, monospace; color: #5F6670">DISABLED · BOTH</span><span>→ «Desactivada» · «Ambos lados»</span>
+</div>
+</section>
+
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 22px">
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Tarjeta de cifra</h2>
+<div style="display: flex; gap: 18px; align-items: center">
+<div style="position: relative; width: 230px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 11px 13px; display: flex; justify-content: space-between; gap: 6px; box-shadow: 0 2px 8px rgba(31, 35, 40, 0.06)">
+<div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 11px; color: #5F6670">P&amp;L neto</span><span style="font-size: 20px; font-weight: 600; color: #067D69; font-variant-numeric: tabular-nums">+99.15</span><span style="font-size: 11px; color: #5F6670">USDT · 48 trades</span></div>
+<svg width="78" height="30" viewBox="0 0 100 28" preserveAspectRatio="none" style="align-self: flex-end" aria-hidden="true"><path d="M0 26 L6.9 23 L13.8 23.8 L20.7 18.7 L31 22.9 L41.4 20.4 L48.3 16.1 L58.6 18 L65.5 12.6 L75.9 12 L82.8 9.9 L89.7 11.1 L96.6 6.6 L100 2.2 L100 28 L0 28 Z" fill="#089981" fill-opacity="0.12" /><path d="M0 26 L6.9 23 L13.8 23.8 L20.7 18.7 L31 22.9 L41.4 20.4 L48.3 16.1 L58.6 18 L65.5 12.6 L75.9 12 L82.8 9.9 L89.7 11.1 L96.6 6.6 L100 2.2" fill="none" stroke="#089981" stroke-width="1.6" vector-effect="non-scaling-stroke" /></svg>
+<span style="position: absolute; left: -9px; top: 8px; width: 17px; height: 17px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+<span style="position: absolute; left: -9px; top: 30px; width: 17px; height: 17px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+<span style="position: absolute; left: -9px; top: 54px; width: 17px; height: 17px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+<span style="position: absolute; right: -9px; top: 40px; width: 17px; height: 17px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">4</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #3B4048">
+<span><b>1</b> Qué es, en palabras.</span>
+<span><b>2</b> La cifra, grande, con su color solo si gana o pierde.</span>
+<span><b>3</b> La unidad y de cuántos sale.</span>
+<span><b>4</b> Una mini-gráfica del mismo dato, nunca de otro.</span>
+</div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Barra del stop al objetivo</h2>
+<div style="font-size: 11px; color: #4A5059">Siempre el stop a la izquierda y el objetivo a la derecha, en largos y en cortos. La raya oscura es la entrada; el punto, el precio ahora.</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670"><span>SL 2,398.00</span><span style="color: #1F2328; font-weight: 600">Largo ganando</span><span>TP 2,499.40</span></div>
+<div style="position: relative; height: 18px">
+<div style="position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #F7C5CB 0%, #F7C5CB 33.3%, #BDE5DC 33.3%, #BDE5DC 100%)"></div>
+<div style="position: absolute; left: 33.3%; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: #3B4048; border-radius: 1px"></div>
+<div style="position: absolute; left: 49.7%; top: 3px; width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; border-radius: 50%; background: #089981; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #089981"></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670"><span>SL 70,180.0</span><span style="color: #B45309; font-weight: 600">Corto cerca del stop: a 0.3%</span><span>TP 67,180.0</span></div>
+<div style="position: relative; height: 18px">
+<div style="position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #F7C5CB 0%, #F7C5CB 25.6%, #BDE5DC 25.6%, #BDE5DC 100%); box-shadow: 0 0 0 2px #FCD34D"></div>
+<div style="position: absolute; left: 25.6%; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: #3B4048; border-radius: 1px"></div>
+<div style="position: absolute; left: 7%; top: 3px; width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; border-radius: 50%; background: #F23645; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #F23645"></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670"><span style="color: #D21F35; font-weight: 600">Sin SL</span><span style="color: #D21F35; font-weight: 600">Sin stop: la pérdida no tiene límite</span><span>TP 148.50</span></div>
+<div style="position: relative; height: 18px">
+<div style="position: absolute; left: 0; width: 48%; top: 6px; height: 6px; border-radius: 3px 0 0 3px; background: repeating-linear-gradient(135deg, #F2A3AC 0px, #F2A3AC 3px, #FFFFFF 3px, #FFFFFF 6px)"></div>
+<div style="position: absolute; left: 48%; right: 0; top: 6px; height: 6px; border-radius: 0 3px 3px 0; background: #BDE5DC"></div>
+<div style="position: absolute; left: 48%; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: #3B4048; border-radius: 1px"></div>
+<div style="position: absolute; left: 37.6%; top: 3px; width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; border-radius: 50%; background: #F23645; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #F23645"></div>
+</div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Luces del semáforo, con su nombre</h2>
+<div style="display: grid; grid-template-columns: 120px repeat(4, minmax(0, 1fr)); gap: 8px 10px; align-items: center; font-size: 12px">
+<span></span><span style="font-size: 11px; color: #5F6670">Se cumple</span><span style="font-size: 11px; color: #5F6670">Cerca o a medias</span><span style="font-size: 11px; color: #5F6670">No</span><span style="font-size: 11px; color: #5F6670">No la tiene</span>
+<b style="color: #1F4FE0">Contexto</b><span style="width: 14px; height: 14px; border-radius: 50%; background: #2962FF"></span><span style="width: 14px; height: 14px; border-radius: 50%; background: rgba(41, 98, 255, 0.3); border: 1.5px solid #2962FF; box-sizing: border-box"></span><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #C9CDD3; box-sizing: border-box"></span><span style="font-size: 11px; color: #9FA3A9">no tiene</span>
+<b style="color: #00695C">Zona</b><span style="width: 14px; height: 14px; border-radius: 50%; background: #00796B"></span><span style="width: 14px; height: 14px; border-radius: 50%; background: rgba(0, 121, 107, 0.3); border: 1.5px solid #00796B; box-sizing: border-box"></span><span style="width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #C9CDD3; box-sizing: border-box"></span><span style="font-size: 11px; color: #9FA3A9">no tiene</span>
+<b style="color: #9A4A00">Paso del gatillo</b><span style="width: 12px; height: 12px; border-radius: 2px; background: #F57C00"></span><span style="width: 12px; height: 12px; border-radius: 2px; background: rgba(245, 124, 0, 0.3); border: 1.5px solid #F57C00; box-sizing: border-box"></span><span style="width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid #C9CDD3; box-sizing: border-box"></span><span style="font-size: 11px; color: #9FA3A9">—</span>
+<b>Señal</b><span><svg width="15" height="13" viewBox="0 0 16 14" aria-label="Señal" role="img"><polygon points="2,12.5 14,12.5 8,1.5" fill="#212529" /></svg></span><span style="display: inline-flex; align-items: center; gap: 5px"><svg width="15" height="13" viewBox="0 0 16 14" aria-label="A punto" role="img"><polygon points="2,12.5 14,12.5 8,1.5" fill="#F59E0B" /></svg><span style="font-size: 11px; color: #92400E">a punto</span></span><span><svg width="15" height="13" viewBox="0 0 16 14" aria-label="Sin señal" role="img"><polygon points="2,12.5 14,12.5 8,1.5" fill="none" stroke="#9FA3A9" stroke-width="1.5" stroke-linejoin="round" /></svg></span><span style="font-size: 11px; color: #9FA3A9">—</span>
+</div>
+<div style="font-size: 11px; color: #4A5059">El triángulo apunta arriba en un largo y abajo en un corto, como en el gráfico. Cada luz además dice su dato al lado: «tocando», «0.2 ATR», «1/2».</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Confirmación propia, aviso y estado vacío</h2>
+<div style="display: flex; gap: 16px; align-items: flex-start">
+<div style="flex-shrink: 0; width: 330px; padding: 16px; border-radius: 10px; background: rgba(31, 35, 40, 0.38)">
+<div role="dialog" aria-label="Cambiar el apalancamiento" style="background: #FFFFFF; border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 26px; height: 26px; border-radius: 50%; background: #FEF3C7; color: #B45309; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2l6.2 11H1.8z" /><path d="M8 6.5v3.2M8 11.6v.01" /></svg></span><div style="display: flex; flex-direction: column"><b style="font-size: 13px">Cambiar el apalancamiento</b><span style="font-size: 11px; color: #5F6670">ETHUSDT · <b style="color: #92400E">DEMO</b> · Cuenta principal</span></div></div>
+<div style="display: flex; align-items: baseline; justify-content: center; gap: 10px; padding: 8px; border-radius: 8px; background: #F7F8FA; font-variant-numeric: tabular-nums"><span style="font-size: 18px; color: #5F6670; text-decoration: line-through">10x</span><span style="color: #5F6670">→</span><span style="font-size: 22px; font-weight: 700">7x</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #3B4048; font-variant-numeric: tabular-nums"><span>• Se aplica ya en Bybit.</span><span>• Tu posición abierta cambia su liquidación: 2,200.80 → 2,096.60.</span></div>
+<div style="display: flex; justify-content: flex-end; gap: 8px"><button type="button" style="padding: 5px 11px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 12px; cursor: pointer">Cancelar</button><button type="button" style="padding: 5px 11px; border-radius: 6px; border: 0; background: #2962FF; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Cambiar a 7x</button></div>
+</div>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #FFFFFF; border: 1px solid #E4E5E5; box-shadow: 0 6px 18px rgba(31, 35, 40, 0.12); font-size: 12px">
+<span style="width: 22px; height: 22px; border-radius: 50%; background: #E6F5F2; color: #067D69; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
+<span style="flex: 1"><b>Orden enviada.</b> ETHUSDT largo, 0.12 a mercado.</span>
+<a href="#" style="font-size: 12px">Ver</a>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border: 1px dashed #D2D3D4; border-radius: 8px; text-align: center">
+<svg width="28" height="28" viewBox="0 0 16 16" fill="none" stroke="#9FA3A9" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" /></svg>
+<b style="font-size: 13px">Sin trades en octubre</b>
+<span style="font-size: 11px; color: #5F6670">Los cierres llegan de Bybit. Elige otro mes o pide los cierres ahora.</span>
+<button type="button" style="margin-top: 2px; padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Pedir cierres a Bybit</button>
+</div>
+</div>
+</div>
+<div style="font-size: 11px; color: #4A5059">La confirmación dice la cuenta, el antes y el después y qué pasa. El servidor sigue pidiendo su palabra, como hoy: la página la manda al confirmar.</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

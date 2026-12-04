@@ -297,6 +297,7 @@ const MiniChart = forwardRef(({
   const scaleConverterRef = useRef(null); // Guardar scaleConverter actualizado para eventos de mouse
 
   const [mousePos, setMousePos] = useState(null);
+  const hoverRef = useRef(null); // Dónde está el mouse sobre el gráfico, para el detalle de las etiquetas (null si no está o arrastra)
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenOiMode, setFullscreenOiMode] = useState(oiMode || "histogram");
   const [showFixedRangeManager, setShowFixedRangeManager] = useState(false);
@@ -1469,7 +1470,8 @@ const MiniChart = forwardRef(({
         knownUntil: !backtestingMode ? Date.now()
           : (newestCandle.in_progress ? newestCandle.knownUntil : simulatedNowRef.current),
         requestRedraw: () => indicatorManagerRef.current?.requestRedraw?.(),
-        timeToX
+        timeToX,
+        mouse: hoverRef.current
       };
 
       const allCandlesForCalculation = backtestingMode && allCandlesRef.current && allCandlesRef.current.length > 0
@@ -3154,6 +3156,7 @@ const MiniChart = forwardRef(({
       }
 
       drawingManagerRef.current.handleMouseMove(x, y, scaleConverterRef.current);
+      hoverRef.current = null;
       drawChart(candlesRef.current, lastPriceRef.current, null, null);
       return;
     }
@@ -3192,8 +3195,10 @@ const MiniChart = forwardRef(({
       // 🎯 FIX: En modo backtesting, dibujar con candlesRef (velas hasta el punto de playback)
       // Usar allCandlesRef causaba un "volteo" porque displayCandles.length saltaba
       // de ~500 (playback) a ~4380 (todas), desplazando la fórmula de startIdx
+      hoverRef.current = null;
       drawChart(candlesRef.current, lastPriceRef.current, null, null);
     } else {
+      hoverRef.current = { x, y };
       setMousePos({ x, y });
       drawChart(candlesRef.current, lastPriceRef.current, x, y);
       const positionHit = onPositionAction ? hitPositionTarget(positionTargetsRef.current, x, y) : null;
@@ -3417,6 +3422,7 @@ const MiniChart = forwardRef(({
     dragStateRef.current.isDragging = false;
     dragStateRef.current.potentialDrag = false; // 🔧 FIX: Limpiar potentialDrag
     setMousePos(null);
+    hoverRef.current = null;
     drawChart(candlesRef.current, lastPriceRef.current, null, null);
     if (canvasRef.current) {
       canvasRef.current.style.cursor = 'crosshair';

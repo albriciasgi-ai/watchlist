@@ -16,7 +16,7 @@ import { usePortalTarget } from '../backtesting/PopupWindow';
 import { THEME } from '../uiTheme.js';
 import { TF_MS, lastClosedIndex } from '../backtesting/replayClock.js';
 import {
-  BLOCK_FAMILIES, EVENT, LINE_OPTIONS, SIDELESS_ZONES, STATE, VP_PARTS, ZONE_KINDS, ZONE_TYPES, allBlocks, blockDef, dirForSeries, dirOptions, isAbsDir, blockText, kindIn, lineLabel, pageSource, pickText, protoOf, zoneName
+  BLOCK_FAMILIES, EVENT, FORMULA_FUNCS, FORMULA_MAX, FORMULA_SERIES, LINE_OPTIONS, SIDELESS_ZONES, STATE, VP_PARTS, ZONE_KINDS, ZONE_TYPES, allBlocks, blockDef, dirForSeries, dirOptions, isAbsDir, blockText, kindIn, lineLabel, pageSource, pickText, protoOf, zoneName
 } from './kitchenCatalog.js';
 import {
   EXIT_CAP, EXIT_LIMITS, MAX_PICKS, MAX_STEPS, SIDE_NAMES, SIGNAL_LATE_MAX, TF_MINUTES, VIEW_BARS, ZONE_NEAR, ZONE_OUT, addBlock, addPick, addStep, allBlocksOf, blankDoc, candleVerdict, closedWindow,
@@ -25,9 +25,10 @@ import {
   placeFor, profileZones, relativeDir, removeBlock, removePick, removeStep, samePick, saveStore, setLink, setParam, setStep, setZone, editBlock,
   saveTarget, strategyIndicators, withSide, withVersion, withoutStrategy, asKindPick, sameSettings, seenPhases, docCore
 } from './kitchenDoc.js';
-import { deleteStrategy, evaluateGlobal, evaluateKitchen, fetchSpent, fetchStrategies, importStrategies, putStrategy, settingsFor } from './kitchenApi.js';
+import { checkFormula, deleteStrategy, evaluateGlobal, evaluateKitchen, fetchSpent, fetchStrategies, importStrategies, putStrategy, settingsFor } from './kitchenApi.js';
 import { MODES, STORE_EVENT, docJson, globalUrl, handoffFor, handoffOf, openChannel, readHandoff, takeHandoff, takesChange, windowId, writeHandoff } from './kitchenSync.js';
 import { HelpCard, HelpToggle } from './KitchenHelp.jsx';
+import { copyDoc, kitText, pasteDoc } from './kitchenKit.js';
 import AnalysisLevels from '../backtesting/AnalysisLevels.jsx';
 import { clearLevels, copyLevels, strategyLevelsKey } from '../indicators/analysisLevels.js';
 import './Kitchen.css';
@@ -204,6 +205,47 @@ const Field = ({ label, children }) => (
   <label className="kt-field"><span>{label}</span>{children}</label>
 );
 
+/** La fórmula de un bloque por fórmula (04/12): se escribe aparte y entra a la estrategia con «Aplicar», ya revisada */
+const FormulaField = ({ label, value, onApply }) => {
+  const [text, setText] = useState(value || '');
+  const [state, setState] = useState({ busy: false, error: '', flow: false });
+  useEffect(() => { setText(value || ''); }, [value]);
+  // La que ya está en la estrategia (pegada o de una versión guardada) se revisa al abrir el bloque
+  useEffect(() => {
+    let alive = true;
+    checkFormula(value || '').then(out => { if (alive) setState({ busy: false, error: out.ok ? '' : out.error, flow: !!out.flow }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [value]);
+  const apply = () => {
+    setState(current => ({ ...current, busy: true }));
+    checkFormula(text).then(out => {
+      setState({ busy: false, error: out.ok ? '' : out.error, flow: !!out.flow });
+      if (out.ok) onApply(text.trim());
+    }).catch(problem => setState({ busy: false, error: `No se pudo revisar: ${problem.message}`, flow: false }));
+  };
+  const changed = text.trim() !== String(value || '').trim();
+  return (
+    <div className="kt-formula-box">
+      <span className="kt-label">{label}</span>
+      <textarea className="kt-formula" rows={3} maxLength={FORMULA_MAX} spellCheck={false} value={text} onChange={e => setText(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) apply(); }} />
+      <div className="kt-row small">
+        <button type="button" className={`btn-quick${changed ? ' kt-main' : ''}`} disabled={state.busy || !changed} onClick={apply}
+          title="Revisa la fórmula y, si vale, la pone en la estrategia (también con Ctrl+Enter)">{state.busy ? 'Revisando…' : 'Aplicar'}</button>
+        {changed && <span className="kt-count">Sin aplicar: la estrategia sigue con la anterior.</span>}
+      </div>
+      {state.error && <div className="kt-error">{state.error}</div>}
+      {!state.error && state.flow && <div className="kt-count">Lee el delta real: solo cuenta en las monedas con almacén de trades.</div>}
+      <details className="kt-note">
+        <summary>Qué se puede escribir</summary>
+        <div><strong>Series:</strong> {FORMULA_SERIES.map(([key, what]) => `${key} (${what})`).join('; ')}.</div>
+        <div><strong>Funciones:</strong> {FORMULA_FUNCS.map(([key, what]) => `${key}: ${what}`).join('; ')}.</div>
+        <div><strong>Operadores:</strong> + − * /, &gt; &lt; &gt;= &lt;= = !=, y, o, no, y paréntesis. Los números de velas van fijos (ema(cierre, 50), no ema(cierre, x)). Mientras una serie no tiene dato (el arranque de una EMA larga), la vela no cuenta.</div>
+      </details>
+    </div>
+  );
+};
+
 /** Un bloque dentro de una capa: su texto, cuántas veces se cumple y, abierto, lo que se le puede cambiar */
 const Chip = ({ block, side, expressSide, info, seen, open, onOpen, onChange, onRemove, phase = false }) => {
   const def = blockDef(block.id);
@@ -262,6 +304,9 @@ const Chip = ({ block, side, expressSide, info, seen, open, onOpen, onChange, on
               </select>
             </Field>
           )}
+          {(def?.texts || []).map(([key, label]) => (
+            <FormulaField key={key} label={label} value={block.p[key]} onApply={value => onChange(b => ({ ...b, p: { ...b.p, [key]: value } }))} />
+          ))}
           {(def?.selects || []).map(select)}
           {(def?.fields || []).map(([key, label, min, max, step]) => (
             <Field key={key} label={label}>
@@ -988,6 +1033,56 @@ export default function KitchenPanel({
       onSaved?.();
     }).catch(problem => setStoreNote(`No se pudo borrar: el disco no respondió (${problem.message}).`));
   };
+  // ==================== Pegar y copiar la estrategia en JSON, y el kit para otra IA (04/12) ====================
+  const [paste, setPaste] = useState(null);   // null cerrado; { text, note, error } abierto
+  const [copyBox, setCopyBox] = useState(null); // Lo que no se pudo copiar solo: { what, text }, para copiarlo a mano
+  const copyText = (text, what) => {
+    const done = () => { setCopyBox(null); setNotice(`${what} quedó copiado: pégalo donde lo necesites.`); };
+    // Sin permiso al portapapeles se prueba el copiado de siempre; si tampoco, el texto queda a la vista para copiarlo a mano
+    const old = () => {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      area.remove();
+      if (ok) done();
+      else setCopyBox({ what, text });
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(old);
+    else old();
+  };
+  const downloadKit = () => {
+    const url = URL.createObjectURL(new Blob([kitText()], { type: 'text/markdown;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'KIT_COCINA_SONNET.md';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const openPasted = () => {
+    const got = pasteDoc(paste?.text);
+    if (got.error) { setPaste(current => ({ ...current, error: got.error, note: '' })); return; }
+    if (!isBlank(doc) && !window.confirm('Lo pegado reemplaza lo que hay en la cocina. Lo que no esté guardado como versión se pierde. ¿Abrirlo?')) return;
+    change(got.doc);
+    setName('');
+    if (!savedAs.id) clearLevels(levelsKey);
+    setSavedAs({ id: null, version: 0 });
+    setFocus(null);
+    const notes = [...got.notes];
+    if (got.dropped.length) notes.unshift(`Se ${got.dropped.length === 1 ? 'descartó un bloque' : `descartaron ${got.dropped.length} bloques`} que la cocina no conoce: ${[...new Set(got.dropped)].join(', ')}.`);
+    setPaste(null);
+    setNotice(`Estrategia pegada en la cocina, sin guardar todavía. ${notes.join(' ')}`.trim());
+    // Las fórmulas se revisan aparte: una que no vale queda en la estrategia, pero no se cumple nunca
+    Promise.all(got.formulas.map(f => checkFormula(f).catch(() => ({ ok: true })))).then(results => {
+      const bad = results.map((out, i) => (out.ok ? null : `«${got.formulas[i]}»: ${out.error}`)).filter(Boolean);
+      if (bad.length) setNotice(current => `${current || ''} Ojo, ${bad.length === 1 ? 'una fórmula no vale' : `${bad.length} fórmulas no valen`} y no se cumple${bad.length === 1 ? '' : 'n'} nunca hasta corregirla${bad.length === 1 ? '' : 's'} en sus opciones: ${bad.join(' ')}`);
+    });
+  };
+
   const empty = () => {
     if (!isBlank(doc) && !window.confirm('Se vacía la cocina. Lo que no esté guardado como versión se pierde. ¿Vaciar?')) return;
     change(blankDoc());
@@ -1892,6 +1987,35 @@ export default function KitchenPanel({
           <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => change(mirrored(doc))} title="Cada bloque pasa a decir lo contrario: lo alcista, bajista">Espejar los bloques</button>
           <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={empty}>Vaciar la cocina</button>
         </div>
+        <div className="kt-row">
+          <button type="button" className={`btn-quick${paste ? ' on' : ''}`} onClick={() => setPaste(paste ? null : { text: '', error: '' })}
+            title="Pega una estrategia en JSON: la respuesta entera de otra IA (Sonnet u otra) armada con el kit, o una copiada de aquí">Pegar estrategia (JSON)</button>
+          <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => copyText(copyDoc(doc), 'El JSON de la estrategia')}
+            title="Copia lo que hay en la cocina en JSON: para guardarlo aparte o para pedirle a otra IA que lo cambie">Copiar como JSON</button>
+          <button type="button" className="btn-quick" onClick={() => copyText(kitText(), 'El kit para otra IA')}
+            title="Copia el kit con el formato y todos los bloques de la cocina. Pégalo al empezar un chat con Sonnet (también en el plan gratuito) y luego describe tu idea: te devuelve la estrategia en JSON para pegarla aquí">Copiar kit para Sonnet</button>
+          <button type="button" className="btn-quick" onClick={downloadKit}
+            title="El mismo kit como archivo (KIT_COCINA_SONNET.md), para adjuntarlo en el chat en lugar de pegarlo">Bajar el kit (.md)</button>
+        </div>
+        {copyBox && (
+          <div className="kt-formula-box">
+            <div className="kt-note">{copyBox.what} no se pudo copiar solo: el sistema no dio permiso al portapapeles. Está seleccionado abajo: cópialo con Ctrl+C.</div>
+            <textarea className="kt-paste" readOnly autoFocus value={copyBox.text} onFocus={e => e.target.select()} />
+            <div className="kt-row small"><button type="button" className="btn-quick" onClick={() => setCopyBox(null)}>Cerrar</button></div>
+          </div>
+        )}
+        {paste && (
+          <div className="kt-formula-box">
+            <textarea className="kt-paste" spellCheck={false} placeholder="Pega aquí la respuesta de la IA entera, o solo el JSON" value={paste.text}
+              onChange={e => setPaste({ text: e.target.value, error: '' })} />
+            <div className="kt-row small">
+              <button type="button" className="btn-quick kt-main" disabled={!paste.text.trim()} onClick={openPasted}>Abrir en la cocina</button>
+              <button type="button" className="btn-quick" onClick={() => setPaste(null)}>Cancelar</button>
+            </div>
+            {paste.error && <div className="kt-error">{paste.error}</div>}
+            <div className="kt-note">Queda como un borrador nuevo, sin guardar: revísalo en el gráfico y guárdalo como versión si te sirve.</div>
+          </div>
+        )}
         {mode === 'sim' && (
           <div className="kt-row">
             <button type="button" className="btn-quick" disabled={isBlank(doc)} onClick={() => sendTo('global')}

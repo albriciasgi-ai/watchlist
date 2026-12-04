@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bot · Cabina en vivo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 44px; flex-shrink: 0; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; padding: 0 14px; font-size: 12px">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-size: 13px; font-weight: 600; margin: 0 18px 0 7px">Altagracia</span>
+<nav aria-label="Módulos" style="display: flex; align-items: stretch; height: 44px">
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2v12M11.5 2v12" /><rect x="3" y="5" width="3" height="5" rx=".6" /><rect x="10" y="4" width="3" height="6" rx=".6" /></svg>Gráfico</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></svg>Watchlist</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="1.5" width="6" height="13" rx="3" /><circle cx="8" cy="4.6" r="1.1" /><circle cx="8" cy="8" r="1.1" /><circle cx="8" cy="11.4" r="1.1" /></svg>Semáforos</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h7.5a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2z" /><path d="M3 11.5a2 2 0 0 1 2-2h7.5" /></svg>Journal</button>
+<button type="button" aria-current="page" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid #2962FF; color: #1F2328; font-weight: 600; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="10" height="8" rx="2" /><path d="M8 2.5V5M6 9v.01M10 9v.01" /></svg>Bot</button>
+<button type="button" style="display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Más<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+</nav>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 0; background: {{acctBg}}; color: {{acctFg}}; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{acctDot}}"></span>{{acctLabel}} · {{acctName}}<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 12px"></span>
+<span style="color: #5F6670; font-variant-numeric: tabular-nums">Abierto <b style="color: #D21F35">−0.44</b></span>
+<span style="color: #5F6670; margin-left: 14px; font-variant-numeric: tabular-nums">Hoy <b style="color: #067D69">+18.42</b></span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 12px"></span>
+<span style="display: inline-flex; align-items: center; gap: 5px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 6px"></span>Bybit<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 6px"></span>Datos</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; margin-left: 14px; padding: 5px 10px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 3.5v9M10 3.5v9" /></svg>Pausar</button>
+<button type="button" aria-label="Pestañas" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 8px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; cursor: pointer"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M2 6h12M6 3v3" /></svg></button>
+<button type="button" aria-label="Estilo" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; cursor: pointer"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" /></svg></button>
+</div>
+
+<div style="height: 48px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 0 16px">
+<div role="tablist" aria-label="Bot" style="display: flex; gap: 2px; padding: 3px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<button type="button" role="tab" aria-selected="true" style="padding: 5px 14px; border-radius: 6px; border: 0; background: #EAEFFF; color: #1F4FE0; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Cabina</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 5px 14px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Actividad</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 5px 14px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Configuración</button>
+</div>
+<span style="font-size: 12px; color: #5F6670">Posiciones al día por el WebSocket privado del bot · hace 1 s</span>
+<span style="flex: 1"></span>
+<span style="font-size: 12px; color: #5F6670">sábado 29 nov · 11:06</span>
+</div>
+
+<div style="flex: 1; min-height: 0; box-sizing: border-box; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 12px">
+
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; height: 100px; flex-shrink: 0">
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 11px 14px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #5F6670"><span>Cuenta activa</span><span style="padding: 1px 7px; border-radius: 999px; background: {{acctBg}}; color: {{acctFg}}; font-weight: 600">{{acctLabel}}</span></div>
+<div style="font-size: 12px; font-weight: 600">{{acctName}}</div>
+<div style="font-variant-numeric: tabular-nums"><span style="font-size: 20px; font-weight: 600">10,482.17</span> <span style="font-size: 11px; color: #5F6670">USDT</span></div>
+<div style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">Disponible 10,325.57 · margen 156.60</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 11px 14px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 11px; color: #5F6670">P&amp;L abierto · 3 posiciones</div>
+<div style="font-variant-numeric: tabular-nums"><span style="font-size: 20px; font-weight: 600; color: #D21F35">−0.44</span> <span style="font-size: 11px; color: #5F6670">USDT</span></div>
+<div style="display: flex; gap: 8px; font-size: 11px; font-variant-numeric: tabular-nums"><span>BTC <b style="color: #067D69">+1.91</b></span><span>ETH <b style="color: #067D69">+1.99</b></span><span>SOL <b style="color: #D21F35">−4.34</b></span></div>
+<div style="display: flex; align-items: center; gap: 5px; font-size: 11px; color: #D21F35; font-weight: 600"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2l6.2 11H1.8z" /><path d="M8 6.5v3.2M8 11.6v.01" /></svg>1 sin stop</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 11px 14px; display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 11px; color: #5F6670">Hoy, realizado</div>
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 8px">
+<div style="font-variant-numeric: tabular-nums"><span style="font-size: 20px; font-weight: 600; color: #067D69">+18.42</span> <span style="font-size: 11px; color: #5F6670">USDT</span></div>
+<svg width="96" height="30" viewBox="0 0 120 30" aria-label="P&amp;L de hoy, trade por trade" role="img"><path d="M0 22.8 H30 V26.9 H60 V19.8 H90 V3.6 H120" fill="none" stroke="#089981" stroke-width="2" stroke-linejoin="round" /><path d="M0 22.8 H120" fill="none" stroke="#D2D3D4" stroke-width="1" stroke-dasharray="3 3" /></svg>
+</div>
+<div style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">3 trades · 2 ganadores · <b style="color: #067D69">+2.47 R</b></div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 11px 14px; display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670"><span>Riesgo del día</span><span style="color: #B45309; font-weight: 600">78%</span></div>
+<div style="font-variant-numeric: tabular-nums"><span style="font-size: 20px; font-weight: 600">23.43</span> <span style="font-size: 11px; color: #5F6670">de 30.00 USDT</span></div>
+<div style="height: 6px; border-radius: 3px; background: #F2F3F5; overflow: hidden"><div style="width: 78%; height: 6px; background: #F59E0B; border-radius: 3px"></div></div>
+<div style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">Quedan 6.57 · vuelve a 0 a las 19:00</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 11px 14px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #5F6670"><span>Bot</span><span style="display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 600"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>Operando</span></div>
+<div style="font-size: 11px; color: #3B4048; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>Respondió hace 1 s · WebSocket conectado</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>41 de 41 órdenes · 0 SL o TP fallidos</span>
+</div>
+<button type="button" style="align-self: flex-start; margin-top: 2px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 3.5v9M10 3.5v9" /></svg>Pausar todo…</button>
+</div>
+
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px">
+
+<section aria-label="Posiciones y órdenes" style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Posiciones y órdenes</h2>
+<span style="font-size: 11px; color: #5F6670">3 abiertas · 1 orden pendiente</span>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Ordenar: lo urgente primero<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+</div>
+
+<div role="alert" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; border-radius: 8px; background: #FDECEE; border: 1px solid #F6C1C7; color: #8E1B27; font-size: 12px">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D21F35" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2l6.2 11H1.8z" /><path d="M8 6.5v3.2M8 11.6v.01" /></svg>
+<span><b>SOLUSDT no tiene stop.</b> Es una posición externa (no la abrió el bot) y su pérdida no tiene límite.</span>
+<span style="flex: 1"></span>
+<button type="button" style="padding: 5px 11px; border-radius: 6px; border: 0; background: #D21F35; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Poner SL…</button>
+<button type="button" style="padding: 5px 11px; border-radius: 6px; border: 1px solid #E8A3AB; background: #FFFFFF; color: #B4232F; font-family: inherit; font-size: 12px; cursor: pointer">Cerrar…</button>
+</div>
+
+<div style="display: flex; flex-direction: column">
+
+<div style="display: grid; grid-template-columns: 230px minmax(0, 1fr) 196px; gap: 18px; align-items: center; padding: 11px 2px; border-bottom: 1px solid #EEEFF1">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 14px; font-weight: 600">SOLUSDT</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span><span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #F2F3F5; color: #3B4048">5x</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #D21F35; color: #FFFFFF; font-weight: 700">SIN STOP</span></div>
+<div style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">3.5 SOL · entrada 142.36</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5F6670"><span style="display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #9FA3A9"></span>Externa</span>hace 5 min</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums"><span style="color: #D21F35; font-weight: 600">Sin SL</span><span>al TP 5.23%</span><span>TP <b style="color: #1F2328">148.50</b></span></div>
+<div style="position: relative; height: 18px">
+<div style="position: absolute; left: 0; width: 48%; top: 6px; height: 6px; border-radius: 3px 0 0 3px; background: repeating-linear-gradient(135deg, #F2A3AC 0px, #F2A3AC 3px, #FFFFFF 3px, #FFFFFF 6px)"></div>
+<div style="position: absolute; left: 48%; right: 0; top: 6px; height: 6px; border-radius: 0 3px 3px 0; background: #BDE5DC"></div>
+<div style="position: absolute; left: 48%; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: #3B4048; border-radius: 1px"></div>
+<div style="position: absolute; left: 37.6%; top: 3px; width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; border-radius: 50%; background: #F23645; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #F23645"></div>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums"><span style="color: #D21F35">pérdida sin límite</span><span>ahora <b style="color: #1F2328">141.12</b></span><span style="color: #067D69">+21.49 si toca</span></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 5px">
+<div style="font-variant-numeric: tabular-nums; text-align: right"><span style="font-size: 16px; font-weight: 600; color: #D21F35">−4.34</span> <span style="font-size: 11px; color: #5F6670">USDT</span><div style="font-size: 11px; color: #5F6670">−4.4% · sin R</div></div>
+<div style="display: flex; gap: 4px">
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 0; background: #D21F35; color: #FFFFFF; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer">Poner SL…</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Gráfico</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; cursor: pointer">Cerrar…</button>
+</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 230px minmax(0, 1fr) 196px; gap: 18px; align-items: center; padding: 11px 2px; border-bottom: 1px solid #EEEFF1">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 14px; font-weight: 600">BTCUSDT</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #FDECEE; color: #D21F35; font-weight: 700">CORTO</span><span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #F2F3F5; color: #3B4048">10x</span></div>
+<div style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">0.004 BTC · entrada 69,412.5</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5F6670"><span style="display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF"></span>Panel</span>hace 14 min</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums"><span>SL <b style="color: #1F2328">70,180.0</b></span><span>al SL 1.81% · al TP 2.55%</span><span>TP <b style="color: #1F2328">67,180.0</b></span></div>
+<div style="position: relative; height: 18px">
+<div style="position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #F7C5CB 0%, #F7C5CB 25.6%, #BDE5DC 25.6%, #BDE5DC 100%)"></div>
+<div style="position: absolute; left: 25.6%; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: #3B4048; border-radius: 1px"></div>
+<div style="position: absolute; left: 41.5%; top: 3px; width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; border-radius: 50%; background: #089981; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #089981"></div>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums"><span style="color: #D21F35">−3.07 si toca</span><span>ahora <b style="color: #1F2328">68,935.0</b></span><span style="color: #067D69">+8.93 si toca</span></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 5px">
+<div style="font-variant-numeric: tabular-nums; text-align: right"><span style="font-size: 16px; font-weight: 600; color: #067D69">+1.91</span> <span style="font-size: 11px; color: #5F6670">USDT</span><div style="font-size: 11px; color: #5F6670">+6.9% · +0.62 R</div></div>
+<div style="display: flex; gap: 4px">
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Gráfico</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Mover SL</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">TP</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; cursor: pointer">Cerrar…</button>
+</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 230px minmax(0, 1fr) 196px; gap: 18px; align-items: center; padding: 11px 2px; border-bottom: 1px solid #EEEFF1">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 14px; font-weight: 600">ETHUSDT</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span><span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #F2F3F5; color: #3B4048">10x</span></div>
+<div style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">0.12 ETH · entrada 2,431.80</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5F6670"><span style="display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00796B"></span>Central · Rechazo VAL 15m v3</span>hace 6 min</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums"><span>SL <b style="color: #1F2328">2,398.00</b></span><span>al SL 2.06% · al TP 2.09%</span><span>TP <b style="color: #1F2328">2,499.40</b></span></div>
+<div style="position: relative; height: 18px">
+<div style="position: absolute; left: 0; right: 0; top: 6px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #F7C5CB 0%, #F7C5CB 33.3%, #BDE5DC 33.3%, #BDE5DC 100%)"></div>
+<div style="position: absolute; left: 33.3%; top: 1px; width: 2px; height: 16px; margin-left: -1px; background: #3B4048; border-radius: 1px"></div>
+<div style="position: absolute; left: 49.7%; top: 3px; width: 12px; height: 12px; margin-left: -6px; box-sizing: border-box; border-radius: 50%; background: #089981; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #089981"></div>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums"><span style="color: #D21F35">−4.06 si toca</span><span>ahora <b style="color: #1F2328">2,448.35</b></span><span style="color: #067D69">+8.11 si toca</span></div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 5px">
+<div style="font-variant-numeric: tabular-nums; text-align: right"><span style="font-size: 16px; font-weight: 600; color: #067D69">+1.99</span> <span style="font-size: 11px; color: #5F6670">USDT</span><div style="font-size: 11px; color: #5F6670">+6.8% · +0.49 R</div></div>
+<div style="display: flex; gap: 4px">
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Gráfico</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Mover SL</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">TP</button>
+<button type="button" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; cursor: pointer">Cerrar…</button>
+</div>
+</div>
+</div>
+
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; font-weight: 600">Órdenes pendientes <span style="font-weight: 400; color: #5F6670">· 1</span></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px dashed #C9CDD3; border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums">
+<span style="font-weight: 600">XRPUSDT</span>
+<span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LIMIT COMPRA</span>
+<span>40 XRP a <b>0.9620</b></span>
+<span style="color: #5F6670">SL 0.9410 · TP 1.0050</span>
+<span style="color: #5F6670">el precio está a 1.4%</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048; font-size: 11px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF"></span>Panel</span>
+<span style="color: #5F6670; font-size: 11px">hace 54 min</span>
+<span style="flex: 1"></span>
+<button type="button" style="padding: 3px 9px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; cursor: pointer">Cancelar…</button>
+</div>
+</div>
+</section>
+
+<section aria-label="Actividad" style="width: 430px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Actividad</h2>
+<span style="font-size: 11px; color: #5F6670">últimas 4 horas</span>
+<span style="flex: 1"></span>
+<button type="button" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #2962FF; background: #EAEFFF; color: #1F4FE0; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer">Todo</button>
+<button type="button" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Órdenes</button>
+<button type="button" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Alertas</button>
+<button type="button" style="padding: 2px 8px; border-radius: 999px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Avisos</button>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+
+<div style="display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #F0F1F3">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2l6.2 11H1.8z" /><path d="M8 6.5v3.2M8 11.6v.01" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600; color: #8E1B27">SOLUSDT sin stop</div><div style="font-size: 11px; color: #5F6670">Posición externa de 3.5 SOL: el bot no la abrió.</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">11:05</span>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #F0F1F3">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #E0F2EF; color: #00796B; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600">Semiautomática · ETHUSDT largo</div><div style="font-size: 11px; color: #5F6670">Rechazo VAL 15m v3 · 0.12 a mercado en 2,431.80</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">11:00</span>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #F0F1F3">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #F2F3F5; color: #5F6670; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600">Alerta bloqueada · Order Flow</div><div style="font-size: 11px; color: #5F6670">BTCUSDT · Swing bajista · ese origen no está permitido</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">10:58</span>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #F0F1F3">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #EAEFFF; color: #1F4FE0; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600">Orden a mercado · BTCUSDT corto</div><div style="font-size: 11px; color: #5F6670">Panel · 0.004 · SL 70,180.0 · TP 67,180.0</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">10:52</span>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #F0F1F3">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #E6F5F2; color: #067D69; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600">Cierre por TP · ARBUSDT largo</div><div style="font-size: 11px; color: #5F6670"><b style="color: #067D69">+6.84 USDT</b> · +1.42 R · 1 h 12 min</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">10:31</span>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #F0F1F3">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #EAEFFF; color: #1F4FE0; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="2.2" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600">Limit colocada · XRPUSDT compra</div><div style="font-size: 11px; color: #5F6670">40 a 0.9620 · SL 0.9410 · TP 1.0050</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">10:12</span>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #F0F1F3">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #E6F5F2; color: #067D69; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600">Cierre por TP · BTCUSDT largo</div><div style="font-size: 11px; color: #5F6670"><b style="color: #067D69">+15.50 USDT</b> · +2.05 R · 2 h 00 min</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">10:05</span>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 7px 0">
+<span style="width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 12px; font-weight: 600">Cierre por SL · DOGEUSDT corto</div><div style="font-size: 11px; color: #5F6670"><b style="color: #D21F35">−3.92 USDT</b> · −1.00 R · 38 min</div></div>
+<span style="font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums">09:40</span>
+</div>
+
+</div>
+
+<div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid #E4E5E5; font-size: 11px; color: #5F6670">
+<span>El bot acepta:</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 600"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>Watchlist</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 600"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>Central</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #5F6670"><span style="width: 6px; height: 6px; border-radius: 50%; border: 1px solid #9FA3A9; box-sizing: border-box"></span>Analizador</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #5F6670"><span style="width: 6px; height: 6px; border-radius: 50%; border: 1px solid #9FA3A9; box-sizing: border-box"></span>Order Flow · 6 bloqueadas</span>
+<a href="#" style="margin-left: auto; font-size: 11px">Cambiar</a>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cuenta":{"editor":"enum","options":["DEMO","REAL"],"default":"DEMO","section":"Estado"},"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const real = (this.props.cuenta ?? 'DEMO') === 'REAL';
+    return {
+      acctLabel: real ? 'REAL' : 'DEMO',
+      acctName: real ? 'Real BTC' : 'Cuenta principal',
+      acctBg: real ? '#FDECEE' : '#FEF3C7',
+      acctFg: real ? '#B4232F' : '#92400E',
+      acctDot: real ? '#F23645' : '#F59E0B'
+    };
+  }
+}
+</script>
+</body>
+</html>

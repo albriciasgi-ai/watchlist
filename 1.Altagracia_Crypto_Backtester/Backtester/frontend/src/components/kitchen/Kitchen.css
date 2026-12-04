@@ -441,3 +441,43 @@ button.kt-chip:hover {
   line-height: 1.45;
   color: #444;
 }
+
+/* El bloque por fórmula (04/12): la fórmula se escribe en una caja de varias líneas */
+.kt-formula-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: #555;
+}
+
+.kt-panel textarea.kt-formula {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  background: #fff;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  color: #333;
+  font-size: 12px;
+  font-family: Consolas, 'Courier New', monospace;
+  resize: vertical;
+}
+
+.kt-formula-box details summary {
+  cursor: pointer;
+}
+
+.kt-paste {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 90px;
+  padding: 4px 6px;
+  background: #fff;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  color: #333;
+  font-size: 11px;
+  font-family: Consolas, 'Courier New', monospace;
+  resize: vertical;
+}

@@ -1,0 +1,24 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-02T02:20:00Z"},
+  "title": "Semáforos: la tira de cada estrategia",
+  "launch": {"view": "canvas", "page": "temas"},
+  "pages": [{"id": "tira", "name": "La tira"}, {"id": "temas", "name": "Dos temas para elegir"}],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1366, "h": 840, "title": "Tu pantalla: dos estrategias en BTC 5m", "expand": "fill"},
+    "Mapa.dc.html": {"x": 0, "y": 960, "w": 1060, "h": 780, "title": "El mapa con más estrategias"},
+    "Detalle.dc.html": {"x": 1140, "y": 960, "w": 1120, "h": 700, "title": "La tira de cerca y el detalle"},
+    "Tema1.dc.html": {"x": 0, "y": 0, "w": 1366, "h": 900, "title": "Tema 1 · Verde y rosado", "expand": "fill", "page": "temas"},
+    "Tema2.dc.html": {"x": 1446, "y": 0, "w": 1366, "h": 900, "title": "Tema 2 · Verde y fucsia", "expand": "fill", "page": "temas"}
+  },
+  "order": ["Main.dc.html", "Mapa.dc.html", "Detalle.dc.html", "Tema1.dc.html", "Tema2.dc.html"],
+  "notes": {
+    "titulo_temas": {"x": 0, "y": -300, "text": "Dos temas para elegir", "kind": "title1", "maxW": 2812, "page": "temas"},
+    "temas_nota": {"x": 2892, "y": 0, "w": 400, "page": "temas", "text": "Dos temas para elegir\n\n• Los verdes son los de «Verde semáforo» en los dos: señal, a punto y señal reciente.\n• Cambia el grupo del medio (contexto, cerca, en la zona y gatillo): rosado en el tema 1 y fucsia en el tema 2.\n• El blanco (quieta) sigue igual.\n• La misma pantalla, con las mismas nueve estrategias de ejemplo en todos los estados, para comparar lado a lado. En el detalle, la franja de la zona toma el color del tema.\n\nDime cuál prefieres y lo aplico en la suite."},
+    "titulo": {"x": 0, "y": -300, "text": "Semáforos: la tira de cada estrategia", "kind": "title1", "maxW": 2260},
+    "caso": {"x": 1446, "y": 0, "w": 420, "text": "Tu caso, tras la primera vuelta del vigilante: dos estrategias en BTC de 5m.\n\n• Cada cuadro trae la tira de SU estrategia: sus últimas 30 velas de 5m, una fila por capa. Las dos se ven distintas porque sus capas no son las mismas.\n• Los cuadros tienen un tamaño máximo: con pocas estrategias ya no llenan el mapa.\n• Al lado, el detalle con las velas de su marco, su zona y «Si se da».\n• La línea de 24 h sale de los Semáforos; sigue en la Watchlist.\n\nPrecios y velas de ejemplo."},
+    "como": {"x": 1946, "y": 0, "w": 420, "text": "Cómo se arma\n\n• Servidor: el vigilante ya calcula cada capa vela a vela, al cierre de cada vela (kitchen.status de App 1). Suma a su respuesta las últimas 30 velas de cada capa y sus señales. No le pide nada nuevo a Bybit ni cambia lo que se evalúa.\n• Las velas del detalle salen de las que el vigilante ya guarda de cada moneda y marco.\n• Con más espacio, la tira muestra más velas (hasta 60), no celdas más grandes.\n• Colores: los del cuadro (verde, amarillo o blanco) con su tinta, como las luces de hoy.\n• Sin cambios: el bot, las órdenes, la semiautomática y la Watchlist."},
+    "partes": {"x": 2340, "y": 960, "w": 440, "text": "Cómo se lee la tira\n\n• Filas: las capas de la estrategia, en su orden: C contexto, Z zona y 1, 2… los pasos del gatillo. Una capa que la estrategia no tiene no lleva fila.\n• Celda llena: la capa se cumplió en esa vela. A medias: la zona estaba cerca, o el paso tenía parte de sus bloques. Vacía: no.\n• ▲ ▼: la estrategia dio señal en esa vela.\n• La última columna, con su marco, es la vela de ahora: lo que dicen las luces de hoy.\n• Al pasar el mouse por una columna: su hora y cada capa en palabras.\n\nEl detalle\n\n• Las últimas 40 velas de su marco, con la franja de su zona y sus señales.\n• A la derecha, la orden de «Si se da»: entrada, stop y objetivo con sus precios.\n• Clic en las velas: su gráfico en otra pestaña («Ver su gráfico ↗»)."}
+  },
+  "designSystems": []
+}

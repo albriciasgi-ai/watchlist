@@ -16,8 +16,28 @@ export const BLOCK_FAMILIES = [
   { id: 'williams', name: 'Williams' },
   { id: 'zonas', name: 'Zonas: lo que hace el precio en la capa de zona' },
   { id: 'of', name: 'Order flow, con trades reales' },
-  { id: 'perfil', name: 'Perfil de la sesión anterior, con trades reales' }
+  { id: 'perfil', name: 'Perfil de la sesión anterior, con trades reales' },
+  { id: 'formula', name: 'Fórmula escrita a mano' }
 ];
+
+// El bloque por fórmula (04/12, backend/kitchen_formula.py): una condición escrita a mano sobre las velas. Lo que se
+// puede usar en ella, para la ayuda y el kit
+export const FORMULA_SERIES = [
+  ['apertura', 'precio de apertura de la vela'], ['alto', 'máximo de la vela'], ['bajo', 'mínimo de la vela'], ['cierre', 'cierre de la vela'],
+  ['volumen', 'volumen de la vela'], ['atr', 'ATR de 14 velas'], ['hora', 'hora UTC en que abre la vela, 0 a 23'],
+  ['dia', 'día de la semana UTC: 0 lunes … 6 domingo'], ['lado', '1 en un largo, −1 en un corto'],
+  ['delta', 'delta real de la vela (compra menos venta agresiva); solo en monedas con almacén de trades']
+];
+export const FORMULA_FUNCS = [
+  ['ema(x, n)', 'media exponencial de n velas'], ['media(x, n)', 'media simple de n velas (también sma)'], ['rsi(x, n)', 'RSI de Wilder'],
+  ['maximo(x, n)', 'el mayor de las últimas n velas, con la actual'], ['minimo(x, n)', 'el menor de las últimas n velas, con la actual'],
+  ['suma(x, n)', 'suma de las últimas n velas'], ['mediana(x, n)', 'mediana de las últimas n velas (hasta 300)'], ['desv(x, n)', 'desviación estándar de n velas'],
+  ['ant(x, n)', 'el valor de hace n velas (ant(cierre, 1) es el cierre anterior)'],
+  ['cruza_arriba(a, b)', 'a pasa de estar en o bajo b a estar sobre b en esta vela'], ['cruza_abajo(a, b)', 'a pasa de estar en o sobre b a estar bajo b'],
+  ['mayor(a, b)', 'el mayor de los dos, vela a vela'], ['menor(a, b)', 'el menor de los dos'], ['abs(x)', 'valor absoluto'], ['signo(x)', '1, 0 o −1']
+];
+export const FORMULA_MAX = 400;
+const shortFormula = (text) => { const value = String(text || '').trim(); return value.length > 70 ? `${value.slice(0, 67)}…` : value || '(vacía)'; };
 
 // Zonas que el motor detecta (kitchen.py, ZONE_KINDS): soportes y resistencias, FVG abiertos, order blocks y zonas de
 // liquidaciones
@@ -302,6 +322,15 @@ const BLOCKS = [
     series: Object.entries(PAGE_MARKS).map(([key, value]) => [key, value[0]]),
     text: (p, side) => `${PAGE_MARKS[p.s]?.[0] || 'Marca del gráfico'}${word(p, side, ', alcista', ', bajista', ', a favor', ', en contra')}`,
     help: 'Una marca del indicador, con tus ajustes, en la vela con que se conoce. El indicador tiene que estar encendido.' },
+  // Escritos a mano (04/12): la fórmula decide. `texts`: campos de texto [campo, rótulo]
+  { id: 'fx', kind: STATE, fam: 'formula', name: 'Fórmula: se cumple mientras dice sí', p: { f: 'cierre > ema(cierre, 50)', dir: 'favor' }, sided: true, formula: true,
+    texts: [['f', 'Fórmula']],
+    text: (p, side) => `Fórmula: ${shortFormula(p.f)}${word(p, side, ' · lado 1', ' · lado −1', '', ' · lado al revés')}`,
+    help: 'Una condición escrita a mano sobre las velas ya cerradas: se cumple en cada vela en que dice sí. Ejemplo: «cierre > ema(cierre, 50) y volumen > 2 * media(ant(volumen, 1), 20)». Con «lado» (1 en largos, −1 en cortos) una misma fórmula sirve en espejo: «(cierre − ema(cierre, 50)) * lado > 0». Nada mira velas futuras.' },
+  { id: 'fxe', kind: EVENT, fam: 'formula', name: 'Fórmula: ocurre cuando pasa a decir sí', p: { f: 'cruza_arriba(cierre, ema(cierre, 20))', dir: 'favor' }, sided: true, formula: true,
+    texts: [['f', 'Fórmula']],
+    text: (p, side) => `Fórmula pasa a sí: ${shortFormula(p.f)}${word(p, side, ' · lado 1', ' · lado −1', '', ' · lado al revés')}`,
+    help: 'Como la fórmula de estado, pero cuenta solo en la vela en que pasa de no a sí: un evento, para un paso del gatillo. En el contexto cuenta si ocurrió en las últimas velas que elijas.' },
   // De la capa de zona (`zone`): hablan de las zonas elegidas en ella. Sin lado propio: el rechazo mira el lado del trade
   { id: 'ztoca', kind: EVENT, fam: 'zonas', name: 'El precio llega a la zona', p: {}, sided: false, zone: true,
     text: () => 'El precio llega a la zona',

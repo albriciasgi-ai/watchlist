@@ -856,7 +856,7 @@ def test_la_pagina_conoce_los_mismos_bloques_que_el_motor():
     ids = set(re.findall(r"\bid: '([A-Za-z]+)'", text)) | set(re.findall(r"^\s{2}([A-Z]{2}): ", text, flags=re.M))
     listed = lambda name: set(re.findall(r"'([A-Za-z]+)'", (re.search(name + r" = \[(.*?)\]", text, flags=re.S) or [None, ""])[1]))
     ids |= listed("OF_ELEMENTS")
-    wanted = set(kitchen.STATE_IDS + kitchen.LINE_EVENT_IDS + kitchen.ZONE_EVENT_IDS + kitchen.PAGE_EVENT_IDS + kitchen.EVENT_CODES)
+    wanted = set(kitchen.STATE_IDS + kitchen.LINE_EVENT_IDS + kitchen.ZONE_EVENT_IDS + kitchen.PAGE_EVENT_IDS + kitchen.FORMULA_EVENT_IDS + kitchen.EVENT_CODES)
     assert wanted <= ids, f"La página no conoce: {sorted(wanted - ids)}"
     catalog = kitchen.catalog()
     assert {b["id"] for b in catalog["states"] + catalog["events"]} == wanted
