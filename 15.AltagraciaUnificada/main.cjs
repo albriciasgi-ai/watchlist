@@ -34,7 +34,7 @@ if (process.env.UNI_PROFILE) app.setPath('userData', process.env.UNI_PROFILE);
 const CFG = loadConfig();
 const APP_NAME = 'Altagracia';
 const ICON = fs.existsSync(path.join(__dirname, 'icon.ico')) ? path.join(__dirname, 'icon.ico') : path.join(CFG.suite.dir, 'desktop', 'icon.ico');
-const BAR_HEIGHT = 40;
+const BAR_HEIGHT = 36;
 const LOG_DIR = path.join(CFG.dataDir, 'registros');
 const APP_LOG = path.join(LOG_DIR, 'app.log');
 const WEB_PREFS = { backgroundThrottling: false, contextIsolation: true, nodeIntegration: false, sandbox: true };
@@ -156,8 +156,10 @@ function setActive(name) {
 function createWindow(visible = true) {
   win = new BaseWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600, title: APP_NAME, icon: ICON,
-    backgroundColor: '#ffffff', show: false,
+    backgroundColor: '#ffffff', show: false, autoHideMenuBar: true,
   });
+  // Sin la fila de menus de Windows: «Altagracia» y «Ver» van en la barra de la app (Alt la muestra)
+  win.setMenuBarVisibility(false);
   const preload = path.join(__dirname, 'preload.cjs');
   views = {
     bar: new WebContentsView({ webPreferences: { ...WEB_PREFS, preload } }),
@@ -209,8 +211,9 @@ const tabWindows = new Map();
 function extraWindow(n, url) {
   const w = new BaseWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600, title: `${APP_NAME} · Tiempo real · pestaña ${n}`,
-    icon: ICON, show: false, backgroundColor: '#ffffff', ...testPos(),
+    icon: ICON, show: false, backgroundColor: '#ffffff', autoHideMenuBar: true, ...testPos(),
   });
+  w.setMenuBarVisibility(false);
   const bar = new WebContentsView({ webPreferences: { ...WEB_PREFS, preload: path.join(__dirname, 'preload.cjs') } });
   const page = new WebContentsView({ webPreferences: { ...WEB_PREFS } });
   w.contentView.addChildView(page);
@@ -320,6 +323,13 @@ ipcMain.handle('uni:readLog', (_e, name) => readLog(name));
 ipcMain.on('uni:openLogFile', (_e, name) => openLog(name));
 ipcMain.on('uni:reload', (_e, name) => reloadModule(name));
 ipcMain.on('uni:extra', () => openSuiteExtra());
+// Los menus «Altagracia» y «Ver», abiertos desde sus botones en la barra
+ipcMain.on('uni:appmenu', (e, label, x, y) => {
+  const item = Menu.getApplicationMenu() && Menu.getApplicationMenu().items.find((i) => i.label === label);
+  if (!item || !item.submenu) return;
+  const owner = BaseWindow.getAllWindows().find((w) => w.contentView.children.some((v) => v.webContents === e.sender));
+  item.submenu.popup({ window: owner, x: Math.round(x), y: Math.round(y) });
+});
 // Solo en pruebas (perfil propio): salir como con «Salir» de la bandeja
 if (process.env.UNI_PROFILE) {
   ipcMain.on('uni:quit-test', () => quitForReal());

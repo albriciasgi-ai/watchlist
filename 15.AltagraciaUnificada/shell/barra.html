@@ -8,7 +8,10 @@
 <style>
   html, body { height: 100%; }
   body { display: flex; align-items: center; gap: 12px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--bar); overflow: hidden; user-select: none; }
-  .brand { font-weight: 600; font-size: 13px; letter-spacing: .2px; }
+  .menus { display: flex; gap: 2px; }
+  .menu { border: 0; background: transparent; font: inherit; color: var(--ink); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+  .menu:hover { background: var(--bg); }
+  .menu.brand { font-weight: 600; font-size: 13px; letter-spacing: .2px; }
   .tabs { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px; }
   .tab { border: 0; background: transparent; padding: 4px 12px; border-radius: 4px; font: inherit; color: var(--muted); cursor: pointer; }
   .tab:hover { color: var(--ink); }
@@ -23,7 +26,10 @@
 </style>
 </head>
 <body>
-  <span class="brand">Altagracia</span>
+  <div class="menus">
+    <button class="menu brand" id="m-app" title="Menú (Alt)">Altagracia</button>
+    <button class="menu" id="m-ver">Ver</button>
+  </div>
   <div class="tabs" role="tablist">
     <button class="tab" id="tab-suite" role="tab" title="Ctrl+1">Tiempo real<span class="wait" id="wait-suite"></span></button>
     <button class="tab" id="tab-app1" role="tab" title="Ctrl+2">Backtester<span class="wait" id="wait-app1"></span></button>

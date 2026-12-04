@@ -8,6 +8,10 @@
     $('tab-suite').firstChild.textContent = `Tiempo real · pestaña ${tab}`;
     $('tab-app1').title = 'Abre el Backtester en la ventana principal (Ctrl+2)';
   }
+  // «Altagracia» y «Ver»: los menus de la app, abiertos bajo su boton
+  for (const [id, label] of [['m-app', 'Altagracia'], ['m-ver', 'Ver']]) {
+    $(id).onclick = () => { const r = $(id).getBoundingClientRect(); uni.appMenu(label, r.left, r.bottom); };
+  }
   $('tab-suite').onclick = () => uni.show('suite');
   $('tab-app1').onclick = () => uni.show('app1');
   // Un clic en un proceso abre su menu: lanzar, reiniciar, detener, su registro y que hacer con el al salir

@@ -176,3 +176,14 @@ Juntarlas en una sola página queda para después, si hace falta.
 - el pid se guarda al lanzar (`spawned`), no al responder; uno que responde tras la espera se reconoce (`adopt`).
 
 **Probado:** `run_checks.cjs`, 32 de 32. La prueba nueva lanza un segundo arranque 1.5 s después del primero, que tarda 4 s: espera, no lanza otro, y el pid queda guardado.
+
+## Una sola fila arriba (03/12)
+
+**Pedido:** subir la barra de la app (los módulos y los tres procesos) a la fila de los menús «Altagracia» y «Ver», para agrandar el gráfico.
+
+**Cambio:**
+- la fila de menús de Windows se esconde (`setMenuBarVisibility(false)`, también en las pestañas). Alt la muestra y los atajos siguen;
+- «Altagracia» y «Ver» son botones al inicio de la barra que abren esos mismos menús bajo el botón (`uni:appmenu`);
+- la barra pasa de 40 a 36 px.
+
+**Probado:** a 1366×768, la página pasa de 663 a 693 px de alto. Los dos botones abren su menú.
