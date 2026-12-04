@@ -1,0 +1,78 @@
+---
+id: suite.journal-trades
+app: suite
+pantalla: suite:journal/trades
+tipo: referencia
+titulo: Los trades, su ficha y su radiografía
+capitulo: 07 · Journal
+orden: 2
+actualizado: 2026-12-04
+captura: suite-journal-trades.png
+archivos:
+  - 12.AltagraciaTradingSuite/web/src/JournalTrades.jsx
+  - 12.AltagraciaTradingSuite/web/src/JournalXray.jsx
+  - 12.AltagraciaTradingSuite/web/src/JournalStrategy.jsx
+  - 12.AltagraciaTradingSuite/web/src/JournalParts.jsx
+---
+
+La lista de trades del periodo, agrupada por día, y la ficha de cada uno: qué pasó, con qué imágenes, qué leía la estrategia y si la entrada era buena aparte del resultado.
+
+[marcas]
+1. **Herramientas:** Todos, Abiertos, Ganadores y Perdedores; los dos lados o uno; «Con imágenes», «Sin SL» y la búsqueda en notas y estrategias.
+2. **Los grupos:** primero «Abiertos ahora», después cada día con su P&L, sus trades, cuántos ganan y su R.
+3. **El trade elegido:** hora, moneda, lado, origen, entrada → salida, P&L, R, duración y cuántas imágenes.
+4. **La ficha:** moneda, lado, origen, P&L, R, duración y cómo cerró («cerró por TP», «por SL», «liquidación», «a mano»). «Ver en el gráfico» lo abre con sus líneas.
+5. **Las partes de la ficha:** Radiografía, Resumen, Imágenes, Estrategia, Regla del laboratorio, Medidas y Notas.
+
+Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, **SIN STOP** (abierto sin SL), «sin R», «antes» (ya estaba abierto al empezar el journal).
+
+## Revisar un trade
+
+1. Elige el periodo y, si quieres, filtra (Perdedores, una moneda).
+2. Clic en el trade. La ficha abre en **Radiografía**.
+3. Mira **Resumen**: el recorrido («lo máximo a favor… en contra…»), la trayectoria en R con velas de 5 minutos y la línea de tiempo con las imágenes y los niveles que elegiste.
+4. **Imágenes:** Decisión, Apertura, Cierre, 10 velas después y las del análisis post-trade.
+5. **Notas:** escribe por qué entraste y qué harías distinto (hasta 4000 caracteres) y **Guardar nota**.
+
+> [nota] El separador entre la lista y la ficha se arrastra para cambiar su ancho; doble clic lo devuelve al de siempre.
+
+## La radiografía
+
+[marcas suite-journal-radiografia.png]
+1. **Las 7 señales en puntos:** tendencia, volumen, order flow, lector VPA y SMC, liquidaciones, multitud y BTC. Verde a favor, gris neutral, rojo en contra.
+2. **El momento:** al decidir, al abrirse o al cerrarse, con lo que cambió desde la decisión.
+
+- **El veredicto** juzga la entrada aparte del resultado, por ejemplo «Buena entrada, mala suerte», con «al decidir, X de 7 a favor y Y en contra».
+- **Una tarjeta por señal** con las medidas que la forman.
+- En una señal en contra, **«Probar una lección con esto…»** guarda una regla «a prueba» que no opera: en [Informes](pagina:suite.journal-informes) › Lecciones se ve cuánto habría cambiado.
+
+> [cuidado] La radiografía es una lectura, no una regla probada contra el azar. Sirve para preguntar, no para decidir sola.
+
+## Las otras partes de la ficha
+
+- **Estrategia:** en un trade de la central, lo que decía su estrategia en la vela de la señal (las capas, cada bloque y la tira de velas). En uno manual, las estrategias armadas en esa moneda al decidir.
+- **Regla del laboratorio:** la lectura al decidir, como en el Observador de App 1.
+- **Medidas:** cada medida en los tres momentos (al decidir, al abrirse, al cerrarse), incluidos 30 testigos en 9 grupos (EMA, VWAP, VPA, Elementos OF, liquidaciones, Hyperliquid, funding, BTC y régimen de 4h). Una vacía dice por qué («ningún FVG», «nada en tu entrada»).
+
+## Los avisos
+
+- **«Armando la radiografía (las medidas del trade; la primera vez, de 10 a 30 s)…»:** espera; la primera vez pide velas a Bybit.
+- **«Sin radiografía: …»** o **«La radiografía no llegó: …»:** faltan las medidas de ese trade (por ejemplo, uno «anterior» o muy viejo).
+- **«Sin imágenes»:** las toma la pestaña 1; si estaba cerrada al abrirse el trade, no las hay. La de decisión solo existe si la orden salió del panel.
+- **«Ningún trade con estos filtros»:** cambia el periodo, los filtros o la búsqueda.
+
+## Errores comunes
+
+- **Buscar cómo borrar un trade o una nota:** no se puede; las notas solo se agregan. Solo se borran las imágenes del análisis post-trade.
+- **Leer el R de un trade sin SL:** no tiene; queda fuera del R por trade.
+
+## Cómo funciona por dentro
+
+- La radiografía la arma el servidor (`/api/journal/xray/<id>`): cada señal es el promedio de tanh(valor × peso) de sus medidas, de −1 a +1; cuenta a favor por encima de 0.15.
+- Las imágenes y lo elegido para el análisis viven en el servidor de la suite (`data/journal`); el trade, en el bot.
+
+[ficha]
+- Clic en el trade: abre en Radiografía.
+- Veredicto: la entrada, aparte del resultado.
+- Notas: solo se agregan, hasta 4000 caracteres.
+- Imágenes: las toma la pestaña 1.

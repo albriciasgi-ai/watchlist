@@ -68,6 +68,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia Trading Suite - 4 Diciembre 2026: Manual de la Suite, el Día a Día (fase 2, tanda 1)
 - App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe
 - Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Todo se Maneja desde la App, con los Procesos Sueltos
 - Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
@@ -82,4 +83,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - App 1 - 3 Diciembre 2026: El Panel del Backtesting Global, Rehecho
 - Altagracia Trading Suite - 3 Diciembre 2026: Prueba a Fondo de la Suite y lo que Corrigió
 - App 1 - 3 Diciembre 2026: Guardar una Candidata de la Búsqueda como Estrategia Nueva
-- Altagracia Trading Suite + App 1 - 3 Diciembre 2026: La Radiografía con Todas sus Señales

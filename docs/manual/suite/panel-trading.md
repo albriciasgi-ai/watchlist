@@ -12,6 +12,7 @@ archivos:
   - 12.AltagraciaTradingSuite/web/src/TradingPanel.jsx
   - 12.AltagraciaTradingSuite/web/src/ChartView.jsx
   - 12.AltagraciaTradingSuite/server/bot_routes.py
+  - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/analysisLevels.js
 ---
 
 Manda órdenes reales al bot, siempre con stop y objetivo y siempre con una confirmación que dice la cuenta. Lo más rápido: dibujar la caja TP/SL y dejar que el panel la tome.
@@ -44,7 +45,7 @@ Manda órdenes reales al bot, siempre con stop y objetivo y siempre con una conf
 
 ## Qué tipo de orden elegir
 
-- **Automática** (la de siempre): si la entrada está a 0.1 % del precio o menos, Market; si está más lejos, Limit y espera ese precio.
+- **Automática** (la de siempre): si la entrada está a 0.1 % del precio o menos, Market; si está más lejos y del lado bueno (una compra por debajo del precio), Limit y espera ese precio. Si está del lado malo (una compra por encima), el panel dice «Se enviará como STOP», pero al enviar lo bloquea: «Esa entrada pide una orden stop y el bot solo tiene Market y Limit: espera el precio o usa Limit».
 - **Market:** entra ya, al precio de ahora. La cantidad y el riesgo se calculan con ese precio, no con la entrada de la caja.
 - **Limit:** espera tu precio. Una compra Limit por encima del precio (o una venta por debajo) entraría al instante: el panel lo bloquea y dice por qué.
 - **No hay órdenes stop de entrada:** el bot no las tiene. Para entrar en una ruptura, espera la ruptura y usa Market.
@@ -60,7 +61,7 @@ Desde el gráfico o desde la pestaña **Posición** del panel:
 
 ## Los avisos del panel
 
-- **«no tiene el tick o el paso de cantidad en el bot»:** la moneda no está sincronizada. Ve a Bot › Configuración y pulsa «Sincronizar precisión».
+- **«no tiene el tick o el paso de cantidad en el bot»:** el bot no sabe la precisión de Bybit de esa moneda. El aviso dice «Sincronizar precisión», pero el botón se llama **«Leer otra vez»**: Bot › Configuración › Monedas, abre la moneda y púlsalo en la línea «Precisión de Bybit». Si la moneda no está en la lista, agrégala ahí. Ver [La configuración del bot](pagina:suite.bot-config).
 - **«Ya revisé la Cabina: permitir otra orden»:** una orden anterior de esta moneda quedó sin respuesta. Antes de pulsarlo, mira en la Cabina si se abrió: si se abrió y mandas otra, quedan dos. Ver [Una respuesta se perdió](diagnostico:suite.respuesta-perdida).
 - **La orden rechazada por la cuenta:** el bot cambió de cuenta entre que preparaste y confirmaste. Revisa cuál está activa y prepara otra vez.
 - **«Servidor sin respuesta»** arriba del gráfico: la suite no llega a su servidor; no se puede enviar nada. Ver [El bot no responde](diagnostico:suite.bot-no-responde).
@@ -71,7 +72,14 @@ Desde el gráfico o desde la pestaña **Posición** del panel:
 - **Stop demasiado cerca:** la cantidad sale enorme y las comisiones pesan más que el riesgo. Deja al menos lo que se mueve una vela normal.
 - **Mandar otra igual después de un error:** casi siempre la primera sí llegó. Revisa la Cabina primero.
 
-> [nota] Lo que marques en el gráfico con «Incluir en el análisis» viaja con la orden al Journal, junto con la imagen de la decisión.
+## Para el análisis: lo que viaja al Journal
+
+1. Con el **Cursor**, haz un clic (sin arrastrar) sobre un nivel de un indicador: un POC, un VAH o VAL, un soporte, un FVG, un footprint o un rombo.
+2. Sale el menú **«Incluir en el análisis»**: marca la casilla y elige su papel (Solo dato, Soporte, Resistencia, Entrada u Objetivo). En «¿Por qué es importante?» puedes escribir una línea.
+3. Al confirmar la orden, la fila **«Para el análisis»** lista lo elegido (o «nada elegido en el gráfico»). Abajo hay una nota opcional: «Por qué entro».
+4. Al enviar, la suite guarda la **imagen de la decisión** con lo elegido. Todo aparece en la ficha del trade del [Journal](pagina:suite.journal-trades).
+
+> [nota] Los dibujos comunes (líneas, rectángulos) no se pueden elegir: solo los niveles de los indicadores. Lo elegido sale de la lista solo si la orden queda en Bybit; si cancelas la Limit, vuelve con el aviso «Lo elegido para esa orden volvió a la lista».
 
 [ficha]
 - Caja TP/SL → «Usarla» → Por riesgo → confirmar.

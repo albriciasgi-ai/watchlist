@@ -1,6 +1,7 @@
 /**
  * El lector del manual (03/12/2026, fase 1 de docs/PLAN_MANUALES.md). Solo lo que usa el manual: el encabezado de la
- * página, títulos, párrafos, listas, imágenes, los tres avisos y los bloques [marcas] y [ficha]. No suelta HTML: lo que
+ * página, títulos, párrafos, listas, imágenes, los tres avisos y los bloques [marcas] (o [marcas otra.png], una captura
+ * más con sus números) y [ficha]. No suelta HTML: lo que
  * no reconoce sale como texto. Sin React ni navegador, así lo prueban las pruebas de Node.
  */
 
@@ -66,6 +67,7 @@ export function parseInline(text) {
 export const plainInline = (text) => parseInline(text).map(piece => piece.v).join('');
 
 const LIST_ITEM = /^\s*(?:[-*]|(\d+)\.)\s+(.*)$/;
+const SECTION = /^\[(marcas|ficha)(?:\s+([\w.-]+\.png))?\]$/;
 
 /** El cuerpo en bloques */
 export function parseBlocks(body) {
@@ -96,13 +98,14 @@ export function parseBlocks(body) {
       i++;
       continue;
     }
-    const section = trimmed.match(/^\[(marcas|ficha)\]$/);
+    // «[marcas otra.png]» (04/12/2026): una captura numerada más dentro de la página, cada una con su lista
+    const section = trimmed.match(SECTION);
     if (section) {
       i++;
       while (i < lines.length && !lines[i].trim()) i++;
       const items = readList();
       blocks.push(section[1] === 'marcas'
-        ? { type: 'marks', items: items.map((item, k) => ({ n: item.n || k + 1, text: item.text })) }
+        ? { type: 'marks', ...(section[2] ? { captura: section[2] } : {}), items: items.map((item, k) => ({ n: item.n || k + 1, text: item.text })) }
         : { type: 'ficha', items: items.map(item => item.text) });
       continue;
     }
@@ -130,7 +133,7 @@ export function parseBlocks(body) {
       continue;
     }
     const para = [];
-    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|!\[|\[(marcas|ficha)\]$)/.test(lines[i].trim()) && !LIST_ITEM.test(lines[i])) {
+    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|!\[)/.test(lines[i].trim()) && !SECTION.test(lines[i].trim()) && !LIST_ITEM.test(lines[i])) {
       para.push(lines[i].trim());
       i++;
     }

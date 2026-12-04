@@ -33,6 +33,7 @@ export function buildIndex(files = {}) {
       inicio: meta.inicio === 'si',
       actualizado: meta.actualizado || '',
       captura: meta.captura || '',
+      capturas: [meta.captura, ...blocks.map(block => block.captura)].filter(Boolean),
       archivos: Array.isArray(meta.archivos) ? meta.archivos : [],
       blocks,
       text: `${meta.titulo || ''} ${blocksText(blocks)}`
@@ -119,15 +120,21 @@ export function problems(index) {
       if (target.kind === 'page' && !index.byId[target.id]) out.push(`${page.path}: enlace a la página «${target.id}», que no existe`);
       if (target.kind === 'diag' && !index.diagById[target.id]) out.push(`${page.path}: enlace al síntoma «${target.id}», que no existe`);
     }
-    const marks = page.blocks.find(block => block.type === 'marks');
-    if (marks && !page.captura) out.push(`${page.path}: tiene [marcas] sin «captura»`);
-    if (page.captura) {
-      if (!(page.captura in index.images)) out.push(`${page.path}: la captura «${page.captura}» no está en docs/manual/img`);
-      const placed = index.marks[page.captura];
-      if (marks && placed) {
-        const numbers = new Set((placed.marcas || []).map(mark => mark.n));
-        for (const item of marks.items) if (!numbers.has(item.n)) out.push(`${page.path}: la marca ${item.n} no tiene lugar en ${page.captura.replace(/\.png$/, '.marks.json')}`);
-      } else if (marks) out.push(`${page.path}: falta ${page.captura.replace(/\.png$/, '.marks.json')}`);
+    if (page.captura && !(page.captura in index.images)) out.push(`${page.path}: la captura «${page.captura}» no está en docs/manual/img`);
+    const shots = new Set();
+    for (const marks of page.blocks.filter(block => block.type === 'marks')) {
+      const shot = marks.captura || page.captura;
+      if (!shot) { out.push(`${page.path}: tiene [marcas] sin «captura»`); continue; }
+      if (shots.has(shot)) out.push(`${page.path}: la captura ${shot} tiene dos [marcas]`);
+      shots.add(shot);
+      if (marks.captura && !(shot in index.images)) out.push(`${page.path}: la captura «${shot}» no está en docs/manual/img`);
+      const placed = index.marks[shot];
+      if (!placed) { out.push(`${page.path}: falta ${shot.replace(/\.png$/, '.marks.json')}`); continue; }
+      const numbers = new Set((placed.marcas || []).map(mark => mark.n));
+      for (const item of marks.items) if (!numbers.has(item.n)) out.push(`${page.path}: la marca ${item.n} no tiene lugar en ${shot.replace(/\.png$/, '.marks.json')}`);
+    }
+    for (const image of page.blocks.filter(block => block.type === 'img')) {
+      if (!(image.src in index.images)) out.push(`${page.path}: la imagen «${image.src}» no está en docs/manual/img`);
     }
   }
   const diagSeen = new Set();

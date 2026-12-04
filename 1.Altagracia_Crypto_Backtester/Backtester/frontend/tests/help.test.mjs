@@ -68,6 +68,41 @@ t('los bloques: títulos, párrafos, listas, avisos, marcas, ficha e imágenes',
   assert.equal(blocks[8].kind, 'nota');
 });
 
+t('varias capturas numeradas en una página: [marcas otra.png]', () => {
+  const blocks = parseBlocks(['[marcas]', '1. uno', '', 'Texto', '[marcas b-2.png]', '1. dos', '2. tres'].join('\n'));
+  assert.deepEqual(blocks.map(b => b.type), ['marks', 'p', 'marks']);
+  assert.equal(blocks[0].captura, undefined);
+  assert.equal(blocks[2].captura, 'b-2.png');
+  assert.deepEqual(blocks[2].items.map(i => i.n), [1, 2]);
+  const page = (extra) => buildIndex({
+    pages: [{ path: 'y.md', src: `---
+id: y
+app: suite
+pantalla: suite:bot
+tipo: referencia
+titulo: Y
+actualizado: 2026-12-04
+captura: a.png
+---
+[marcas]
+1. uno
+
+[marcas b.png]
+1. dos
+2. tres
+${extra}` }],
+    images: { 'a.png': 'a', 'b.png': 'b' },
+    marks: { 'a.png': { marcas: [{ n: 1 }] }, 'b.png': { marcas: [{ n: 1 }] } }
+  });
+  const found = problems(page('')).join('\n');
+  assert.ok(found.includes('la marca 2 no tiene lugar en b.marks.json'), found);
+  assert.ok(!found.includes('la marca 1'), found);
+  assert.deepEqual(page('').pages[0].capturas, ['a.png', 'b.png']);
+  assert.ok(problems(page('\n[marcas c.png]\n1. x')).join('\n').includes('«c.png» no está'));
+  assert.ok(problems(page('\n[marcas b.png]\n1. x')).join('\n').includes('b.png tiene dos [marcas]'));
+  assert.ok(problems(page('\n![foto](d.png)')).join('\n').includes('«d.png» no está'));
+});
+
 t('los destinos de los enlaces', () => {
   assert.deepEqual(linkTarget('pagina:suite.trading'), { kind: 'page', id: 'suite.trading' });
   assert.deepEqual(linkTarget('diagnostico:app1.x'), { kind: 'diag', id: 'app1.x' });
@@ -161,10 +196,15 @@ t('los archivos de código de cada página existen (revisar.py los usa)', () => 
 t('las capturas de la lista tienen su página, y sus marcas su número', () => {
   const list = JSON.parse(fs.readFileSync(path.join(MANUAL, 'img', 'LISTA.json'), 'utf8'));
   for (const item of list.capturas) {
-    assert.ok(index.pages.some(p => p.captura === item.archivo), item.archivo);
-    const page = index.pages.find(p => p.captura === item.archivo);
-    const marks = page.blocks.find(b => b.type === 'marks');
+    const page = index.pages.find(p => p.capturas.includes(item.archivo));
+    assert.ok(page, item.archivo);
+    const marks = page.blocks.find(b => b.type === 'marks' && (b.captura || page.captura) === item.archivo);
+    assert.ok(marks, `${item.archivo}: sin [marcas] en ${page.id}`);
     assert.deepEqual((item.marcas || []).map(m => m.n).sort((a, b) => a - b), marks.items.map(m => m.n), item.archivo);
+  }
+  // Y cada captura con números de una página está en la lista, para poder repetirla
+  for (const page of index.pages) for (const shot of page.capturas) {
+    if (page.blocks.some(b => b.type === 'marks' && (b.captura || page.captura) === shot)) assert.ok(list.capturas.some(c => c.archivo === shot), `${page.id}: ${shot} no está en LISTA.json`);
   }
 });
 

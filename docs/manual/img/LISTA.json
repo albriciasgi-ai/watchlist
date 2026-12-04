@@ -1,31 +1,109 @@
 {
   "nota": "Las capturas del manual. Se toman con docs/manual/herramientas/capturar.cjs desde copias aisladas de las apps (App 1 en 9351 con su backend en 9350; la Suite en 13401 con su servidor en 13400 y un bot falso que no acepta nada). Nunca desde la cuenta ni el bot del usuario.",
-  "base": { "app1": "http://127.0.0.1:9351", "suite": "http://127.0.0.1:13401" },
+  "base": {
+    "app1": "http://127.0.0.1:9351",
+    "suite": "http://127.0.0.1:13401"
+  },
   "capturas": [
     {
       "archivo": "app1-encabezado.png",
       "pagina": "app1.encabezado",
       "url": "app1:/",
       "pasos": [
-        { "hasta": { "texto": "Inicializar Backtesting", "etiqueta": "button" }, "max": 60000 },
-        { "clic": { "texto": "Simulación manual", "etiqueta": "button" } },
-        { "escribir": { "selector": "input[placeholder=\"BTCUSDT\"]" }, "valor": "BTCUSDT" },
-        { "escribir": { "selector": "input[type=date]" }, "valor": "2025-09-01" },
-        { "clic": { "texto": "Inicializar Backtesting", "etiqueta": "button" } },
-        { "hasta": { "selector": ".backtesting-header .speed-control-compact" }, "max": 1200000 },
-        { "esperar": 15000 }
+        {
+          "hasta": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          },
+          "max": 60000
+        },
+        {
+          "clic": {
+            "texto": "Simulación manual",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "escribir": {
+            "selector": "input[placeholder=\"BTCUSDT\"]"
+          },
+          "valor": "BTCUSDT"
+        },
+        {
+          "escribir": {
+            "selector": "input[type=date]"
+          },
+          "valor": "2025-09-01"
+        },
+        {
+          "clic": {
+            "texto": "Inicializar Backtesting",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".backtesting-header .speed-control-compact"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 15000
+        }
       ],
       "marcas": [
-        { "n": 1, "selector": ".backtesting-header .header-left", "donde": "abajo" },
-        { "n": 2, "selector": ".backtesting-header .header-center .btn-control-compact", "indice": 0, "donde": "abajo" },
-        { "n": 3, "selector": ".backtesting-header .header-center .btn-control-compact", "indice": 2, "donde": "abajo" },
-        { "n": 4, "selector": ".backtesting-header .speed-control-compact", "donde": "abajo" },
-        { "n": 5, "selector": ".backtesting-header .timeframe-tabs", "donde": "abajo" },
-        { "n": 6, "selector": "button[title^=\"Abrir un segundo gráfico\"]", "donde": "abajo" },
-        { "n": 7, "selector": "button[title=\"Estilo y colores\"]", "donde": "abajo" },
-        { "n": 8, "selector": ".backtesting-header .indicator-selector-compact", "donde": "abajo" },
-        { "n": 9, "selector": ".backtesting-header .menu-trigger", "donde": "abajo" },
-        { "n": 10, "selector": ".backtesting-header [data-help=ayuda]", "donde": "abajo" }
+        {
+          "n": 1,
+          "selector": ".backtesting-header .header-left",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".backtesting-header .header-center .btn-control-compact",
+          "indice": 0,
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".backtesting-header .header-center .btn-control-compact",
+          "indice": 2,
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".backtesting-header .speed-control-compact",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": ".backtesting-header .timeframe-tabs",
+          "donde": "abajo"
+        },
+        {
+          "n": 6,
+          "selector": "button[title^=\"Abrir un segundo gráfico\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 7,
+          "selector": "button[title=\"Estilo y colores\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 8,
+          "selector": ".backtesting-header .indicator-selector-compact",
+          "donde": "abajo"
+        },
+        {
+          "n": 9,
+          "selector": ".backtesting-header .menu-trigger",
+          "donde": "abajo"
+        },
+        {
+          "n": 10,
+          "selector": ".backtesting-header [data-help=ayuda]",
+          "donde": "abajo"
+        }
       ]
     },
     {
@@ -33,15 +111,46 @@
       "pagina": "suite.trading",
       "url": "suite:/?modulo=chart",
       "pasos": [
-        { "hasta": { "texto": "Panel de trading", "etiqueta": "button" }, "max": 90000 },
-        { "esperar": 12000 }
+        {
+          "hasta": {
+            "texto": "Panel de trading",
+            "etiqueta": "button"
+          },
+          "max": 90000
+        },
+        {
+          "esperar": 12000
+        }
       ],
       "marcas": [
-        { "n": 1, "texto": "Panel de trading", "etiqueta": "button", "donde": "izquierda" },
-        { "n": 2, "texto": "📌 Posición", "etiqueta": "button", "donde": "abajo" },
-        { "n": 3, "selector": ".backtesting-sidebar select", "donde": "izquierda" },
-        { "n": 4, "selector": ".backtesting-sidebar .side-buttons", "donde": "izquierda" },
-        { "n": 5, "texto": "Monto fijo", "etiqueta": "button", "donde": "izquierda" }
+        {
+          "n": 1,
+          "texto": "Panel de trading",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "texto": "📌 Posición",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".backtesting-sidebar select",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".backtesting-sidebar .side-buttons",
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "texto": "Monto fijo",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        }
       ]
     },
     {
@@ -49,14 +158,1099 @@
       "pagina": "suite.semaforos-mapa",
       "url": "suite:/?modulo=central",
       "pasos": [
-        { "hasta": { "selector": ".sem-tile" }, "max": 1200000 },
-        { "esperar": 8000 }
+        {
+          "hasta": {
+            "selector": ".sem-tile"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 8000
+        }
       ],
       "marcas": [
-        { "n": 1, "selector": ".ux-segmented", "donde": "abajo" },
-        { "n": 2, "selector": ".sem-counts", "donde": "abajo" },
-        { "n": 3, "selector": ".sem-tile", "donde": "esquina", "caja": true },
-        { "n": 4, "selector": ".sem-detail", "donde": "izquierda" }
+        {
+          "n": 1,
+          "selector": ".ux-segmented",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".sem-counts",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".sem-tile",
+          "donde": "esquina",
+          "caja": true
+        },
+        {
+          "n": 4,
+          "selector": ".sem-detail",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-grafico.png",
+      "pagina": "suite.grafico",
+      "url": "suite:/?modulo=chart",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Panel de trading",
+            "etiqueta": "button"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 12000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Mercado\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select.symbol-select",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".timeframe-tabs-container",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Pestañas",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": "button[title=\"Estilo y colores\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 6,
+          "selector": "button.indicators",
+          "donde": "abajo"
+        },
+        {
+          "n": 7,
+          "selector": ".drawing-sidebar",
+          "donde": "derecha"
+        },
+        {
+          "n": 8,
+          "selector": ".suite-dots",
+          "donde": "abajo"
+        },
+        {
+          "n": 9,
+          "texto": "Panel de trading",
+          "etiqueta": "button",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-grafico-indicadores.png",
+      "pagina": "suite.grafico",
+      "url": "suite:/?modulo=chart",
+      "pasos": [
+        {
+          "hasta": {
+            "texto": "Panel de trading",
+            "etiqueta": "button"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 6000
+        },
+        {
+          "clic": {
+            "selector": "button.indicators"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".indicator-list-panel"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 1500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".indicator-list-panel select",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".indicator-list-panel input[type=checkbox]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".indicator-list-panel [title^=\"Configurar\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 4,
+          "texto": "Restablecer orden",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-bot-cabina.png",
+      "pagina": "suite.bot-cabina",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 9000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-account",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-cabin .ux-kpi",
+          "indice": 0,
+          "donde": "esquina"
+        },
+        {
+          "n": 3,
+          "selector": ".ux-cabin .ux-kpi",
+          "indice": 1,
+          "donde": "esquina"
+        },
+        {
+          "n": 4,
+          "selector": ".ux-cabin .ux-kpi",
+          "indice": 3,
+          "donde": "esquina"
+        },
+        {
+          "n": 5,
+          "selector": ".ux-cabin .ux-kpi",
+          "indice": 4,
+          "donde": "esquina"
+        },
+        {
+          "n": 6,
+          "texto": "Radiografía en vivo",
+          "donde": "izquierda"
+        },
+        {
+          "n": 7,
+          "selector": ".ux-banner-down",
+          "donde": "izquierda"
+        },
+        {
+          "n": 8,
+          "selector": ".ux-pos",
+          "indice": 1,
+          "donde": "izquierda"
+        },
+        {
+          "n": 9,
+          "selector": ".ux-pending",
+          "donde": "izquierda"
+        },
+        {
+          "n": 10,
+          "selector": ".ux-origins",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-bot-actividad.png",
+      "pagina": "suite.bot-actividad",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Actividad",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": ".ux-feed-item"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-chip-btn",
+          "indice": 0,
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "input[aria-label=\"Buscar por moneda\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "select[aria-label=\"Ventana de tiempo\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": ".ux-feed-item",
+          "indice": 0,
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-bot-monedas.png",
+      "pagina": "suite.bot-config",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Configuración",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": ".ux-coin-table .ux-tr:not(.ux-th)"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-coin-table .ux-tr:not(.ux-th)"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": "aside.ux-editor"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 2500
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "nav[aria-label=\"Secciones de la configuración\"]",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "texto": "Agregar moneda",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".ux-coin-table .ux-tr.on",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": "aside.ux-editor",
+          "donde": "esquina"
+        },
+        {
+          "n": 5,
+          "selector": ".ux-editor .ux-well .ux-link",
+          "donde": "abajo"
+        },
+        {
+          "n": 6,
+          "texto": "Guardar en el bot",
+          "etiqueta": "button",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-bot-riesgo.png",
+      "pagina": "suite.bot-config",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Configuración",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "texto": "Riesgo",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": "input[aria-label=\"Límite diario en USDT\"]"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 2000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Volver a cero",
+          "etiqueta": "button",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "selector": "input[aria-label=\"Límite diario en USDT\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "texto": "Aplicar a las",
+          "etiqueta": "button",
+          "donde": "derecha"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-bot-origenes.png",
+      "pagina": "suite.bot-config",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Configuración",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "texto": "Orígenes de alertas",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": ".ux-switch[role=switch]"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 2000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-switch[role=switch]",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-switch[role=switch]",
+          "indice": 1,
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-bot-cuentas.png",
+      "pagina": "suite.bot-cuentas",
+      "url": "suite:/?modulo=bot",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".ux-pos"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Configuración",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "clic": {
+            "texto": "Cuentas de Bybit",
+            "etiqueta": "button"
+          },
+          "max": 120000
+        },
+        {
+          "hasta": {
+            "selector": ".bot-table"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 5000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".suite-badge-active",
+          "donde": "derecha"
+        },
+        {
+          "n": 2,
+          "texto": "Usar esta",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": ".suite-add-coin",
+          "donde": "arriba"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-semaforos-semi.png",
+      "pagina": "suite.semaforos-frenos",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".sem-tile"
+          },
+          "max": 1200000
+        },
+        {
+          "esperar": 8000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-kpi",
+          "indice": 0,
+          "donde": "esquina"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-kpi",
+          "indice": 1,
+          "donde": "esquina"
+        },
+        {
+          "n": 3,
+          "selector": "button.ux-switch[aria-label=\"Semiautomática\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": "button[title^=\"La central solo envía\"], button[title^=\"La central también\"], button[title*=\"Real\"].ux-link",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": "button[title=\"Cuántas órdenes puede enviar en un día\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 6,
+          "selector": ".ux-kpi .ux-btn-danger",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-semaforos-lista.png",
+      "pagina": "suite.semaforos-mapa",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".sem-tile"
+          },
+          "max": 1200000
+        },
+        {
+          "clic": {
+            "texto": "Lista por etapa",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-board-list"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "section[aria-label=\"Mapa de proximidad\"]",
+          "donde": "esquina"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-board-list",
+          "donde": "esquina"
+        },
+        {
+          "n": 3,
+          "selector": ".ux-dots-btn",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-semaforos-estrategias.png",
+      "pagina": "suite.semaforos-armar",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".sem-tile"
+          },
+          "max": 1200000
+        },
+        {
+          "clic": {
+            "texto": "Estrategias",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-strat"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 45000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "Todas",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-strat",
+          "donde": "esquina"
+        },
+        {
+          "n": 3,
+          "texto": "Señales, 7 días",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "texto": "Ver en la Cocina",
+          "etiqueta": "button",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-semaforos-armar.png",
+      "pagina": "suite.semaforos-armar",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".sem-tile"
+          },
+          "max": 1200000
+        },
+        {
+          "clic": {
+            "texto": "Estrategias",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-strat"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Cambiar lo armado",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": "aside.ux-arm"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-arm-step",
+          "indice": 0,
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-arm-step",
+          "indice": 1,
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".ux-arm-step",
+          "indice": 2,
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": ".ux-arm-step",
+          "indice": 3,
+          "donde": "izquierda"
+        },
+        {
+          "n": 5,
+          "selector": "button.ux-switch[aria-label=\"Automática con la salida de la estrategia\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 6,
+          "selector": "button.ux-switch[aria-label=\"Dejar un ticket listo\"]",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-semaforos-senales.png",
+      "pagina": "suite.semaforos-senales",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": ".sem-tile"
+          },
+          "max": 1200000
+        },
+        {
+          "clic": {
+            "texto": "Señales",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": "table.ux-sig-table"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Moneda\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select[aria-label=\"Estrategia\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "select[aria-label=\"Qué se hizo\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "selector": "table.ux-sig-table tbody tr",
+          "donde": "izquierda"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-journal-resumen.png",
+      "pagina": "suite.journal-resumen",
+      "url": "suite:/?modulo=journal",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "max": 180000
+        },
+        {
+          "escribir": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "valor": "d30"
+        },
+        {
+          "hasta": {
+            "selector": ".ux-kpis-6 .ux-kpi"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 4000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "select[aria-label=\"Fuente\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": "select[aria-label=\"Periodo\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 3,
+          "selector": "select[aria-label=\"Origen\"]",
+          "donde": "abajo"
+        },
+        {
+          "n": 4,
+          "texto": "Pedir cierres",
+          "etiqueta": "button",
+          "donde": "abajo"
+        },
+        {
+          "n": 5,
+          "selector": ".ux-kpis-6 .ux-kpi",
+          "indice": 0,
+          "donde": "esquina"
+        },
+        {
+          "n": 6,
+          "selector": ".ux-kpis-6 .ux-kpi",
+          "indice": 4,
+          "donde": "esquina"
+        },
+        {
+          "n": 7,
+          "selector": "section[aria-label=\"P&L acumulado y por día\"]",
+          "donde": "esquina"
+        },
+        {
+          "n": 8,
+          "selector": "section[aria-label^=\"Calendario de\"]",
+          "donde": "esquina"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-journal-trades.png",
+      "pagina": "suite.journal-trades",
+      "url": "suite:/?modulo=journal",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "max": 180000
+        },
+        {
+          "escribir": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "valor": "d30"
+        },
+        {
+          "clic": {
+            "texto": "Trades",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-trow[role=row]"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-trow[role=row]",
+            "indice": 4
+          }
+        },
+        {
+          "hasta": {
+            "selector": "aside.ux-sheet .ux-sheet-tabs"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "texto": "Resumen",
+            "etiqueta": "button",
+            "indice": 1
+          }
+        },
+        {
+          "esperar": 15000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-trades-tools",
+          "donde": "abajo"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-tgroup",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": ".ux-trow.on",
+          "donde": "izquierda"
+        },
+        {
+          "n": 4,
+          "selector": "aside.ux-sheet",
+          "donde": "esquina"
+        },
+        {
+          "n": 5,
+          "selector": ".ux-sheet-tabs",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-journal-radiografia.png",
+      "pagina": "suite.journal-trades",
+      "url": "suite:/?modulo=journal",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "max": 180000
+        },
+        {
+          "escribir": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "valor": "d30"
+        },
+        {
+          "clic": {
+            "texto": "Trades",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-trow[role=row]"
+          },
+          "max": 180000
+        },
+        {
+          "clic": {
+            "selector": ".ux-trow[role=row]",
+            "indice": 3
+          }
+        },
+        {
+          "hasta": {
+            "selector": "[aria-label=\"Las 7 señales, en puntos\"]"
+          },
+          "max": 120000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": "[aria-label=\"Las 7 señales, en puntos\"]",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": "[aria-label=\"Momento de la radiografía\"]",
+          "donde": "abajo"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-journal-dias.png",
+      "pagina": "suite.journal-dias",
+      "url": "suite:/?modulo=journal",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "max": 180000
+        },
+        {
+          "escribir": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "valor": "d30"
+        },
+        {
+          "clic": {
+            "texto": "Días",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": ".ux-cal.big"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 3000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "selector": ".ux-cal-day.has",
+          "donde": "esquina"
+        },
+        {
+          "n": 2,
+          "selector": ".ux-cal-week",
+          "donde": "izquierda"
+        },
+        {
+          "n": 3,
+          "selector": "table.ux-grid-table",
+          "donde": "esquina"
+        }
+      ]
+    },
+    {
+      "archivo": "suite-journal-informes.png",
+      "pagina": "suite.journal-informes",
+      "url": "suite:/?modulo=journal",
+      "pasos": [
+        {
+          "hasta": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "max": 180000
+        },
+        {
+          "escribir": {
+            "selector": "select[aria-label=\"Periodo\"]"
+          },
+          "valor": "d30"
+        },
+        {
+          "clic": {
+            "texto": "Informes",
+            "etiqueta": "button"
+          }
+        },
+        {
+          "hasta": {
+            "selector": "#js-strategies"
+          },
+          "max": 180000
+        },
+        {
+          "esperar": 45000
+        }
+      ],
+      "marcas": [
+        {
+          "n": 1,
+          "texto": "TU PERIODO",
+          "donde": "izquierda"
+        },
+        {
+          "n": 2,
+          "selector": "#js-strategies",
+          "donde": "izquierda"
+        }
       ]
     }
   ]
