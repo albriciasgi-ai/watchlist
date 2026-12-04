@@ -124,3 +124,19 @@ def test_en_vivo_las_ultimas_velas_toman_el_oi_de_bybit(monkeypatch):
     # Sin la suite (App 1), esas velas quedan sin OI
     monkeypatch.setattr(kitchen, "OI_LIVE", None)
     assert np.isnan(kitchen.Facts("TEST", 60, bars).oi_close()[cut:]).all()
+
+
+def test_es_rapido_con_las_velas_de_un_pedido():
+    """04/12: la vuelta vela por vela tardaba 7.6 s en 48,000 velas de 5m, y el armado (App 1) y la central (suite) lo
+    repiten con cada vela nueva, en cada moneda: la suite dejó de responder. Con ventanas de numpy, menos de 1 s."""
+    import time
+    n = 48000
+    rng = np.random.default_rng(1)
+    c = 100 + np.cumsum(rng.normal(0, 0.3, n))
+    o = np.r_[c[0], c[:-1]]
+    h, l = np.maximum(o, c) + 0.2, np.minimum(o, c) - 0.2
+    v = np.abs(rng.normal(100, 30, n))
+    oi = 1000 + np.cumsum(rng.normal(0, 2, n))
+    t0 = time.time()
+    oi_context.compute(o, h, l, c, v, oi)
+    assert time.time() - t0 < 1.0
