@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Semáforos · Estrategias y armar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 44px; flex-shrink: 0; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; padding: 0 14px; font-size: 12px">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-size: 13px; font-weight: 600; margin: 0 18px 0 7px">Altagracia</span>
+<nav aria-label="Módulos" style="display: flex; align-items: stretch; height: 44px">
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2v12M11.5 2v12" /><rect x="3" y="5" width="3" height="5" rx=".6" /><rect x="10" y="4" width="3" height="6" rx=".6" /></svg>Gráfico</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></svg>Watchlist</button>
+<button type="button" aria-current="page" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid #2962FF; color: #1F2328; font-weight: 600; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="1.5" width="6" height="13" rx="3" /><circle cx="8" cy="4.6" r="1.1" /><circle cx="8" cy="8" r="1.1" /><circle cx="8" cy="11.4" r="1.1" /></svg>Semáforos</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h7.5a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2z" /><path d="M3 11.5a2 2 0 0 1 2-2h7.5" /></svg>Journal</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="10" height="8" rx="2" /><path d="M8 2.5V5M6 9v.01M10 9v.01" /></svg>Bot</button>
+<button type="button" style="display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Más<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+</nav>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 0; background: #FEF3C7; color: #92400E; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #F59E0B"></span>DEMO · Cuenta principal<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 12px"></span>
+<span style="color: #5F6670; font-variant-numeric: tabular-nums">Abierto <b style="color: #D21F35">−0.44</b></span>
+<span style="color: #5F6670; margin-left: 14px; font-variant-numeric: tabular-nums">Hoy <b style="color: #067D69">+18.42</b></span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 12px"></span>
+<span style="display: inline-flex; align-items: center; gap: 5px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 6px"></span>Bybit<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 6px"></span>Datos</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; margin-left: 14px; padding: 5px 10px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 3.5v9M10 3.5v9" /></svg>Pausar</button>
+<button type="button" aria-label="Pestañas" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 8px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; cursor: pointer"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M2 6h12M6 3v3" /></svg></button>
+<button type="button" aria-label="Estilo" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; cursor: pointer"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" /></svg></button>
+</div>
+
+<div style="height: 48px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 16px">
+<div role="tablist" aria-label="Semáforos" style="display: flex; gap: 2px; padding: 3px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<button type="button" role="tab" aria-selected="false" style="padding: 5px 14px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Tablero en vivo</button>
+<button type="button" role="tab" aria-selected="true" style="padding: 5px 14px; border-radius: 6px; border: 0; background: #EAEFFF; color: #1F4FE0; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Estrategias</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 5px 14px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Señales</button>
+</div>
+<span style="font-size: 12px; color: #5F6670">Guardar, armar, ticket y desarmar en un solo lugar</span>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px; cursor: pointer">Nueva en la Cocina<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3h4v4M13 3L7.5 8.5" /></svg></button>
+</div>
+
+<div style="flex: 1; min-height: 0; box-sizing: border-box; padding: 0 16px 16px; display: flex; gap: 12px">
+
+<section aria-label="Estrategias guardadas" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Estrategias guardadas</h2>
+<div style="display: flex; gap: 2px; padding: 2px; border: 1px solid #E4E5E5; border-radius: 7px; background: #FFFFFF; font-size: 11px">
+<span style="padding: 3px 10px; border-radius: 5px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Todas 4</span>
+<span style="padding: 3px 10px; color: #5F6670">Armadas 3</span>
+<span style="padding: 3px 10px; color: #5F6670">Sin armar 1</span>
+</div>
+<span style="flex: 1"></span>
+<span style="font-size: 11px; color: #5F6670">Ninguna ha pasado las tres fases del backtesting global</span>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 12px 14px; display: flex; gap: 14px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; font-weight: 600">Rechazo VAL 15m</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048">3 versiones</span><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>ARMADA</span></div>
+<div style="font-size: 11px; color: #4A5059; white-space: nowrap; overflow: hidden">Largo y corto: con 4h a favor, en el VAL o VAH del día anterior; paso 1 rechazo en la zona, paso 2 delta a favor en 3 velas.</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #3B4048"><span style="padding: 2px 8px; border-radius: 6px; background: #F7F8FA; border: 1px solid #E4E5E5">v3 · 15m · todas las de la suite (21) · desde el 26/11</span><span style="padding: 2px 8px; border-radius: 6px; background: #F7F8FA; border: 1px solid #E4E5E5">3 tickets listos</span></div>
+</div>
+<div style="width: 150px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #5F6670">
+<span>Señales, 7 días: <b style="color: #1F2328">12</b></span>
+<svg width="130" height="26" viewBox="0 0 130 26" aria-label="Señales por día de la última semana" role="img"><rect x="0" y="14" width="14" height="12" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="19" y="20" width="14" height="6" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="38" y="8" width="14" height="18" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="57" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="76" y="14" width="14" height="12" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="95" y="20" width="14" height="6" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="114" y="8" width="14" height="18" rx="2" fill="#2962FF" /></svg>
+<span>última: hoy 11:00 · ETH ▲</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px; justify-content: center">
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Ver en la Cocina ↗</button>
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Cambiar lo armado…</button>
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; cursor: pointer">Desarmar</button>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 12px 14px; display: flex; gap: 14px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; font-weight: 600">Barrido + delta</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048">2 versiones</span><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>ARMADA</span></div>
+<div style="font-size: 11px; color: #4A5059; white-space: nowrap; overflow: hidden">Corto y largo: en una zona de liquidaciones; paso 1 barrido real con delta en contra, paso 2 cierre de vuelta.</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #3B4048"><span style="padding: 2px 8px; border-radius: 6px; background: #F7F8FA; border: 1px solid #E4E5E5">v2 · 5m · BTC, ETH, SOL y XRP · desde el 28/11</span><span style="padding: 2px 8px; border-radius: 6px; background: #FFFBEB; border: 1px solid #FCD34D; color: #92400E">sin tickets: solo avisa</span></div>
+</div>
+<div style="width: 150px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #5F6670">
+<span>Señales, 7 días: <b style="color: #1F2328">9</b></span>
+<svg width="130" height="26" viewBox="0 0 130 26" aria-label="Señales por día de la última semana" role="img"><rect x="0" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="19" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="38" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="57" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="76" y="2" width="14" height="24" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="95" y="14" width="14" height="12" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="114" y="14" width="14" height="12" rx="2" fill="#2962FF" /></svg>
+<span>última: hoy 10:55 · XRP ▼</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px; justify-content: center">
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Ver en la Cocina ↗</button>
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Cambiar lo armado…</button>
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; cursor: pointer">Desarmar</button>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 12px 14px; display: flex; gap: 14px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; font-weight: 600">Ruptura de caja</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048">1 versión</span><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700"><span style="width: 6px; height: 6px; border-radius: 50%; background: #089981"></span>ARMADA</span></div>
+<div style="font-size: 11px; color: #4A5059; white-space: nowrap; overflow: hidden">Largo y corto: con la EMA 200 a favor; ruptura de caja con volumen.</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #3B4048"><span style="padding: 2px 8px; border-radius: 6px; background: #F7F8FA; border: 1px solid #E4E5E5">v1 · 1h · 6 monedas · desde el 27/11</span><span style="padding: 2px 8px; border-radius: 6px; background: #F7F8FA; border: 1px solid #E4E5E5">1 ticket apagado</span></div>
+</div>
+<div style="width: 150px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #5F6670">
+<span>Señales, 7 días: <b style="color: #1F2328">4</b></span>
+<svg width="130" height="26" viewBox="0 0 130 26" aria-label="Señales por día de la última semana" role="img"><rect x="0" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="19" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="38" y="14" width="14" height="12" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="57" y="14" width="14" height="12" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="76" y="25" width="14" height="1" fill="#C9CDD3" /><rect x="95" y="14" width="14" height="12" rx="2" fill="#2962FF" fill-opacity="0.75" /><rect x="114" y="14" width="14" height="12" rx="2" fill="#2962FF" /></svg>
+<span>última: hoy 09:00 · DOGE ▲</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px; justify-content: center">
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Ver en la Cocina ↗</button>
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Cambiar lo armado…</button>
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 11px; cursor: pointer">Desarmar</button>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1.5px solid #2962FF; border-radius: 8px; padding: 12px 14px; display: flex; gap: 14px; box-shadow: 0 0 0 3px #EAEFFF">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; font-weight: 600">Absorción en el VAH</span><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048">2 versiones</span><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #5F6670; font-weight: 700"><span style="width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid #9FA3A9; box-sizing: border-box"></span>SIN ARMAR</span></div>
+<div style="font-size: 11px; color: #4A5059; white-space: nowrap; overflow: hidden">Corto: en el VAH del día anterior; paso 1 absorción en el libro, paso 2 delta en contra en 2 velas.</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5F6670"><span style="padding: 2px 8px; border-radius: 6px; background: #F7F8FA; border: 1px dashed #C9CDD3">Guardada para BTCUSDT · 15m · nadie la vigila</span></div>
+</div>
+<div style="width: 150px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #5F6670; justify-content: center">
+<span>Sin señales: no está armada</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px; justify-content: center">
+<button type="button" style="padding: 4px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Ver en la Cocina ↗</button>
+<button type="button" style="padding: 5px 10px; border-radius: 6px; border: 0; background: #2962FF; color: #FFFFFF; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer">Armar…</button>
+</div>
+</div>
+</section>
+
+<aside aria-label="Armar la estrategia" style="width: 440px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; box-shadow: 0 6px 20px rgba(31, 35, 40, 0.08); display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 12px 14px; border-bottom: 1px solid #E4E5E5; display: flex; align-items: flex-start; gap: 8px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Armar «Absorción en el VAH»</span><span style="font-size: 11px; color: #5F6670">El servidor la evalúa al cierre de cada vela. Armar no envía órdenes.</span></div>
+<button type="button" aria-label="Cerrar el panel" style="width: 26px; height: 26px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; padding: 10px 14px; display: flex; flex-direction: column; gap: 11px; font-size: 12px">
+
+<div style="display: flex; gap: 10px">
+<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 12px; font-weight: 600">Versión</span>
+<span style="display: flex; align-items: center; justify-content: space-between; padding: 5px 9px; border: 1px solid #D2D3D4; border-radius: 6px">v2 · guardada el 28/11 a las 21:40<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#5F6670" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></span>
+</div>
+</div>
+
+<div style="display: flex; gap: 10px">
+<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 12px; font-weight: 600">Marco</span>
+<div style="display: flex; gap: 2px; padding: 2px; border: 1px solid #D2D3D4; border-radius: 7px">
+<span style="flex: 1; text-align: center; padding: 4px 0; color: #5F6670">1m</span>
+<span style="flex: 1; text-align: center; padding: 4px 0; color: #5F6670">5m</span>
+<span style="flex: 1; text-align: center; padding: 4px 0; border-radius: 5px; background: #2962FF; color: #FFFFFF; font-weight: 600">15m</span>
+<span style="flex: 1; text-align: center; padding: 4px 0; color: #5F6670">1h</span>
+<span style="flex: 1; text-align: center; padding: 4px 0; color: #5F6670">4h</span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; gap: 10px">
+<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 600">Monedas</span>
+<div style="display: flex; gap: 12px; font-size: 12px">
+<span style="display: inline-flex; align-items: center; gap: 5px; color: #3B4048"><span style="width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #9FA3A9; box-sizing: border-box"></span>Solo BTCUSDT</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600"><span style="width: 13px; height: 13px; border-radius: 50%; border: 4px solid #2962FF; box-sizing: border-box"></span>Elegir</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; color: #3B4048"><span style="width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #9FA3A9; box-sizing: border-box"></span>Todas las de la suite (21)</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 5px">
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600">BTCUSDT ×</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600">ETHUSDT ×</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600">SOLUSDT ×</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px dashed #C9CDD3; color: #5F6670; font-size: 11px">+ de la suite o del scanner</span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; gap: 10px">
+<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">4</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 12px; font-weight: 600">Ajustes del VWAP, del interés abierto y del CVD</span>
+<div style="display: flex; gap: 12px">
+<span style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600"><span style="width: 13px; height: 13px; border-radius: 50%; border: 4px solid #2962FF; box-sizing: border-box"></span>Los del gráfico</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; color: #3B4048"><span style="width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #9FA3A9; box-sizing: border-box"></span>Los de fábrica</span>
+</div>
+<span style="font-size: 11px; color: #5F6670">VWAP de sesión · OI suavizado en 13 · CVD sin reinicio. Cambiarlos después en el gráfico no cambia lo armado.</span>
+</div>
+</div>
+
+<div style="display: flex; gap: 10px">
+<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">5</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 12px; font-weight: 600">Ticket para la semiautomática</span><span style="font-size: 11px; color: #5F6670">opcional</span><span style="flex: 1"></span><span style="position: relative; width: 30px; height: 16px; border-radius: 999px; background: #2962FF"><span style="position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF"></span></span></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px">
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; border: 1px solid #D2D3D4; border-radius: 6px"><span style="color: #5F6670">Opera</span><b style="font-weight: 600">solo cortos</b></span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; border: 1px solid #D2D3D4; border-radius: 6px"><span style="color: #5F6670">Tamaño</span><b style="font-weight: 600">arriesga 10 USDT</b></span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; border: 1px solid #D2D3D4; border-radius: 6px"><span style="color: #5F6670">Stop</span><b style="font-weight: 600">en el swing · aire 0.1 ATR</b></span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; border: 1px solid #D2D3D4; border-radius: 6px"><span style="color: #5F6670">Objetivo</span><b style="font-weight: 600">2 R</b></span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border: 1px solid #C9D6FF; border-radius: 8px; background: #F5F8FF; font-size: 11px; line-height: 1.45; color: #2F3540">
+<span style="font-size: 11px; font-weight: 600; color: #1F4FE0">Lo que va a pasar</span>
+<span>• El servidor evaluará la versión 2 en 15m, en BTC, ETH y SOL, desde la vela que cierra a las 11:15.</span>
+<span>• Cada señal aparece en el tablero y avisa en Windows.</span>
+<span>• Con el ticket y la semiautomática encendida, una señal de corto que pase los frenos envía sola una orden a mercado a <b style="color: #92400E">DEMO · Cuenta principal</b>, con su stop y su objetivo.</span>
+</div>
+</div>
+<div style="padding: 10px 14px; border-top: 1px solid #E4E5E5; display: flex; justify-content: flex-end; gap: 8px">
+<button type="button" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 12px; cursor: pointer">Cancelar</button>
+<button type="button" style="padding: 6px 12px; border-radius: 6px; border: 0; background: #2962FF; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Armar y dejar el ticket listo…</button>
+</div>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

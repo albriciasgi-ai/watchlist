@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>El mapa con más estrategias</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1D6B4C}a:hover{color:#14503A}
+</style>
+</helmet>
+<div style="width: 1060px; height: 780px; box-sizing: border-box; padding: 16px; background: #F2F0EB; color: #1F1C18; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px">
+  <section aria-label="Mapa de los semáforos" style="box-sizing: border-box; height: 100%; background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px">
+      <h2 style="margin: 0; font-size: 14px; font-weight: 600">Qué tan lista está cada estrategia</h2>
+      <span style="color: #5E574E">lo más cerca de una señal primero</span>
+      <span style="flex: 1"></span>
+      <span style="display: flex; align-items: center; gap: 12px; color: #5E574E">
+        <span style="display: flex; align-items: center; gap: 4px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #0B6973"></span>3 en verde</span>
+        <span style="display: flex; align-items: center; gap: 4px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #ECD986"></span>4 en amarillo</span>
+        <span style="display: flex; align-items: center; gap: 4px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #FBF9F4; border: 1px solid #C9C4BB; box-sizing: border-box"></span>2 en blanco</span>
+      </span>
+      <select aria-label="Un cuadro por" style="font: inherit; padding: 5px 8px; border: 1px solid #E1DED9; border-radius: 6px; background: #FBF9F4; color: #1F1C18"><option>Uno por estrategia y moneda</option></select>
+    </div>
+    <div style="color: #5E574E; font-size: 11px">Próximos cierres: <b style="color: #1F1C18; font-weight: 600">5m</b> a las 21:05 · <b style="color: #1F1C18; font-weight: 600">15m</b> a las 21:15 · <b style="color: #1F1C18; font-weight: 600">1h</b> a las 22:00 · <b style="color: #1F1C18; font-weight: 600">4h</b> a las 23:00 · una señal solo llega al cerrar una vela</div>
+
+    <div style="display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; flex: 1; padding-top: 4px">
+      <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="9">
+        <button type="button" style="width: 296px; height: 180px; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: {{ t.border }}; background: {{ t.bg }}; color: {{ t.fg }}; display: flex; flex-direction: column; align-items: stretch; gap: 5px; text-align: left; font: inherit; cursor: pointer">
+          <span style="display: flex; align-items: center; gap: 6px">
+            <b style="font-size: 13px; font-weight: 600">{{ t.coin }}</b>
+            <span style="flex: 1"></span>
+            <span style="font-size: 11px; padding: 1px 8px; border-radius: 9px; background: {{ t.badgeBg }}">{{ t.stage }}</span>
+          </span>
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 11px">
+            <span>{{ t.name }}</span>
+            <span style="flex: 1"></span>
+            <span>{{ t.tf }}</span>
+          </span>
+          <sc-if value="{{ t.ready }}" hint-placeholder-val="{{ true }}">
+            <span style="display: flex; flex-direction: column; gap: 2px; width: 255px; margin-top: 3px">
+              <span style="display: flex; align-items: center; gap: 4px">
+                <span style="width: 12px"></span>
+                <span style="display: flex; gap: 1px">
+                  <sc-for list="{{ t.marks }}" as="m" hint-placeholder-count="30">
+                    <span style="width: 7px; height: 9px; font-size: 8px; line-height: 9px; text-align: center; color: {{ m.fg }}">{{ m.glyph }}</span>
+                  </sc-for>
+                </span>
+              </span>
+              <sc-for list="{{ t.rows }}" as="row" hint-placeholder-count="3">
+                <span style="display: flex; align-items: center; gap: 4px">
+                  <span style="width: 12px; font-size: 10px; font-weight: 600; color: {{ row.fg }}">{{ row.label }}</span>
+                  <span style="display: flex; gap: 1px">
+                    <sc-for list="{{ row.cells }}" as="cell" hint-placeholder-count="30">
+                      <span style="width: 7px; height: 9px; border-radius: 1.5px; background: {{ cell.bg }}; outline: {{ cell.ring }}"></span>
+                    </sc-for>
+                  </span>
+                </span>
+              </sc-for>
+              <span style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 1px; padding-left: 16px">
+                <span>{{ t.span }}</span>
+                <span>ahora ↑</span>
+              </span>
+            </span>
+          </sc-if>
+          <sc-if value="{{ t.waiting }}" hint-placeholder-val="{{ false }}">
+            <span style="display: flex; align-items: center; justify-content: center; width: 255px; height: 62px; margin-top: 3px; box-sizing: border-box; border: 1px dashed #C9C4BB; border-radius: 6px; font-size: 11px; color: #5E574E">sin vuelta todavía: la tira sale en la primera</span>
+          </sc-if>
+          <span style="margin-top: auto; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ t.hint }}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 8px; border-top: 1px solid #EEECE7; font-size: 11px; color: #5E574E">
+      <span style="display: flex; flex-wrap: wrap; gap: 3px">
+        <span style="padding: 2px 7px; border-radius: 4px; background: #FBF9F4; border: 1px solid #C9C4BB; color: #1F1C18">quieta</span>
+        <span style="padding: 2px 7px; border-radius: 4px; background: #F6EDCB; color: #111418">contexto</span>
+        <span style="padding: 2px 7px; border-radius: 4px; background: #F1E4AC; color: #111418">cerca</span>
+        <span style="padding: 2px 7px; border-radius: 4px; background: #ECD986; color: #111418">en la zona</span>
+        <span style="padding: 2px 7px; border-radius: 4px; background: #E6CB56; color: #111418">gatillo</span>
+        <span style="padding: 2px 7px; border-radius: 4px; background: #AAD2D3; color: #111418">señal reciente</span>
+        <span style="padding: 2px 7px; border-radius: 4px; background: #6DB5BA; color: #111418">a punto</span>
+        <span style="padding: 2px 7px; border-radius: 4px; background: #0B6973; color: #FFFFFF">señal</span>
+      </span>
+      <span style="display: flex; align-items: center; gap: 5px">
+        La tira: sus últimas 30 velas · C contexto · Z zona · 1, 2 pasos:
+        <span style="width: 7px; height: 9px; border-radius: 1.5px; background: rgba(31, 28, 24, 0.8)"></span>sí
+        <span style="width: 7px; height: 9px; border-radius: 1.5px; background: rgba(31, 28, 24, 0.32)"></span>a medias
+        <span style="width: 7px; height: 9px; border-radius: 1.5px; background: rgba(31, 28, 24, 0.08)"></span>no · ▲▼ señal
+      </span>
+      <span style="flex: 1"></span>
+      <span>Clic: al lado · doble clic: su gráfico</span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1060,"height":780}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var N = 30;
+    var hexRgb = function (hex) { var h = hex.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+    var rgba = function (hex, a) { var c = hexRgb(hex); return 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + a + ')'; };
+    var fill = function (ranges) {
+      var v = [];
+      for (var i = 0; i < N; i++) v.push(0);
+      ranges.forEach(function (r) { for (var j = r[0]; j <= r[1]; j++) v[j] = r[2]; });
+      return v;
+    };
+    var STAGES = { far: ['#FBF9F4', '#1F1C18'], context: ['#F6EDCB', '#111418'], close: ['#F1E4AC', '#111418'], zone: ['#ECD986', '#111418'],
+      trigger: ['#E6CB56', '#111418'], fired: ['#AAD2D3', '#111418'], near: ['#6DB5BA', '#111418'], signal: ['#0B6973', '#FFFFFF'] };
+    var tile = function (s) {
+      var bg = STAGES[s.stage][0];
+      var ink = STAGES[s.stage][1];
+      var light = ink === '#FFFFFF';
+      var on = light ? 0.92 : 0.8;
+      var half = light ? 0.45 : 0.32;
+      var off = light ? 0.16 : 0.08;
+      var rows = (s.rows || []).map(function (r) {
+        return { label: r[0], fg: ink, cells: fill(r[1]).map(function (x, i) {
+          return { bg: rgba(ink, x === 2 ? on : x === 1 ? half : off), ring: i === N - 1 ? '1px solid ' + rgba(ink, 0.6) : '0px solid transparent' };
+        }) };
+      });
+      var marks = [];
+      for (var i = 0; i < N; i++) marks.push({ glyph: (s.marks || {})[i] || '', fg: ink });
+      return { coin: s.coin, name: s.name, tf: s.tf, stage: s.label, hint: s.hint, span: 'últimas 30 velas de ' + s.tf, bg: bg, fg: ink,
+        badgeBg: rgba(ink, light ? 0.22 : 0.1),
+        border: s.stage === 'far' ? '1px solid #E1DED9' : '1px solid ' + rgba(ink, 0.12),
+        rows: rows, marks: marks, ready: !s.waiting, waiting: !!s.waiting };
+    };
+    var tiles = [
+      tile({ coin: 'SOL', name: '▲ Rebote en FVG · v3', tf: '15m', stage: 'signal', label: 'señal', marks: { 29: '▲' },
+        hint: 'señal en la vela de las 20:45 · solo avisó',
+        rows: [['C', [[0, 29, 2]]], ['Z', [[18, 23, 1], [24, 29, 2]]], ['1', [[27, 28, 1], [29, 29, 2]]]] }),
+      tile({ coin: 'ETH', name: '▼ Impulso · v2', tf: '1h', stage: 'near', label: 'a punto',
+        hint: 'a punto: el paso 1 ya está; falta el 2',
+        rows: [['C', [[3, 29, 2]]], ['1', [[20, 20, 1], [21, 21, 2], [26, 26, 2]]], ['2', [[27, 29, 1]]]] }),
+      tile({ coin: 'BTC', name: '▲ Ruptura de caja · v1', tf: '4h', stage: 'fired', label: 'señal reciente', marks: { 25: '▲' },
+        hint: 'señal hace 4 velas · sigue en verde hasta 10',
+        rows: [['C', [[0, 29, 2]]], ['Z', [[22, 25, 2]]], ['1', [[25, 25, 2]]]] }),
+      tile({ coin: 'XRP', name: '▼ Rechazo VWAP · v1', tf: '15m', stage: 'trigger', label: 'gatillo',
+        hint: 'el paso 1 ya está · el 2 lleva 1 de 2',
+        rows: [['Z', [[20, 29, 2]]], ['1', [[26, 26, 1], [27, 29, 2]]], ['2', [[29, 29, 1]]]] }),
+      tile({ coin: 'BTC', name: '▼ prueba 2_bajista · v1', tf: '5m', stage: 'zone', label: 'en la zona', marks: { 2: '▼' },
+        hint: 'en su zona · el paso 1 lleva 2 de 3 bloques',
+        rows: [['C', [[0, 4, 2], [14, 29, 2]]], ['Z', [[0, 2, 2], [25, 27, 1], [28, 29, 2]]], ['1', [[1, 1, 2], [26, 29, 1]]], ['2', [[2, 2, 2]]]] }),
+      tile({ coin: 'DOGE', name: '▲ FVG nuevo · v2', tf: '1h', stage: 'close', label: 'cerca',
+        hint: 'cerca de su zona: a 0.4 ATR',
+        rows: [['C', [[10, 29, 2]]], ['Z', [[24, 29, 1]]], ['1', []]] }),
+      tile({ coin: 'ADA', name: '▲ Tendencia de 4h · v1', tf: '4h', stage: 'context', label: 'contexto',
+        hint: 'con su contexto · su zona a 1.8 ATR',
+        rows: [['C', [[15, 29, 2]]], ['Z', [[2, 4, 1]]], ['1', [[3, 3, 1]]]] }),
+      tile({ coin: 'BTC', name: '▼ Prueba Shorts · v1', tf: '5m', stage: 'far', label: 'quieta',
+        hint: 'lejos de su zona: a 2.3 ATR',
+        rows: [['Z', [[0, 1, 1]]], ['1', [[0, 0, 1]]]] }),
+      tile({ coin: 'LINK', name: '▲ Swing alto · v1', tf: '1h', stage: 'far', label: 'esperando', waiting: true,
+        hint: 'esperando la primera revisión' })
+    ];
+    return { tiles: tiles };
+  }
+}
+</script>
+</body>
+</html>

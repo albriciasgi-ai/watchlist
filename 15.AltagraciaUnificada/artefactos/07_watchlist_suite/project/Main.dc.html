@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Watchlist · Gráficos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden; font-variant-numeric: tabular-nums">
+
+<header style="height: 44px; flex-shrink: 0; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; padding: 0 12px 0 14px; font-size: 12px; white-space: nowrap">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-size: 13px; font-weight: 600; margin: 0 16px 0 7px">Altagracia</span>
+<nav aria-label="Módulos" style="display: flex; align-items: stretch; height: 44px">
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2v12M11.5 2v12" /><rect x="3" y="5" width="3" height="5" rx=".6" /><rect x="10" y="4" width="3" height="6" rx=".6" /></svg>Gráfico</button>
+<button type="button" aria-current="page" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid #2962FF; color: #1F2328; font-weight: 600; font-family: inherit; font-size: 12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></svg>Watchlist</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="1.5" width="6" height="13" rx="3" /><circle cx="8" cy="4.6" r="1.1" /><circle cx="8" cy="8" r="1.1" /><circle cx="8" cy="11.4" r="1.1" /></svg>Semáforos</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h7.5a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2z" /><path d="M3 11.5a2 2 0 0 1 2-2h7.5" /></svg>Journal</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="10" height="8" rx="2" /><path d="M8 2.5V5M6 9v.01M10 9v.01" /></svg>Bot</button>
+<button type="button" style="display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Más<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+</nav>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 0; background: #FCEFCB; color: #7A5300; font-family: inherit; font-size: 12px; font-weight: 600"><span style="width: 7px; height: 7px; border-radius: 50%; background: #D99A06"></span>DEMO · Cuenta principal<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="color: #5F6670">Abierto <b style="color: #1F2328">0.00</b></span>
+<span style="color: #5F6670; margin-left: 12px">Hoy <b style="color: #1F2328">0.00</b></span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Bybit<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Datos</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; padding: 4px 9px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #C2172C; font-family: inherit; font-size: 11px; font-weight: 600"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 3.5v9M10 3.5v9" /></svg>Pausar</button>
+<button type="button" aria-label="Pestañas" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 4px; border: 0; border-radius: 6px; background: transparent; color: #5F6670"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M2 6h12M6 3v3" /></svg></button>
+<button type="button" aria-label="Estilo" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: #5F6670"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" /></svg></button>
+</header>
+
+<div style="height: 46px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 12px; white-space: nowrap">
+<div role="tablist" aria-label="Vistas de la Watchlist" style="display: flex; gap: 2px; padding: 3px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<span role="tab" aria-selected="true" style="padding: 5px 12px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Gráficos</span>
+<a href="Opcion-Tarjetas.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Tarjetas</a>
+<a href="Opcion-Lista.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Lista</a>
+<a href="Opcion-Mapa.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Mapa</a>
+</div>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px"><span style="color: #5F6670">Monedas</span><b style="font-weight: 600">Mis monedas + En juego</b><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<div role="group" aria-label="Marco" style="display: flex; gap: 1px; padding: 2px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 7px; font-size: 11px">
+<span style="padding: 3px 7px; border-radius: 5px; color: #5F6670">1m</span><span style="padding: 3px 7px; border-radius: 5px; color: #5F6670">5m</span><span style="padding: 3px 7px; border-radius: 5px; background: #2962FF; color: #FFFFFF; font-weight: 600">15m</span><span style="padding: 3px 7px; border-radius: 5px; color: #5F6670">1h</span><span style="padding: 3px 7px; border-radius: 5px; color: #5F6670">4h</span><span style="padding: 3px 7px; border-radius: 5px; color: #5F6670">1D</span><span style="padding: 3px 7px; border-radius: 5px; color: #5F6670">1W</span><span style="padding: 3px 7px; border-radius: 5px; color: #5F6670">1M</span>
+</div>
+<span style="color: #5F6670">Días <b style="color: #1F2328">3</b><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: 3px"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></span>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2" width="3.5" height="12" rx="1" /><rect x="6.25" y="2" width="3.5" height="12" rx="1" /><rect x="10.5" y="2" width="3.5" height="12" rx="1" /></svg>3 columnas · tu orden<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12l3.5-4 3 2.5L14 4" /></svg>Indicadores<span style="font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 8px; background: #EAEFFF; color: #1F4FE0">4</span></button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>Moneda</button>
+<button type="button" aria-label="Ocultar el panel" aria-pressed="true" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; border-radius: 6px; border: 1px solid #2962FF; background: #EAEFFF; color: #1F4FE0"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg></button>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 16px 16px">
+
+<div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+<article style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; position: relative">
+<div style="padding: 9px 12px 6px; display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; align-items: center; gap: 7px">
+<b style="font-size: 14px">{{c.sym}}</b><span style="font-size: 11px; color: #8A9099; margin-left: -4px">USDT</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #5F6670"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{c.srcColor}}"></span>{{c.src}}</span>
+<span style="flex: 1"></span>
+<b style="font-size: 13px; font-weight: 600">{{c.price}}</b>
+<sc-if value="{{c.up}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #E6F5F2; color: #067D69">▲ {{c.chg}}</span></sc-if>
+<sc-if value="{{c.down}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #FDECEE; color: #C2172C">▼ {{c.chg}}</span></sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 5px; min-height: 18px; overflow: hidden">
+<sc-for list="{{c.chips}}" as="k" hint-placeholder-count="2">
+<sc-if value="{{k.swing}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F1EAF8; color: #6A1B9A; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2"></span>{{k.text}}</span></sc-if>
+<sc-if value="{{k.signal}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #FDEBD3; color: #8A4100; font-weight: 600; white-space: nowrap">{{k.text}}</span></sc-if>
+<sc-if value="{{k.why}}" hint-placeholder-val="{{ true }}"><span style="font-size: 10px; padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048; white-space: nowrap">{{k.text}}</span></sc-if>
+<sc-if value="{{k.costok}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; padding: 1px 7px; border-radius: 4px; background: #E6F5F2; color: #067D69; font-weight: 600; white-space: nowrap">{{k.text}}</span></sc-if>
+<sc-if value="{{k.costmid}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; padding: 1px 7px; border-radius: 4px; background: #FEF3C7; color: #8A5A00; font-weight: 600; white-space: nowrap">{{k.text}}</span></sc-if>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; position: relative; border-top: 1px solid #F0F1F3">
+<svg width="313" height="206" viewBox="0 0 313 206" role="img" aria-label="{{c.aria}}" style="display: block">
+<path d="{{c.grid}}" stroke="#EEF0F3" stroke-width="1" fill="none" />
+<path d="{{c.vUp}}" fill="#BFE5DD" />
+<path d="{{c.vDn}}" fill="#F8C9CF" />
+<path d="{{c.wUp}}" stroke="#089981" stroke-width="1" fill="none" />
+<path d="{{c.wDn}}" stroke="#F23645" stroke-width="1" fill="none" />
+<path d="{{c.bUp}}" fill="#089981" />
+<path d="{{c.bDn}}" fill="#F23645" />
+<path d="{{c.lastLine}}" stroke="{{c.lastColor}}" stroke-width="1" stroke-dasharray="2 3" fill="none" />
+<path d="{{c.marker}}" fill="#7B1FA2" />
+<text x="270" y="{{c.t1y}}" font-size="9" fill="#8A9099">{{c.t1}}</text>
+<text x="270" y="{{c.t2y}}" font-size="9" fill="#8A9099">{{c.t2}}</text>
+<text x="270" y="{{c.t3y}}" font-size="9" fill="#8A9099">{{c.t3}}</text>
+<rect x="266" y="{{c.lastTagY}}" width="46" height="15" rx="2" fill="{{c.lastColor}}" />
+<text x="289" y="{{c.lastTextY}}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#FFFFFF">{{c.lastText}}</text>
+</svg>
+<sc-if value="{{c.hover}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; top: 6px; left: 8px; display: flex; gap: 4px">
+<button type="button" aria-label="Abrir en el gráfico" style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 11px; box-shadow: 0 2px 6px rgba(31, 35, 40, 0.10)"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3h4v4M13 3L7.5 8.5" /></svg>Abrir</button>
+<button type="button" aria-label="Fijar arriba" style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #5F6670; box-shadow: 0 2px 6px rgba(31, 35, 40, 0.10)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5l4 4-2.5 1-2.5 2.5.5 3-1.5 1-6-6 1-1.5 3 .5L7.5 5z" /></svg></button>
+</div>
+</sc-if>
+</div>
+<div style="padding: 6px 12px 9px; border-top: 1px solid #F0F1F3; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; font-size: 10.5px">
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="color: #5F6670">Rango 24 h</span><span style="position: relative; height: 5px; border-radius: 3px; background: #EEF0F3"><span style="position: absolute; top: -2px; left: {{c.rangePos}}; width: 3px; height: 9px; margin-left: -1px; border-radius: 1px; background: #1F2328"></span></span></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Funding</span><b style="font-weight: 600">{{c.fund}}</b></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Interés abierto</span><b style="font-weight: 600">{{c.oi}}</b></div>
+</div>
+</article>
+</sc-for>
+</div>
+
+<aside aria-label="Panel de la Watchlist" style="width: 352px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px 12px; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; gap: 8px">
+<div role="tablist" aria-label="Panel" style="flex: 1; display: flex; gap: 2px; padding: 3px; background: #F5F6F8; border-radius: 8px; font-size: 12px">
+<span role="tab" aria-selected="true" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; background: #FFFFFF; color: #1F2328; font-weight: 600; box-shadow: 0 1px 2px rgba(31, 35, 40, 0.10)">Mercado</span>
+<span role="tab" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; color: #5F6670">Scanner <b style="font-size: 10px; color: #1F4FE0">23</b></span>
+<span role="tab" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; color: #5F6670">Detectores <b style="font-size: 10px; color: #8A4100">5</b></span>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+<div style="border-radius: 8px; background: #FFFAEB; border: 1px solid #F6DB8F; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 11px; color: #7A5300">Lectura del mercado</span><span style="flex: 1"></span><span style="font-size: 10px; color: #8A6A1F">medidas de las 20:00</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px"><b style="font-size: 20px; color: #6B4A00">Mixto</b><span style="font-size: 12px; color: #4A3A12">ni en bloque ni cada una por su lado</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="border: 1px solid #E4E5E5; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; color: #5F6670">BTC</span>
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 6px"><b style="font-size: 15px; color: #067D69">+1.4%</b><svg width="70" height="22" viewBox="0 0 70 22" aria-hidden="true"><polyline points="{{btcSpark}}" fill="none" stroke="#089981" stroke-width="1.4" stroke-linejoin="round" /></svg></div>
+<span style="font-size: 10.5px; color: #5F6670">24 h · en 7 días <b style="color: #C2172C">−1.9%</b></span>
+</div>
+<div style="border: 1px solid #E4E5E5; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; color: #5F6670">Volatilidad de BTC</span>
+<b style="font-size: 15px">ATR 5.0%</b>
+<span style="height: 5px; border-radius: 3px; background: #EEF0F3"><span style="display: block; width: 92%; height: 5px; border-radius: 3px; background: #F59E0B"></span></span>
+<span style="font-size: 10.5px; color: #5F6670">más alta que el 92% del año</span>
+</div>
+<div style="border: 1px solid #E4E5E5; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; color: #5F6670">Amplitud</span>
+<b style="font-size: 15px">56% suben</b>
+<span style="display: flex; height: 5px; border-radius: 3px; overflow: hidden"><span style="width: 56%; background: #089981"></span><span style="width: 44%; background: #F23645"></span></span>
+<span style="font-size: 10.5px; color: #5F6670">21% sobre su promedio</span>
+</div>
+<div style="border: 1px solid #E4E5E5; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; color: #5F6670">Movimiento propio</span>
+<b style="font-size: 15px">71%</b>
+<span style="font-size: 10.5px; color: #5F6670">le ganan a BTC en 7 días</span>
+</div>
+<div style="border: 1px solid #E4E5E5; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; color: #5F6670">Dispersión</span>
+<b style="font-size: 15px">3.4 pts</b>
+<span style="font-size: 10.5px; color: #5F6670">correlación con BTC 0.66</span>
+</div>
+<div style="border: 1px solid #E4E5E5; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; color: #5F6670">Funding · OI</span>
+<b style="font-size: 15px">+0.005%</b>
+<span style="font-size: 10.5px; color: #5F6670">por 8 h · OI 24 h <b style="color: #C2172C">−2.2%</b></span>
+</div>
+</div>
+<div style="font-size: 11px; color: #5F6670; line-height: 1.45">Volumen relativo mediano <b style="color: #1F2328">1.17</b> · sesión de Asia · 85 monedas. Cada cifra trae su explicación al pasar el mouse.</div>
+<span style="flex: 1"></span>
+<div style="border-top: 1px solid #EEF0F3; padding-top: 9px; display: flex; align-items: center; gap: 7px; font-size: 11px; color: #5F6670">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>
+<span>El scanner mira <b style="color: #1F2328">839</b> perpetuos · <b style="color: #1F2328">86</b> candidatas</span>
+<span style="flex: 1"></span>
+<a href="Panel-Scanner.dc.html" style="font-size: 11px">Ver el scanner</a>
+</div>
+</div>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const OHLC = {"BTC":[[58866,60019,58850,59774,100],[59774,60091,59526,59547,37],[59547,59690,59360,59651,24],[59651,59774,59556,59571,13],[59571,59684,59533,59649,9],[59649,60180,59584,59965,37],[59965,60020,59860,59901,8],[59901,59931,59802,59847,8],[59847,59980,59830,59918,8],[59918,60020,59871,59988,5],[59988,60053,59921,59958,3],[59958,60030,59843,59855,13],[59855,60089,59850,60044,10],[60044,60096,59977,59993,8],[59993,60128,59980,60091,4],[60091,60234,60011,60100,10],[60100,60100,59800,59850,12],[59850,59969,59850,59915,5],[59915,60053,59880,60042,6],[60042,60203,59973,60188,10],[60188,60978,60180,60726,68],[60726,60840,60492,60612,26],[60612,60672,60571,60608,6],[60608,60700,60566,60589,6],[60589,60625,60332,60364,11],[60364,60461,60312,60381,10],[60381,60461,60378,60434,2],[60434,60525,60276,60286,6],[60286,60367,60137,60300,12],[60300,60314,60200,60206,3],[60206,60255,60180,60211,2],[60211,60211,59700,59946,24],[59946,59952,59660,59690,17],[59690,59692,59180,59304,41],[59304,59520,59276,59481,15],[59481,59551,59163,59290,14],[59290,59522,59274,59462,8],[59462,59484,59291,59303,5],[59303,59382,59207,59382,7],[59382,59436,58730,58940,44],[58940,59308,58940,59306,17],[59306,59944,59301,59894,47],[59894,60045,59816,59978,16],[59978,60135,59880,60038,18],[60038,60121,59825,60003,31],[60003,60104,59916,60038,8],[60038,60228,59974,60174,16],[60174,60235,59990,60039,6]],"ETH":[[1632.9,1667,1631.7,1655.2,100],[1655.2,1662.5,1651,1653.4,29],[1653.4,1654.8,1646.8,1653.3,19],[1653.3,1656.7,1651,1652.2,11],[1652.2,1653.8,1650,1651.3,8],[1651.3,1664.5,1649.4,1660.4,23],[1660.4,1662.6,1656.5,1657.3,7],[1657.3,1657.9,1654.8,1655.9,18],[1655.9,1660.7,1655.3,1659.1,5],[1659.1,1662.8,1657.2,1660.8,5],[1660.8,1661.8,1658.9,1659.2,2],[1659.2,1660.3,1655.4,1655.9,4],[1655.9,1666.2,1655.2,1664,12],[1664,1664.6,1661.1,1662,6],[1662,1665.9,1661.1,1664.2,4],[1664.2,1665.6,1661.6,1662.2,7],[1662.2,1662.2,1651.3,1653,16],[1653,1655,1651.8,1654.4,3],[1654.4,1657.8,1652.7,1657.2,4],[1657.2,1661,1655,1660.2,8],[1660.2,1680.2,1660.2,1672.6,48],[1672.6,1675,1665.4,1671.1,26],[1671.1,1673.5,1669.7,1671.3,5],[1671.3,1673.7,1670,1671.1,3],[1671.1,1671.8,1665.5,1668.1,8],[1668.1,1669.5,1665.9,1666.1,7],[1666.1,1668.6,1665.9,1668,1],[1668,1670.3,1663.6,1664.4,8],[1664.4,1666.6,1661.2,1665,9],[1665,1665.9,1662.8,1663.4,2],[1663.4,1665.2,1662.2,1664.9,2],[1664.9,1664.9,1646.6,1654.4,33],[1654.4,1655,1645.3,1648.5,14],[1648.5,1648.8,1634.3,1637.5,44],[1637.5,1644.7,1636.7,1641.9,13],[1641.9,1644.6,1630.2,1635.4,19],[1635.4,1641.6,1634,1639.2,8],[1639.2,1640.8,1634.2,1636.1,7],[1636.1,1638.7,1630.1,1638.6,12],[1638.6,1641,1619,1626.5,40],[1626.5,1634.6,1626.2,1634.2,14],[1634.2,1653.2,1634,1653,53],[1653,1657.6,1650,1655.5,20],[1655.5,1660.3,1651,1658,18],[1658,1660.5,1652.9,1656.2,13],[1656.2,1661.8,1653.5,1659.2,7],[1659.2,1663.9,1655.3,1661.3,13],[1661.3,1662.8,1655.3,1657.2,5]],"SOL":[[70.55,72.08,70.55,71.7,100],[71.7,71.99,71.41,71.46,30],[71.46,71.71,71.24,71.61,15],[71.61,71.79,71.51,71.56,17],[71.56,71.72,71.46,71.66,8],[71.66,72.32,71.6,72,24],[72,72.09,71.84,71.9,7],[71.9,71.99,71.82,71.92,12],[71.92,72.19,71.9,72.01,13],[72.01,72.23,71.97,72.14,7],[72.14,72.16,72.03,72.04,5],[72.04,72.15,71.89,71.9,8],[71.9,72.19,71.88,72.19,9],[72.19,72.27,72.04,72.11,7],[72.11,72.21,72.07,72.17,4],[72.17,72.27,72.05,72.11,6],[72.11,72.11,71.63,71.72,23],[71.72,71.96,71.71,71.88,8],[71.88,72.02,71.77,72,6],[72,72.07,71.8,72.04,7],[72.04,72.88,72.02,72.54,53],[72.54,72.65,72.26,72.41,13],[72.41,72.64,72.36,72.55,28],[72.55,72.65,72.49,72.56,7],[72.56,72.56,72.14,72.23,29],[72.23,72.26,72.12,72.16,14],[72.16,72.3,72.08,72.24,13],[72.24,72.35,72.02,72.04,6],[72.04,72.15,71.86,72.07,8],[72.07,72.07,71.88,71.89,4],[71.89,71.95,71.78,71.91,6],[71.91,71.91,71.03,71.38,49],[71.38,71.39,70.92,71.06,16],[71.06,71.06,70.38,70.54,46],[70.54,70.84,70.48,70.72,10],[70.72,70.84,70.13,70.37,19],[70.37,70.52,70.28,70.4,8],[70.4,70.51,70.2,70.3,7],[70.3,70.48,70.05,70.48,11],[70.48,70.57,69.67,69.91,43],[69.91,70.38,69.91,70.35,25],[70.35,71.29,70.34,71.21,61],[71.21,71.47,71.14,71.35,17],[71.35,71.59,71.16,71.49,15],[71.49,71.51,71.13,71.22,26],[71.22,71.45,71.19,71.4,7],[71.4,71.53,71.21,71.45,14],[71.45,71.53,71.29,71.39,3]],"ZEC":[[719.09,741.78,718.61,734.54,100],[734.54,738.5,727.38,729.26,31],[729.26,729.8,720.48,726.89,21],[726.89,730.19,725.1,725.46,15],[725.46,728,722.53,726.98,14],[726.98,735.37,724.68,733.26,18],[733.26,735.2,729.16,733.55,9],[733.55,735.73,730.81,733.05,13],[733.05,740.48,732.61,737.79,22],[737.79,748.4,736.44,743.07,29],[743.07,745.55,741.03,742.89,6],[742.89,744.25,738.34,739.35,12],[739.35,742.85,738.29,740.59,11],[740.59,740.7,732.88,734.94,20],[734.94,744.89,733.88,744.12,12],[744.12,749.7,743.53,746.15,16],[746.15,746.66,738.45,741.08,16],[741.08,745.16,741.08,743.19,6],[743.19,748.51,739.76,747.84,7],[747.84,753.64,744.42,752.15,18],[752.15,760.62,746.64,755.24,40],[755.24,757.43,748.47,750.25,15],[750.25,752.74,748.32,751.49,11],[751.49,762.63,750.37,760.32,37],[760.32,760.7,748.35,755.94,47],[755.94,757.84,753.62,756.04,6],[756.04,759.71,754.51,755.49,5],[755.49,757.5,748.94,749.74,16],[749.74,751.93,742.34,747.15,17],[747.15,748,744.73,745.47,4],[745.47,746.75,743.7,745.28,5],[745.28,745.28,735.63,740.46,35],[740.46,740.64,735,736.52,8],[736.52,737.24,726.51,728.35,26],[728.35,732.49,725.78,730.27,11],[730.27,733.24,721.39,723.24,18],[723.24,727.63,722.95,726.67,8],[726.67,726.79,718.3,721.43,11],[721.43,725.81,717.35,725.27,8],[725.27,726.6,717.17,721.1,14],[721.1,725.3,721.1,724.69,8],[724.69,744.99,724.45,744.44,66],[744.44,751.91,743.06,751.08,24],[751.08,760.02,748.52,756.06,35],[756.06,758.21,749.87,751.59,22],[751.59,760.81,751.59,758.93,16],[758.93,769.94,755.78,765.13,63],[765.13,768,762.76,767.39,12]],"HYPE":[[62.978,64.316,62.931,63.961,100],[63.961,64.199,63.446,63.491,19],[63.491,63.643,63.276,63.523,12],[63.523,63.733,63.415,63.567,16],[63.567,63.814,63.437,63.764,13],[63.764,64.388,63.675,64.293,32],[64.293,64.355,64.102,64.264,7],[64.264,64.387,64.102,64.242,12],[64.242,64.744,64.206,64.629,33],[64.629,64.968,64.559,64.772,17],[64.772,65.025,64.582,64.871,13],[64.871,65.08,64.72,64.793,11],[64.793,65.542,64.777,65.511,16],[65.511,65.557,65.251,65.391,14],[65.391,65.497,65.285,65.358,9],[65.358,65.772,65.356,65.672,13],[65.672,65.677,65.113,65.543,18],[65.543,65.97,65.531,65.949,13],[65.949,66.359,65.856,65.988,29],[65.988,66.45,65.814,66.372,15],[66.372,66.753,66.043,66.495,31],[66.495,66.586,66.03,66.205,19],[66.205,66.261,65.968,66.037,12],[66.037,66.303,65.901,66.1,11],[66.1,66.1,65.553,65.78,24],[65.78,65.813,65.587,65.693,13],[65.693,65.813,65.569,65.739,5],[65.739,65.847,65.333,65.344,17],[65.344,65.459,64.89,65.092,26],[65.092,65.17,64.986,65.079,9],[65.079,65.444,65.056,65.331,7],[65.331,65.331,64.532,64.889,30],[64.889,64.963,64.246,64.388,25],[64.388,64.411,63.74,63.869,43],[63.869,64.284,63.572,63.864,36],[63.864,64.057,63.412,63.588,19],[63.588,63.811,63.553,63.712,8],[63.712,63.8,63.477,63.556,8],[63.556,63.901,63.38,63.878,15],[63.878,63.976,63.157,63.342,21],[63.342,63.759,63.333,63.69,11],[63.69,65.338,63.69,65.123,86],[65.123,65.915,65.088,65.913,55],[65.913,66.54,65.709,66.244,37],[66.244,66.273,65.605,65.65,31],[65.65,65.954,65.5,65.729,17],[65.729,65.906,65.414,65.541,17],[65.541,65.707,65.341,65.578,10]],"PEPE":[[0.003393,0.003486,0.003389,0.003454,100],[0.003454,0.003478,0.003453,0.003469,40],[0.003469,0.003483,0.00345,0.003469,41],[0.003469,0.003472,0.003451,0.003457,36],[0.003457,0.003482,0.003457,0.00347,17],[0.00347,0.003528,0.003466,0.003522,84],[0.003522,0.003533,0.00349,0.003492,36],[0.003492,0.003511,0.003483,0.003495,26],[0.003495,0.003513,0.003489,0.003497,20],[0.003497,0.003524,0.003488,0.003503,27],[0.003503,0.003503,0.003481,0.003493,17],[0.003493,0.003499,0.00348,0.003481,11],[0.003481,0.003504,0.003479,0.003504,16],[0.003504,0.003517,0.003494,0.003513,23],[0.003513,0.00352,0.003493,0.003494,21],[0.003494,0.003507,0.00349,0.003493,10],[0.003493,0.003494,0.003459,0.003469,39],[0.003469,0.003488,0.003468,0.003481,16],[0.003481,0.003503,0.003472,0.003501,13],[0.003501,0.003526,0.003494,0.003517,22],[0.003517,0.003547,0.003486,0.003521,69],[0.003521,0.003531,0.003509,0.003515,36],[0.003515,0.003534,0.003513,0.00353,11],[0.00353,0.003536,0.003522,0.003525,13],[0.003525,0.003526,0.003504,0.003513,16],[0.003513,0.003532,0.003508,0.003526,12],[0.003526,0.003536,0.003522,0.003526,7],[0.003526,0.003528,0.003506,0.003508,8],[0.003508,0.003517,0.003491,0.003503,23],[0.003503,0.003505,0.003493,0.003499,9],[0.003499,0.003511,0.003496,0.003503,13],[0.003503,0.003504,0.003444,0.003464,89],[0.003464,0.003472,0.003415,0.003424,77],[0.003424,0.003424,0.003389,0.003404,53],[0.003404,0.003423,0.003398,0.003418,20],[0.003418,0.003428,0.00338,0.003394,34],[0.003394,0.003414,0.003394,0.003409,18],[0.003409,0.003417,0.003404,0.003411,10],[0.003411,0.003412,0.003397,0.003406,6],[0.003406,0.003412,0.003379,0.003399,29],[0.003399,0.003417,0.003399,0.00341,7],[0.00341,0.003465,0.00341,0.003461,29],[0.003461,0.003476,0.003451,0.003473,14],[0.003473,0.003495,0.003469,0.003491,22],[0.003491,0.003496,0.003469,0.003472,25],[0.003472,0.003488,0.003469,0.003484,7],[0.003484,0.003515,0.003483,0.003501,28],[0.003501,0.003527,0.00349,0.003524,28]]};
+    const BTC_SPARK = [0.19,0.34,0.18,0.34,0.5,0.53,0.21,-0.72,-0.97,-0.88,-0.27,-0.52,0.67,1.14,1.15,1.57,1.71,2.39,1.88,1.31,0.2,-0.39,1.46,1.46];
+    const META = [
+      { sym: 'BTC', src: 'Mis monedas', srcColor: '#2962FF', price: '60,033.0', chg: '1.43%', up: true, d: 1, fund: '+0.0100%', oi: '4.18 B', range: 66, hover: true, marker: 20,
+        chips: [{ swing: true, text: 'Swing en vivo' }, { signal: true, text: 'Swing alto · 13:15' }] },
+      { sym: 'ETH', src: 'Mis monedas', srcColor: '#2962FF', price: '1,656.98', chg: '1.04%', up: true, d: 2, fund: '+0.0079%', oi: '1.26 B', range: 70,
+        chips: [{ swing: true, text: 'Swing en vivo' }] },
+      { sym: 'SOL', src: 'Mis monedas', srcColor: '#2962FF', price: '71.390', chg: '1.75%', up: true, d: 2, fund: '+0.0066%', oi: '361 M', range: 61,
+        chips: [{ swing: true, text: 'Swing en vivo' }] },
+      { sym: 'ZEC', src: 'En juego', srcColor: '#00796B', price: '766.62', chg: '6.48%', up: true, d: 2, fund: '+0.0073%', oi: '130 M', range: 96,
+        chips: [{ why: true, text: 'vol ×3.4' }, { why: true, text: 'propio +5.1%' }, { costok: true, text: '0.08 R' }] },
+      { sym: 'HYPE', src: 'En juego', srcColor: '#00796B', price: '65.520', chg: '4.96%', up: true, d: 3, fund: '+0.0100%', oi: '198 M', range: 79,
+        chips: [{ why: true, text: 'vol ×2.6' }, { why: true, text: 'tendencia 7 d' }, { costok: true, text: '0.11 R' }] },
+      { sym: 'PEPE', src: 'En juego', srcColor: '#00796B', price: '0.0035160', chg: '4.12%', up: true, d: 7, fund: '+0.0033%', oi: '39.4 M', range: 89,
+        chips: [{ why: true, text: 'vol ×4.1' }, { costmid: true, text: '0.21 R' }] },
+    ];
+    const W = 262, TOP = 8, H = 148, VTOP = 166, VH = 34;
+    const f = (x) => x.toFixed(1);
+    const cards = META.map((m) => {
+      const rows = OHLC[m.sym];
+      const n = rows.length;
+      const lo = Math.min(...rows.map(r => r[2]));
+      const hi = Math.max(...rows.map(r => r[1]));
+      const span = hi - lo || 1;
+      const cw = W / n;
+      const bw = Math.max(1.5, cw * 0.62);
+      const y = (v) => TOP + H * (1 - (v - lo) / span);
+      let wUp = '', wDn = '', bUp = '', bDn = '', vUp = '', vDn = '';
+      rows.forEach((r, i) => {
+        const x = 4 + i * cw + cw / 2;
+        const up = r[3] >= r[0];
+        const wick = `M${f(x)} ${f(y(r[1]))}V${f(y(r[2]))}`;
+        const top = y(Math.max(r[0], r[3]));
+        const bh = Math.max(1, y(Math.min(r[0], r[3])) - top);
+        const body = `M${f(x - bw / 2)} ${f(top)}h${f(bw)}v${f(bh)}h${f(-bw)}Z`;
+        const vh = Math.max(1, (r[4] / 100) * VH);
+        const vol = `M${f(x - bw / 2)} ${f(VTOP + VH - vh)}h${f(bw)}v${f(vh)}h${f(-bw)}Z`;
+        if (up) { wUp += wick; bUp += body; vUp += vol; } else { wDn += wick; bDn += body; vDn += vol; }
+      });
+      const last = rows[n - 1];
+      const ly = y(last[3]);
+      const lastUp = last[3] >= rows[n - 2][3];
+      const ticks = [0.85, 0.5, 0.15].map(p => lo + span * p);
+      let marker = '';
+      if (m.marker !== undefined) {
+        const mx = 4 + m.marker * cw + cw / 2;
+        const my = y(rows[m.marker][1]) - 4;
+        marker = `M${f(mx - 4)} ${f(my - 6)}h8l-4 6Z`;
+      }
+      return {
+        ...m, down: !m.up,
+        aria: `Velas de 15 minutos de ${m.sym}, últimas 12 horas`,
+        wUp, wDn, bUp, bDn, vUp, vDn, marker,
+        grid: ticks.map(t => `M4 ${f(y(t))}H266`).join(''),
+        t1: ticks[0].toFixed(m.d), t2: ticks[1].toFixed(m.d), t3: ticks[2].toFixed(m.d),
+        t1y: f(y(ticks[0]) + 3), t2y: f(y(ticks[1]) + 3), t3y: f(y(ticks[2]) + 3),
+        lastLine: `M4 ${f(ly)}H266`, lastColor: lastUp ? '#089981' : '#F23645',
+        lastTagY: f(ly - 7.5), lastTextY: f(ly + 3.5), lastText: last[3].toFixed(m.d),
+        rangePos: `${m.range}%`,
+      };
+    });
+    const sx = (i) => (i * 70 / (BTC_SPARK.length - 1)).toFixed(1);
+    const smin = Math.min(...BTC_SPARK), smax = Math.max(...BTC_SPARK);
+    const btcSpark = BTC_SPARK.map((v, i) => `${sx(i)},${(20 - (v - smin) / (smax - smin) * 18).toFixed(1)}`).join(' ');
+    return { cards, btcSpark };
+  }
+}
+</script>
+</body>
+</html>

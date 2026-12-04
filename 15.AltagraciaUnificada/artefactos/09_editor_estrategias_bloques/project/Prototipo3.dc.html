@@ -1,0 +1,2112 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>La cocina de estrategias en la simulación manual</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+sc-for,sc-if{display:contents}
+.app{height:100vh;min-height:560px;display:flex;flex-direction:column;background:#F3F4F6;color:#1F2328;font-family:'Segoe UI',system-ui,sans-serif;font-size:12px;line-height:1.4}
+.app button{font:inherit}
+.app select,.app input{font:inherit;color:#1F2328;background:#FFFFFF;border:1px solid #C9CED6;border-radius:4px;height:24px;max-width:100%;padding:0 4px;box-sizing:border-box}
+.app button:focus-visible,.app select:focus-visible,.app input:focus-visible{outline:2px solid #2962FF;outline-offset:1px}
+.top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:40px;padding:2px 12px;box-sizing:border-box;background:#FFFFFF;border-bottom:1px solid #E4E7EC}
+.tfs{display:flex;gap:2px}
+.tf{padding:2px 7px;border-radius:4px;color:#5F6670}
+.tf.on{background:#1F2328;color:#FFFFFF;font-weight:600}
+.main{flex:1;min-height:0;display:flex}
+.chartcol{flex:1;min-width:0;display:flex;flex-direction:column;background:#FFFFFF}
+.tb{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:5px 10px;border-bottom:1px solid #E4E7EC}
+.mid{flex:1;min-height:0;display:flex}
+.tools{flex:none;width:50px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:6px 4px;border-right:1px solid #E4E7EC;background:#FAFBFC}
+.tool{min-height:32px;padding:2px;border:1px solid #E4E7EC;border-radius:4px;background:#FFFFFF;color:#4A5160;font-size:10px;line-height:1.15;cursor:pointer}
+.tool.on{border-color:#1F2328;background:#1F2328;color:#FFFFFF}
+.tool.vp{border-color:#B98A3C;color:#5E3F06}
+.tool.vp.on{background:#B98A3C;color:#FFFFFF}
+.pw{flex:1;min-width:0;min-height:260px;position:relative;overflow:hidden}
+.plot{position:absolute;left:0;top:0;right:58px;overflow:hidden;background:#FFFFFF}
+.pbg{position:absolute;left:0;top:0;width:100%;height:100%;background-size:100% 100%;background-repeat:no-repeat}
+.plot img,.rowsbar img{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+.rowsbar{position:absolute;left:0;right:58px;bottom:18px;overflow:hidden;background:#FFFFFF;border-top:1px solid #E4E7EC}
+.stat{flex:none;padding:5px 10px;font-weight:600;background:#EEF0F3;color:#1F2328;border-bottom:1px solid #E4E7EC}
+.stat.ok{background:#E3F4EF;color:#055C4D}
+.stat.bad{background:#FDECEE;color:#9E1B26}
+.verd{margin:2px 0 4px;padding:6px 8px;border-radius:4px;font-weight:600}
+.verd.ok{background:#E3F4EF;color:#055C4D}
+.verd.bad{background:#FDECEE;color:#9E1B26}
+.dg{display:flex;align-items:baseline;gap:6px;padding:1px 0}
+.dgm{flex:none;width:12px;font-weight:700;color:#8A919C}
+.dg.ok .dgm{color:#067A66}
+.dg.bad .dgm{color:#C4202E}
+.hit{position:absolute;left:0;top:0;width:100%;height:100%;cursor:crosshair}
+.plot.drawing .zn{pointer-events:none}
+.info{flex:none;margin:0;min-height:20px;padding:3px 10px;border-top:1px solid #E4E7EC;color:#4A5160}
+.side{flex:none;width:380px;display:flex;flex-direction:column;min-height:0;box-sizing:border-box;background:#F3F4F6;border-left:1px solid #E4E7EC}
+.side.wide{width:520px}
+.tabs{flex:none;display:flex;flex-wrap:wrap;align-items:stretch;background:#FFFFFF;border-bottom:1px solid #E4E7EC}
+.tab{height:28px;padding:0 9px;border:0;border-bottom:2px solid transparent;background:none;color:#5F6670;cursor:pointer}
+.tab.on{color:#2962FF;border-bottom-color:#2962FF;font-weight:600}
+.focus{flex:none;max-height:46%;overflow:auto;padding:8px 10px;box-sizing:border-box;background:#FFFFFF;border-bottom:1px solid #C9CED6}
+.body{flex:1;min-height:0;overflow:auto;padding:8px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
+.h{font-size:12px;font-weight:600}
+.p{margin:4px 0 6px}
+.mut{color:#5F6670}
+.fh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tx{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:4px;background:none;color:#4A5160;font-size:15px;line-height:1;cursor:pointer}
+.tx:hover{background:#EEF0F3}
+.gh{margin:6px 0 2px;font-weight:600;color:#4A5160}
+.gh span{font-weight:400}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 6px;padding:3px 0;border-top:1px solid #F0F1F4}
+.rowr{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;margin-left:auto}
+.sub{color:#5F6670;font-size:11px;white-space:nowrap}
+.add{height:22px;padding:0 7px;border:1px solid #2962FF;border-radius:4px;background:#FFFFFF;color:#2962FF;cursor:pointer;white-space:nowrap}
+.add:hover{background:#F3F7FF}
+.add.s2{border-color:#C9CED6;color:#4A5160}
+.add.s2:hover{background:#F3F4F6}
+.okt{color:#067A66;font-size:11px;white-space:nowrap}
+.lane{background:#FFFFFF;border:1px solid #E4E7EC;border-radius:6px;padding:8px 10px;box-sizing:border-box}
+.lh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px;margin-bottom:6px}
+.grp{border:1px solid #D5DAE1;border-radius:6px;padding:6px 8px;background:#FAFBFC;box-sizing:border-box}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:26px}
+.lb{display:inline-flex;align-items:center;gap:5px;max-width:100%;color:#4A5160}
+.chip{display:inline-flex;align-items:center;min-height:26px;max-width:100%;box-sizing:border-box}
+.chip button{background:none;border:0;color:inherit;cursor:pointer}
+.chip-main{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 0;text-align:left}
+.chip-x{padding:0 3px;font-size:14px;line-height:1}
+.cnt{flex:none;margin-left:2px;padding:0 5px;border-radius:8px;background:rgba(31,35,40,.10);font-size:10px;line-height:15px;font-weight:600}
+.g{display:inline-block;flex:none}
+.k-estado{background:#E6EEFF;color:#1A3FA8;border-radius:13px;padding:0 10px;box-shadow:inset 0 0 0 1px #9DB7FF}
+.k-estado .g{width:10px;height:4px;border-radius:2px;background:currentColor}
+.k-evento{background:#FFE9C7;color:#7A4100;padding:0 20px 0 10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.k-evento .g{width:7px;height:7px;background:currentColor;transform:rotate(45deg)}
+.k-zona{background:#EFEAFB;color:#4A2F99;padding:0 10px;border-top:2px solid #6B4FBB;border-bottom:2px solid #6B4FBB}
+.k-zona .g{width:10px;height:8px;box-sizing:border-box;border-top:2px solid currentColor;border-bottom:2px solid currentColor}
+.chip.k-estado,.chip.k-zona{padding-right:4px}
+.chip.sel{font-weight:600;box-shadow:inset 0 0 0 2px #2962FF}
+.slot{display:inline-flex;align-items:center;min-height:26px;box-sizing:border-box;padding:0 10px;color:#5F6670}
+.s-estado{border:1px dashed #7F9BEB;border-radius:13px}
+.s-evento{background:#FFF4E0;padding-right:20px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.s-zona{border-top:2px dashed #A692E0;border-bottom:2px dashed #A692E0}
+.note{margin:6px 0 0;padding:6px 8px;border-radius:4px;background:#FFF4E0;color:#6B3F00}
+.btn{height:24px;padding:0 8px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#1F2328;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#F3F4F6}
+.btn.pri{border-color:#2962FF;background:#2962FF;color:#FFFFFF}
+.btn.pri:hover{background:#1E4FDB}
+.tog{height:24px;padding:0 9px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#4A5160;cursor:pointer}
+.tog.on{border-color:#1F2328;background:#1F2328;color:#FFFFFF}
+.tog.si.on{border-color:#067A66;background:#067A66}
+.tog.no.on{border-color:#C4202E;background:#C4202E}
+.zt{height:22px;padding:0 7px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#4A5160;cursor:pointer}
+.zt.on{font-weight:600;border-color:#1F2328;color:#1F2328}
+.zt.on.zk-ob{border-color:#8E7AD6;background:rgba(107,79,187,.16);color:#4A2F99}
+.zt.on.zk-fvg{border-color:#6C93FF;background:rgba(41,98,255,.14);color:#1A3FA8}
+.zt.on.zk-val{border-color:#B98A3C;background:rgba(201,160,92,.24);color:#5E3F06}
+.zt.on.zk-liq{border-color:#D4537E;background:rgba(212,83,126,.20);color:#72243E}
+.zt.on.zk-sr{border-color:#4A5160;background:rgba(74,81,96,.18);color:#1F2328}
+.zn{position:absolute;box-sizing:border-box;min-height:7px;margin:0;padding:0 0 0 3px;border:1px solid transparent;border-radius:2px;background:transparent;cursor:pointer;text-align:left;line-height:1;overflow:visible}
+.zn:hover{border-color:#1F2328}
+.zn.aim{border-color:#1F2328;border-width:2px}
+.zn.zk-ob{color:#4A2F99}
+.zn.zk-fvg{color:#1A3FA8}
+.zn.zk-val{color:#5E3F06}
+.zn.zk-liq{color:#72243E}
+.zn.zk-sr{color:#1F2328}
+.zn.on{border-color:currentColor}
+.zn.ln{min-height:12px;transform:translateY(-50%);border-color:transparent}
+.zn.ln:hover,.zn.ln.aim{border-color:#1F2328}
+.zl{font-size:10px;line-height:11px;white-space:nowrap;background:rgba(255,255,255,.75)}
+.mk{position:absolute;pointer-events:none}
+.mk.up{width:0;height:0;margin-left:-5px;margin-top:5px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #089981}
+.mk.dn{width:0;height:0;margin-left:-5px;margin-top:-13px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid #F23645}
+.mk.nt{width:8px;height:8px;margin-left:-4px;margin-top:-4px;border-radius:4px;background:#1F2328}
+.cf{position:absolute;top:22px;width:14px;height:14px;margin-left:-7px;border-radius:7px;font-size:10px;line-height:14px;text-align:center;color:#FFFFFF;pointer-events:none}
+.cf.si{background:#067A66}
+.cf.si.miss{background:#FFFFFF;color:#067A66;box-shadow:inset 0 0 0 2px #067A66}
+.cf.no{background:#C4202E}
+.sg{position:absolute;padding:1px 5px;border-radius:3px;background:#1F2328;color:#FFFFFF;font-size:10px;line-height:14px;white-space:nowrap;pointer-events:none}
+.sg.dn{transform:translate(-50%,-170%)}
+.sg.up{transform:translate(-50%,70%)}
+.rl{position:absolute;transform:translateY(-50%);font-size:10px;line-height:1;color:#4A5160;white-space:nowrap;pointer-events:none;background:rgba(255,255,255,.85)}
+.tag{position:absolute;transform:translateY(-50%);padding:0 3px;border-radius:2px;font-size:10px;line-height:13px;background:rgba(255,255,255,.92);color:#1F2328;white-space:nowrap;pointer-events:none}
+.tag.gold{color:#5E3F06}
+.tag.red{color:#C4202E}
+.tag.green{color:#067A66}
+.lgd{position:absolute;left:6px;top:4px;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:11px;font-weight:600;pointer-events:none}
+.axis{position:absolute;top:0;right:0;width:58px;box-sizing:border-box;border-left:1px solid #E4E7EC;background:#FFFFFF}
+.ax{position:absolute;right:4px;transform:translateY(-50%);font-size:11px;color:#5F6670}
+.axl{position:absolute;right:0;transform:translateY(-50%);padding:1px 4px;background:#1F2328;color:#FFFFFF;font-size:11px}
+.taxis{position:absolute;left:0;right:58px;bottom:0;height:18px;box-sizing:border-box;border-top:1px solid #E4E7EC;background:#FFFFFF;overflow:hidden}
+.dt{position:absolute;bottom:2px;font-size:11px;color:#5F6670;white-space:nowrap}
+.toast{position:absolute;left:8px;top:44px;display:flex;align-items:center;gap:8px;max-width:62%;padding:5px 6px 5px 12px;box-sizing:border-box;border-radius:6px;background:#1F2328;color:#FFFFFF;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.toast.near{background:#8A5200}
+.toast.arm{background:#1A3FA8}
+.toast.ok{background:#067A66}
+.toast .tx{color:#FFFFFF}
+.toast .tx:hover{background:rgba(255,255,255,.2)}
+.card{position:absolute;right:8px;top:46px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;max-width:240px;padding:8px 10px;box-sizing:border-box;border:1px dashed #1F2328;border-radius:6px;background:rgba(255,255,255,.95)}
+.card.solid{border-style:solid}
+.card.low{top:auto;bottom:24%}
+.opt{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;width:100%;padding:7px 9px;box-sizing:border-box;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#1F2328;cursor:pointer}
+.opt:hover{border-color:#1F2328}
+.phrase{margin:8px 0 0;font-size:12.5px;line-height:1.5}
+.fbar{display:flex;align-items:center;gap:6px;padding:2px 0}
+.fl{flex:0 0 104px;color:#4A5160}
+.ft{flex:1;height:8px;border-radius:4px;background:#EEF0F3;overflow:hidden}
+.ff{display:block;height:100%;border-radius:4px;background:#7F9BEB}
+.ff.zo{background:#A692E0}
+.ff.pa{background:#E08A00}
+.ff.se{background:#1F2328}
+.fn{flex:0 0 78px;text-align:right;font-variant-numeric:tabular-nums}
+.li{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;padding:3px 0;border:0;border-top:1px solid #F0F1F4;background:none;color:#1F2328;text-align:left;cursor:pointer}
+.li:hover{background:#F6F7F9}
+.dot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:6px;background:#8A919C}
+.dot.sig{background:#1F2328}
+.dot.near{background:#E08A00}
+.dot.arm{background:#7F9BEB}
+.dot.ok{background:#089981}
+.dot.bad{background:#F23645}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid #F0F1F4}
+@media (max-width:760px){
+.app{height:auto}
+.main{flex-direction:column}
+.side,.side.wide{width:auto;border-left:0;border-top:1px solid #E4E7EC}
+.pw{height:380px;min-height:0}
+.mid{flex:none}
+.focus{max-height:none}
+.body{flex:none;overflow:visible}
+}
+</style>
+</helmet>
+<div class="app">
+<header class="top">
+<strong style="font-size: 13px; font-weight: 600">Simulación manual</strong>
+<span style="font-weight: 600">BTCUSDT</span>
+<span class="tfs" aria-label="Marco"><span class="tf">1m</span><span class="tf">5m</span><span class="tf">15m</span><span class="tf on">1h</span><span class="tf">4h</span></span>
+<div role="group" aria-label="Reproducción" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<button class="btn" onClick="{{ pb.reset }}">Volver al inicio</button>
+<button class="btn pri" onClick="{{ pb.toggle }}">{{ pb.playText }}</button>
+<button class="btn" onClick="{{ pb.step }}">Una vela más</button>
+<label class="lb">Velocidad<select value="{{ pb.speed }}" onChange="{{ pb.setSpeed }}"><option value="1">1 vela por segundo</option><option value="3">3 por segundo</option><option value="8">8 por segundo</option></select></label>
+</div>
+<span>Hora simulada: <strong style="font-weight: 600">{{ pb.clock }}</strong></span>
+<span class="mut" style="margin-left: auto">Prototipo 3 · velas reales y detectores de App 1</span>
+</header>
+<div class="main">
+<section class="chartcol" aria-label="Gráfico">
+<div class="tb">
+<span class="mut">Líneas</span>
+<sc-for list="{{ tg.lines }}" as="g" hint-placeholder-count="4"><button class="zt {{ g.cls }}" aria-pressed="{{ g.on }}" onClick="{{ g.toggle }}">{{ g.text }}</button></sc-for>
+<span class="mut" style="margin-left: 8px">Zonas</span>
+<sc-for list="{{ tg.zones }}" as="g" hint-placeholder-count="5"><button class="zt zk-{{ g.kind }} {{ g.cls }}" aria-pressed="{{ g.on }}" onClick="{{ g.toggle }}">{{ g.text }}</button></sc-for>
+</div>
+<div class="mid">
+<div class="tools" role="group" aria-label="Dibujo">
+<sc-for list="{{ tools }}" as="t" hint-placeholder-count="6"><button class="tool {{ t.cls }}" onClick="{{ t.click }}">{{ t.text }}</button></sc-for>
+</div>
+<div class="pw">
+<div class="plot {{ ch.drawCls }}" style="bottom: {{ ch.pb }}px">
+<div class="pbg" style="background-image: {{ ch.bg }}"></div>
+<sc-if value="{{ ch.useImg }}" hint-placeholder-val="{{ true }}"><img src="{{ ch.src }}" alt="" draggable="false" onError="{{ ch.imgErr }}"></sc-if>
+<div class="hit" onClick="{{ ch.click }}"></div>
+<sc-for list="{{ ch.zones }}" as="z" hint-placeholder-count="3">
+<button class="zn zk-{{ z.kind }} {{ z.cls }}" style="left: {{ z.l }}%; top: {{ z.t }}%; width: {{ z.w }}%; height: {{ z.h }}%" onClick="{{ z.pick }}" onMouseEnter="{{ z.enter }}" onMouseLeave="{{ z.leave }}" aria-label="{{ z.aria }}"><span class="zl">{{ z.label }}</span></button>
+</sc-for>
+<sc-for list="{{ ch.marks }}" as="m" hint-placeholder-count="1"><span class="mk {{ m.cls }}" style="left: {{ m.x }}%; top: {{ m.y }}%"></span></sc-for>
+<sc-for list="{{ ch.flags }}" as="f" hint-placeholder-count="1"><span class="cf {{ f.cls }}" style="left: {{ f.x }}%">{{ f.text }}</span></sc-for>
+<sc-for list="{{ ch.tags }}" as="t" hint-placeholder-count="1"><span class="tag {{ t.cls }}" style="left: {{ t.x }}%; top: {{ t.y }}%">{{ t.text }}</span></sc-for>
+<sc-for list="{{ ch.sigs }}" as="g" hint-placeholder-count="1"><span class="sg {{ g.cls }}" style="left: {{ g.x }}%; top: {{ g.y }}%">{{ g.text }}</span></sc-for>
+<div class="lgd"><sc-for list="{{ ch.legend }}" as="g" hint-placeholder-count="1"><span style="color: {{ g.color }}">{{ g.text }}</span></sc-for></div>
+<sc-if value="{{ toast.has }}" hint-placeholder-val="{{ false }}">
+<div class="toast {{ toast.cls }}" role="status"><span>{{ toast.text }}</span><button class="tx" onClick="{{ toast.close }}" aria-label="Cerrar el aviso">×</button></div>
+</sc-if>
+<sc-if value="{{ dr.has }}" hint-placeholder-val="{{ false }}">
+<div class="toast arm" role="status"><span>{{ dr.text }}</span><button class="btn" onClick="{{ dr.cancel }}">Cancelar</button></div>
+</sc-if>
+<sc-if value="{{ box.has }}" hint-placeholder-val="{{ false }}">
+<div class="card {{ box.cls }}">
+<strong style="font-weight: 600">{{ box.title }}</strong>
+<span>{{ box.l1 }}</span>
+<span>{{ box.l2 }}</span>
+<sc-if value="{{ box.canTake }}" hint-placeholder-val="{{ true }}"><button class="btn pri" style="margin-top: 4px" onClick="{{ box.take }}">Llevar al panel</button></sc-if>
+<sc-if value="{{ box.taken }}" hint-placeholder-val="{{ false }}"><span class="mut">Está en el panel de trading.</span></sc-if>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{ ch.hasRows }}" hint-placeholder-val="{{ false }}">
+<div class="rowsbar" style="height: {{ ch.rowsH }}px">
+<div class="pbg" style="background-image: {{ ch.rowsBg }}"></div>
+<sc-if value="{{ ch.useImg }}" hint-placeholder-val="{{ true }}"><img src="{{ ch.rowsSrc }}" alt="" draggable="false"></sc-if>
+<sc-for list="{{ ch.rows }}" as="r" hint-placeholder-count="3"><span class="rl" style="left: {{ r.x }}%; top: {{ r.y }}px">{{ r.text }}</span></sc-for>
+</div>
+</sc-if>
+<div class="axis" style="bottom: {{ ch.pb }}px">
+<sc-for list="{{ ch.ticks }}" as="k" hint-placeholder-count="5"><span class="ax" style="top: {{ k.y }}%">{{ k.text }}</span></sc-for>
+<span class="axl" style="top: {{ ch.lastY }}%">{{ ch.lastText }}</span>
+</div>
+<div class="taxis">
+<sc-for list="{{ ch.days }}" as="d" hint-placeholder-count="4"><span class="dt" style="left: {{ d.x }}%">{{ d.text }}</span></sc-for>
+</div>
+</div>
+</div>
+<p class="info">{{ ch.info }}</p>
+</section>
+<aside class="side {{ wide.cls }}" aria-label="Panel">
+<div class="tabs">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="6"><button class="tab {{ t.cls }}" onClick="{{ t.pick }}">{{ t.text }}</button></sc-for>
+<button class="tab" style="margin-left: auto" onClick="{{ wide.toggle }}">{{ wide.text }}</button>
+</div>
+<sc-if value="{{ tab.c }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ stat.has }}" hint-placeholder-val="{{ false }}"><div class="stat {{ stat.cls }}">{{ stat.text }}</div></sc-if>
+<div class="focus">
+<sc-if value="{{ fc.empty }}" hint-placeholder-val="{{ true }}">
+<strong class="h">{{ fc.title }}</strong>
+<p class="p">{{ fc.hint }}</p>
+<button class="btn" onClick="{{ fc.openPal }}">Buscar un bloque</button>
+</sc-if>
+<sc-if value="{{ aim.has }}" hint-placeholder-val="{{ false }}">
+<div class="fh"><strong class="h">Zona elegida</strong><button class="tx" onClick="{{ aim.cancel }}" aria-label="Cerrar">×</button></div>
+<p class="p">{{ aim.info }}</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<button class="opt" onClick="{{ aim.pickKind }}"><span style="font-weight: 600">{{ aim.kindTitle }}</span><span>Es una regla: después se puede probar en el histórico.</span></button>
+<button class="opt" onClick="{{ aim.pickOne }}"><span style="font-weight: 600">Solo esta zona: {{ aim.rng }}</span><span>Zona fija: vale aquí, en la simulación manual, y en vivo. No pasa al backtesting global.</span></button>
+</div>
+</sc-if>
+<sc-if value="{{ fl.has }}" hint-placeholder-val="{{ false }}">
+<div class="fh"><strong class="h">{{ fl.title }}</strong><button class="tx" onClick="{{ fl.close }}" aria-label="Cerrar">×</button></div>
+<p class="p mut">{{ fl.sub }}</p>
+<sc-if value="{{ fl.isCand }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px">
+<span class="mut">Mis casos</span>
+<button class="tog si {{ fl.yesCls }}" aria-pressed="{{ fl.yesOn }}" onClick="{{ fl.yes }}">Aquí entraría</button>
+<button class="tog no {{ fl.noCls }}" aria-pressed="{{ fl.noOn }}" onClick="{{ fl.no }}">Aquí no</button>
+<sc-if value="{{ fl.sideShow }}" hint-placeholder-val="{{ false }}"><label class="lb">Lo leo como<select value="{{ fl.caseSide }}" onChange="{{ fl.setCaseSide }}"><option value="short">un corto</option><option value="long">un largo</option></select></label></sc-if>
+</div>
+<sc-if value="{{ dg.has }}" hint-placeholder-val="{{ false }}">
+<div class="gh">Tu estrategia en esta vela</div>
+<p class="verd {{ dg.cls }}">{{ dg.verdict }}</p>
+<sc-for list="{{ dg.rows }}" as="r" hint-placeholder-count="3"><div class="dg {{ r.cls }}"><span class="dgm" aria-hidden="true">{{ r.mark }}</span><span>{{ r.text }}</span></div></sc-for>
+</sc-if>
+</sc-if>
+<sc-if value="{{ fl.isPal }}" hint-placeholder-val="{{ false }}">
+<label class="lb" style="margin-bottom: 4px">Familia<select value="{{ fl.fam }}" onChange="{{ fl.setFam }}"><option value="0">Líneas y cruces</option><option value="1">Movimiento y flujo</option><option value="2">Velas y volumen</option><option value="3">Estructura</option><option value="4">Order flow</option><option value="5">Con la zona</option></select></label>
+</sc-if>
+<sc-if value="{{ fl.stShow }}" hint-placeholder-val="{{ true }}">
+<div class="gh">Estados <span>· cuántas velas a la vista lo cumplen</span></div>
+<sc-for list="{{ fl.st }}" as="r" hint-placeholder-count="3">
+<div class="row"><span class="chip k-estado"><span class="chip-main"><span class="g" aria-hidden="true"></span>{{ r.text }}</span></span>
+<span class="rowr"><span class="sub">{{ r.sub }}</span>
+<sc-if value="{{ r.can }}" hint-placeholder-val="{{ true }}"><button class="add" onClick="{{ r.add }}">{{ r.addText }}</button><sc-if value="{{ r.has2 }}" hint-placeholder-val="{{ false }}"><button class="add s2" onClick="{{ r.add2 }}">{{ r.add2Text }}</button></sc-if></sc-if>
+<sc-if value="{{ r.done }}" hint-placeholder-val="{{ false }}"><span class="okt">Ya está</span></sc-if>
+</span></div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ fl.evShow }}" hint-placeholder-val="{{ true }}">
+<div class="gh">Eventos <span>· cuántas veces ocurrió a la vista</span></div>
+<sc-for list="{{ fl.ev }}" as="r" hint-placeholder-count="2">
+<div class="row"><span class="chip k-evento"><span class="chip-main"><span class="g" aria-hidden="true"></span>{{ r.text }}</span></span>
+<span class="rowr"><span class="sub">{{ r.sub }}</span>
+<sc-if value="{{ r.can }}" hint-placeholder-val="{{ true }}"><button class="add" onClick="{{ r.add }}">{{ r.addText }}</button><sc-if value="{{ r.has2 }}" hint-placeholder-val="{{ false }}"><button class="add s2" onClick="{{ r.add2 }}">{{ r.add2Text }}</button></sc-if></sc-if>
+<sc-if value="{{ r.done }}" hint-placeholder-val="{{ false }}"><span class="okt">Ya está</span></sc-if>
+</span></div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ fl.znShow }}" hint-placeholder-val="{{ false }}">
+<div class="gh">Zonas cerca <span>· «Todas» usa todas las de ese tipo</span></div>
+<sc-for list="{{ fl.zn }}" as="r" hint-placeholder-count="1">
+<div class="row"><span class="chip k-zona"><span class="chip-main"><span class="g" aria-hidden="true"></span>{{ r.text }}</span></span>
+<span class="rowr"><span class="sub">{{ r.sub }}</span>
+<sc-if value="{{ r.can }}" hint-placeholder-val="{{ true }}"><button class="add" onClick="{{ r.add }}">{{ r.addText }}</button><sc-if value="{{ r.has2 }}" hint-placeholder-val="{{ false }}"><button class="add s2" onClick="{{ r.add2 }}">{{ r.add2Text }}</button></sc-if></sc-if>
+<sc-if value="{{ r.done }}" hint-placeholder-val="{{ false }}"><span class="okt">Ya está</span></sc-if>
+</span></div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ fl.none }}" hint-placeholder-val="{{ false }}"><p class="p mut">{{ fl.noneText }}</p></sc-if>
+</sc-if>
+<sc-if value="{{ insp.has }}" hint-placeholder-val="{{ false }}">
+<div class="fh"><strong class="h">{{ insp.title }}</strong><button class="tx" onClick="{{ insp.close }}" aria-label="Cerrar">×</button></div>
+<p class="p mut">{{ insp.kindText }}</p>
+<p class="p">{{ insp.help }}</p>
+<sc-if value="{{ insp.hasConv }}" hint-placeholder-val="{{ false }}"><p class="note" style="margin: 0 0 6px">{{ insp.convText }}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 12px">
+<sc-for list="{{ insp.lineSels }}" as="f" hint-placeholder-count="1">
+<label class="lb">{{ f.label }}<select value="{{ f.value }}" onChange="{{ f.set }}"><option value="e20">EMA 20</option><option value="e50">EMA 50</option><option value="e200">EMA 200</option><option value="lips">Labios del Alligator</option><option value="teeth">Dientes del Alligator</option><option value="jaw">Mandíbula del Alligator</option></select></label>
+</sc-for>
+<sc-for list="{{ insp.dirSels }}" as="f" hint-placeholder-count="1">
+<label class="lb">{{ f.label }}<select value="{{ f.value }}" onChange="{{ f.set }}"><option value="favor">a favor del trade</option><option value="contra">en contra del trade</option></select></label>
+</sc-for>
+<sc-for list="{{ insp.nums }}" as="f" hint-placeholder-count="1">
+<label class="lb">{{ f.label }}<input type="number" value="{{ f.value }}" min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}" onChange="{{ f.set }}" style="width: 62px"></label>
+</sc-for>
+</div>
+<p class="p" style="margin-top: 8px">{{ insp.count }}</p>
+<button class="btn" onClick="{{ insp.remove }}">Quitar de la estrategia</button>
+</sc-if>
+<sc-if value="{{ bxc.has }}" hint-placeholder-val="{{ false }}">
+<div class="fh"><strong class="h">Tu caja TP/SL</strong><button class="tx" onClick="{{ bxc.close }}" aria-label="Cerrar">×</button></div>
+<sc-for list="{{ bxc.rows }}" as="r" hint-placeholder-count="4"><div class="kv"><span class="mut">{{ r.k }}</span><span>{{ r.v }}</span></div></sc-for>
+<p class="p" style="margin-top: 6px">{{ bxc.hint }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<button class="btn pri" onClick="{{ bxc.use }}">Usar en la estrategia</button>
+<button class="btn" onClick="{{ bxc.take }}">Llevar al panel</button>
+<button class="btn" onClick="{{ bxc.remove }}">Quitar la caja</button>
+</div>
+</sc-if>
+<sc-if value="{{ vpc.has }}" hint-placeholder-val="{{ false }}">
+<div class="fh"><strong class="h">Tu VP fijo</strong><button class="tx" onClick="{{ vpc.close }}" aria-label="Cerrar">×</button></div>
+<sc-for list="{{ vpc.rows }}" as="r" hint-placeholder-count="3"><div class="kv"><span class="mut">{{ r.k }}</span><span>{{ r.v }}</span></div></sc-for>
+<p class="p" style="margin-top: 6px">{{ vpc.hint }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<button class="btn pri" onClick="{{ vpc.use }}">Usar su POC como objetivo</button>
+<button class="btn" onClick="{{ vpc.remove }}">Quitar el VP fijo</button>
+</div>
+</sc-if>
+</div>
+<div class="body">
+<sc-if value="{{ rev.show }}" hint-placeholder-val="{{ true }}">
+<section class="lane">
+<div class="fh"><strong class="h">Tu prueba del 25/11</strong><button class="tx" onClick="{{ rev.hide }}" aria-label="Ocultar">×</button></div>
+<p class="p">Lo que dejaste armado no entraba en ninguno de tus tres puntos. Ábrelo para ver por qué, o ábrelo con cada cosa en el paso de su vela.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<button class="btn" onClick="{{ rev.mine }}">Lo que armaste</button>
+<button class="btn" onClick="{{ rev.ordered }}">Lo mismo, ordenado por pasos</button>
+</div>
+</section>
+</sc-if>
+<section class="lane">
+<div class="lh"><strong class="h">Estrategia en la cocina</strong><span class="mut">{{ doc.ver }}</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<label class="lb">Busco<select value="{{ side }}" onChange="{{ setSide }}"><option value="short">solo cortos</option><option value="long">solo largos</option><option value="both">los dos, en espejo</option></select></label>
+<button class="btn" onClick="{{ doc.save }}">Guardar versión</button>
+<button class="btn" onClick="{{ doc.clear }}">Vaciar</button>
+</div>
+<label class="lb" style="display: flex; flex-wrap: wrap; margin-top: 6px">Abrir una regla ya probada<select value="{{ doc.tpl }}" onChange="{{ doc.load }}"><option value="">Elegir…</option><option value="giro">Giro tras un tramo fuerte (tu ejemplo)</option><option value="qb">Ruptura con volumen (VPA)</option><option value="b5">FVG nuevo con la EMA 50 a favor</option></select></label>
+<sc-if value="{{ doc.hasSaved }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px"><span class="mut">Volver a</span>
+<sc-for list="{{ doc.saved }}" as="v" hint-placeholder-count="1"><button class="btn" onClick="{{ v.restore }}">{{ v.text }}</button></sc-for>
+</div>
+</sc-if>
+<p class="phrase">{{ phrase }}</p>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">Contexto <span class="mut" style="font-weight: 400">· lo que ya venía pasando</span></strong><span class="mut">{{ ctx.stat }}</span></div>
+<div class="chips">
+<sc-for list="{{ ctx.blocks }}" as="b" hint-placeholder-count="2">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}<span class="cnt">{{ b.cnt }}</span></button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ ctx.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-estado">Aquí van los estados</span></sc-if>
+</div>
+<sc-if value="{{ ctx.hasBlocks }}" hint-placeholder-val="{{ false }}">
+<label class="lb" style="margin-top: 6px">Se mira<select value="{{ ctx.when }}" onChange="{{ ctx.setWhen }}"><option value="first">cuando empieza el gatillo</option><option value="last">en la señal</option></select></label>
+</sc-if>
+<sc-if value="{{ ctx.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ ctx.note }}</p></sc-if>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">Zona <span class="mut" style="font-weight: 400">· dónde</span></strong><span class="mut">{{ zona.stat }}</span></div>
+<div class="chips">
+<sc-for list="{{ zona.picks }}" as="z" hint-placeholder-count="2">
+<sc-if value="{{ z.join }}" hint-placeholder-val="{{ false }}"><span class="mut">o</span></sc-if>
+<span class="chip k-zona {{ z.sel }}"><button class="chip-main" onClick="{{ z.select }}"><span class="g" aria-hidden="true"></span>{{ z.text }}</button><button class="chip-x" onClick="{{ z.remove }}" aria-label="Quitar zona">×</button></span>
+</sc-for>
+<sc-if value="{{ zona.idle }}" hint-placeholder-val="{{ true }}"><span class="slot s-zona">Haz clic en una zona del gráfico</span></sc-if>
+</div>
+<sc-if value="{{ zona.hasPicks }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px">
+<label class="lb">El precio<select value="{{ zona.rel }}" onChange="{{ zona.setRel }}"><option value="near">se acerca a menos de 0.5 ATR</option><option value="in">la toca</option></select></label>
+<label class="lb">Se mira<select value="{{ zona.when }}" onChange="{{ zona.setWhen }}"><option value="first">cuando empieza el gatillo</option><option value="last">en la señal</option></select></label>
+</div>
+</sc-if>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">Gatillo <span class="mut" style="font-weight: 400">· qué tiene que pasar</span></strong><span class="mut">{{ gat.stat }}</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+
+<sc-if value="{{ g0.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 5px">
+<strong style="font-weight: 600">Paso 1</strong>
+<label class="lb">se juntan<select value="{{ g0.mode }}" onChange="{{ g0.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g0.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g0.min }}" onChange="{{ g0.setMin }}" style="width: 42px" aria-label="Cuántos como mínimo">{{ g0.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g0.win }}" onChange="{{ g0.setWin }}" style="width: 46px">velas</label>
+<span class="mut" style="margin-left: auto">{{ g0.stat }}</span>
+<sc-if value="{{ g0.canRemove }}" hint-placeholder-val="{{ false }}"><button class="tx" onClick="{{ g0.remove }}" aria-label="Quitar el paso 1">×</button></sc-if>
+</div>
+<div class="chips">
+<sc-for list="{{ g0.blocks }}" as="b" hint-placeholder-count="1">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}<span class="cnt">{{ b.cnt }}</span></button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g0.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí van los eventos</span></sc-if>
+</div>
+<sc-if value="{{ g0.hasSrc }}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 4px 0 0">{{ g0.srcText }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ l0.show }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-left: 12px">
+<label class="lb">y<select value="{{ l0.type }}" onChange="{{ l0.setType }}"><option value="after">después</option><option value="same">al tiempo o después</option><option value="any">en cualquier orden</option></select></label>
+<label class="lb">hasta<input type="number" min="1" max="50" step="1" value="{{ l0.max }}" onChange="{{ l0.setMax }}" style="width: 46px">velas</label>
+</div>
+</sc-if>
+
+<sc-if value="{{ g1.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 5px">
+<strong style="font-weight: 600">Paso 2</strong>
+<label class="lb">se juntan<select value="{{ g1.mode }}" onChange="{{ g1.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g1.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g1.min }}" onChange="{{ g1.setMin }}" style="width: 42px" aria-label="Cuántos como mínimo">{{ g1.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g1.win }}" onChange="{{ g1.setWin }}" style="width: 46px">velas</label>
+<span class="mut" style="margin-left: auto">{{ g1.stat }}</span>
+<sc-if value="{{ g1.canRemove }}" hint-placeholder-val="{{ false }}"><button class="tx" onClick="{{ g1.remove }}" aria-label="Quitar el paso 2">×</button></sc-if>
+</div>
+<div class="chips">
+<sc-for list="{{ g1.blocks }}" as="b" hint-placeholder-count="1">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}<span class="cnt">{{ b.cnt }}</span></button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g1.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí van los eventos</span></sc-if>
+</div>
+<sc-if value="{{ g1.hasSrc }}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 4px 0 0">{{ g1.srcText }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ l1.show }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-left: 12px">
+<label class="lb">y<select value="{{ l1.type }}" onChange="{{ l1.setType }}"><option value="after">después</option><option value="same">al tiempo o después</option><option value="any">en cualquier orden</option></select></label>
+<label class="lb">hasta<input type="number" min="1" max="50" step="1" value="{{ l1.max }}" onChange="{{ l1.setMax }}" style="width: 46px">velas</label>
+</div>
+</sc-if>
+
+<sc-if value="{{ g2.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 5px">
+<strong style="font-weight: 600">Paso 3</strong>
+<label class="lb">se juntan<select value="{{ g2.mode }}" onChange="{{ g2.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g2.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g2.min }}" onChange="{{ g2.setMin }}" style="width: 42px" aria-label="Cuántos como mínimo">{{ g2.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g2.win }}" onChange="{{ g2.setWin }}" style="width: 46px">velas</label>
+<span class="mut" style="margin-left: auto">{{ g2.stat }}</span>
+<sc-if value="{{ g2.canRemove }}" hint-placeholder-val="{{ false }}"><button class="tx" onClick="{{ g2.remove }}" aria-label="Quitar el paso 3">×</button></sc-if>
+</div>
+<div class="chips">
+<sc-for list="{{ g2.blocks }}" as="b" hint-placeholder-count="1">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}<span class="cnt">{{ b.cnt }}</span></button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g2.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí van los eventos</span></sc-if>
+</div>
+<sc-if value="{{ g2.hasSrc }}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 4px 0 0">{{ g2.srcText }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ l2.show }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-left: 12px">
+<label class="lb">y<select value="{{ l2.type }}" onChange="{{ l2.setType }}"><option value="after">después</option><option value="same">al tiempo o después</option><option value="any">en cualquier orden</option></select></label>
+<label class="lb">hasta<input type="number" min="1" max="50" step="1" value="{{ l2.max }}" onChange="{{ l2.setMax }}" style="width: 46px">velas</label>
+</div>
+</sc-if>
+
+<sc-if value="{{ g3.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 5px">
+<strong style="font-weight: 600">Paso 4</strong>
+<label class="lb">se juntan<select value="{{ g3.mode }}" onChange="{{ g3.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g3.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g3.min }}" onChange="{{ g3.setMin }}" style="width: 42px" aria-label="Cuántos como mínimo">{{ g3.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g3.win }}" onChange="{{ g3.setWin }}" style="width: 46px">velas</label>
+<span class="mut" style="margin-left: auto">{{ g3.stat }}</span>
+<sc-if value="{{ g3.canRemove }}" hint-placeholder-val="{{ false }}"><button class="tx" onClick="{{ g3.remove }}" aria-label="Quitar el paso 4">×</button></sc-if>
+</div>
+<div class="chips">
+<sc-for list="{{ g3.blocks }}" as="b" hint-placeholder-count="1">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}<span class="cnt">{{ b.cnt }}</span></button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g3.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí van los eventos</span></sc-if>
+</div>
+<sc-if value="{{ g3.hasSrc }}" hint-placeholder-val="{{ false }}"><p class="mut" style="margin: 4px 0 0">{{ g3.srcText }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ l3.show }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-left: 12px">
+<label class="lb">y<select value="{{ l3.type }}" onChange="{{ l3.setType }}"><option value="after">después</option><option value="same">al tiempo o después</option><option value="any">en cualquier orden</option></select></label>
+<label class="lb">hasta<input type="number" min="1" max="50" step="1" value="{{ l3.max }}" onChange="{{ l3.setMax }}" style="width: 46px">velas</label>
+</div>
+</sc-if>
+
+<sc-if value="{{ gat.canAdd }}" hint-placeholder-val="{{ true }}"><div><button class="btn" onClick="{{ gat.add }}">Agregar un paso</button></div></sc-if>
+</div>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">Entrada, stop y objetivo</strong><span class="mut">a mercado, al cierre de la señal</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px">
+<label class="lb">Stop<select value="{{ stop }}" onChange="{{ setStop }}"><option value="swing">en el swing anterior</option><option value="vela">en el extremo de la vela de la señal</option><option value="zona">detrás de la zona</option><option value="atr">a 1.5 ATR</option><option value="atrx">a los ATR que digas</option></select></label>
+<sc-if value="{{ eso.atrxShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="0.5" max="10" step="0.5" value="{{ eso.stopAtr }}" onChange="{{ eso.setStopAtr }}" style="width: 58px">ATR</label></sc-if>
+<label class="lb">Objetivo<select value="{{ target }}" onChange="{{ setTarget }}"><option value="r15">1.5R</option><option value="r2">2R</option><option value="r3">3R</option><option value="rx">los R que digas</option><option value="vp">POC de mi VP fijo (dibujo)</option><option value="tramo">POC del tramo anterior (calculado)</option></select></label>
+<sc-if value="{{ eso.rxShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="0.5" max="20" step="0.5" value="{{ eso.targetR }}" onChange="{{ eso.setTargetR }}" style="width: 58px">R</label></sc-if>
+</div>
+<p class="p mut" style="margin: 6px 0 0">También puedes colocar una caja TP/SL en el gráfico (herramientas, a la izquierda) y usarla aquí.</p>
+<sc-if value="{{ eso.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ eso.note }}</p></sc-if>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">{{ fun.title }}</strong><span class="mut">se actualiza con cada cambio</span></div>
+<sc-for list="{{ fun.rows }}" as="r" hint-placeholder-count="3">
+<div class="fbar"><span class="fl">{{ r.label }}</span><span class="ft"><span class="ff {{ r.cls }}" style="width: {{ r.w }}%"></span></span><span class="fn">{{ r.nText }}</span></div>
+</sc-for>
+<p class="p" style="margin: 6px 0 0">{{ fun.note }}</p>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">Mis casos</strong><span class="mut">{{ cs.count }}</span></div>
+<sc-if value="{{ cs.empty }}" hint-placeholder-val="{{ true }}"><p class="p mut" style="margin: 0">Elige la vela donde querrías entrar y marca «Aquí entraría»; o «Aquí no» donde no. La cocina te dice cuántos atrapa la estrategia y, en cada vela, por qué entra o no.</p></sc-if>
+<sc-if value="{{ cs.has }}" hint-placeholder-val="{{ false }}">
+<p class="p" style="margin: 0 0 4px">{{ cs.sum }}</p>
+<sc-for list="{{ cs.items }}" as="c" hint-placeholder-count="2">
+<button class="li" onClick="{{ c.go }}"><span><span class="dot {{ c.cls }}" aria-hidden="true"></span>{{ c.text }}</span><span class="mut">{{ c.res }}</span></button>
+</sc-for>
+</sc-if>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">Avisos al reproducir</strong>
+<label class="lb">Pausar<select value="{{ al.pause }}" onChange="{{ al.setPause }}"><option value="sig">en la señal</option><option value="near">desde «a punto»</option><option value="no">nunca</option></select></label>
+</div>
+<sc-if value="{{ al.empty }}" hint-placeholder-val="{{ true }}"><p class="p mut" style="margin: 0">Con la estrategia como esté, al reproducir avisa en tres momentos: escenario armado, a punto y señal.</p></sc-if>
+<sc-for list="{{ al.items }}" as="x" hint-placeholder-count="2">
+<button class="li" onClick="{{ x.go }}"><span><span class="dot {{ x.cls }}" aria-hidden="true"></span>{{ x.text }}</span><span class="mut">{{ x.when }}</span></button>
+</sc-for>
+</section>
+<section class="lane">
+<div class="lh"><strong class="h">Cuando se comporte como esperas</strong></div>
+<button class="btn pri" onClick="{{ pass.toggle }}">Pasar al backtesting global</button>
+<sc-if value="{{ pass.open }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ pass.lines }}" as="x" hint-placeholder-count="3">
+<p class="p" style="margin: 6px 0 0"><span class="dot {{ x.cls }}" aria-hidden="true"></span>{{ x.text }}</p>
+</sc-for>
+<sc-if value="{{ pass.fixShow }}" hint-placeholder-val="{{ false }}"><button class="btn" style="margin-top: 6px" onClick="{{ pass.fix }}">Usar el POC del tramo anterior</button></sc-if>
+</sc-if>
+</section>
+</div>
+</sc-if>
+<sc-if value="{{ tab.t }}" hint-placeholder-val="{{ false }}">
+<div class="body">
+<section class="lane">
+<div class="lh"><strong class="h">Panel de trading</strong><span class="mut">como hoy</span></div>
+<sc-if value="{{ tr.none }}" hint-placeholder-val="{{ true }}"><p class="p mut" style="margin: 0">Aquí sigue el panel de trading de siempre. Cuando la cocina avise una señal, «Llevar al panel» deja la caja TP/SL lista aquí. Tú decides si abres.</p></sc-if>
+<sc-if value="{{ tr.has }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ tr.rows }}" as="r" hint-placeholder-count="5"><div class="kv"><span class="mut">{{ r.k }}</span><span>{{ r.v }}</span></div></sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px">
+<sc-if value="{{ tr.canOpen }}" hint-placeholder-val="{{ true }}"><button class="btn pri" onClick="{{ tr.open }}">{{ tr.openText }}</button></sc-if>
+<button class="btn" onClick="{{ tr.drop }}">Quitar la caja</button>
+<button class="btn" onClick="{{ tr.back }}">Volver a la cocina</button>
+</div>
+<p class="note">{{ tr.note }}</p>
+</sc-if>
+</section>
+</div>
+</sc-if>
+<sc-if value="{{ tab.o }}" hint-placeholder-val="{{ false }}">
+<div class="body"><section class="lane"><p class="p mut" style="margin: 0">Esta pestaña sigue como hoy. En el prototipo solo funcionan «Trading» y «Cocina».</p></section></div>
+</sc-if>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  D() { if (!this._D) this._D = {"t0":1794916800000,"tf":3600000,"n":200,"ev":{"HM":[[159,161,1]],"EN":[[35,37,1],[58,60,1],[62,64,1],[90,92,1],[135,137,1],[145,147,1],[167,169,1],[171,173,-1],[173,175,1],[188,190,1]],"VA":[[27,28,-1],[55,56,-1],[90,91,1],[157,158,-1],[158,159,-1],[159,160,1]],"SW":[[31,31,-1],[35,35,1],[57,57,-1],[64,64,-1],[87,87,-1],[96,96,1],[117,117,1],[189,189,-1]],"IR":[[26,26,-1],[57,57,-1],[61,61,-1],[90,90,1],[118,118,-1],[169,169,-1],[171,171,-1]],"OP":[[2,2,1],[3,3,-1],[26,26,-1],[28,28,-1],[53,53,-1],[75,75,-1],[78,78,-1],[87,87,-1],[88,88,-1],[97,97,1],[117,117,1],[145,145,1],[158,158,-1],[159,159,-1],[187,187,-1],[194,194,-1]],"BR":[[2,2,1],[3,3,-1],[14,14,-1],[19,19,1],[24,24,-1],[26,26,-1],[35,35,1],[78,78,-1],[79,79,-1],[81,81,1],[117,117,1],[182,182,-1],[196,196,1]],"GR":[[2,2,1],[3,3,-1],[14,14,-1],[19,19,1],[35,35,1],[78,78,-1],[79,79,-1],[81,81,1],[117,117,1],[182,182,-1],[196,196,1]],"RL":[[14,14,1],[26,26,-1],[28,28,-1],[35,35,1],[56,56,-1],[57,57,-1],[75,75,-1],[76,76,1],[78,78,-1],[79,79,1],[87,87,-1],[88,88,-1],[98,98,-1],[116,116,1],[146,146,-1],[149,149,-1],[169,169,-1],[182,182,-1],[196,196,1]],"EX":[[15,15,1],[26,26,-1],[33,33,-1],[64,64,-1],[83,83,-1],[93,93,1],[95,95,1],[97,97,1],[110,110,-1],[113,113,-1],[120,120,-1],[131,131,1],[149,149,-1],[184,184,-1],[185,185,-1]],"ST":[[28,28,-1],[35,35,1],[52,52,-1],[57,57,-1],[61,61,-1],[62,62,1],[87,87,-1],[90,90,1],[97,97,1],[117,117,1],[135,135,1],[145,145,1],[197,197,1]],"OG":[[3,3,-1],[26,26,-1],[28,28,-1],[51,51,-1],[75,75,-1],[87,87,-1],[91,91,1],[110,110,-1],[116,116,1],[135,135,1],[145,145,1]],"AD":[[14,14,1],[63,63,-1],[85,85,1],[127,127,-1],[128,128,1],[130,130,1],[132,132,1],[199,199,1]],"DD":[[61,61,-1],[62,62,1],[90,90,1],[91,91,-1],[98,98,-1],[107,107,1],[141,141,-1],[146,146,-1],[156,156,1],[173,173,1]],"AP":[[41,41,-1],[46,46,-1],[67,67,-1],[84,84,1],[112,112,-1]],"SL":[[4,4,-1],[7,7,-1],[25,25,-1],[27,27,-1],[68,68,-1],[85,85,1],[102,102,1],[105,105,1],[121,121,-1],[127,127,-1],[130,130,1],[132,132,1],[139,139,-1],[152,152,-1],[156,156,1],[185,185,-1]],"RS":[[37,37,-1],[147,147,1],[161,161,1],[171,171,-1],[179,179,-1],[181,181,-1]],"VD":[[2,2,-1],[24,24,-1],[27,27,-1],[28,28,-1],[29,29,1],[51,51,-1],[52,52,-1],[53,53,-1],[75,75,-1],[76,76,1],[78,78,-1],[88,88,-1],[90,90,1],[97,97,1],[117,117,1],[135,135,1],[145,145,1],[148,148,-1],[159,159,1],[170,170,1],[193,193,-1],[194,194,1],[195,195,1],[196,196,1],[197,197,1]],"PW":[[3,3,-1],[51,51,-1],[64,64,-1],[75,75,-1],[109,109,-1],[129,129,1],[142,142,-1],[158,158,-1],[175,175,-1],[177,177,1]],"VI":[[3,3,-1],[26,26,-1],[28,28,-1],[29,29,1],[35,35,1],[51,51,-1],[52,52,-1],[57,57,-1],[61,61,-1],[62,62,1],[75,75,-1],[78,78,-1],[79,79,1],[87,87,-1],[90,90,1],[97,97,1],[116,116,1],[117,117,1],[120,120,-1],[135,135,1],[145,145,1],[148,148,-1],[158,158,-1],[169,169,-1],[187,187,-1],[197,197,1]],"RX":[[5,5,1],[26,26,-1],[35,35,1],[57,57,-1],[61,61,-1],[97,97,1],[116,116,1],[120,120,-1],[147,147,1],[149,149,-1],[169,169,-1],[171,171,-1],[187,187,-1]],"SQ":[[7,7,-1],[8,8,1],[9,9,1],[18,18,-1],[39,39,1],[50,50,-1],[55,55,-1],[60,60,1],[62,62,1],[87,87,-1],[101,101,1],[178,178,1],[180,180,-1],[182,182,-1],[185,185,-1],[189,189,-1],[195,195,1]],"SM":[[15,15,1],[41,41,-1],[83,83,-1],[87,87,-1],[106,106,-1],[131,131,1],[164,164,-1],[184,184,-1],[188,188,1]],"IV":[[17,17,1],[180,180,-1]],"ZP":[[21,21,-1]],"VL":[[24,24,-1],[26,26,-1],[28,28,-1],[56,56,-1],[57,57,-1],[75,75,-1],[76,76,1],[78,78,-1],[79,79,1],[87,87,-1],[88,88,-1],[91,91,-1],[97,97,1],[98,98,-1],[99,99,-1],[116,116,1],[146,146,-1],[158,158,-1],[169,169,-1],[170,170,1],[171,171,-1],[182,182,-1],[187,187,-1],[194,194,1],[195,195,1],[196,196,1]],"DB":[[26,26,-1],[34,34,-1],[51,51,-1],[78,78,-1],[87,87,-1],[96,96,1],[97,97,1],[99,99,-1],[110,110,-1],[113,113,-1],[117,117,1],[172,172,-1],[191,191,-1],[197,197,1]],"RD":[[52,52,-1],[88,88,-1]],"TP":[[78,78,-1],[117,117,1],[120,120,-1]],"DV":[[106,106,-1],[158,158,-1]],"PD":[[108,108,-1],[123,123,-1],[127,127,-1],[136,136,-1],[152,152,-1]],"XD":[[158,158,-1]],"QA":[[24,24,1]],"QB":[[28,28,-1],[56,56,-1],[57,57,-1],[75,75,-1],[78,78,-1],[97,97,1],[117,117,1],[145,145,1],[158,158,-1],[187,187,-1],[193,193,-1]],"QV":[[3,3,-1],[4,4,-1],[28,28,-1],[29,29,1],[35,35,1],[53,53,-1],[56,56,-1],[57,57,-1],[61,61,-1],[62,62,1],[75,75,-1],[76,76,1],[78,78,-1],[79,79,1],[81,81,1],[87,87,-1],[88,88,-1],[90,90,1],[97,97,1],[110,110,-1],[116,116,1],[117,117,1],[118,118,-1],[120,120,-1],[135,135,1],[137,137,1],[145,145,1],[146,146,-1],[148,148,-1],[149,149,-1],[151,151,-1],[158,158,-1],[159,159,1],[167,167,1],[169,169,-1],[173,173,1],[187,187,-1],[188,188,1],[193,193,-1],[194,194,1],[197,197,1]],"QE":[[2,2,-1],[4,4,-1],[14,14,-1],[19,19,-1],[36,36,1],[55,55,-1],[120,120,-1],[172,172,1],[182,182,1]],"QG":[[9,9,1],[24,24,1],[45,45,-1],[58,58,1],[126,126,1],[181,181,-1],[187,187,-1]],"QS":[[28,28,1],[195,195,1]],"QC":[[56,56,1]],"FV":[[0,0,1],[4,4,-1],[23,23,-1],[32,32,-1],[40,40,1],[76,76,-1],[87,87,-1],[88,88,-1],[91,91,1],[98,98,1],[111,111,-1],[117,117,1],[118,118,1],[146,146,1],[149,149,-1],[159,159,-1],[198,198,1]],"IM":[[1,1,1],[4,4,-1],[28,28,-1],[52,52,-1],[57,57,-1],[75,75,-1],[87,87,-1],[92,92,1],[97,97,1],[117,117,1],[145,145,1],[147,147,1],[148,148,-1]],"BS":[[4,4,-1],[24,24,-1],[34,34,-1],[40,40,1],[57,57,-1],[57,57,-1],[75,75,-1],[87,87,-1],[97,97,1],[110,110,-1],[117,117,1],[137,137,1],[145,145,1],[158,158,-1],[182,182,-1]],"EQ":[[134,134,1],[151,151,1],[172,172,1]],"CC":[[55,55,-1],[97,97,1],[197,197,1]],"VH":[[3,3,-1],[4,4,-1],[5,5,1],[24,24,-1],[28,28,-1],[29,29,1],[35,35,1],[53,53,-1],[54,54,1],[56,56,-1],[57,57,-1],[61,61,-1],[62,62,1],[64,64,-1],[65,65,1],[70,70,1],[72,72,-1],[75,75,-1],[76,76,1],[77,77,-1],[78,78,-1],[79,79,1],[80,80,-1],[81,81,1],[87,87,-1],[88,88,-1],[89,89,-1],[90,90,1],[91,91,-1],[92,92,-1],[95,95,1],[96,96,1],[97,97,1],[113,113,-1],[116,116,1],[117,117,1],[118,118,-1],[120,120,-1],[135,135,1],[145,145,1],[146,146,-1],[149,149,-1],[151,151,-1],[158,158,-1],[159,159,1],[166,166,-1],[167,167,1],[187,187,-1],[188,188,1],[191,191,-1],[193,193,-1],[196,196,1],[197,197,1]]},"z":[["fvg",63441.8,64705.1,0,2,1,1,null],["fvg",64424.0,64789.5,0,2,1,0,null],["fvg",64907.9,65263.5,0,1,-1,1,null],["fvg",66033.6,66516.0,0,199,-1,1,null],["fvg",64455.6,64757.4,4,9,-1,0,null],["fvg",64348.6,64526.5,23,145,-1,0,null],["fvg",62782.4,63041.4,32,34,-1,0,null],["fvg",62900.0,63175.0,40,50,1,0,null],["fvg",59800.0,61312.8,76,116,-1,0,null],["fvg",58576.8,58872.2,87,95,-1,0,null],["fvg",56807.0,58550.0,88,90,-1,0,null],["fvg",56476.8,57700.0,91,199,1,0,null],["fvg",59150.0,60122.0,98,110,1,0,null],["fvg",59580.0,59984.7,111,115,-1,0,null],["fvg",59195.8,59625.0,117,180,1,0,null],["fvg",60387.1,60657.0,118,133,1,0,null],["fvg",61419.6,62580.0,146,148,1,0,null],["fvg",62221.4,62582.4,149,199,-1,0,null],["fvg",60380.0,61038.0,159,199,-1,0,null],["fvg",58982.8,59450.9,198,199,1,0,null],["liq",63850.0,64000.0,0,3,0,0,[32.8,4.0]],["liq",64350.0,64500.0,0,74,0,0,[49.1,13.1]],["liq",64750.0,64900.0,0,2,0,0,[18.1,14.4]],["liq",65250.0,65400.0,0,10,0,0,[23.5,37.4]],["liq",62800.0,62950.0,3,9,0,0,[18.8,1.1]],["liq",63500.0,63650.0,3,74,0,0,[27.5,3.3]],["liq",62050.0,62200.0,4,8,0,0,[17.5,0.1]],["liq",63850.0,64000.0,8,25,0,0,[32.8,4.0]],["liq",65200.0,65350.0,11,63,0,0,[32.6,34.1]],["liq",62800.0,62950.0,13,16,0,0,[18.8,1.1]],["liq",65550.0,65700.0,15,18,0,0,[14.1,33.0]],["liq",62800.0,62950.0,22,27,0,0,[18.8,1.1]],["liq",62050.0,62200.0,25,34,0,0,[17.5,0.1]],["liq",62250.0,62400.0,35,55,0,0,[35.1,0.5]],["liq",62800.0,62950.0,35,37,0,0,[27.9,3.4]],["liq",62800.0,62950.0,39,48,0,0,[27.9,3.4]],["liq",63850.0,64000.0,47,49,0,0,[40.0,5.5]],["liq",61500.0,61650.0,59,63,0,0,[21.9,0.3]],["liq",61500.0,61650.0,65,82,0,0,[21.9,0.3]],["liq",65200.0,65350.0,65,74,0,0,[32.6,34.1]],["liq",62250.0,62400.0,75,77,0,0,[43.0,2.1]],["liq",62550.0,62700.0,75,77,0,0,[40.4,3.9]],["liq",62250.0,62400.0,81,85,0,0,[43.0,2.1]],["liq",58000.0,58150.0,83,144,0,0,[53.0,12.4]],["liq",58300.0,58450.0,83,86,0,0,[17.3,2.0]],["liq",58700.0,58850.0,83,144,0,0,[45.3,3.7]],["liq",59100.0,59250.0,83,116,0,0,[33.3,12.8]],["liq",61450.0,61600.0,83,85,0,0,[34.7,0.5]],["liq",62250.0,62400.0,96,116,0,0,[43.2,4.9]],["liq",63500.0,63650.0,97,109,0,0,[57.0,6.9]],["liq",60000.0,60150.0,100,102,0,0,[21.8,0.0]],["liq",62800.0,62950.0,100,102,0,0,[34.7,4.4]],["liq",63850.0,64000.0,103,105,0,0,[40.1,8.6]],["liq",60550.0,60700.0,107,179,0,0,[18.5,47.2]],["liq",62550.0,62700.0,110,112,0,0,[40.5,6.3]],["liq",57250.0,57400.0,113,115,0,0,[49.3,2.6]],["liq",63500.0,63650.0,117,165,0,0,[57.0,6.9]],["liq",63850.0,64000.0,117,126,0,0,[40.1,8.6]],["liq",64350.0,64500.0,117,126,0,0,[54.7,16.7]],["liq",63850.0,64000.0,128,133,0,0,[40.1,8.6]],["liq",64350.0,64500.0,128,133,0,0,[54.7,16.7]],["liq",64350.0,64500.0,135,154,0,0,[54.7,16.7]],["liq",63850.0,64000.0,138,144,0,0,[40.1,8.6]],["liq",65200.0,65350.0,145,149,0,0,[32.6,34.1]],["liq",59100.0,59250.0,146,148,0,0,[37.4,25.0]],["liq",58700.0,58850.0,148,179,0,0,[48.6,15.1]],["liq",58000.0,58150.0,149,179,0,0,[69.4,15.5]],["liq",63850.0,64000.0,150,154,0,0,[40.1,8.6]],["liq",61200.0,61350.0,151,156,0,0,[26.7,20.5]],["liq",62000.0,62150.0,155,179,0,0,[41.3,19.6]],["liq",64400.0,64550.0,155,157,0,0,[52.5,61.2]],["liq",59100.0,59250.0,158,179,0,0,[37.4,25.0]],["liq",63500.0,63650.0,167,170,0,0,[57.4,10.2]],["liq",57920.2,58106.3,180,199,0,0,[67.9,5.6]],["liq",58788.4,58974.5,180,199,0,0,[32.3,9.0]],["liq",59408.5,59594.6,180,199,0,0,[31.6,10.7]],["liq",60214.7,60400.8,180,186,0,0,[24.7,15.2]],["liq",61331.0,61517.0,180,199,0,0,[37.4,12.8]],["liq",56866.0,57052.1,181,197,0,0,[16.9,3.0]],["liq",60214.7,60400.8,188,190,0,0,[24.7,15.2]],["liq",57238.1,57424.1,190,196,0,0,[16.9,2.9]],["liq",60214.7,60400.8,197,199,0,0,[24.7,15.2]],["ob",64780.1,65485.0,0,199,-1,1,null],["ob",66947.6,67496.0,0,199,-1,1,null],["ob",65263.5,65521.9,4,199,-1,0,null],["ob",64450.0,64937.1,24,199,-1,0,null],["ob",62571.3,63507.5,34,39,-1,0,null],["ob",62018.2,62623.9,40,56,1,0,null],["ob",63663.7,64067.7,57,199,-1,0,null],["ob",65090.9,66132.7,57,199,-1,0,null],["ob",61600.0,62325.2,75,144,-1,0,null],["ob",58165.5,59382.0,87,96,-1,0,null],["ob",55100.0,58086.4,97,199,1,0,null],["ob",60304.0,60534.2,110,116,-1,0,null],["ob",58715.6,59300.0,117,186,1,0,null],["ob",60350.0,60888.3,137,157,1,0,null],["ob",60565.7,61945.0,145,157,1,0,null],["ob",60723.0,61750.0,158,199,-1,0,null],["ob",59840.0,60259.1,182,199,-1,0,null],["sr",61899.2,61899.2,0,56,1,1,null],["sr",63733.8,63733.8,0,3,1,1,null],["sr",63871.0,63871.0,0,3,1,1,null],["sr",64068.6,64068.6,0,3,1,1,null],["sr",65485.0,65485.0,0,199,-1,1,null],["sr",65521.9,65521.9,0,199,-1,1,null],["sr",65565.0,65565.0,0,199,-1,1,null],["sr",65683.0,65683.0,0,199,-1,1,null],["sr",66132.7,66132.7,0,199,-1,1,null],["sr",63300.0,63300.0,8,26,1,0,null],["sr",65238.9,65238.9,16,199,-1,0,null],["sr",64082.5,64082.5,19,23,1,0,null],["sr",64937.1,64937.1,24,199,-1,0,null],["sr",62235.3,62235.3,33,33,1,0,null],["sr",63507.5,63507.5,34,39,-1,0,null],["sr",62018.2,62018.2,39,56,1,0,null],["sr",64067.7,64067.7,52,199,-1,0,null],["sr",61250.0,61250.0,67,74,1,0,null],["sr",62387.9,62387.9,68,144,-1,0,null],["sr",61351.4,61351.4,69,74,1,0,null],["sr",62325.2,62325.2,75,144,-1,0,null],["sr",57719.9,57719.9,84,86,1,0,null],["sr",59382.0,59382.0,86,96,-1,0,null],["sr",55100.0,55100.0,95,199,1,0,null],["sr",60966.6,60966.6,103,116,-1,0,null],["sr",59656.6,59656.6,104,109,1,0,null],["sr",60534.2,60534.2,110,116,-1,0,null],["sr",58715.6,58715.6,118,186,1,0,null],["sr",61640.0,61640.0,125,136,-1,0,null],["sr",60479.0,60479.0,126,157,1,0,null],["sr",61397.2,61397.2,129,136,-1,0,null],["sr",60512.0,60512.0,131,157,1,0,null],["sr",61945.0,61945.0,140,144,-1,0,null],["sr",61023.1,61023.1,141,157,1,0,null],["sr",64572.5,64572.5,151,199,-1,0,null],["sr",60723.0,60723.0,156,157,1,0,null],["sr",61667.7,61667.7,162,199,-1,0,null],["sr",59405.9,59405.9,164,171,1,0,null],["sr",60746.8,60746.8,166,199,-1,0,null],["sr",59360.3,59360.3,171,180,1,0,null],["sr",60666.5,60666.5,175,199,-1,0,null],["sr",59231.0,59231.0,178,181,1,0,null],["sr",60259.1,60259.1,179,199,-1,0,null],["sr",57257.0,57257.0,199,199,1,0,null],["val",64288.3,65121.8,0,11,0,1,[64614.4]],["val",64092.3,65162.3,12,35,0,0,[64220.7]],["val",62048.1,64062.3,36,59,0,0,[62522.0]],["val",62379.7,63933.6,60,83,0,0,[63826.4]],["val",59041.4,62468.6,84,107,0,0,[61783.2]],["val",56919.0,60790.5,108,131,0,0,[60321.2]],["val",59797.8,61494.2,132,155,0,0,[60850.8]],["val",60814.9,62925.9,156,179,0,0,[61406.0]],["val",59694.3,60473.9,180,199,0,0,[59986.7]]],"o":[64966.0,65039.8,65120.0,64987.8,64083.8,63716.4,63803.3,63736.0,63727.9,63970.5,64326.6,64703.1,64919.9,64767.1,64279.3,64293.0,64424.0,64393.3,64642.0,64580.0,64854.2,64665.2,64624.0,64342.0,64210.6,64048.3,63907.7,63636.3,63089.1,62735.8,63074.0,63139.9,62716.8,62604.5,62326.2,62215.5,63037.2,63165.8,62821.3,62561.7,63180.9,63555.9,63334.6,63723.7,63714.4,63711.1,63836.1,63765.1,63923.2,63853.0,64008.3,63522.5,63070.7,62740.0,62717.1,62860.0,62340.5,62096.8,61517.7,62139.0,61952.6,62121.0,61543.6,62247.7,62123.1,61488.6,61883.4,62019.1,61821.1,61801.3,61607.5,62013.9,61787.1,61530.3,61860.5,61744.4,59438.9,59512.9,59141.4,58374.8,58524.9,58439.4,58987.5,59132.2,58917.1,58998.0,58999.2,58576.8,56697.9,56264.5,55776.0,58019.4,57962.8,57774.6,57992.6,57908.5,58185.5,58835.4,60517.4,60304.9,59906.1,60027.8,60045.0,60132.2,60325.4,60431.1,60449.9,60125.3,60185.9,60175.0,60088.6,59468.7,59340.3,59282.8,58889.4,59126.0,59147.1,59762.9,61100.9,60843.2,61032.7,60827.7,60710.3,60904.6,60861.1,61220.0,60793.8,60739.0,60706.7,60881.5,60923.7,61088.6,61240.9,61319.2,60844.7,60587.0,61256.1,61212.2,61662.5,61435.6,61435.4,61490.0,61411.1,61393.5,61393.5,61291.5,63838.5,62860.1,62872.1,62211.5,61639.8,61350.9,61231.4,61207.9,61304.0,61222.8,61241.0,61300.8,61063.2,60047.1,60301.3,60346.2,60603.1,60445.3,60400.0,60225.1,59958.9,59759.9,60403.1,60461.5,59987.9,60413.1,59686.9,59390.9,60084.5,59844.6,59653.0,59752.1,59864.9,59959.2,59798.1,59633.0,59235.3,59207.5,59389.6,59194.8,59134.6,59206.3,58706.9,59391.8,59062.8,58879.3,58607.4,58725.0,58049.2,58210.9,58309.3,58589.7,59576.4,59700.0],"h":[65108.9,65141.7,65440.8,65145.1,64455.6,64114.3,64074.0,63889.0,64075.7,64634.3,64861.9,65238.9,64980.0,64767.1,64578.0,64544.3,64670.2,64838.0,64706.4,64937.1,64854.2,64760.5,64634.6,64348.6,64367.0,64167.0,64063.0,63851.0,63100.0,63507.5,63263.6,63139.9,62782.4,62640.0,62623.9,63286.4,63281.9,63270.4,62900.0,63264.5,63741.2,63572.0,63731.5,63866.3,63829.9,63920.0,63962.1,64067.7,63949.9,64060.4,64048.5,63898.0,63344.5,63386.8,63290.1,62888.4,62447.7,62150.0,62328.7,62216.9,62244.9,62615.0,62262.0,62387.9,62128.9,61999.0,62041.5,62026.6,62038.9,61847.5,62325.2,62067.6,61823.1,61976.4,62163.0,61935.3,59800.0,59566.0,59300.0,58867.9,58760.9,59382.0,59272.3,59262.8,59140.0,59213.0,59055.3,58576.8,56807.0,56476.8,58086.4,58632.1,58111.0,58075.4,58200.0,58622.8,59150.0,60925.9,60966.6,60474.4,60218.5,60313.0,60223.1,60450.4,60473.7,60534.2,60450.0,60310.0,60329.7,60228.2,60160.4,59580.0,59650.0,59300.0,59265.1,59195.8,60387.1,61364.2,61270.0,61130.0,61640.0,60914.9,61047.0,61044.2,61397.2,61245.6,60837.5,60768.0,60950.0,61098.7,61090.3,61376.9,61480.9,61328.7,60888.3,61945.0,61466.9,61800.0,61810.0,61548.9,61570.9,61927.7,61471.4,61517.6,61419.6,63891.4,64572.5,63643.2,62918.0,62221.4,61732.8,61750.0,61443.0,61433.0,61369.8,61574.0,61353.5,61667.7,61090.0,60380.0,60663.3,60746.8,60618.5,60549.3,60544.8,60237.7,60053.8,60443.1,60628.8,60558.8,60666.5,60509.5,59842.6,60146.7,60259.1,60049.3,59887.7,59952.2,60073.0,60039.9,59805.4,59736.0,59336.4,59650.9,59389.6,59280.0,59327.9,59380.0,59462.1,59409.4,59181.8,58894.9,58763.1,58896.5,58430.0,58700.0,58982.8,59940.1,60086.2,60380.0],"l":[64789.5,64833.0,64757.4,63300.0,63422.9,63506.7,63622.8,63627.7,63660.8,63926.3,64131.4,64694.4,64660.2,64270.7,64082.5,64287.8,64276.2,64308.9,64487.7,64450.0,64502.3,64526.5,64141.5,64083.9,63934.5,63888.0,63031.8,62961.8,62235.3,62571.3,63041.4,62530.0,62425.3,62275.9,62018.2,62205.1,62620.0,62380.1,62510.0,62355.0,63175.0,63265.7,63319.3,63509.9,63531.1,63654.3,63763.4,63663.7,63547.3,63644.5,63422.6,62707.2,62580.0,62190.4,62617.0,62255.7,61708.4,61388.1,61494.5,61739.6,61907.5,61250.0,61250.0,61770.7,61351.4,61400.0,61671.7,61449.9,61687.9,61523.0,61600.0,61670.1,61180.4,61285.8,61312.8,59350.6,58721.7,58865.0,57906.8,57719.9,58171.5,58165.5,58868.0,58820.6,58846.8,58872.2,58550.0,56335.0,55496.6,55675.7,55100.0,57700.0,57352.5,57731.9,57806.8,57838.3,58115.1,58779.2,60122.0,59656.6,59744.5,59915.8,60032.5,60075.5,60266.7,60304.0,60087.0,59937.0,60125.0,59984.7,59393.0,59103.2,59152.3,58715.6,58889.3,58986.0,59051.4,59625.0,60657.0,60799.5,60435.0,60479.0,60580.1,60724.2,60853.0,60729.7,60512.0,60594.2,60550.0,60836.7,60740.0,60759.9,61020.5,60770.6,60350.0,60565.7,61023.1,61072.3,61370.0,61370.0,61106.0,61242.0,61260.0,61245.4,61033.3,61042.0,62580.0,62582.4,61763.0,61211.9,61280.8,60723.0,61026.2,61038.0,61053.0,61103.8,61011.3,61038.0,60038.7,59405.9,60243.2,60288.3,60320.0,60260.0,60035.3,59728.2,59360.3,59484.9,60146.6,59716.9,59951.2,59578.4,59293.1,59231.0,59840.0,59636.2,59450.0,59673.2,59844.0,59731.9,59417.2,59045.7,58910.0,58993.5,58925.8,58963.7,58961.9,58571.8,58686.6,58780.0,58755.0,58425.5,58433.2,57900.0,57257.0,57645.5,58074.6,58429.3,59450.9,59660.4],"c":[65039.8,65120.0,64987.8,64083.8,63716.4,63803.3,63736.0,63727.9,63970.5,64326.6,64703.1,64919.9,64767.1,64279.3,64293.0,64424.0,64393.3,64642.0,64580.0,64854.2,64665.2,64624.0,64342.0,64210.6,64048.3,63907.7,63636.3,63089.1,62735.8,63074.0,63139.9,62716.8,62604.5,62326.2,62215.5,63037.2,63165.8,62821.3,62561.7,63180.9,63555.9,63334.6,63723.7,63714.4,63711.1,63836.1,63765.1,63923.2,63853.0,64008.3,63522.5,63070.7,62740.0,62717.1,62860.0,62340.5,62096.8,61517.7,62139.0,61952.6,62121.0,61543.6,62247.7,62123.1,61488.6,61883.4,62019.1,61821.1,61801.3,61607.5,62013.9,61787.1,61530.3,61860.5,61744.4,59438.9,59512.9,59141.4,58374.8,58524.9,58439.4,58987.5,59132.2,58917.1,58998.0,58999.2,58576.8,56697.9,56264.5,55776.0,58019.4,57962.8,57774.6,57992.6,57908.5,58185.5,58835.4,60517.4,60304.9,59906.1,60027.8,60045.0,60132.2,60325.4,60431.1,60449.9,60125.3,60185.9,60175.0,60088.6,59468.7,59340.3,59282.8,58889.4,59126.0,59147.1,59762.9,61100.9,60843.2,61032.7,60827.7,60710.3,60904.6,60861.1,61220.0,60793.8,60739.0,60706.7,60881.5,60923.7,61088.6,61240.9,61319.2,60844.7,60587.0,61256.1,61212.2,61662.5,61435.6,61435.4,61490.0,61411.1,61393.5,61393.5,61291.5,63838.5,62860.1,62872.1,62211.5,61639.8,61350.9,61231.4,61207.9,61304.0,61222.8,61241.0,61300.8,61063.2,60047.1,60301.3,60346.2,60603.1,60445.3,60400.0,60225.1,59958.9,59759.9,60403.1,60461.5,59987.9,60413.1,59686.9,59390.9,60084.5,59844.6,59653.0,59752.1,59864.9,59959.2,59798.1,59633.0,59235.3,59207.5,59389.6,59194.8,59134.6,59206.3,58706.9,59391.8,59062.8,58879.3,58607.4,58725.0,58049.2,58210.9,58309.3,58589.7,59576.4,59700.0,59856.6],"v":[3150,2360,7370,13909,8327,4956,2240,997,1579,3479,3041,2885,1392,2282,5150,1091,1092,1507,992,3651,1335,751,2091,1881,4230,2960,10706,6810,9282,6248,2087,3280,2534,2285,4084,6411,3188,3542,2029,2686,3112,1385,1553,2398,1606,2474,1236,1838,2533,1525,3650,9723,5726,10206,4645,3425,9832,7107,3619,2777,2124,8169,6850,4484,4349,3698,2338,3354,2244,2857,3346,2539,4768,4188,7086,24194,16458,6717,14849,15226,5763,7617,2077,1499,1444,1738,1969,22836,18047,5257,19378,10518,6166,2375,1708,3862,6204,17776,7282,6890,2255,2412,778,2221,954,973,1071,1760,1066,698,4312,3168,3267,4481,2090,1660,10541,10367,4674,1701,9979,2833,2475,1512,3609,1991,2089,1409,1623,1851,1742,4105,2773,2245,2874,7569,2645,4122,3126,1919,3157,3207,1411,1223,2993,15370,25465,8495,8045,8790,3186,5652,3288,1873,979,2307,1801,2895,9108,8960,2784,2602,1996,1630,3667,4309,3194,5942,3150,8273,6745,7040,4806,5162,2728,1335,1860,1239,687,775,2157,4250,5019,3286,2753,1840,2255,6760,5135,3534,1874,4293,2604,10475,12259,13814,9381,13247,4818,4635],"e20":[64714.7,64753.3,64775.7,64709.8,64615.2,64537.8,64461.5,64391.6,64351.5,64349.1,64382.8,64434.0,64465.7,64448.0,64433.2,64432.3,64428.6,64448.9,64461.4,64498.8,64514.7,64525.1,64507.6,64479.4,64438.3,64387.8,64316.2,64199.3,64059.9,63966.0,63887.4,63775.9,63664.3,63536.9,63411.0,63375.4,63355.5,63304.6,63233.8,63228.8,63260.0,63267.1,63310.6,63349.0,63383.5,63426.6,63458.8,63503.1,63536.4,63581.3,63575.7,63527.6,63452.6,63382.6,63332.8,63238.3,63129.6,62976.1,62896.4,62806.5,62741.2,62627.1,62591.0,62546.4,62445.7,62392.1,62356.6,62305.6,62257.6,62195.7,62178.4,62141.1,62082.9,62061.7,62031.5,61784.6,61568.2,61337.1,61055.0,60814.0,60587.9,60435.5,60311.3,60178.6,60066.1,59964.5,59832.3,59533.8,59222.5,58894.2,58810.9,58730.1,58639.1,58577.6,58513.8,58482.6,58516.2,58706.8,58859.0,58958.7,59060.5,59154.3,59247.4,59350.1,59453.0,59548.0,59603.0,59658.5,59707.7,59743.9,59717.7,59681.8,59643.8,59571.9,59529.5,59493.1,59518.8,59669.4,59781.2,59900.4,59988.7,60057.4,60138.1,60207.0,60303.5,60350.2,60387.2,60417.6,60461.8,60505.8,60561.3,60626.0,60692.0,60706.6,60695.2,60748.6,60792.8,60875.6,60928.9,60977.2,61026.0,61062.7,61094.2,61122.7,61138.8,61395.9,61535.3,61662.6,61714.9,61707.8,61673.8,61631.6,61591.3,61563.9,61531.4,61503.8,61484.4,61444.3,61311.3,61215.1,61132.3,61081.9,61021.3,60962.1,60891.9,60803.1,60703.7,60675.1,60654.7,60591.2,60574.3,60489.8,60385.1,60356.5,60307.7,60245.4,60198.4,60166.6,60146.9,60113.7,60067.9,59988.6,59914.2,59864.2,59800.5,59737.1,59686.5,59593.2,59574.0,59525.3,59463.8,59382.3,59319.7,59198.7,59104.6,59028.8,58987.0,59043.2,59105.7,59177.2],"e50":[65008.6,65013.0,65012.0,64975.6,64926.2,64882.2,64837.2,64793.7,64761.4,64744.4,64742.8,64749.7,64750.4,64731.9,64714.7,64703.3,64691.1,64689.2,64684.9,64691.6,64690.5,64687.9,64674.4,64656.2,64632.3,64603.9,64566.0,64508.1,64438.6,64385.0,64336.2,64272.7,64207.3,64133.5,64058.3,64018.3,63984.8,63939.2,63885.2,63857.6,63845.7,63825.7,63821.7,63817.5,63813.3,63814.2,63812.3,63816.6,63818.1,63825.5,63813.6,63784.5,63743.5,63703.3,63670.2,63618.1,63558.4,63478.4,63425.9,63368.1,63319.2,63249.5,63210.3,63167.6,63101.8,63054.0,63013.4,62966.7,62921.0,62869.5,62835.9,62794.8,62745.2,62710.5,62672.6,62545.8,62426.9,62298.0,62144.2,62002.2,61862.5,61749.8,61647.1,61540.1,61440.4,61344.6,61236.1,61058.1,60870.1,60670.4,60566.4,60464.3,60358.8,60266.0,60173.6,60095.6,60046.2,60064.7,60074.1,60067.5,60066.0,60065.1,60067.8,60077.9,60091.7,60105.8,60106.5,60109.6,60112.2,60111.3,60086.1,60056.8,60026.5,59981.9,59948.3,59916.9,59910.9,59957.5,59992.3,60033.1,60064.2,60089.6,60121.5,60150.5,60192.5,60216.1,60236.6,60255.0,60279.6,60304.8,60335.6,60371.1,60408.2,60425.4,60431.7,60464.0,60493.4,60539.2,60574.4,60608.1,60642.7,60672.9,60701.1,60728.3,60750.4,60871.5,60949.4,61024.8,61071.4,61093.7,61103.8,61108.8,61112.6,61120.2,61124.2,61128.8,61135.5,61132.7,61090.1,61059.2,61031.2,61014.4,60992.1,60968.9,60939.7,60901.2,60856.5,60838.7,60823.9,60791.1,60776.3,60733.6,60680.9,60657.5,60625.7,60587.5,60554.8,60527.7,60505.4,60477.7,60444.5,60397.1,60350.5,60312.8,60268.9,60224.5,60184.5,60126.6,60097.8,60057.2,60011.0,59956.0,59907.7,59834.8,59771.1,59713.8,59669.7,59666.0,59667.4,59674.8],"e200":[68767.7,68731.4,68694.1,68648.3,68599.2,68551.5,68503.6,68456.0,68411.4,68370.8,68334.3,68300.3,68265.1,68225.5,68186.4,68148.9,68111.5,68077.0,68042.2,68010.5,67977.2,67943.9,67908.0,67871.2,67833.2,67794.1,67752.8,67706.3,67656.9,67611.3,67566.8,67518.5,67469.6,67418.5,67366.7,67323.6,67282.2,67237.9,67191.3,67151.4,67115.6,67078.0,67044.6,67011.5,66978.7,66947.4,66915.7,66886.0,66855.8,66827.4,66794.6,66757.5,66717.5,66677.7,66639.7,66597.0,66552.2,66502.1,66458.7,66413.8,66371.1,66323.1,66282.5,66241.2,66193.9,66151.0,66109.9,66067.2,66024.7,65980.8,65941.3,65900.0,65856.5,65816.7,65776.2,65713.2,65651.5,65586.7,65514.9,65445.4,65375.7,65312.1,65250.6,65187.6,65126.0,65065.0,65000.5,64917.9,64831.8,64741.7,64674.8,64608.0,64540.0,64474.8,64409.5,64347.6,64292.7,64255.2,64215.9,64173.0,64131.7,64091.1,64051.7,64014.6,63978.9,63943.8,63905.8,63868.8,63832.1,63794.8,63751.8,63707.9,63663.8,63616.3,63571.7,63527.6,63490.2,63466.4,63440.3,63416.3,63390.6,63363.9,63339.4,63314.8,63293.9,63269.1,63243.9,63218.6,63195.4,63172.8,63152.0,63133.0,63115.0,63092.4,63067.5,63049.4,63031.2,63017.5,63001.8,62986.2,62971.3,62955.8,62940.2,62924.9,62908.6,62917.9,62917.3,62916.8,62909.8,62897.2,62881.8,62865.4,62848.9,62833.5,62817.5,62801.8,62786.9,62769.7,62742.6,62718.3,62694.7,62673.9,62651.7,62629.3,62605.4,62579.1,62551.0,62529.6,62509.1,62484.0,62463.4,62435.8,62405.5,62382.4,62357.1,62330.2,62304.6,62280.3,62257.2,62232.7,62206.8,62177.3,62147.7,62120.3,62091.2,62061.8,62033.3,62000.2,61974.3,61945.3,61914.8,61881.9,61850.5,61812.7,61776.8,61742.3,61711.0,61689.7,61669.9,61651.9],"jaw":[64838.7,64842.7,64818.6,64803.0,64778.9,64743.1,64703.4,64689.7,64709.6,64731.0,64759.3,64718.0,64658.1,64592.9,64535.6,64475.8,64429.1,64417.7,64423.7,64465.5,64492.8,64494.8,64482.1,64477.0,64476.8,64484.2,64492.9,64508.3,64521.4,64530.8,64519.8,64496.4,64469.9,64435.8,64367.5,64293.6,64168.5,64081.6,64010.2,63919.8,63818.5,63713.9,63606.7,63540.5,63495.2,63443.6,63386.8,63342.4,63351.3,63356.5,63369.5,63394.0,63416.0,63444.6,63476.8,63506.7,63525.3,63550.5,63564.7,63544.5,63499.7,63445.0,63407.2,63343.0,63245.7,63132.1,63038.2,62956.7,62888.9,62815.4,62733.9,62683.5,62611.0,62540.9,62488.2,62430.5,62386.9,62332.9,62304.4,62270.9,62211.8,62167.1,62134.1,62019.4,61807.2,61607.8,61376.7,61139.6,60933.9,60767.8,60637.2,60514.4,60397.4,60293.2,60178.6,59969.1,59675.5,59398.6,59182.8,59104.6,58999.0,58914.7,58844.6,58797.4,58784.7,58866.9,58995.9,59078.2,59147.7,59222.0,59291.7,59366.4,59443.6,59518.7,59576.3,59618.4,59665.3,59699.2,59705.2,59677.2,59656.0,59606.1,59565.4,59528.9,59543.6,59616.7,59720.3,59816.0,59910.0,59970.5,60035.4,60100.7,60179.5,60241.6,60275.0,60306.2,60340.3,60388.6,60429.1,60478.3,60537.7,60577.1,60580.3,60632.2,60679.4,60737.6,60803.2,60853.6,60890.9,60944.3,60976.7,61007.9,61024.7,61135.6,61323.3,61461.0,61528.6,61543.1,61540.3,61516.9,61495.2,61475.2,61455.0,61446.0,61425.7,61420.1,61354.3,61241.9,61181.2,61130.2,61079.3,61027.4,60970.7,60894.7,60803.4,60738.8,60711.8,60667.6,60640.0,60594.2,60515.2,60451.7,60420.7,60376.3,60321.9,60282.7,60257.8,60229.2,60181.6,60120.8,60044.1,59988.5,59924.6,59862.9,59807.6,59743.7,59692.2,59646.2,59594.1,59522.2],"teeth":[64782.4,64745.8,64691.8,64633.7,64620.0,64661.2,64701.9,64751.6,64685.5,64592.2,64494.5,64413.7,64331.8,64273.8,64274.7,64302.4,64385.4,64439.8,64449.7,64434.7,64432.4,64437.5,64454.5,64472.3,64500.0,64522.3,64537.4,64518.7,64480.9,64439.7,64388.1,64283.0,64173.5,63985.2,63867.0,63777.7,63659.9,63527.9,63394.1,63260.0,63195.7,63165.1,63122.6,63070.4,63037.8,63090.4,63131.4,63180.7,63244.1,63298.7,63359.7,63422.6,63478.0,63511.8,63554.4,63577.0,63542.7,63470.2,63385.0,63331.0,63236.2,63091.4,62926.1,62799.3,62696.7,62619.1,62533.3,62436.1,62391.5,62310.1,62233.8,62186.6,62130.6,62097.2,62045.7,62035.3,62014.5,61950.4,61910.5,61888.9,61733.2,61424.1,61148.1,60830.0,60513.0,60257.1,60071.7,59946.5,59833.4,59728.4,59642.7,59537.7,59277.5,58886.7,58535.4,58292.7,58276.8,58208.7,58170.6,58149.7,58159.8,58218.9,58423.1,58688.2,58860.4,59000.5,59139.8,59263.3,59388.2,59511.0,59624.5,59705.0,59757.3,59816.1,59852.4,59842.9,59780.2,59732.9,59642.2,59571.6,59511.5,59537.5,59657.1,59820.4,59963.5,60097.7,60172.6,60252.7,60331.7,60430.8,60500.4,60522.2,60542.1,60568.1,60618.0,60655.2,60706.8,60774.8,60809.2,60785.4,60844.2,60894.3,60962.0,61040.5,61092.9,61123.6,61181.2,61204.3,61226.4,61226.4,61381.5,61655.8,61837.9,61900.8,61877.7,61831.4,61757.0,61691.7,61634.7,61581.8,61551.4,61505.3,61486.2,61371.0,61186.2,61094.6,61022.5,60953.3,60884.7,60810.4,60707.0,60582.0,60504.7,60490.1,60446.1,60428.9,60380.8,60279.2,60205.4,60185.9,60143.0,60083.7,60049.9,60038.4,60019.4,59968.4,59896.2,59799.6,59739.9,59667.1,59599.0,59542.2,59471.4,59421.8,59380.9,59329.3,59245.7,59164.7,59068.9,58915.8],"lips":[64627.2,64547.2,64542.6,64623.9,64696.6,64777.1,64666.2,64520.8,64378.7,64272.7,64169.8,64109.5,64143.7,64214.3,64364.7,64455.8,64468.4,64440.8,64435.8,64443.3,64469.3,64494.9,64534.6,64563.3,64579.4,64541.1,64476.1,64411.1,64334.3,64177.0,64022.8,63751.8,63609.3,63518.0,63381.4,63225.9,63072.3,62922.0,62886.8,62899.6,62884.7,62848.8,62841.0,62964.4,63055.3,63149.3,63257.1,63341.8,63430.8,63517.2,63586.9,63619.3,63665.9,63679.8,63604.4,63476.0,63338.5,63261.5,63123.6,62914.5,62685.4,62530.6,62420.2,62351.4,62267.6,62165.3,62148.1,62066.5,61993.1,61965.8,61920.3,61908.9,61864.2,61883.9,61880.9,61805.0,61770.3,61763.8,61539.6,61083.9,60710.2,60288.8,59889.8,59605.1,59438.8,59365.1,59300.4,59239.0,59199.7,59120.3,58787.4,58260.3,57823.5,57577.4,57695.2,57702.5,57742.7,57794.8,57882.0,58032.1,58396.2,58825.8,59073.8,59255.3,59427.1,59567.3,59706.4,59839.2,59955.1,60017.8,60039.0,60076.6,60082.6,60021.4,59885.5,59788.6,59632.4,59521.4,59435.3,59492.1,59692.6,59946.8,60150.4,60327.8,60401.6,60484.0,60564.0,60676.3,60738.5,60725.8,60716.8,60723.5,60772.3,60800.9,60854.4,60933.7,60956.9,60889.3,60962.5,61019.0,61102.4,61200.0,61251.9,61269.2,61332.3,61339.0,61347.5,61323.3,61552.0,61956.8,62188.0,62218.5,62118.1,61995.9,61844.0,61722.1,61624.8,61542.1,61501.5,61437.7,61420.7,61249.4,60978.1,60873.2,60802.0,60735.5,60669.3,60593.5,60471.4,60318.5,60247.6,60275.6,60248.1,60260.2,60217.0,60087.1,60007.5,60015.9,59981.3,59918.8,59897.6,59909.8,59905.0,59846.2,59755.2,59628.8,59567.5,59485.5,59412.8,59359.2,59282.5,59240.9,59211.7,59163.0,59062.4,58969.6,58855.3,58653.0,58556.9,58551.3],"atr":[492.9,479.8,494.3,590.8,622.4,621.3,609.2,584.3,572.2,581.9,592.5,589.1,569.9,564.6,559.7,538.0,527.7,527.8,505.7,504.4,493.5,475.0,476.3,461.2,459.1,446.3,488.0,516.7,541.5,569.7,544.9,549.6,535.8,523.5,529.4,568.8,575.5,598.0,583.1,606.4,603.6,582.3,570.2,554.9,536.6,517.3,494.5,488.0,481.9,477.2,487.8,538.0,554.2,600.1,605.3,607.3,616.7,627.1,641.9,630.1,609.2,663.2,688.1,683.0,689.8,683.3,660.9,654.9,633.2,611.1,619.3,603.4,606.2,612.3,629.3,768.9,791.0,784.6,828.1,850.9,832.2,859.7,827.2,799.7,763.5,733.3,717.0,825.9,860.5,856.3,1008.4,1003.0,985.5,939.7,900.6,892.3,902.5,991.4,980.9,969.3,933.9,895.5,845.2,811.6,768.4,730.0,703.8,680.1,646.2,617.4,628.1,617.3,608.8,607.0,590.5,563.3,618.5,698.5,692.4,666.6,705.0,685.8,670.2,645.2,638.0,629.2,607.5,576.6,563.9,542.4,528.7,535.0,529.6,531.7,532.1,592.7,582.0,592.4,581.5,552.8,546.5,556.4,531.8,513.3,504.2,671.7,766.0,787.1,813.4,827.4,800.6,816.7,788.2,760.1,728.4,710.0,683.7,679.9,706.4,725.5,703.7,686.2,658.5,632.1,623.4,615.2,620.8,644.9,633.3,648.2,653.0,672.9,664.0,682.0,663.2,645.4,630.5,605.4,578.5,559.2,547.0,557.2,547.9,555.7,549.1,532.5,520.6,541.2,557.9,563.0,553.3,547.3,531.8,565.0,608.4,640.3,659.4,720.2,714.1,714.5],"gs":[0,-1,-1,0,0,0,0,0,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],"dl":[315,105,921,-1039,189,438,-82,-93,-4,317,-9,216,0,-223,-178,154,114,-9,-82,823,-35,63,-36,-127,-189,-312,-788,-211,-421,646,106,-637,107,-354,-784,1389,-66,-520,-147,247,512,-228,157,134,-102,583,33,87,-227,52,-426,-1759,-194,121,453,-329,6,-528,452,-330,261,-1167,552,55,-667,588,73,-243,-191,-278,164,128,-145,-253,271,-2923,-55,-66,-1732,-456,-6,1218,-79,-243,145,-26,-540,-3238,-648,-543,1303,-68,-160,162,-46,438,934,2055,-185,-714,271,88,-3,554,180,94,-326,155,161,-102,-941,-313,-11,-558,405,-184,349,2282,63,61,275,-311,124,247,440,-178,132,202,105,162,-5,296,-151,29,-394,965,351,399,-660,-201,4,-281,-258,129,-35,3016,-1617,-248,-887,-727,149,70,663,147,-8,-56,96,254,-2764,-70,372,232,-156,-64,-156,-336,-83,1410,28,-279,577,-25,-629,637,212,-33,-31,173,66,-66,95,-483,-646,730,-168,107,-104,-1184,535,-138,-78,-581,52,-933,-29,465,243,864,272,-57],"vm":[-0.19,-0.79,-1.08,-0.9,-1.18,-1.09,-0.83,-0.53,-0.4,0.2,0.65,0.4,-0.26,-0.2,-1.23,-0.92,-0.69,-0.63,-0.53,-1.08,-0.81,-0.61,-0.95,-0.5,0.29,0.22,0.69,0.52,0.23,0.67,0.3,-0.15,0.51,0.53,0.55,0.91,1.51,0.7,0.52,0.89,0.91,0.69,0.52,0.38,0.29,-0.25,-0.19,0.09,-0.11,-0.08,-0.06,-0.29,-0.38,-0.62,-0.96,-1.11,-0.5,-0.25,0.31,0.45,0.24,-0.32,0.26,0.59,0.23,0.25,-0.21,-0.06,0.08,0.42,0.78,0.41,0.3,0.42,0.34,-0.24,-0.04,0.4,-0.2,0.27,0.91,0.99,0.74,0.55,0.4,0.3,0.3,-0.28,-0.58,-0.39,0.21,0.98,0.94,-0.1,-0.27,0.27,0.57,0.93,0.56,-0.38,-0.91,-0.7,-0.52,-0.37,-0.28,-0.25,-0.19,-0.14,-0.12,-0.09,-0.37,-0.04,0.05,0.21,0.14,0.15,0.61,0.96,0.75,0.18,-1.16,-0.74,-0.55,-0.42,-0.4,-0.3,0.17,0.33,0.25,-0.1,-0.07,-0.35,-0.24,-0.18,-0.13,0.4,0.09,0.38,0.55,0.28,0.63,-0.04,-0.08,-0.06,0.3,0.73,0.05,0.05,-0.46,-0.1,-0.07,-0.4,0.44,0.33,0.31,0.24,0.51,0.31,-0.27,0.89,-0.05,0.17,0.23,0.18,0.14,0.35,0.18,0.64,0.54,-0.01,-0.01,0.44,1.21,1.27,0.95,0.71,0.53,0.4,0.3,0.23,0.17,-0.04,1.06,0.93,0.7,0.53,0.39,-0.19,0.29,-0.27,-0.31,0.37,0.28,-0.29,0.44,0.25,0.01,0.51,-0.01,-0.5],"vp":{"a":90,"b":146,"lo":55100.0,"hi":64572.5,"poc":60823.2,"vah":62401.8,"val":58534.1}}; return this._D; }
+
+  r1(x) { return Math.round(x * 10) / 10; }
+
+  fmt(p) {
+    if (p === null || p === undefined || p !== p) return '…';
+    var s = (Math.round(p * 10) / 10).toFixed(1).split('.');
+    return s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + s[1];
+  }
+
+  fmt0(p) { return String(Math.round(p)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  when(i) {
+    var D = this.D(), d = new Date(D.t0 + i * D.tf), m = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], h = d.getUTCHours();
+    return d.getUTCDate() + ' ' + m[d.getUTCMonth()] + ' ' + (h < 10 ? '0' : '') + h + ':00';
+  }
+
+  ln(line) {
+    var n = { e20: 'la EMA 20', e50: 'la EMA 50', e200: 'la EMA 200', lips: 'los labios', teeth: 'los dientes', jaw: 'la mandíbula' };
+    return n[line] || line;
+  }
+
+  cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  low(t) {
+    if (t.indexOf('Alligator') === 0) return t;
+    var a = t.charAt(0), b = t.charAt(1);
+    return b && b === b.toLowerCase() && b !== b.toUpperCase() ? a.toLowerCase() + t.slice(1) : t;
+  }
+
+  val(v) { return v === '' || v === null || v === undefined ? '…' : v; }
+
+  times(n) { return n === 1 ? '1 vez' : n + ' veces'; }
+
+  names() {
+    return { HM: 'Martillo o estrella', EN: 'Envolvente', DJ: 'Doji', VH: 'Vela con volumen alto', FV: 'FVG nuevo', IM: 'Impulso',
+      QA: 'Esfuerzo sin resultado', QV: 'Esfuerzo con resultado', QB: 'Ruptura con volumen', QF: 'Ruptura sin volumen', QR: 'Retroceso sin volumen',
+      QT: 'Prueba de poco volumen', QS: 'Frenado o techo', QC: 'Clímax de volumen', QE: 'El medidor VPA cruza su umbral', QG: 'El medidor VPA gira',
+      BS: 'Ruptura de estructura', CC: 'Cambio de carácter', EQ: 'Barrido de iguales',
+      VA: 'Área de valor abandonada', OG: 'Hueco entre áreas de valor', AP: 'POC alineado', SL: 'POC tirachinas', RL: 'Absorción en un nivel',
+      EX: 'Agotamiento en el extremo', ZP: 'Cero en el extremo', DT: 'Cola de delta', RS: 'Pasivo que se retira', DD: 'Divergencia de delta',
+      PD: 'Divergencia de precio', IV: 'Desequilibrio inverso', AD: 'Acumulación o distribución', SW: 'Barrido de niveles', VL: 'Liquidez vertical',
+      SQ: 'Secuencia creciente', DB: 'Ruptura de delta', PW: 'Onda de POC', DV: 'Delta/volumen extremo', ST: 'Desequilibrios apilados',
+      VI: 'Varios desequilibrios', IR: 'Desequilibrio de giro', RD: 'Desequilibrio repetido', VD: 'Volumen decreciente', TP: 'Nivel casi vacío',
+      OP: 'POC fuera de rango', RX: 'Ratio de extremos', XD: 'Delta extremo', SM: 'Delta contrario pequeño', BR: 'Barrido real', GR: 'Orden grande' };
+  }
+
+  defs() {
+    if (this._defs) return this._defs;
+    var E = 'estado', V = 'evento', c = this, D = this.D();
+    var W = function (p, side, up, dn, fav, con) {
+      var favor = p.dir !== 'contra';
+      if (side === 'both') return favor ? fav : con;
+      return ((side === 'long') === favor) ? up : dn;
+    };
+    var L = function (k, i) { var arr = D[k]; return arr ? arr[i] : null; };
+    var ok = function (x) { return x !== null && x !== undefined && x === x; };
+    var list = [
+      { id: 'side', k: E, fam: 0, name: 'El cierre, de un lado de una línea', p: { line: 'e50', dir: 'favor' }, ls: [['line', 'Línea']], ds: 1,
+        lab: function (p, side) { return W(p, side, 'Cierra por encima de ', 'Cierra por debajo de ', 'Cierra del lado a favor de ', 'Cierra del lado en contra de ') + c.ln(p.line); },
+        help: 'El cierre de la vela queda de ese lado de la línea.',
+        tr: function (i, d, p) { var l = L(p.line, i); return ok(l) && (d > 0 ? D.c[i] > l : D.c[i] < l); } },
+      { id: 'lejos', k: E, fam: 0, name: 'El precio, lejos de una línea', p: { line: 'e50', atr: 2, dir: 'contra' }, ls: [['line', 'Línea']], ds: 1, f: [['atr', 'Distancia mínima (ATR)', 0.5, 8, 0.5]],
+        lab: function (p, side) { return 'Está a más de ' + c.val(p.atr) + ' ATR ' + W(p, side, 'por encima de ', 'por debajo de ', 'del lado a favor de ', 'del lado en contra de ') + c.ln(p.line); },
+        help: 'El cierre se estiró lejos de la línea, medido en ATR.',
+        tr: function (i, d, p) { var l = L(p.line, i); return ok(l) && (D.c[i] - l) * d >= Number(p.atr) * D.atr[i]; } },
+      { id: 'order', k: E, fam: 0, name: 'EMA ordenadas', p: { dir: 'favor' }, ds: 1,
+        lab: function (p, side) { return 'EMA 20, 50 y 200 ordenadas ' + W(p, side, 'al alza', 'a la baja', 'a favor', 'en contra'); },
+        help: 'La EMA 20 sobre la 50 y la 50 sobre la 200, o al revés.',
+        tr: function (i, d) { return d > 0 ? (D.e20[i] > D.e50[i] && D.e50[i] > D.e200[i]) : (D.e20[i] < D.e50[i] && D.e50[i] < D.e200[i]); } },
+      { id: 'awake', k: E, fam: 0, name: 'Alligator despierto', p: { dir: 'favor' }, ds: 1,
+        lab: function (p, side) { return 'Alligator despierto ' + W(p, side, 'al alza', 'a la baja', 'a favor', 'en contra'); },
+        help: 'Labios, dientes y mandíbula ordenados y separados.',
+        tr: function (i, d) { return D.gs[i] === d; } },
+      { id: 'sleep', k: E, fam: 0, name: 'Alligator dormido', p: {},
+        help: 'Las tres líneas del Alligator están juntas o entrelazadas.',
+        tr: function (i) { return D.gs[i] === 0; } },
+      { id: 'cross', k: V, fam: 0, name: 'El precio cruza una línea', p: { line: 'e20', dir: 'favor' }, ls: [['line', 'Línea']], ds: 1,
+        lab: function (p, side) { return 'El precio cruza ' + c.ln(p.line) + W(p, side, ' hacia arriba', ' hacia abajo', ', a favor', ', en contra'); },
+        help: 'El cierre pasa al otro lado de la línea.',
+        tr: function (i, d, p) {
+          if (i < 1) return false;
+          var a = L(p.line, i - 1), b = L(p.line, i);
+          if (!ok(a) || !ok(b)) return false;
+          return d > 0 ? (D.c[i - 1] <= a && D.c[i] > b) : (D.c[i - 1] >= a && D.c[i] < b);
+        } },
+      { id: 'bounce', k: V, fam: 0, name: 'El precio rebota en una línea', p: { line: 'e50', dir: 'favor' }, ls: [['line', 'Línea']], ds: 1,
+        lab: function (p, side) { return 'El precio rebota en ' + c.ln(p.line) + W(p, side, ' hacia arriba', ' hacia abajo', ', a favor', ', en contra'); },
+        help: 'La vela toca la línea y cierra de vuelta del lado en que venía.',
+        tr: function (i, d, p) {
+          if (i < 1) return false;
+          var a = L(p.line, i - 1), b = L(p.line, i);
+          if (!ok(a) || !ok(b)) return false;
+          return d > 0 ? (D.c[i - 1] > a && D.l[i] <= b && D.c[i] > b) : (D.c[i - 1] < a && D.h[i] >= b && D.c[i] < b);
+        } },
+      { id: 'xline', k: V, fam: 0, name: 'Dos líneas se cruzan', p: { a: 'e20', b: 'e50', dir: 'favor' }, ls: [['a', 'Línea que cruza'], ['b', 'Línea cruzada']], ds: 1,
+        lab: function (p, side) {
+          var plural = p.a === 'lips' || p.a === 'teeth';
+          return c.cap(c.ln(p.a)) + (plural ? ' cruzan ' : ' cruza ') + c.ln(p.b) + W(p, side, ' hacia arriba', ' hacia abajo', ', a favor', ', en contra');
+        },
+        help: 'Una línea pasa al otro lado de la otra.',
+        tr: function (i, d, p) {
+          if (i < 1 || p.a === p.b) return false;
+          var a0 = L(p.a, i - 1), a1 = L(p.a, i), b0 = L(p.b, i - 1), b1 = L(p.b, i);
+          if (!ok(a0) || !ok(a1) || !ok(b0) || !ok(b1)) return false;
+          return d > 0 ? (a0 <= b0 && a1 > b1) : (a0 >= b0 && a1 < b1);
+        } },
+      { id: 'tramo', k: E, fam: 1, name: 'Viene de un tramo fuerte', p: { atr: 4, n: 24, dir: 'contra' }, ds: 1, f: [['atr', 'Avance mínimo (ATR)', 1, 12, 0.5], ['n', 'En cuántas velas', 3, 60, 1]],
+        lab: function (p, side) { return W(p, side, 'Viene de subir ', 'Viene de caer ', 'Viene de un tramo a favor de ', 'Viene de un tramo en contra de ') + c.val(p.atr) + ' ATR en ' + c.val(p.n) + ' velas'; },
+        help: 'El cierre avanzó mucho en pocas velas, medido en ATR.',
+        tr: function (i, d, p) {
+          var n = Math.max(1, Number(p.n) || 24);
+          if (i < n) return false;
+          return (D.c[i] - D.c[i - n]) * d >= Number(p.atr) * D.atr[i];
+        } },
+      { id: 'pausa', k: E, fam: 1, name: 'El precio se queda quieto', p: { n: 3, atr: 1 }, f: [['n', 'Velas', 2, 20, 1], ['atr', 'Rango máximo (ATR)', 0.2, 5, 0.1]],
+        lab: function (p) { return 'El precio se queda quieto: ' + c.val(p.n) + ' velas en ' + c.val(p.atr) + ' ATR'; },
+        help: 'Varias velas seguidas caben en un rango chico.',
+        tr: function (i, d, p) {
+          var n = Math.max(2, Number(p.n) || 3);
+          if (i < n - 1) return false;
+          var hi = -Infinity, lo = Infinity;
+          for (var j = i - n + 1; j <= i; j++) { if (D.h[j] > hi) hi = D.h[j]; if (D.l[j] < lo) lo = D.l[j]; }
+          return hi - lo <= Number(p.atr) * D.atr[i];
+        } },
+      { id: 'vpam', k: E, fam: 1, name: 'Medidor VPA de un lado', p: { u: 0.3, dir: 'favor' }, ds: 1, f: [['u', 'Umbral del medidor', 0.1, 3, 0.1]],
+        lab: function (p, side) { return 'Medidor VPA ' + W(p, side, 'alcista', 'bajista', 'a favor', 'en contra'); },
+        help: 'El medidor del Lector VPA suma más fuerza que debilidad de ese lado.',
+        tr: function (i, d, p) { var m = D.vm[i]; return ok(m) && m * d >= Number(p.u); } },
+      { id: 'delta', k: E, fam: 1, name: 'Delta de la vela', p: { dir: 'favor' }, ds: 1,
+        lab: function (p, side) { return 'Delta de la vela ' + W(p, side, 'comprador', 'vendedor', 'a favor', 'en contra'); },
+        help: 'En la vela pesó más la compra agresiva o la venta agresiva. Con trades reales.',
+        tr: function (i, d) { var x = D.dl[i]; return ok(x) && x * d > 0; } },
+      { id: 'cvd', k: E, fam: 1, name: 'CVD de varias velas', p: { n: 20, dir: 'favor' }, ds: 1, f: [['n', 'Velas', 2, 100, 1]],
+        lab: function (p, side) { return 'CVD de ' + c.val(p.n) + ' velas ' + W(p, side, 'al alza', 'a la baja', 'a favor', 'en contra'); },
+        help: 'El delta acumulado de las últimas velas va de ese lado. Con trades reales.',
+        tr: function (i, d, p) {
+          var n = Math.max(2, Number(p.n) || 20);
+          if (i < n - 1) return false;
+          var sum = 0;
+          for (var j = i - n + 1; j <= i; j++) sum += D.dl[j] || 0;
+          return sum * d > 0;
+        } },
+      { id: 'ztoca', k: V, fam: 5, name: 'El precio llega a la zona', p: {}, zf: 'touch', help: 'Primera vela que toca una zona de la capa de zona.' },
+      { id: 'zrech', k: V, fam: 5, name: 'Rechazo en la zona', p: {}, zf: 'reject', help: 'Una vela toca la zona y cierra de vuelta, fuera de ella.' }
+    ];
+    var names = this.names(), fam2 = { HM: 1, EN: 1, DJ: 1, VH: 1, FV: 1, IM: 1 }, fam3 = { BS: 1, CC: 1, EQ: 1 };
+    var special = {
+      HM: function (p, side) { return W(p, side, 'Martillo', 'Estrella fugaz', 'Martillo o estrella, a favor', 'Martillo o estrella, en contra'); },
+      EN: function (p, side) { return 'Envolvente' + W(p, side, ' alcista', ' bajista', ', a favor', ', en contra'); },
+      VH: function (p, side) { return W(p, side, 'Vela alcista con volumen alto', 'Vela bajista con volumen alto', 'Vela con volumen alto, a favor', 'Vela con volumen alto, en contra'); },
+      ST: function (p, side) { return 'Desequilibrios apilados' + W(p, side, ' de compra', ' de venta', ', a favor', ', en contra'); },
+      DB: function (p, side) { return 'Ruptura de delta' + W(p, side, ' al alza', ' a la baja', ', a favor', ', en contra'); }
+    };
+    Object.keys(D.ev).sort().forEach(function (code) {
+      var nm = names[code] || code;
+      var fam = (fam2[code] || code.charAt(0) === 'Q') ? 2 : (fam3[code] ? 3 : 4);
+      var neutral = true;
+      D.ev[code].forEach(function (e) { if (e[2]) neutral = false; });
+      list.push({ id: code, code: code, k: V, fam: fam, name: nm, p: neutral ? {} : { dir: 'favor' }, ds: neutral ? 0 : 1, neutral: neutral,
+        lab: special[code] || function (p, side) { return neutral ? nm : nm + W(p, side, ', alcista', ', bajista', ', a favor', ', en contra'); },
+        help: fam === 4 ? 'Elemento de order flow de App 1, detectado con trades reales y sus valores de fábrica.'
+          : fam === 3 ? 'Estructura del precio, con las reglas de App 1 y sus valores de fábrica.'
+          : 'Detectado con las reglas de App 1 y sus valores de fábrica.' });
+    });
+    this._defs = list;
+    this._defMap = {};
+    for (var q = 0; q < list.length; q++) this._defMap[list[q].id] = list[q];
+    return list;
+  }
+
+  def(id) { this.defs(); return this._defMap[id] || null; }
+
+  blank() {
+    return { ctx: [], ctxWhen: 'first', zPicks: [], zRel: 'near', zWhen: 'first', gat: [{ mode: 'all', min: 1, win: 5, blocks: [], src: null }], links: [],
+      stop: 'swing', stopAtr: 1.5, target: 'r2', targetR: 2 };
+  }
+
+  init() {
+    return Object.assign({ t: 104, playing: false, speed: '3', pause: 'sig', tab: 'cocina', wide: false, side: 'short', caseSide: 'short',
+      focus: null, sel: null, cand: null, zAim: null, zHover: null, palFam: '0', cases: {},
+      show: { e20: false, e50: true, e200: false, gator: false, liq: true, sr: true, ob: false, fvg: false, val: false },
+      vps: null, mybox: null, draw: null, log: [], toast: null, taken: null, ver: 1, saved: [], passOpen: false, noImg: false, revHide: false }, this.blank());
+  }
+
+  st() { return Object.assign(this.init(), this.state || {}); }
+
+  sideNum(side) { return side === 'long' ? 1 : -1; }
+
+  kindOf(b) { var d = this.def(b.id); return b.conv === 'recent' ? 'estado' : (d ? d.k : 'evento'); }
+
+  text(b, side) {
+    var d = this.def(b.id);
+    if (!d) return b.id;
+    var t = d.lab ? d.lab(b.p || {}, side) : d.name;
+    if (b.conv === 'recent') return t + ', en las últimas ' + this.val(b.cn) + ' velas';
+    if (b.conv === 'during') return 'Se cumple: ' + this.low(t);
+    return t;
+  }
+
+  zoneName(z) {
+    if (z[0] === 'liq') return 'Zona de liquidaciones';
+    if (z[0] === 'val') return 'Valor del día anterior';
+    if (z[0] === 'sr') return z[5] < 0 ? 'Resistencia' : 'Soporte';
+    return (z[0] === 'ob' ? 'Order block ' : 'FVG ') + (z[5] > 0 ? 'alcista' : 'bajista');
+  }
+
+  zoneRng(z) { return z[1] === z[2] ? this.fmt(z[1]) : this.fmt(z[1]) + ' a ' + this.fmt(z[2]); }
+
+  zoneInfo(zi) {
+    var z = this.D().z[zi], t = this.zoneName(z) + ' · ' + this.zoneRng(z) + ' · ' + (z[6] ? 'viene de antes' : 'desde el ' + this.when(z[3]));
+    if (z[0] === 'liq' && z[7]) t += ' · ' + z[7][0] + ' M USD de largos y ' + z[7][1] + ' M de cortos liquidados';
+    if (z[0] === 'val' && z[7]) t += ' · POC ' + this.fmt(z[7][0]);
+    return t;
+  }
+
+  pickText(p, side) {
+    var D = this.D();
+    if (p.type === 'one') { var z = D.z[p.zi]; return 'Solo esta: ' + this.low(this.zoneName(z)) + ' ' + this.zoneRng(z); }
+    if (p.kind === 'liq') return 'Zonas de liquidaciones';
+    if (p.kind === 'val') return 'Valor del día anterior';
+    var favor = p.zdir !== 'contra', up = side === 'both' ? null : ((side === 'long') === favor);
+    if (p.kind === 'sr') return up === null ? (favor ? 'Soportes o resistencias, a favor' : 'Soportes o resistencias, en contra') : (up ? 'Soportes' : 'Resistencias');
+    var base = p.kind === 'ob' ? 'Order blocks' : 'FVG abiertos';
+    return up === null ? base + (favor ? ', a favor' : ', en contra') : base + (up ? ' alcistas' : ' bajistas');
+  }
+
+  zmatch(z, zi, p, sd) {
+    if (p.type === 'one') return p.zi === zi;
+    if (z[0] !== p.kind) return false;
+    if (!z[5] || !p.zdir) return true;
+    return z[5] === sd * (p.zdir === 'contra' ? -1 : 1);
+  }
+
+  zoneArrays(s, sd, T) {
+    var D = this.D(), self = this, n = T + 1, ok = new Array(n), at = new Array(n), touch = new Array(n), tz = new Array(n), i;
+    var picks = s.zPicks, has = picks.length > 0, cand = [];
+    if (has) {
+      D.z.forEach(function (z, zi) {
+        if (z[3] > T) return;
+        for (var p = 0; p < picks.length; p++) { if (self.zmatch(z, zi, picks[p], sd)) { cand.push(zi); break; } }
+      });
+    }
+    var lim = s.zRel === 'in' ? 0 : 0.5;
+    for (i = 0; i < n; i++) {
+      at[i] = -1; tz[i] = -1; touch[i] = 0; ok[i] = has ? 0 : 1;
+      if (!has) continue;
+      var best = Infinity, atr = D.atr[i] || 1;
+      for (var q = 0; q < cand.length; q++) {
+        var z = D.z[cand[q]];
+        if (z[3] > i || z[4] < i) continue;
+        var gap = z[1] > D.h[i] ? z[1] - D.h[i] : (z[2] < D.l[i] ? D.l[i] - z[2] : 0);
+        if (gap < best) { best = gap; at[i] = cand[q]; }
+      }
+      if (at[i] < 0) continue;
+      if (best === 0) { touch[i] = 1; tz[i] = at[i]; }
+      if (best <= lim * atr) ok[i] = 1; else at[i] = -1;
+    }
+    return { has: has, ok: ok, at: at, touch: touch, tz: tz };
+  }
+
+  truth(b, sd, T, zi) {
+    var def = this.def(b.id), D = this.D(), n = T + 1, out = new Array(n), i, p = b.p || {}, d = sd * (p.dir === 'contra' ? -1 : 1);
+    for (i = 0; i < n; i++) out[i] = 0;
+    if (!def) return out;
+    if (def.code) {
+      var ev = D.ev[def.code] || [];
+      for (i = 0; i < ev.length; i++) { var e = ev[i]; if (e[1] <= T && (def.neutral || !e[2] || e[2] === d)) out[e[1]] = 1; }
+      return out;
+    }
+    if (def.zf) {
+      if (!zi || !zi.has) return out;
+      for (i = 0; i < n; i++) {
+        if (!zi.touch[i]) continue;
+        if (def.zf === 'touch') out[i] = (i === 0 || !zi.touch[i - 1]) ? 1 : 0;
+        else { var z = D.z[zi.tz[i]]; out[i] = z && (sd < 0 ? D.c[i] < z[1] : D.c[i] > z[2]) ? 1 : 0; }
+      }
+      return out;
+    }
+    for (i = 0; i < n; i++) out[i] = def.tr(i, d, p) ? 1 : 0;
+    return out;
+  }
+
+  evalSide(s, sd, T) {
+    var self = this, n = T + 1, i, j;
+    var zi = this.zoneArrays(s, sd, T);
+    var zeros = function () { var arr = new Array(n); for (var q = 0; q < n; q++) arr[q] = 0; return arr; };
+    var ctx = new Array(n);
+    for (i = 0; i < n; i++) ctx[i] = 1;
+    s.ctx.forEach(function (b) {
+      var t = self.truth(b, sd, T, zi), q;
+      if (b.conv === 'recent') {
+        var w = Math.max(1, Number(b.cn) || 5), r = zeros(), last = -999;
+        for (q = 0; q < n; q++) { if (t[q]) last = q; r[q] = q - last < w ? 1 : 0; }
+        t = r;
+      }
+      for (q = 0; q < n; q++) if (!t[q]) ctx[q] = 0;
+    });
+    // El contexto y la zona se miran al empezar el gatillo (mientras se junta el paso 1) o en la señal (mientras se junta el último)
+    var hasCtx = s.ctx.length > 0, hasZone = zi.has, base = zeros(), fin = zeros(), arm = zeros();
+    var cLast = s.ctxWhen === 'last', zLast = s.zWhen === 'last';
+    for (i = 0; i < n; i++) {
+      base[i] = (cLast || ctx[i]) && (zLast || zi.ok[i]) ? 1 : 0;
+      fin[i] = (!cLast || ctx[i]) && (!zLast || zi.ok[i]) ? 1 : 0;
+      arm[i] = (hasCtx || hasZone) && ctx[i] && zi.ok[i] ? 1 : 0;
+    }
+    var steps = [];
+    s.gat.forEach(function (g, gi) {
+      if (!g.blocks.length) return;
+      var occ = g.blocks.map(function (b) { return self.truth(b, sd, T, zi); });
+      var isSt = g.blocks.map(function (b) { return b.conv === 'during'; }), stateOnly = isSt.every(function (v0) { return v0; });
+      var need = g.mode === 'any' ? 1 : g.mode === 'min' ? Math.max(1, Math.min(g.blocks.length, Number(g.min) || 1)) : g.blocks.length;
+      var win = Math.max(1, Number(g.win) || 1), done = zeros();
+      for (var q = 0; q < n; q++) {
+        var now = false, cnt = 0;
+        for (var b = 0; b < occ.length; b++) {
+          if (occ[b][q] && (stateOnly || !isSt[b])) now = true;
+          for (var k = Math.max(0, q - win + 1); k <= q; k++) { if (occ[b][k]) { cnt++; break; } }
+        }
+        done[q] = now && cnt >= need ? 1 : 0;
+      }
+      steps.push({ gi: gi, win: win, done: done, reach: zeros(), stateOnly: stateOnly });
+    });
+    var m = steps.length, sig = [], near = zeros();
+    if (m) {
+      var s0 = steps[0];
+      for (i = 0; i < n; i++) {
+        if (!s0.done[i]) continue;
+        for (j = Math.max(0, i - s0.win + 1); j <= i; j++) { if (base[j]) { s0.reach[i] = 1; break; } }
+      }
+      for (var k2 = 1; k2 < m; k2++) {
+        var prev = steps[k2 - 1], cur = steps[k2], lk = s.links[cur.gi - 1] || { type: 'after', max: 5 };
+        var mx = Math.max(1, Number(lk.max) || 5), from = lk.type === 'after' ? 1 : 0;
+        for (i = 0; i < n; i++) {
+          var r2 = 0;
+          if (cur.done[i]) { for (j = i - from; j >= Math.max(0, i - mx); j--) { if (prev.reach[j]) { r2 = 1; break; } } }
+          if (!r2 && lk.type === 'any' && prev.reach[i]) { for (j = i; j >= Math.max(0, i - mx); j--) { if (cur.done[j]) { r2 = 1; break; } } }
+          cur.reach[i] = r2;
+        }
+      }
+      var lastStep = steps[m - 1], lastSig = -99, sigSet = {};
+      lastStep.end = zeros();
+      for (i = 0; i < n; i++) {
+        if (!lastStep.reach[i]) continue;
+        for (j = Math.max(0, i - lastStep.win + 1); j <= i; j++) { if (fin[j]) { lastStep.end[i] = 1; break; } }
+        if (lastStep.end[i] && i - lastSig > 3 && !(lastStep.stateOnly && i > 0 && lastStep.end[i - 1])) { sig.push(i); sigSet[i] = 1; lastSig = i; }
+      }
+      if (m > 1) {
+        var pv = steps[m - 2], lk2 = s.links[lastStep.gi - 1] || { type: 'after', max: 5 }, mx2 = Math.max(1, Number(lk2.max) || 5);
+        for (i = 0; i < n; i++) {
+          if (sigSet[i]) continue;
+          for (j = i; j >= Math.max(0, i - mx2); j--) {
+            if (sigSet[j]) break;
+            if (pv.reach[j]) { near[i] = 1; break; }
+          }
+        }
+      }
+    }
+    return { sd: sd, ctx: ctx, zok: zi.ok, zat: zi.at, arm: arm, steps: steps, sig: sig, near: near, hasCtx: hasCtx, hasZone: hasZone };
+  }
+
+  outcome(t, T) {
+    var D = this.D(), j, end = Math.min(T, t.i + 48);
+    for (j = t.i + 1; j <= end; j++) {
+      var hs = t.sd < 0 ? D.h[j] >= t.stop : D.l[j] <= t.stop, ht = t.sd < 0 ? D.l[j] <= t.target : D.h[j] >= t.target;
+      if (hs) return { exit: j, res: -1, why: 'stop' };
+      if (ht) return { exit: j, res: t.rr, why: 'objetivo' };
+    }
+    if (T >= t.i + 48) return { exit: t.i + 48, res: (D.c[t.i + 48] - t.entry) * t.sd / t.risk, why: 'cierre por tiempo' };
+    return { exit: null, res: null, why: '' };
+  }
+
+  trade(s, i, part, T) {
+    var D = this.D(), sd = part.sd, atr = D.atr[i] || 1, entry = D.c[i], j, stop, zi = -1;
+    for (j = i; j >= Math.max(0, i - 12); j--) { if (part.zat[j] >= 0) { zi = part.zat[j]; break; } }
+    var ext = sd < 0 ? -Infinity : Infinity;
+    for (j = Math.max(0, i - 9); j <= i; j++) ext = sd < 0 ? Math.max(ext, D.h[j]) : Math.min(ext, D.l[j]);
+    if (s.stop === 'vela') stop = (sd < 0 ? D.h[i] : D.l[i]) - sd * 0.1 * atr;
+    else if (s.stop === 'atr') stop = entry - sd * 1.5 * atr;
+    else if (s.stop === 'atrx') stop = entry - sd * Math.max(0.25, Number(s.stopAtr) || 1.5) * atr;
+    else if (s.stop === 'zona' && zi >= 0) stop = (sd < 0 ? D.z[zi][2] : D.z[zi][1]) - sd * 0.1 * atr;
+    else stop = ext - sd * 0.1 * atr;
+    var risk = (stop - entry) * -sd;
+    if (!(risk > 0.25 * atr)) { risk = 0.25 * atr; stop = entry - sd * risk; }
+    var rr = s.target === 'r15' ? 1.5 : s.target === 'r3' ? 3 : s.target === 'rx' ? Math.max(0.25, Number(s.targetR) || 2) : 2, target = entry + sd * rr * risk, note = '';
+    if (s.target === 'vp' || s.target === 'tramo') {
+      // El VP fijo vale para las señales posteriores a su última vela; el del tramo, cuando el tramo ya quedó atrás
+      var poc = s.target === 'tramo' ? (i >= D.vp.b + 2 ? D.vp.poc : null) : (s.vps && s.vps.b < i ? s.vps.poc : null);
+      if (poc !== null && (poc - entry) * sd > 0.3 * risk) { target = poc; rr = (target - entry) * sd / risk; }
+      else note = s.target;
+    }
+    var t = { i: i, sd: sd, entry: entry, stop: stop, target: target, rr: rr, risk: risk, note: note, zi: zi };
+    var oc = this.outcome(t, T);
+    t.exit = oc.exit; t.res = oc.res; t.why = oc.why;
+    return t;
+  }
+
+  evaluate(s, T) {
+    var self = this, sides = s.side === 'both' ? [-1, 1] : [this.sideNum(s.side)], n = T + 1;
+    var parts = sides.map(function (sd) { return self.evalSide(s, sd, T); });
+    var or = function (get) {
+      var arr = new Array(n);
+      for (var i = 0; i < n; i++) { arr[i] = 0; for (var p = 0; p < parts.length; p++) { if (get(parts[p])[i]) { arr[i] = 1; break; } } }
+      return arr;
+    };
+    var res = { ctx: or(function (p) { return p.ctx; }), zok: or(function (p) { return p.zok; }), arm: or(function (p) { return p.arm; }), near: or(function (p) { return p.near; }),
+      hasCtx: parts[0].hasCtx, hasZone: parts[0].hasZone, steps: [], sigs: [], parts: parts };
+    parts[0].steps.forEach(function (st, k) {
+      res.steps.push({ gi: st.gi, done: or(function (p) { return p.steps[k].done; }), reach: or(function (p) { return p.steps[k].reach; }) });
+    });
+    parts.forEach(function (p) { p.sig.forEach(function (i) { res.sigs.push(self.trade(s, i, p, T)); }); });
+    res.sigs.sort(function (x, y) { return x.i - y.i; });
+    return res;
+  }
+
+  activeBox(s, ev) {
+    var T = s.t, tk = s.taken;
+    if (tk && tk.i <= T) { var oc = this.outcome(tk, T); if (oc.exit === null) return Object.assign({ solid: true }, tk); }
+    for (var k = ev.sigs.length - 1; k >= 0; k--) {
+      var g = ev.sigs[k];
+      if (g.i < T - 3) break;
+      if (g.exit === null && !(tk && tk.i === g.i)) return Object.assign({ solid: false }, g);
+    }
+    return null;
+  }
+
+  findBlock(s, uid) {
+    var found = null;
+    if (!uid) return null;
+    s.ctx.forEach(function (b) { if (b.uid === uid) found = b; });
+    s.gat.forEach(function (g) { g.blocks.forEach(function (b) { if (b.uid === uid) found = b; }); });
+    return found;
+  }
+
+  sameP(a, b) {
+    var ka = Object.keys(a || {}), kb = Object.keys(b || {});
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) { if (String(a[ka[i]]) !== String((b || {})[ka[i]])) return false; }
+    return true;
+  }
+
+  findSame(s, proto) {
+    var self = this, hit = false, same = function (b) { if (b.id === proto.id && self.sameP(b.p, proto.p)) hit = true; };
+    s.ctx.forEach(same);
+    s.gat.forEach(function (g) { g.blocks.forEach(same); });
+    return hit;
+  }
+
+  editBlock(s, uid, fn) {
+    var apply = function (list) {
+      var out = [];
+      list.forEach(function (b) { if (b.uid !== uid) { out.push(b); return; } var r = fn(b); if (r) out.push(r); });
+      return out;
+    };
+    return { ctx: apply(s.ctx), gat: s.gat.map(function (g) { return Object.assign({}, g, { blocks: apply(g.blocks) }); }) };
+  }
+
+  uid(prefix) { return prefix + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
+
+  linkFor(a, b) {
+    var known = a !== null && a !== undefined && b !== null && b !== undefined;
+    return { type: 'after', max: known ? Math.max(3, Math.abs(b - a) + 3) : 5 };
+  }
+
+  placeFor(s, def, ci, alt) {
+    // Por la vela de donde sale: lo de una misma vela (o de velas pegadas) va al mismo paso; lo de una vela posterior, a un paso después.
+    // Un estado de la primera vela es contexto; uno de una vela posterior va con el paso de esa vela.
+    var gat = s.gat, near = -1, firstSrc = null, used = 0, i;
+    for (i = 0; i < gat.length; i++) {
+      var src = gat[i].src;
+      if (!gat[i].blocks.length) continue;
+      used++;
+      if (src === null || src === undefined) continue;
+      if (firstSrc === null || src < firstSrc) firstSrc = src;
+      if (near < 0 && Math.abs(src - ci) <= 3) near = i;
+    }
+    var stepPlace, lastIdx = gat.length - 1;
+    if (near >= 0) stepPlace = { kind: 'step', index: near, isNew: false };
+    else if (!used) stepPlace = { kind: 'step', index: 0, isNew: false };
+    else if (firstSrc === null) stepPlace = { kind: 'step', index: lastIdx, isNew: false };
+    else {
+      var pos = gat.length;
+      for (i = 0; i < gat.length; i++) {
+        var sc = gat[i].src;
+        if (gat[i].blocks.length && sc !== null && sc !== undefined && sc > ci) { pos = i; break; }
+      }
+      if (pos === gat.length && !gat[lastIdx].blocks.length) stepPlace = { kind: 'step', index: lastIdx, isNew: false };
+      else stepPlace = gat.length >= 4 ? { kind: 'step', index: Math.min(pos, 3), isNew: false } : { kind: 'step', index: pos, isNew: true };
+    }
+    var ctxPlace = { kind: 'ctx' };
+    var natural = def.k === 'estado' && (firstSrc === null || ci <= firstSrc + 3) ? ctxPlace : stepPlace;
+    if (!alt) return natural;
+    return natural.kind === 'ctx' ? stepPlace : ctxPlace;
+  }
+
+  addBlock(target, proto, ci) {
+    var s = this.st(), def = this.def(proto.id), self = this;
+    if (!def) return;
+    var item = { uid: this.uid('u'), id: proto.id, p: Object.assign({}, proto.p), conv: null, cn: 5 }, patch = {};
+    var hasCi = ci !== undefined && ci !== null, last = Math.max(0, s.gat.length - 1), pl;
+    if (target === 'ctx') pl = { kind: 'ctx' };
+    else if (target === 'auto' || target === 'alt') pl = this.placeFor(s, def, ci, target === 'alt');
+    else pl = (target === 'newstep' && s.gat.length && s.gat.length < 4 && s.gat[last].blocks.length) ? { kind: 'step', index: s.gat.length, isNew: true } : { kind: 'step', index: last, isNew: false };
+    if (pl.kind === 'ctx') {
+      if (def.k === 'evento') item.conv = 'recent';
+      patch.ctx = s.ctx.concat([item]);
+    } else {
+      if (def.k === 'estado') item.conv = 'during';
+      var gat = s.gat.map(function (g) { return Object.assign({}, g, { blocks: g.blocks.slice() }); }), links = s.links.slice(), src = hasCi ? ci : null;
+      while (links.length < gat.length - 1) links.push({ type: 'after', max: 5 });
+      if (pl.isNew && gat.length) {
+        var pos = Math.min(pl.index, gat.length);
+        if (pos >= gat.length) links.push(self.linkFor(gat[gat.length - 1].src, src));
+        else if (pos === 0) links.unshift(self.linkFor(src, gat[0].src));
+        else { links[pos - 1] = self.linkFor(gat[pos - 1].src, src); links.splice(pos, 0, self.linkFor(src, gat[pos].src)); }
+        gat.splice(pos, 0, { mode: 'all', min: 1, win: 5, blocks: [item], src: src });
+      } else {
+        if (!gat.length) gat.push({ mode: 'all', min: 1, win: 5, blocks: [], src: null });
+        var idx = Math.min(pl.index, gat.length - 1), g = gat[idx], wasEmpty = !g.blocks.length, known = function (x) { return x !== null && x !== undefined; };
+        g.blocks.push(item);
+        if (!known(g.src) && src !== null) g.src = src;
+        // Un paso vacío que se llena desde una vela: su enlace con el anterior toma la distancia entre las dos velas
+        if (wasEmpty && idx > 0 && src !== null && known(gat[idx - 1].src)) links[idx - 1] = self.linkFor(gat[idx - 1].src, src);
+      }
+      patch.gat = gat;
+      patch.links = links;
+    }
+    this.setState(patch);
+  }
+
+  addZone(pick, keep, ci) {
+    var s = this.st(), have = null;
+    s.zPicks.forEach(function (p) {
+      if (pick.type === 'one' ? (p.type === 'one' && p.zi === pick.zi) : (p.type === 'kind' && p.kind === pick.kind && (p.zdir || null) === (pick.zdir || null))) have = p;
+    });
+    var patch = {};
+    if (!have) {
+      have = Object.assign({ uid: this.uid('z') }, pick);
+      patch.zPicks = s.zPicks.concat([have]);
+      // La primera zona, tomada de una vela posterior a la del primer paso, se mira en la señal
+      if (!s.zPicks.length && ci !== undefined && ci !== null) {
+        var first = null;
+        s.gat.forEach(function (g) { if (g.blocks.length && g.src !== null && g.src !== undefined && (first === null || g.src < first)) first = g.src; });
+        if (first !== null) patch.zWhen = ci > first + 3 ? 'last' : 'first';
+      }
+    }
+    if (!keep) { patch.zAim = null; patch.sel = have.uid; patch.focus = 'blk'; }
+    this.setState(patch);
+  }
+
+  profile(a, b) {
+    // Perfil de un rango de velas, con el volumen de cada vela repartido parejo en su rango (el "reparto por velas" de App 1)
+    var D = this.D(), lo = Infinity, hi = -Infinity, bins = 60, vol = [], i, k;
+    for (i = a; i <= b; i++) { if (D.l[i] < lo) lo = D.l[i]; if (D.h[i] > hi) hi = D.h[i]; }
+    var step = (hi - lo) / bins || 1;
+    for (k = 0; k < bins; k++) vol.push(0);
+    for (i = a; i <= b; i++) {
+      var k1 = Math.max(0, Math.min(bins - 1, Math.floor((D.l[i] - lo) / step))), k2 = Math.max(0, Math.min(bins - 1, Math.floor((D.h[i] - lo) / step)));
+      var part = D.v[i] / (k2 - k1 + 1);
+      for (k = k1; k <= k2; k++) vol[k] += part;
+    }
+    var pk = 0, total = 0;
+    for (k = 0; k < bins; k++) { total += vol[k]; if (vol[k] > vol[pk]) pk = k; }
+    var up = pk, dn = pk, acc = vol[pk];
+    while (acc < total * 0.7 && (up < bins - 1 || dn > 0)) {
+      var vu = up < bins - 1 ? vol[up + 1] : -1, vd = dn > 0 ? vol[dn - 1] : -1;
+      if (vu >= vd) { up++; acc += vu; } else { dn--; acc += vd; }
+    }
+    return { a: a, b: b, lo: lo, hi: hi, poc: lo + (pk + 0.5) * step, vah: lo + (up + 1) * step, val: lo + dn * step };
+  }
+
+  guessExit(s, mb) {
+    // De una caja dibujada a una regla: a qué se parece su stop y su objetivo
+    var D = this.D(), i = mb.i, sd = mb.sd, atr = D.atr[i] || 1, j, ext = sd < 0 ? -Infinity : Infinity;
+    for (j = Math.max(0, i - 9); j <= i; j++) ext = sd < 0 ? Math.max(ext, D.h[j]) : Math.min(ext, D.l[j]);
+    var swing = ext - sd * 0.1 * atr, vela = (sd < 0 ? D.h[i] : D.l[i]) - sd * 0.1 * atr, patch = {}, stopText, targetText;
+    if (Math.abs(mb.stop - swing) <= 0.35 * atr) { patch.stop = 'swing'; stopText = 'en el swing anterior'; }
+    else if (Math.abs(mb.stop - vela) <= 0.35 * atr) { patch.stop = 'vela'; stopText = 'en el extremo de la vela de la señal'; }
+    else { var mult = Math.max(0.5, Math.round(mb.risk / atr * 2) / 2); patch.stop = 'atrx'; patch.stopAtr = mult; stopText = 'a ' + mult + ' ATR'; }
+    if (s.vps && s.vps.b < i && Math.abs(mb.target - s.vps.poc) <= 0.35 * atr) { patch.target = 'vp'; targetText = 'en el POC de tu VP fijo'; }
+    else { var rr = Math.max(0.5, Math.round(mb.rr * 2) / 2); patch.target = 'rx'; patch.targetR = rr; targetText = 'a ' + rr + 'R'; }
+    return { patch: patch, stopText: stopText, targetText: targetText };
+  }
+
+  zoneIndex(kind, lo, hi, at) {
+    var z = this.D().z;
+    for (var i = 0; i < z.length; i++) { if (z[i][0] === kind && z[i][1] === lo && z[i][2] === hi && z[i][3] <= at && z[i][4] >= at) return i; }
+    return -1;
+  }
+
+  template(id) {
+    var n = 0, blk = function (bid, p, conv) { n++; return { uid: 't' + id + n, id: bid, p: p || {}, conv: conv || null, cn: 5 }; };
+    var base = this.blank();
+    if (id === 'tuya' || id === 'orden') {
+      // Lo que armó el usuario el 25/11 en el prototipo, tal cual, y lo mismo con cada cosa en el paso de la vela donde la vio
+      var zi = this.zoneIndex('liq', 58700, 58850, 97), zone = zi >= 0 ? [{ uid: 'tz1', type: 'one', zi: zi, kind: 'liq' }] : [{ uid: 'tz1', type: 'kind', kind: 'liq', zdir: null }];
+      if (id === 'tuya') {
+        return Object.assign(base, { side: 'long', zPicks: zone,
+          ctx: [blk('lejos', { line: 'e20', atr: 3, dir: 'favor' }), blk('delta', { dir: 'favor' }), blk('awake', { dir: 'favor' }), blk('tramo', { atr: 3, n: 24, dir: 'favor' }), blk('delta', { dir: 'contra' })],
+          gat: [{ mode: 'min', min: 3, win: 5, src: null, blocks: [blk('IM', { dir: 'favor' }), blk('DD', { dir: 'contra' }), blk('ST', { dir: 'contra' }), blk('IM', { dir: 'contra' }), blk('DB', { dir: 'contra' })] }],
+          cases: { 75: 'si', 90: 'si', 97: 'si' }, t: 148 });
+      }
+      return Object.assign(base, { side: 'long', zPicks: zone, zWhen: 'last',
+        gat: [{ mode: 'all', min: 1, win: 5, src: 75, blocks: [blk('IM', { dir: 'contra' })] },
+          { mode: 'all', min: 1, win: 5, src: 91, blocks: [blk('DD', { dir: 'contra' })] },
+          { mode: 'all', min: 1, win: 5, src: 97, blocks: [blk('IM', { dir: 'favor' }), blk('delta', { dir: 'favor' }, 'during')] }],
+        links: [{ type: 'after', max: 19 }, { type: 'after', max: 9 }], cases: { 97: 'si' }, t: 148 });
+    }
+    if (id === 'giro') {
+      return Object.assign(base, { side: 'short',
+        ctx: [blk('tramo', { atr: 4, n: 24, dir: 'contra' }), blk('lejos', { line: 'e50', atr: 2, dir: 'contra' })],
+        zPicks: [{ uid: 'tz1', type: 'kind', kind: 'liq', zdir: null }, { uid: 'tz2', type: 'kind', kind: 'sr', zdir: 'favor' }],
+        gat: [{ mode: 'all', min: 1, win: 5, src: null, blocks: [blk('HM', { dir: 'favor' })] },
+          { mode: 'all', min: 2, win: 5, src: null, blocks: [blk('EX', { dir: 'favor' }), blk('QA', { dir: 'favor' }), blk('VH', { dir: 'favor' })] },
+          { mode: 'all', min: 1, win: 5, src: null, blocks: [blk('pausa', { n: 3, atr: 1 }, 'during')] },
+          { mode: 'all', min: 1, win: 1, src: null, blocks: [blk('ST', { dir: 'favor' }), blk('DB', { dir: 'favor' })] }],
+        links: [{ type: 'after', max: 5 }, { type: 'after', max: 10 }, { type: 'after', max: 5 }], target: 'vp' });
+    }
+    if (id === 'qb') {
+      return Object.assign(base, { side: 'both', gat: [{ mode: 'all', min: 1, win: 5, src: null, blocks: [blk('QB', { dir: 'favor' })] }], stop: 'atr', target: 'r3' });
+    }
+    return Object.assign(base, { side: 'both', ctx: [blk('side', { line: 'e50', dir: 'favor' })],
+      gat: [{ mode: 'all', min: 1, win: 5, src: null, blocks: [blk('FV', { dir: 'favor' })] }], stop: 'vela', target: 'r3' });
+  }
+
+  snapshot(s) {
+    return { side: s.side, ctx: s.ctx, ctxWhen: s.ctxWhen, zPicks: s.zPicks, zRel: s.zRel, zWhen: s.zWhen, gat: s.gat, links: s.links, stop: s.stop, stopAtr: s.stopAtr, target: s.target, targetR: s.targetR };
+  }
+
+  phrase(s) {
+    var self = this, side = s.side;
+    var listAnd = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; };
+    var listOr = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' o ' + a[a.length - 1]; };
+    var lows = function (list) { return list.map(function (b) { return self.low(self.text(b, side)); }); };
+    var parts = [], steps = [];
+    var c = lows(s.ctx);
+    if (c.length) parts.push('Contexto' + (s.ctxWhen === 'last' ? ', en la señal: ' : ': ') + listAnd(c) + '.');
+    if (s.zPicks.length) parts.push((s.zRel === 'in' ? 'El precio toca: ' : 'El precio se acerca a: ') + listOr(s.zPicks.map(function (p) { return self.low(self.pickText(p, side)); })) + (s.zWhen === 'last' ? ', en la señal' : '') + '.');
+    s.gat.forEach(function (g, i) {
+      var t = lows(g.blocks);
+      if (!t.length) return;
+      var one = t.length === 1 ? t[0] : g.mode === 'any' ? listOr(t) : (g.mode === 'min' ? 'se juntan al menos ' + g.min + ' de: ' : 'se juntan ') + listAnd(t) + ', en ' + g.win + (Number(g.win) === 1 ? ' vela' : ' velas');
+      if (!steps.length) { steps.push(one); return; }
+      var l = s.links[i - 1] || { type: 'after', max: 5 };
+      steps.push((l.type === 'any' ? 'en cualquier orden' : l.type === 'same' ? 'al tiempo o después' : 'después') + ', hasta ' + l.max + ' velas, ' + one);
+    });
+    if (steps.length) parts.push('Gatillo: ' + steps.join('; ') + '.');
+    if (!parts.length) return 'Todavía está en blanco. Reproduce, pausa donde veas algo y haz clic en esa vela.';
+    var swing = side === 'short' ? 'swing high anterior' : side === 'long' ? 'swing low anterior' : 'swing anterior';
+    var stopText = { swing: 'el stop en el ' + swing, vela: 'el stop en el extremo de la vela de la señal', zona: 'el stop detrás de la zona', atr: 'el stop a 1.5 ATR', atrx: 'el stop a ' + self.val(s.stopAtr) + ' ATR' };
+    var targetText = { r15: 'el objetivo a 1.5R', r2: 'el objetivo a 2R', r3: 'el objetivo a 3R', vp: 'el objetivo en el POC de tu VP fijo', tramo: 'el objetivo en el POC del tramo anterior', rx: 'el objetivo a ' + self.val(s.targetR) + 'R' };
+    if (steps.length) parts.push('Entra a mercado al cierre, con ' + stopText[s.stop] + ' y ' + targetText[s.target] + '.');
+    return (side === 'short' ? 'Solo cortos. ' : side === 'long' ? 'Solo largos. ' : 'Largos y cortos, en espejo. ') + parts.join(' ');
+  }
+
+  candidates(i, s, sdEx) {
+    var D = this.D(), self = this, out = { st: [], ev: [], zn: [] };
+    var rel = function (dObs) { return dObs === sdEx ? 'favor' : 'contra'; };
+    var atr = D.atr[i] || 1, cl = D.c[i], ok = function (x) { return x !== null && x !== undefined && x === x; };
+    ['e20', 'e50', 'e200'].forEach(function (k) {
+      var l = D[k][i];
+      if (!ok(l)) return;
+      var dist = (cl - l) / atr, dObs = dist >= 0 ? 1 : -1;
+      out.st.push({ id: 'side', p: { line: k, dir: rel(dObs) } });
+      if (Math.abs(dist) >= 1) out.st.push({ id: 'lejos', p: { line: k, atr: Math.min(8, Math.floor(Math.abs(dist) * 2) / 2), dir: rel(dObs) }, obs: 'ahora, ' + self.r1(Math.abs(dist)) + ' ATR' });
+    });
+    if (D.e20[i] > D.e50[i] && D.e50[i] > D.e200[i]) out.st.push({ id: 'order', p: { dir: rel(1) } });
+    else if (D.e20[i] < D.e50[i] && D.e50[i] < D.e200[i]) out.st.push({ id: 'order', p: { dir: rel(-1) } });
+    if (D.gs[i] === 0) out.st.push({ id: 'sleep', p: {} }); else out.st.push({ id: 'awake', p: { dir: rel(D.gs[i]) } });
+    [24, 12].forEach(function (n) {
+      if (i < n) return;
+      var v = (cl - D.c[i - n]) / atr;
+      if (Math.abs(v) >= 3) out.st.push({ id: 'tramo', p: { atr: Math.floor(Math.abs(v)), n: n, dir: rel(v > 0 ? 1 : -1) }, obs: 'ahora, ' + self.r1(Math.abs(v)) + ' ATR' });
+    });
+    if (i >= 2) {
+      var hi = Math.max(D.h[i], D.h[i - 1], D.h[i - 2]), lo = Math.min(D.l[i], D.l[i - 1], D.l[i - 2]);
+      if (hi - lo <= atr) out.st.push({ id: 'pausa', p: { n: 3, atr: 1 }, obs: 'ahora, ' + self.r1((hi - lo) / atr) + ' ATR' });
+    }
+    var vm = D.vm[i];
+    if (ok(vm) && Math.abs(vm) >= 0.3) out.st.push({ id: 'vpam', p: { u: 0.3, dir: rel(vm > 0 ? 1 : -1) }, obs: 'ahora, ' + (vm > 0 ? '+' : '') + vm });
+    var dl = D.dl[i];
+    if (ok(dl) && dl !== 0) out.st.push({ id: 'delta', p: { dir: rel(dl > 0 ? 1 : -1) } });
+    if (i >= 19) {
+      var sum = 0;
+      for (var j = i - 19; j <= i; j++) sum += D.dl[j] || 0;
+      if (sum !== 0) out.st.push({ id: 'cvd', p: { n: 20, dir: rel(sum > 0 ? 1 : -1) } });
+    }
+    var cross = this.def('cross'), bounce = this.def('bounce'), xline = this.def('xline');
+    ['e20', 'e50', 'e200', 'teeth'].forEach(function (k) {
+      [1, -1].forEach(function (d) {
+        if (cross.tr(i, d, { line: k })) out.ev.push({ id: 'cross', p: { line: k, dir: rel(d) } });
+        if (bounce.tr(i, d, { line: k })) out.ev.push({ id: 'bounce', p: { line: k, dir: rel(d) } });
+      });
+    });
+    [['e20', 'e50'], ['e50', 'e200'], ['lips', 'teeth'], ['teeth', 'jaw']].forEach(function (pr) {
+      [1, -1].forEach(function (d) { if (xline.tr(i, d, { a: pr[0], b: pr[1] })) out.ev.push({ id: 'xline', p: { a: pr[0], b: pr[1], dir: rel(d) } }); });
+    });
+    Object.keys(D.ev).forEach(function (code) {
+      var def = self.def(code);
+      D.ev[code].forEach(function (e) {
+        if (e[0] !== i || e[1] > s.t) return;
+        out.ev.push({ id: code, p: def.neutral || !e[2] ? {} : { dir: rel(e[2]) }, late: e[1] - e[0] });
+      });
+    });
+    D.z.forEach(function (z, zi) {
+      if (z[3] > i || z[4] < i) return;
+      var gap = z[1] > D.h[i] ? z[1] - D.h[i] : (z[2] < D.l[i] ? D.l[i] - z[2] : 0);
+      if (gap <= 0.5 * atr) out.zn.push({ zi: zi, gap: gap });
+    });
+    out.zn.sort(function (x, y) { return x.gap - y.gap; });
+    out.zn = out.zn.slice(0, 6);
+    return out;
+  }
+
+  stopTimer() {
+    if (typeof window !== 'undefined' && window.__cocinaTimer) { window.clearTimeout(window.__cocinaTimer); window.__cocinaTimer = null; }
+  }
+
+  kick(speed) {
+    var self = this;
+    this.stopTimer();
+    if (typeof window === 'undefined' || !window.setTimeout) return;
+    window.__cocinaTimer = window.setTimeout(function () {
+      window.__cocinaTimer = null;
+      try { self.advance(true); } catch (err) { }
+    }, Math.max(60, Math.round(1000 / (Number(speed) || 3))));
+  }
+
+  play() {
+    var s = this.st();
+    if (s.t >= this.D().n - 1) return;
+    this.setState({ playing: true });
+    this.kick(s.speed);
+  }
+
+  pause() { this.stopTimer(); this.setState({ playing: false }); }
+
+  advance(auto) {
+    var s = this.st(), D = this.D();
+    if (auto && !s.playing) return;
+    if (s.t >= D.n - 1) { this.stopTimer(); this.setState({ playing: false }); return; }
+    var T = s.t + 1, ev = this.evaluate(s, T), patch = { t: T }, hit = null, k;
+    ev.sigs.forEach(function (g) { if (g.i === T) hit = { i: T, type: 'sig', sd: g.sd }; });
+    if (!hit && ev.near[T] && !ev.near[T - 1]) hit = { i: T, type: 'near', sd: 0 };
+    if (!hit && ev.arm[T]) {
+      var fresh = true;
+      for (k = 1; k <= 6; k++) { if (T - k >= 0 && ev.arm[T - k]) { fresh = false; break; } }
+      if (fresh) hit = { i: T, type: 'arm', sd: 0 };
+    }
+    var stop = false;
+    if (hit) {
+      var texts = { sig: 'Señal de ' + (hit.sd < 0 ? 'corto' : 'largo') + ' en la vela del ' + this.when(T) + '. Tú decides si abres.',
+        near: 'A punto: ya se cumplió todo menos el último paso.', arm: 'Escenario armado: se cumplen el contexto y la zona.' };
+      patch.log = s.log.concat([hit]).slice(-12);
+      patch.toast = { cls: hit.type, text: texts[hit.type], at: T };
+      stop = s.pause === 'sig' ? hit.type === 'sig' : s.pause === 'near' ? hit.type !== 'arm' : false;
+    } else if (s.toast && T - (s.toast.at || 0) >= 5) patch.toast = null;
+    if (T >= D.n - 1) stop = true;
+    if (stop) patch.playing = false;
+    this.setState(patch);
+    if (auto && !stop) this.kick(s.speed);
+  }
+
+  chart(s, ev, aux) {
+    var self = this, D = this.D(), T = s.t, W = 96, M = 9, a = Math.max(0, T - W + 1), slots = W + M, sw = 1000 / slots, set = aux.set, i;
+    var f = function (v) { return String(Math.round(v * 10) / 10); };
+    var XL = function (k) { return (k - a) * sw; }, X = function (k) { return (k - a + 0.5) * sw; };
+    var lo = Infinity, hi = -Infinity;
+    for (i = a; i <= T; i++) { if (D.l[i] < lo) lo = D.l[i]; if (D.h[i] > hi) hi = D.h[i]; }
+    var box = aux.box, mb = s.mybox, dr = s.draw;
+    var stretch = function (p) { if (p < lo) lo = p; if (p > hi) hi = p; };
+    if (box) { stretch(box.stop); stretch(box.target); }
+    if (mb && mb.i <= T && mb.i >= a) { stretch(mb.stop); stretch(mb.target); }
+    var pad = (hi - lo) * 0.07;
+    lo -= pad; hi += pad;
+    var PH = 1000, Y = function (p) { return (hi - p) / (hi - lo) * PH; };
+    var ns = ' vector-effect="non-scaling-stroke"';
+    var P = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">', '<rect width="1000" height="1000" fill="#FFFFFF"/>'];
+
+    var span = hi - lo, stepsList = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000], stp = stepsList[stepsList.length - 1];
+    for (i = 0; i < stepsList.length; i++) { if (span / stepsList[i] <= 7) { stp = stepsList[i]; break; } }
+    var ticks = [], gd = '';
+    for (var pr = Math.ceil(lo / stp) * stp; pr < hi; pr += stp) {
+      var ty = Y(pr);
+      if (ty < 14 || ty > PH - 10) continue;
+      ticks.push({ y: f(ty / 10), text: self.fmt0(pr) });
+      gd += 'M0 ' + f(ty) + 'H1000';
+    }
+    if (gd) P.push('<path d="' + gd + '" stroke="#EEF0F3" stroke-width="1" fill="none"' + ns + '/>');
+    var days = [], dg = '', months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    for (i = a; i <= T; i++) {
+      var dte = new Date(D.t0 + i * D.tf);
+      if (dte.getUTCHours() !== 0) continue;
+      days.push({ x: f(XL(i) / 10 + 0.3), text: dte.getUTCDate() + ' ' + months[dte.getUTCMonth()] });
+      dg += 'M' + f(XL(i)) + ' 0V' + f(PH);
+    }
+    if (dg) P.push('<path d="' + dg + '" stroke="#F0F1F4" stroke-width="1" fill="none"' + ns + '/>');
+
+    var found = this.findBlock(s, s.sel), selDef = found ? this.def(found.id) : null, marks = [], tags = [];
+    if (found && selDef && s.focus === 'blk') {
+      if (selDef.code) {
+        (D.ev[selDef.code] || []).forEach(function (e) {
+          if (e[1] > T || e[0] < a) return;
+          var okd = selDef.neutral || !e[2];
+          if (!okd) aux.sides.forEach(function (sd) { if (e[2] === sd * (found.p.dir === 'contra' ? -1 : 1)) okd = true; });
+          if (okd) marks.push({ i: e[0], d: e[2] });
+        });
+      } else if (selDef.k === 'estado') {
+        var hl = aux.truthAny(found), run = -1, hd = '';
+        for (i = a; i <= T + 1; i++) {
+          var on = i <= T && hl[i];
+          if (on && run < 0) run = i;
+          if (!on && run >= 0) { hd += 'M' + f(XL(run)) + ' 0H' + f(XL(i)) + 'V' + f(PH) + 'H' + f(XL(run)) + 'z'; run = -1; }
+        }
+        if (hd) P.push('<path d="' + hd + '" fill="rgba(41,98,255,0.10)"/>');
+      } else {
+        aux.sides.forEach(function (sd) {
+          var t = self.truth(found, sd, T, aux.zis[sd]), d = selDef.zf || !selDef.ds ? 0 : sd * (found.p.dir === 'contra' ? -1 : 1);
+          for (var q = a; q <= T; q++) if (t[q]) marks.push({ i: q, d: d });
+        });
+      }
+    }
+
+    var zcol = { ob: ['107,79,187', '#8E7AD6', 'OB'], fvg: ['41,98,255', '#6C93FF', 'FVG'], val: ['201,160,92', '#B98A3C', 'Valor de ayer'], liq: ['212,83,126', '#D4537E', 'Liq.'], sr: ['74,81,96', '#4A5160', ''] };
+    var isOn = function (z, zi) {
+      for (var p = 0; p < s.zPicks.length; p++) { for (var q = 0; q < aux.sides.length; q++) { if (self.zmatch(z, zi, s.zPicks[p], aux.sides[q])) return true; } }
+      return false;
+    };
+    var zones = [], srNow = [], keepSr = {}, oneOn = {};
+    s.zPicks.forEach(function (p) { if (p.type === 'one') oneOn[p.zi] = 1; });
+    D.z.forEach(function (z, zi) { if (z[0] === 'sr' && z[3] <= T && z[4] >= T) srNow.push({ zi: zi, d: z[1] - D.c[T] }); });
+    [1, -1].forEach(function (sgn) {
+      srNow.filter(function (x) { return x.d * sgn >= 0; }).sort(function (x, y) { return Math.abs(x.d) - Math.abs(y.d); }).slice(0, 5).forEach(function (x) { keepSr[x.zi] = 1; });
+    });
+    D.z.forEach(function (z, zi) {
+      if (z[3] > T || z[4] < a) return;
+      var picked = isOn(z, zi);
+      if (!(s.show[z[0]] || picked)) return;
+      var alive = z[4] >= T;
+      if (!oneOn[zi] && (alive ? (z[0] === 'sr' && !keepSr[zi]) : z[4] < T - 30)) return;
+      var x1 = XL(Math.max(z[3], a)), x2 = alive ? 1000 : XL(Math.min(z[4], T) + 1);
+      var y1 = Y(z[2]), y2 = Y(z[1]);
+      if (y2 < 0 || y1 > PH) return;
+      var col = zcol[z[0]], line = z[1] === z[2], yA = Math.max(0, y1), yB = Math.min(PH, y2);
+      if (line) P.push('<path d="M' + f(x1) + ' ' + f(y1) + 'H' + f(x2) + '" stroke="' + col[1] + '" stroke-width="' + (picked ? 2 : 1.2) + '"' + (alive ? '' : ' stroke-dasharray="3 3" opacity="0.5"') + ' fill="none"' + ns + '/>');
+      else P.push('<rect x="' + f(x1) + '" y="' + f(yA) + '" width="' + f(Math.max(1, x2 - x1)) + '" height="' + f(Math.max(2, yB - yA)) + '" fill="rgba(' + col[0] + ',' + (alive ? (picked ? 0.30 : 0.14) : (picked ? 0.14 : 0.06)) + ')"/>');
+      if (z[0] === 'val' && z[7] && alive) {
+        var yp = Y(z[7][0]);
+        if (yp > 0 && yp < PH) P.push('<path d="M' + f(x1) + ' ' + f(yp) + 'H' + f(x2) + '" stroke="#B98A3C" stroke-width="1.2" stroke-dasharray="4 3" fill="none"' + ns + '/>');
+      }
+      if (!alive) return;
+      var top = line ? y1 / 10 : yA / 10, hgt = line ? 0.1 : Math.max(1.4, (yB - yA) / 10);
+      var lbl = z[0] === 'sr' ? (z[5] < 0 ? 'R ' : 'S ') + self.fmt0(z[1]) : col[2] + (z[5] > 0 ? ' ▲' : z[5] < 0 ? ' ▼' : '');
+      zones.push({ kind: z[0], cls: (line ? 'ln ' : '') + (picked ? 'on' : '') + (s.zAim === zi && s.focus === 'aim' ? ' aim' : ''), l: f(x1 / 10), t: f(top), w: f((x2 - x1) / 10), h: f(hgt), label: lbl,
+        aria: self.zoneName(z) + ', ' + self.zoneRng(z),
+        pick: function () { if (s.draw) return; set({ zAim: zi, focus: 'aim' }); },
+        enter: function () { set({ zHover: zi }); }, leave: function () { set({ zHover: null }); } });
+    });
+
+    // El VP fijo que pintó el usuario
+    var vp = s.vps;
+    if (vp && vp.b <= T) {
+      var vx1 = XL(Math.max(vp.a, a)), vx2 = XL(vp.b + 1), vy1 = Math.max(0, Y(vp.hi)), vy2 = Math.min(PH, Y(vp.lo)), vyp = Y(vp.poc);
+      if (vx2 > 0 && vy2 > vy1) {
+        P.push('<rect x="' + f(vx1) + '" y="' + f(vy1) + '" width="' + f(Math.max(1, vx2 - vx1)) + '" height="' + f(vy2 - vy1) + '" fill="rgba(201,160,92,0.08)" stroke="#8A919C" stroke-width="1" stroke-dasharray="5 4"' + ns + '/>');
+        P.push('<path d="M' + f(vx1) + ' ' + f(Y(vp.vah)) + 'H' + f(vx2) + 'M' + f(vx1) + ' ' + f(Y(vp.val)) + 'H' + f(vx2) + '" stroke="#B98A3C" stroke-width="1" stroke-dasharray="3 3" fill="none"' + ns + '/>');
+      }
+      if (vyp > 0 && vyp < PH) {
+        P.push('<path d="M' + f(Math.max(0, vx1)) + ' ' + f(vyp) + 'H1000" stroke="#B98A3C" stroke-width="2" fill="none"' + ns + '/>');
+        tags.push({ x: f(Math.max(0.5, vx1 / 10 + 0.5)), y: f(vyp / 10 - 1.8), text: 'POC de tu VP fijo · ' + self.fmt(vp.poc), cls: 'gold' });
+      }
+    }
+
+    // La caja de cada señal, desde su entrada hasta su salida (o hasta la hora simulada si sigue abierta)
+    ev.sigs.forEach(function (g) {
+      var endI = g.exit !== null ? g.exit : T;
+      if (endI < a) return;
+      var x1 = XL(Math.max(g.i, a)), x2 = XL(endI + 1), ye = Y(g.entry), ys = Y(g.stop), yt = Y(g.target);
+      P.push('<rect x="' + f(x1) + '" y="' + f(Math.min(ye, ys)) + '" width="' + f(Math.max(1, x2 - x1)) + '" height="' + f(Math.abs(ye - ys)) + '" fill="rgba(242,54,69,0.10)"/>');
+      P.push('<rect x="' + f(x1) + '" y="' + f(Math.min(ye, yt)) + '" width="' + f(Math.max(1, x2 - x1)) + '" height="' + f(Math.abs(ye - yt)) + '" fill="rgba(8,153,129,0.10)"/>');
+      P.push('<path d="M' + f(x1) + ' ' + f(ye) + 'H' + f(x2) + '" stroke="#1F2328" stroke-width="1" stroke-dasharray="2 2" fill="none"' + ns + '/>');
+    });
+
+    // La caja TP/SL que colocó el usuario
+    if (mb && mb.i <= T) {
+      var mx1 = XL(Math.max(mb.i, a)), mx2 = Math.min(1000, XL(mb.i) + 14 * sw), me = Y(mb.entry), ms = Y(mb.stop), mt = Y(mb.target);
+      if (mx2 > mx1) {
+        P.push('<rect x="' + f(mx1) + '" y="' + f(Math.min(me, ms)) + '" width="' + f(mx2 - mx1) + '" height="' + f(Math.abs(me - ms)) + '" fill="rgba(242,54,69,0.18)" stroke="#F23645" stroke-width="1"' + ns + '/>');
+        P.push('<rect x="' + f(mx1) + '" y="' + f(Math.min(me, mt)) + '" width="' + f(mx2 - mx1) + '" height="' + f(Math.abs(me - mt)) + '" fill="rgba(8,153,129,0.18)" stroke="#089981" stroke-width="1"' + ns + '/>');
+        P.push('<path d="M' + f(mx1) + ' ' + f(me) + 'H' + f(mx2) + '" stroke="#1F2328" stroke-width="1.5" fill="none"' + ns + '/>');
+        tags.push({ x: f(mx1 / 10 + 0.3), y: f(ms / 10), text: 'Stop ' + self.fmt(mb.stop), cls: 'red' });
+        tags.push({ x: f(mx1 / 10 + 0.3), y: f(me / 10), text: 'Tu caja · entrada ' + self.fmt(mb.entry), cls: '' });
+        tags.push({ x: f(mx1 / 10 + 0.3), y: f(mt / 10), text: 'Objetivo ' + self.fmt(mb.target) + ' · ' + self.r1(mb.rr) + 'R', cls: 'green' });
+      }
+    }
+
+    if (s.cand !== null && s.cand >= a && s.cand <= T) P.push('<rect x="' + f(XL(s.cand)) + '" y="0" width="' + f(sw) + '" height="' + f(PH) + '" fill="rgba(41,98,255,0.14)"/>');
+    if (dr && dr.tool === 'vp' && dr.step === 1) P.push('<rect x="' + f(XL(dr.a)) + '" y="0" width="' + f(sw) + '" height="' + f(PH) + '" fill="rgba(201,160,92,0.40)"/>');
+
+    var wu = '', wd = '', bu = '', bd = '';
+    for (i = a; i <= T; i++) {
+      var up = D.c[i] >= D.o[i], cx = X(i), topY = Y(Math.max(D.o[i], D.c[i])), bh = Math.max(1.4, Math.abs(Y(D.o[i]) - Y(D.c[i])));
+      var wk = 'M' + f(cx) + ' ' + f(Y(D.h[i])) + 'V' + f(Y(D.l[i]));
+      var bdy = 'M' + f(cx - sw * 0.32) + ' ' + f(topY) + 'h' + f(sw * 0.64) + 'v' + f(bh) + 'h-' + f(sw * 0.64) + 'z';
+      if (up) { wu += wk; bu += bdy; } else { wd += wk; bd += bdy; }
+    }
+    P.push('<path d="' + wu + '" stroke="#089981" stroke-width="1" fill="none"' + ns + '/>');
+    P.push('<path d="' + wd + '" stroke="#F23645" stroke-width="1" fill="none"' + ns + '/>');
+    P.push('<path d="' + bu + '" fill="#089981"/>');
+    P.push('<path d="' + bd + '" fill="#F23645"/>');
+
+    var need = {};
+    if (s.show.e20) need.e20 = 1;
+    if (s.show.e50) need.e50 = 1;
+    if (s.show.e200) need.e200 = 1;
+    if (s.show.gator) need.lips = need.teeth = need.jaw = 1;
+    var addB = function (b) {
+      var p = b.p || {};
+      if (p.line) need[p.line] = 1;
+      if (p.a) need[p.a] = 1;
+      if (p.b) need[p.b] = 1;
+      if (b.id === 'order') need.e20 = need.e50 = need.e200 = 1;
+      if (b.id === 'awake' || b.id === 'sleep') need.lips = need.teeth = need.jaw = 1;
+    };
+    s.ctx.forEach(addB);
+    s.gat.forEach(function (g) { g.blocks.forEach(addB); });
+    var legend = [];
+    [['e20', '#00A3C4', 'EMA 20', '#00728F'], ['e50', '#F57C00', 'EMA 50', '#B25600'], ['e200', '#5A6170', 'EMA 200', '#4A5160'], ['lips', '#089981', 'Labios', '#067A66'], ['teeth', '#F23645', 'Dientes', '#C4202E'], ['jaw', '#2962FF', 'Mandíbula', '#2962FF']].forEach(function (ld) {
+      if (!need[ld[0]]) return;
+      var arr = D[ld[0]], d = '', pen = 'M';
+      for (var q = a; q <= T; q++) {
+        var v = arr[q];
+        if (v === null || v === undefined || v > hi + pad * 6 || v < lo - pad * 6) { pen = 'M'; continue; }
+        d += pen + f(X(q)) + ' ' + f(Y(v));
+        pen = 'L';
+      }
+      if (d) P.push('<path d="' + d + '" stroke="' + ld[1] + '" stroke-width="1.5" fill="none"' + ns + '/>');
+      legend.push({ text: ld[2], color: ld[3] });
+    });
+
+    if (box) {
+      var bx1 = XL(box.i + 1), bx2 = Math.min(1000, bx1 + 9 * sw), ye2 = Y(box.entry), ys2 = Y(box.stop), yt2 = Y(box.target);
+      var dash = box.solid ? '' : ' stroke-dasharray="5 4"';
+      P.push('<rect x="' + f(bx1) + '" y="' + f(Math.min(ye2, ys2)) + '" width="' + f(bx2 - bx1) + '" height="' + f(Math.abs(ye2 - ys2)) + '" fill="rgba(242,54,69,0.16)" stroke="#F23645" stroke-width="1"' + dash + ns + '/>');
+      P.push('<rect x="' + f(bx1) + '" y="' + f(Math.min(ye2, yt2)) + '" width="' + f(bx2 - bx1) + '" height="' + f(Math.abs(ye2 - yt2)) + '" fill="rgba(8,153,129,0.16)" stroke="#089981" stroke-width="1"' + dash + ns + '/>');
+      P.push('<path d="M' + f(bx1) + ' ' + f(ye2) + 'H' + f(bx2) + '" stroke="#1F2328" stroke-width="1.5" fill="none"' + ns + '/>');
+      tags.push({ x: f(bx1 / 10 + 0.3), y: f(ys2 / 10), text: 'Stop ' + self.fmt(box.stop), cls: 'red' });
+      tags.push({ x: f(bx1 / 10 + 0.3), y: f(yt2 / 10), text: 'Objetivo ' + self.fmt(box.target) + ' · ' + self.r1(box.rr) + 'R', cls: 'green' });
+    }
+
+    // Lo que va quedando de una caja o de un VP fijo a medio colocar
+    if (dr && dr.tool === 'tpsl' && dr.step >= 1) {
+      var dy = Y(dr.entry);
+      P.push('<path d="M' + f(XL(dr.i)) + ' ' + f(dy) + 'H1000" stroke="#1F2328" stroke-width="1.5" fill="none"' + ns + '/>');
+      tags.push({ x: f(XL(dr.i) / 10 + 0.3), y: f(dy / 10), text: 'Entrada ' + self.fmt(dr.entry), cls: '' });
+      if (dr.step >= 2) {
+        var dsy = Y(dr.stop);
+        P.push('<path d="M' + f(XL(dr.i)) + ' ' + f(dsy) + 'H1000" stroke="#F23645" stroke-width="1.5" stroke-dasharray="5 4" fill="none"' + ns + '/>');
+        tags.push({ x: f(XL(dr.i) / 10 + 0.3), y: f(dsy / 10), text: 'Stop ' + self.fmt(dr.stop), cls: 'red' });
+      }
+    }
+    P.push('</svg>');
+    var uri = 'data:image/svg+xml,' + encodeURIComponent(P.join(''));
+
+    // Una fila por capa, en su propia franja de alto fijo
+    var rows = [];
+    if (ev.hasCtx) rows.push({ text: 'Contexto', a: ev.ctx, color: '#7F9BEB' });
+    if (ev.hasZone) rows.push({ text: 'Zona', a: ev.zok, color: '#A692E0' });
+    ev.steps.forEach(function (st) { rows.push({ text: 'Paso ' + (st.gi + 1), a: st.reach, b: st.done, color: '#E08A00', soft: '#FFD9A0' }); });
+    var sigAt = {};
+    ev.sigs.forEach(function (g) { sigAt[g.i] = g; });
+    if (ev.steps.length) rows.push({ text: 'Señal', sig: true, color: '#1F2328', soft: '#C9CED6' });
+    var RH = 13, rowsH = rows.length * RH, rowLabels = [];
+    var R = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ' + Math.max(1, rowsH) + '" preserveAspectRatio="none">', '<rect width="1000" height="' + Math.max(1, rowsH) + '" fill="#FFFFFF"/>'];
+    rows.forEach(function (r, ri) {
+      var y0 = ri * RH + 2, hh = RH - 3, d1 = '', d2 = '';
+      R.push('<rect x="0" y="' + y0 + '" width="' + f(XL(T + 1)) + '" height="' + hh + '" fill="#F3F4F6"/>');
+      for (var q = a; q <= T; q++) {
+        var cell = 'M' + f(XL(q)) + ' ' + y0 + 'h' + f(sw) + 'v' + hh + 'h-' + f(sw) + 'z';
+        if (r.sig) { if (sigAt[q]) d1 += cell; else if (ev.near[q]) d2 += cell; }
+        else if (r.a[q]) d1 += cell;
+        else if (r.b && r.b[q]) d2 += cell;
+      }
+      if (d2) R.push('<path d="' + d2 + '" fill="' + r.soft + '"/>');
+      if (d1) R.push('<path d="' + d1 + '" fill="' + r.color + '"/>');
+      rowLabels.push({ x: f(XL(T + 1) / 10 + 0.5), y: String(y0 + hh / 2), text: r.text });
+    });
+    R.push('</svg>');
+    var rowsUri = 'data:image/svg+xml,' + encodeURIComponent(R.join(''));
+
+    var sigs = [];
+    ev.sigs.forEach(function (g) {
+      if (g.i < a) return;
+      var shown = g.exit !== null && g.exit <= T;
+      sigs.push({ x: f(X(g.i) / 10), y: f((g.sd < 0 ? Y(D.h[g.i]) : Y(D.l[g.i])) / 10), cls: g.sd < 0 ? 'dn' : 'up',
+        text: (g.sd < 0 ? '▼ ' : '▲ ') + 'Entra' + (shown ? ' · habría dado ' + (g.res > 0 ? '+' : '') + self.r1(g.res) + ' R' : '') });
+    });
+    var flags = [];
+    Object.keys(s.cases).forEach(function (k) {
+      var ci = Number(k);
+      if (ci < a || ci > T) return;
+      var yes = s.cases[k] === 'si';
+      flags.push({ x: f(X(ci) / 10), cls: yes ? (aux.caught[ci] ? 'si' : 'si miss') : 'no', text: yes ? '✓' : '✕' });
+    });
+    var markVm = marks.map(function (m) {
+      return { x: f(X(m.i) / 10), y: f((m.d > 0 ? Y(D.l[m.i]) : m.d < 0 ? Y(D.h[m.i]) : Y(D.c[m.i])) / 10), cls: m.d > 0 ? 'up' : m.d < 0 ? 'dn' : 'nt' };
+    });
+    return { src: uri, bg: 'url("' + uri + '")', rowsSrc: rowsUri, rowsBg: 'url("' + rowsUri + '")', rowsH: String(rowsH), hasRows: rows.length > 0, pb: String(18 + rowsH),
+      useImg: !s.noImg, imgErr: function () { set({ noImg: true }); },
+      zones: zones, marks: markVm, flags: flags, tags: tags, sigs: sigs, rows: rowLabels, legend: legend, ticks: ticks, days: days,
+      lastY: f(Y(D.c[T]) / 10), lastText: self.fmt(D.c[T]), a: a, nmarks: marks.length, lo: lo, hi: hi, slots: slots, drawCls: s.draw ? 'drawing' : '',
+      click: function (e) {
+        var el = e && (e.currentTarget || e.target);
+        if (!el || !el.getBoundingClientRect) return;
+        var r = el.getBoundingClientRect();
+        if (!(r.width > 0) || !(r.height > 0)) return;
+        var idx = a + Math.floor((e.clientX - r.left) / r.width * slots), price = hi - (e.clientY - r.top) / r.height * (hi - lo);
+        if (s.draw) { aux.onDraw(idx, price); return; }
+        if (s.tab !== 'cocina') { set({ toast: { cls: '', text: 'El clic en una vela es de la pestaña «Cocina». Con otra pestaña a la vista, el gráfico se usa como siempre.', at: T } }); return; }
+        if (idx < a || idx > T) { set({ cand: null, focus: s.focus === 'cand' ? null : s.focus }); return; }
+        set({ cand: idx, focus: 'cand', zAim: null });
+      } };
+  }
+
+  renderVals() {
+    var self = this, s = this.st(), D = this.D(), T = s.t, noop = function () { };
+    var set = function (patch) { self.setState(patch); };
+    var side = s.side, sdEx = side === 'both' ? this.sideNum(s.caseSide) : this.sideNum(side), exSide = sdEx > 0 ? 'long' : 'short';
+    var sides = side === 'both' ? [-1, 1] : [this.sideNum(side)];
+    var ev = this.evaluate(s, T);
+    var a = Math.max(0, T - 95), nwin = T - a + 1;
+    var zis = {};
+    sides.forEach(function (sd) { zis[sd] = self.zoneArrays(s, sd, T); });
+    var truthAny = function (b) {
+      var out = null;
+      sides.forEach(function (sd) {
+        var t = self.truth(b, sd, T, zis[sd]);
+        if (!out) out = t; else for (var i = 0; i <= T; i++) if (t[i]) out[i] = 1;
+      });
+      return out;
+    };
+    var countOf = function (arr) { var n = 0; for (var i = a; i <= T; i++) if (arr[i]) n++; return n; };
+    var txt = function (b) { return self.text(b, side); };
+    var atEnd = T >= D.n - 1;
+    var isBlank = !s.ctx.length && !s.zPicks.length && !s.gat.some(function (g) { return g.blocks.length; });
+    var nsigWin = 0;
+    ev.sigs.forEach(function (g) { if (g.i >= a) nsigWin++; });
+
+    // Mis casos: una señal a 2 velas o menos de la vela marcada cuenta como aviso
+    var caseKeys = Object.keys(s.cases).map(Number).filter(function (i) { return i <= T; }).sort(function (x, y) { return x - y; });
+    var sigIdx = ev.sigs.map(function (x) { return x.i; });
+    var nearSig = function (i) { return sigIdx.some(function (x) { return Math.abs(x - i) <= 2; }); };
+    var yes = caseKeys.filter(function (i) { return s.cases[i] === 'si'; }), no = caseKeys.filter(function (i) { return s.cases[i] === 'no'; });
+    var caught = yes.filter(nearSig).length, hitNo = no.filter(nearSig).length, caughtMap = {};
+    caseKeys.forEach(function (i) { caughtMap[i] = nearSig(i); });
+    var extra = sigIdx.filter(function (x) { return x >= a && !yes.some(function (i) { return Math.abs(x - i) <= 2; }); }).length;
+
+    var pb = {
+      playText: s.playing ? 'Pausar' : (atEnd ? 'Fin de las velas' : 'Reproducir'),
+      toggle: function () { if (s.playing) self.pause(); else self.play(); },
+      step: function () { self.stopTimer(); self.advance(false); if (s.playing) set({ playing: false }); },
+      reset: function () { self.stopTimer(); set({ t: self.init().t, playing: false, log: [], toast: null, taken: null, cand: null, draw: null, focus: s.focus === 'cand' ? null : s.focus }); },
+      speed: String(s.speed), setSpeed: function (e) { set({ speed: e.target.value }); },
+      clock: self.when(T + 1) + ' UTC'
+    };
+
+    var tset = function (k) { return function () { var v = Object.assign({}, s.show); v[k] = !v[k]; set({ show: v }); }; };
+    var tg = {
+      lines: [['e20', 'EMA 20'], ['e50', 'EMA 50'], ['e200', 'EMA 200'], ['gator', 'Alligator']].map(function (x) { return { text: x[1], on: !!s.show[x[0]], cls: s.show[x[0]] ? 'on' : '', toggle: tset(x[0]) }; }),
+      zones: [['liq', 'Liquidaciones'], ['sr', 'Soportes y resistencias'], ['ob', 'Order blocks'], ['fvg', 'FVG'], ['val', 'Valor de ayer']].map(function (x) { return { kind: x[0], text: x[1], on: !!s.show[x[0]], cls: s.show[x[0]] ? 'on' : '', toggle: tset(x[0]) }; })
+    };
+    var inert = function () { set({ toast: { cls: '', text: 'En el prototipo, de las herramientas de dibujo funcionan «Caja TP/SL» y «VP fijo».', at: T } }); };
+    var isDraw = function (tool) { return !!s.draw && s.draw.tool === tool; };
+    var tools = [{ text: 'Cursor', cls: s.draw ? '' : 'on', click: function () { set({ draw: null }); } },
+      { text: 'Línea', cls: '', click: inert }, { text: 'Rect.', cls: '', click: inert },
+      { text: 'Caja TP/SL', cls: isDraw('tpsl') ? 'on' : '', click: function () { set({ draw: isDraw('tpsl') ? null : { tool: 'tpsl', step: 0 }, toast: null }); } },
+      { text: 'Texto', cls: '', click: inert },
+      { text: 'VP fijo', cls: 'vp' + (isDraw('vp') ? ' on' : ''), click: function () { set({ draw: isDraw('vp') ? null : { tool: 'vp', step: 0 }, toast: null }); } }];
+    var dr = { has: !!s.draw, text: '', cancel: function () { set({ draw: null }); } };
+    if (s.draw) {
+      dr.text = s.draw.tool === 'vp' ? (s.draw.step === 0 ? 'VP fijo: haz clic en la primera vela del rango.' : 'Ahora haz clic en la última vela del rango (al menos 3 velas).')
+        : s.draw.step === 0 ? 'Caja TP/SL: haz clic en la vela de la entrada.' : s.draw.step === 1 ? 'Ahora haz clic a la altura del stop.'
+        : (s.draw.bad ? 'El objetivo va al otro lado de la entrada. Haz clic a esa altura.' : 'Y ahora, a la altura del objetivo.');
+    }
+    var onDraw = function (idx, price) {
+      var d0 = s.draw, ci = Math.max(a, Math.min(T, idx));
+      if (d0.tool === 'vp') {
+        if (d0.step === 0) { set({ draw: { tool: 'vp', step: 1, a: ci } }); return; }
+        var v1 = Math.min(d0.a, ci), v2 = Math.max(d0.a, ci);
+        if (v2 - v1 < 2) return;
+        set({ vps: self.profile(v1, v2), draw: null, focus: 'vpf', zAim: null });
+        return;
+      }
+      if (d0.step === 0) {
+        var atrE = D.atr[ci] || 1, inside = price <= D.h[ci] + 0.3 * atrE && price >= D.l[ci] - 0.3 * atrE;
+        set({ draw: { tool: 'tpsl', step: 1, i: ci, entry: inside ? D.c[ci] : Math.round(price * 10) / 10 } });
+        return;
+      }
+      if (d0.step === 1) {
+        if (Math.abs(price - d0.entry) < 0.05 * (D.atr[d0.i] || 1)) return;
+        set({ draw: Object.assign({}, d0, { step: 2, stop: Math.round(price * 10) / 10, bad: false }) });
+        return;
+      }
+      var bsd = d0.stop > d0.entry ? -1 : 1;
+      if ((price - d0.entry) * bsd <= 0) { set({ draw: Object.assign({}, d0, { bad: true }) }); return; }
+      var risk = Math.abs(d0.stop - d0.entry), tgt = Math.round(price * 10) / 10;
+      set({ mybox: { i: d0.i, sd: bsd, entry: d0.entry, stop: d0.stop, target: tgt, risk: risk, rr: Math.abs(tgt - d0.entry) / risk }, draw: null, focus: 'box', zAim: null });
+    };
+
+    var box = this.activeBox(s, ev);
+    var ch = this.chart(s, ev, { set: set, sides: sides, zis: zis, truthAny: truthAny, box: box, caught: caughtMap, onDraw: onDraw });
+
+    // ¿Dos bloques del contexto que nunca se dan juntos?
+    var contra = '';
+    if (s.ctx.length > 1) {
+      var allCtx = 0, q0;
+      for (q0 = 0; q0 <= T; q0++) if (ev.ctx[q0]) allCtx++;
+      if (!allCtx) {
+        var trs = s.ctx.map(function (b) { return truthAny(b); });
+        for (var x1 = 0; x1 < trs.length && !contra; x1++) {
+          for (var x2 = x1 + 1; x2 < trs.length && !contra; x2++) {
+            var both = 0, n1 = 0, n2 = 0;
+            for (q0 = 0; q0 <= T; q0++) { if (trs[x1][q0]) n1++; if (trs[x2][q0]) n2++; if (trs[x1][q0] && trs[x2][q0]) both++; }
+            if (!both && n1 && n2) contra = '«' + txt(s.ctx[x1]) + '» y «' + txt(s.ctx[x2]) + '» no se dan juntos en ninguna vela.';
+          }
+        }
+        if (!contra) contra = 'Los bloques del contexto no se dan todos juntos en ninguna vela.';
+      }
+    }
+
+    var bvm = function (b) {
+      return { kind: self.kindOf(b), text: txt(b), cnt: String(countOf(truthAny(b))), sel: s.sel === b.uid && s.focus === 'blk' ? 'sel' : '',
+        select: function () { set({ sel: b.uid, focus: 'blk', zAim: null }); },
+        remove: function () {
+          var patch = self.editBlock(s, b.uid, function () { return null; });
+          if (s.sel === b.uid) { patch.sel = null; if (s.focus === 'blk') patch.focus = null; }
+          set(patch);
+        } };
+    };
+    var ctx = { blocks: s.ctx.map(bvm), idle: s.ctx.length === 0, hasBlocks: s.ctx.length > 0, stat: ev.hasCtx ? countOf(ev.ctx) + ' de ' + nwin + ' velas' : '',
+      when: s.ctxWhen === 'last' ? 'last' : 'first', setWhen: function (e) { set({ ctxWhen: e.target.value }); }, hasNote: !!contra, note: contra };
+    var zona = { rel: s.zRel, setRel: function (e) { set({ zRel: e.target.value }); }, when: s.zWhen === 'last' ? 'last' : 'first', setWhen: function (e) { set({ zWhen: e.target.value }); },
+      hasPicks: s.zPicks.length > 0, idle: s.zPicks.length === 0, stat: ev.hasZone ? countOf(ev.zok) + ' de ' + nwin + ' velas' : '',
+      picks: s.zPicks.map(function (p, i) {
+        return { text: self.pickText(p, side), join: i > 0, sel: s.sel === p.uid && s.focus === 'blk' ? 'sel' : '',
+          select: function () { set({ sel: p.uid, focus: 'blk', zAim: null }); },
+          remove: function () { set({ zPicks: s.zPicks.filter(function (x) { return x.uid !== p.uid; }), sel: s.sel === p.uid ? null : s.sel, focus: s.sel === p.uid && s.focus === 'blk' ? null : s.focus }); } };
+      }) };
+    var grp = function (i) {
+      var g = s.gat[i];
+      if (!g) return { show: false, mode: 'all', minShow: false, min: 1, of: '', win: 5, blocks: [], idle: false, canRemove: false, stat: '', hasSrc: false, srcText: '', setMode: noop, setMin: noop, setWin: noop, remove: noop };
+      var upd = function (patch) { set({ gat: s.gat.map(function (x, k) { return k === i ? Object.assign({}, x, patch) : x; }) }); };
+      var st = null;
+      ev.steps.forEach(function (x) { if (x.gi === i) st = x; });
+      var hasSrc = g.blocks.length > 0 && g.src !== null && g.src !== undefined;
+      return { show: true, mode: g.mode, minShow: g.mode === 'min', min: g.min, of: 'de ' + g.blocks.length, win: g.win,
+        blocks: g.blocks.map(bvm), idle: g.blocks.length === 0, canRemove: s.gat.length > 1,
+        stat: st ? self.times(countOf(st.reach)) : '', hasSrc: hasSrc, srcText: hasSrc ? 'Lo viste en la vela del ' + self.when(g.src) + '.' : '',
+        setMode: function (e) { upd({ mode: e.target.value }); }, setMin: function (e) { upd({ min: e.target.value }); }, setWin: function (e) { upd({ win: e.target.value }); },
+        remove: function () {
+          var ls = s.links.slice();
+          ls.splice(Math.max(0, i - 1), 1);
+          var gone = false;
+          g.blocks.forEach(function (b) { if (b.uid === s.sel) gone = true; });
+          set({ gat: s.gat.filter(function (x, k) { return k !== i; }), links: ls, sel: gone ? null : s.sel, focus: gone && s.focus === 'blk' ? null : s.focus });
+        } };
+    };
+    var lnk = function (i) {
+      var l = s.links[i] || { type: 'after', max: 5 };
+      var upd = function (patch) {
+        var ls = s.links.slice();
+        while (ls.length <= i) ls.push({ type: 'after', max: 5 });
+        ls[i] = Object.assign({}, ls[i], patch);
+        set({ links: ls });
+      };
+      return { show: s.gat.length > i + 1, type: l.type, max: l.max, setType: function (e) { upd({ type: e.target.value }); }, setMax: function (e) { upd({ max: e.target.value }); } };
+    };
+    var gat = { canAdd: s.gat.length < 4, add: function () { set({ gat: s.gat.concat([{ mode: 'all', min: 1, win: 5, blocks: [], src: null }]) }); },
+      stat: ev.steps.length ? (nsigWin === 1 ? '1 señal' : nsigWin + ' señales') : '' };
+
+    var lastStep = Math.max(0, s.gat.length - 1), stepLabel = 'Paso ' + (lastStep + 1);
+    var canNew = !!s.gat[lastStep] && s.gat[lastStep].blocks.length > 0 && s.gat.length < 4;
+    var placeText = function (pl) { return pl.kind === 'ctx' ? 'Contexto' : 'Paso ' + (pl.index + 1) + (pl.isNew ? ' · nuevo' : ''); };
+    var rowOf = function (proto, note, ci) {
+      var def = self.def(proto.id), b = { id: proto.id, p: proto.p, conv: null, cn: 5 };
+      var n = countOf(self.truth(b, sdEx, T, zis[sdEx])), isState = def.k === 'estado', already = self.findSame(s, proto);
+      var from = ci !== undefined && ci !== null, p1 = from ? self.placeFor(s, def, ci, false) : null, p2 = from && isState ? self.placeFor(s, def, ci, true) : null;
+      return { text: self.text(b, exSide) + (note ? ' · ' + note : ''), n: n, sub: isState ? n + ' de ' + nwin : self.times(n), can: !already, done: already,
+        addText: from ? placeText(p1) : (isState ? 'Contexto' : stepLabel),
+        add: function () { if (from) self.addBlock('auto', proto, ci); else self.addBlock(isState ? 'ctx' : 'step', proto); },
+        has2: from ? !!p2 : (isState ? true : canNew), add2Text: from ? (p2 ? placeText(p2) : '') : (isState ? stepLabel : 'Paso nuevo'),
+        add2: function () { if (from) self.addBlock('alt', proto, ci); else self.addBlock(isState ? 'step' : 'newstep', proto); } };
+    };
+    var zrow = function (zi, gap, atr, ci) {
+      var z = D.z[zi], zdir = z[5] ? (z[5] === sdEx ? 'favor' : 'contra') : null;
+      var haveKind = s.zPicks.some(function (p) { return p.type === 'kind' && p.kind === z[0] && (p.zdir || null) === zdir; });
+      var haveOne = s.zPicks.some(function (p) { return p.type === 'one' && p.zi === zi; });
+      return { text: self.zoneName(z) + ' ' + self.zoneRng(z), sub: gap === 0 ? 'la toca' : gap / atr < 0.1 ? 'a menos de 0.1 ATR' : 'a ' + self.r1(gap / atr) + ' ATR', can: !haveKind, done: haveKind,
+        addText: 'Todas', add: function () { self.addZone({ type: 'kind', kind: z[0], zdir: zdir }, true, ci); },
+        has2: !haveOne, add2Text: 'Solo esta', add2: function () { self.addZone({ type: 'one', zi: zi, kind: z[0] }, true, ci); } };
+    };
+
+    // La estrategia, condición por condición, en una vela: por qué entra o no ahí
+    var diagOf = function (ci) {
+      var one = self.evalSide(s, sdEx, T), zi1 = zis[sdEx], steps = one.steps, m = steps.length, rows = [], k, j, q;
+      var row = function (ok, text) { rows.push({ cls: ok ? 'ok' : 'bad', mark: ok ? '✓' : '✗', text: text }); };
+      var at = function (jj) { return jj === ci ? '' : ' · ' + self.when(jj); };
+      var ctxAt = function (b, jj) {
+        var t = self.truth(b, sdEx, T, zi1);
+        if (b.conv !== 'recent') return !!t[jj];
+        for (var w = Math.max(0, jj - (Number(b.cn) || 5) + 1); w <= jj; w++) if (t[w]) return true;
+        return false;
+      };
+      var ctxRows = function (jj) { s.ctx.forEach(function (b) { row(ctxAt(b, jj), 'Contexto: ' + self.low(self.text(b, exSide)) + at(jj)); }); };
+      var zoneRow = function (jj) { if (s.zPicks.length) row(!!zi1.ok[jj], 'Zona: el precio está ' + (zi1.ok[jj] ? 'cerca' : 'lejos') + at(jj)); };
+      if (!m) {
+        ctxRows(ci); zoneRow(ci);
+        return { has: true, rows: rows, verdict: 'Todavía no hay gatillo: sin un evento no hay señal.', cls: 'bad' };
+      }
+      var hitSig = null;
+      one.sig.forEach(function (x0) { if (Math.abs(x0 - ci) <= 2 && (hitSig === null || Math.abs(x0 - ci) < Math.abs(hitSig - ci))) hitSig = x0; });
+      var x = hitSig !== null ? hitSig : ci, last = steps[m - 1];
+      // Hacia atrás desde la vela: dónde se dio cada paso anterior, según su enlace
+      var pos = [], broken = -1, solo = -1, brokenMx = 0;
+      for (k = 0; k < m; k++) pos.push(-1);
+      pos[m - 1] = x;
+      for (k = m - 2, q = x; k >= 0; k--) {
+        var lk = s.links[steps[k + 1].gi - 1] || { type: 'after', max: 5 }, mx = Math.max(1, Number(lk.max) || 5), from = lk.type === 'after' ? 1 : 0, found = -1;
+        for (j = q - from; j >= Math.max(0, q - mx); j--) { if (steps[k].reach[j]) { found = j; break; } }
+        if (found < 0) {
+          broken = k; brokenMx = mx;
+          for (j = q - from; j >= Math.max(0, q - mx); j--) { if (steps[k].done[j]) { solo = j; break; } }
+          break;
+        }
+        pos[k] = found; q = found;
+      }
+      // Dónde se miran el contexto y la zona: mientras se junta el paso 1, o mientras se junta el último
+      var pick = function (endAt, win, good) { for (var w = endAt; w >= Math.max(0, endAt - win + 1); w--) if (good(w)) return w; return endAt; };
+      var cLast = s.ctxWhen === 'last', zLast = s.zWhen === 'last';
+      var baseOk = function (w) { return (cLast || one.ctx[w]) && (zLast || zi1.ok[w]); }, finOk = function (w) { return (!cLast || one.ctx[w]) && (!zLast || zi1.ok[w]); };
+      var p0 = pos[0] >= 0 ? pos[0] : (broken === 0 && solo >= 0 ? solo : -1);
+      var aFirst = p0 >= 0 ? pick(p0, steps[0].win, baseOk) : ci, aLast = pick(x, last.win, finOk);
+      ctxRows(cLast ? aLast : aFirst);
+      zoneRow(zLast ? aLast : aFirst);
+      var sum = function (g) { var t = self.low(self.text(g.blocks[0], exSide)); return g.blocks.length > 1 ? t + ' y ' + (g.blocks.length - 1) + ' más' : t; };
+      for (k = 0; k < m - 1; k++) {
+        var gk = s.gat[steps[k].gi], name = 'Paso ' + (steps[k].gi + 1) + ': ' + sum(gk);
+        if (pos[k] >= 0) row(true, name + (pos[k] === ci ? ' · en esta vela' : ' · ' + self.when(pos[k])));
+        else if (k === broken) row(false, name + (solo >= 0 ? ' · se dio el ' + self.when(solo) + ', pero sin ' + (k === 0 ? 'su contexto o su zona' : 'el paso anterior a tiempo') : ' · no se dio en las ' + brokenMx + ' velas anteriores'));
+      }
+      s.gat[last.gi].blocks.forEach(function (b) {
+        var t = self.truth(b, sdEx, T, zi1), seen = -1;
+        for (var w = x; w >= Math.max(0, x - last.win + 1); w--) { if (t[w]) { seen = w; break; } }
+        row(seen >= 0, 'Paso ' + (last.gi + 1) + ': ' + self.low(self.text(b, exSide)) + (seen >= 0 ? at(seen) : ''));
+      });
+      var verdict, cls = 'bad';
+      if (hitSig !== null) { verdict = hitSig === ci ? 'Aquí entra: da señal en esta vela.' : 'Aquí entra: da señal en la vela del ' + self.when(hitSig) + '.'; cls = 'ok'; }
+      else {
+        var why, stepName = m > 1 ? 'el paso ' + (last.gi + 1) : 'el gatillo';
+        if (!last.done[ci]) why = stepName + ' no se completa en esta vela';
+        else if (broken >= 0) why = solo >= 0 ? 'el paso ' + (steps[broken].gi + 1) + ' se dio, pero sin ' + (broken === 0 ? 'su contexto o su zona' : 'el paso anterior a tiempo') : 'el paso ' + (steps[broken].gi + 1) + ' no se dio antes, a tiempo';
+        else if (!last.reach[ci]) why = stepName + ' se da, pero sin su contexto o su zona';
+        else if (!last.end[ci]) why = 'los pasos se completan, pero falta el contexto o la zona en la señal';
+        else why = 'ya había dado señal poco antes y no repite tan seguido';
+        verdict = 'Aquí no entra: ' + why + '.';
+      }
+      return { has: true, rows: rows, verdict: verdict, cls: cls };
+    };
+
+    var fl = { has: false, isCand: false, isPal: false, title: '', sub: '', yesCls: '', noCls: '', yesOn: false, noOn: false, yes: noop, no: noop, sideShow: false, caseSide: s.caseSide, setCaseSide: noop,
+      fam: String(s.palFam), setFam: noop, stShow: false, st: [], evShow: false, ev: [], znShow: false, zn: [], none: false, noneText: '', close: noop };
+    var aim = { has: false, info: '', kindTitle: '', rng: '', pickKind: noop, pickOne: noop, cancel: noop };
+    var insp = { has: false, title: '', kindText: '', help: '', hasConv: false, convText: '', lineSels: [], dirSels: [], nums: [], count: '', remove: noop, close: noop };
+    var dgv = { has: false, rows: [], verdict: '', cls: '' };
+    var bxc = { has: false, rows: [], hint: '', use: noop, take: noop, remove: noop, close: noop };
+    var vpc = { has: false, rows: [], hint: '', use: noop, remove: noop, close: noop };
+    var byN = function (x, y) { return x.n - y.n; };
+
+    if (s.focus === 'aim' && s.zAim !== null && D.z[s.zAim]) {
+      var az = D.z[s.zAim], azi = s.zAim, azdir = az[5] ? (az[5] === sdEx ? 'favor' : 'contra') : null;
+      aim = { has: true, info: self.zoneInfo(azi), kindTitle: 'Todas: ' + self.low(self.pickText({ type: 'kind', kind: az[0], zdir: azdir }, exSide)), rng: self.zoneRng(az),
+        pickKind: function () { self.addZone({ type: 'kind', kind: az[0], zdir: azdir }, false); },
+        pickOne: function () { self.addZone({ type: 'one', zi: azi, kind: az[0] }, false); },
+        cancel: function () { set({ focus: null, zAim: null }); } };
+    } else if (s.focus === 'cand' && s.cand !== null && s.cand <= T) {
+      var ci = s.cand, cands = this.candidates(ci, s, sdEx);
+      var stRows = cands.st.map(function (p) { return rowOf(p, p.obs || '', ci); }).sort(byN);
+      var evRows = cands.ev.map(function (p) { return rowOf(p, p.late ? 'se confirma ' + p.late + ' velas después' : '', ci); }).sort(byN);
+      var znRows = cands.zn.map(function (z) { return zrow(z.zi, z.gap, D.atr[ci] || 1, ci); });
+      var cur = s.cases[ci] || null;
+      var setCase = function (v) { return function () { var c2 = Object.assign({}, s.cases); if (c2[ci] === v) delete c2[ci]; else c2[ci] = v; set({ cases: c2 }); }; };
+      var dlv = D.dl[ci];
+      if (!isBlank) dgv = diagOf(ci);
+      fl = { has: true, isCand: true, isPal: false, title: '¿Qué hay en la vela del ' + self.when(ci) + '?',
+        sub: 'Cierre ' + self.fmt(D.c[ci]) + ' · rango de ' + self.r1((D.h[ci] - D.l[ci]) / (D.atr[ci] || 1)) + ' ATR · volumen ' + self.fmt0(D.v[ci]) + (dlv === null || dlv === undefined ? '' : ' · delta ' + (dlv > 0 ? '+' : '') + self.fmt0(dlv)),
+        yesCls: cur === 'si' ? 'on' : '', noCls: cur === 'no' ? 'on' : '', yesOn: cur === 'si', noOn: cur === 'no', yes: setCase('si'), no: setCase('no'),
+        sideShow: side === 'both', caseSide: s.caseSide, setCaseSide: function (e) { set({ caseSide: e.target.value }); },
+        fam: String(s.palFam), setFam: noop, stShow: stRows.length > 0, st: stRows, evShow: evRows.length > 0, ev: evRows, znShow: znRows.length > 0, zn: znRows,
+        none: !evRows.length, noneText: 'En esta vela no ocurrió ningún evento. Arriba están los estados que se cumplen al cerrarla.',
+        close: function () { set({ focus: null, cand: null }); } };
+    } else if (s.focus === 'pal') {
+      var fam = Number(s.palFam) || 0, ps = [], pe = [];
+      this.defs().forEach(function (d) {
+        if (d.fam !== fam) return;
+        var r = rowOf({ id: d.id, p: Object.assign({}, d.p) }, '');
+        if (d.k === 'estado') ps.push(r); else pe.push(r);
+      });
+      fl = { has: true, isCand: false, isPal: true, title: 'Buscar un bloque', sub: 'Para lo que no está a la vista en una vela. Las zonas no están aquí: se eligen con un clic en el gráfico.',
+        yesCls: '', noCls: '', yesOn: false, noOn: false, yes: noop, no: noop, sideShow: false, caseSide: s.caseSide, setCaseSide: noop,
+        fam: String(s.palFam), setFam: function (e) { set({ palFam: e.target.value }); }, stShow: ps.length > 0, st: ps, evShow: pe.length > 0, ev: pe, znShow: false, zn: [],
+        none: fam === 5 && !s.zPicks.length, noneText: 'Estos bloques miran la capa de zona: primero elige una zona en el gráfico.',
+        close: function () { set({ focus: null }); } };
+    } else if (s.focus === 'box' && s.mybox) {
+      var mb = s.mybox, atrB = D.atr[mb.i] || 1, guess = this.guessExit(s, mb);
+      var mismatch = side !== 'both' && this.sideNum(side) !== mb.sd;
+      bxc = { has: true,
+        rows: [{ k: 'Lado', v: mb.sd < 0 ? 'Corto' : 'Largo' }, { k: 'Entrada', v: self.fmt(mb.entry) + ' · vela del ' + self.when(mb.i) },
+          { k: 'Stop', v: self.fmt(mb.stop) + ' · ' + self.r1(mb.risk / atrB) + ' ATR' }, { k: 'Objetivo', v: self.fmt(mb.target) + ' · ' + self.r1(mb.rr) + 'R' }],
+        hint: 'Como regla quedaría: stop ' + guess.stopText + ' y objetivo ' + guess.targetText + '.' + (mismatch ? ' Ojo: tu caja es de un ' + (mb.sd < 0 ? 'corto' : 'largo') + ' y la estrategia busca ' + (side === 'short' ? 'cortos' : 'largos') + '.' : ''),
+        use: function () { set(Object.assign({}, guess.patch, { toast: { cls: 'ok', text: 'La estrategia usa ahora el stop ' + guess.stopText + ' y el objetivo ' + guess.targetText + '.', at: T } })); },
+        take: function () { set({ taken: { i: mb.i, sd: mb.sd, entry: mb.entry, stop: mb.stop, target: mb.target, rr: mb.rr, risk: mb.risk, mine: true }, tab: 'trading' }); },
+        remove: function () { set({ mybox: null, focus: null }); }, close: function () { set({ focus: null }); } };
+    } else if (s.focus === 'vpf' && s.vps) {
+      var vv = s.vps;
+      vpc = { has: true,
+        rows: [{ k: 'Rango', v: self.when(vv.a) + ' a ' + self.when(vv.b) }, { k: 'POC', v: self.fmt(vv.poc) }, { k: 'Área de valor', v: self.fmt(vv.val) + ' a ' + self.fmt(vv.vah) }],
+        hint: 'Sirve de objetivo para las señales posteriores a su última vela: antes, ese volumen no había ocurrido. En el prototipo el perfil sale del volumen de cada vela repartido en su rango, no del volumen real de los trades.',
+        use: function () { set({ target: 'vp', toast: { cls: 'ok', text: 'El objetivo de la estrategia es ahora el POC de tu VP fijo.', at: T } }); },
+        remove: function () { set({ vps: null, focus: null }); }, close: function () { set({ focus: null }); } };
+    } else if (s.focus === 'blk' && s.sel) {
+      var found = this.findBlock(s, s.sel), zsel = null;
+      s.zPicks.forEach(function (p) { if (p.uid === s.sel) zsel = p; });
+      var kindTexts = { estado: 'Estado: se cumple o no en cada vela', evento: 'Evento: ocurre en una vela', zona: 'Zona: un área de precio que dura' };
+      if (found) {
+        var fd = this.def(found.id);
+        var setP = function (key, isConv) {
+          return function (e) {
+            var v = e.target.value;
+            set(self.editBlock(s, found.uid, function (x) {
+              var c2 = Object.assign({}, x);
+              if (isConv) c2.cn = v; else { c2.p = Object.assign({}, x.p); c2.p[key] = v; }
+              return c2;
+            }));
+          };
+        };
+        var fn = countOf(truthAny(found));
+        var nums = (fd.f || []).map(function (f) { return { label: f[1], value: found.p[f[0]], min: f[2], max: f[3], step: f[4], set: setP(f[0], false) }; });
+        if (found.conv === 'recent') nums.push({ label: 'Velas hacia atrás', value: found.cn, min: 1, max: 50, step: 1, set: setP('cn', true) });
+        insp = { has: true, title: txt(found), kindText: kindTexts[self.kindOf(found)], help: fd.help || '',
+          hasConv: !!found.conv, convText: found.conv === 'recent' ? 'Es un evento puesto en el contexto: cuenta si ocurrió en las últimas velas.' : 'Es un estado puesto en un paso: cuenta si se cumple en esas velas.',
+          lineSels: (fd.ls || []).map(function (f) { return { label: f[1], value: found.p[f[0]], set: setP(f[0], false) }; }),
+          dirSels: fd.ds ? [{ label: 'Sentido', value: found.p.dir || 'favor', set: setP('dir', false) }] : [],
+          nums: nums,
+          count: fd.k === 'estado' ? 'Se cumple en ' + fn + ' de las ' + nwin + ' velas a la vista: están sombreadas en el gráfico.'
+            : (fn ? 'Ocurrió ' + self.times(fn) + ' en las ' + nwin + ' velas a la vista: está marcado en el gráfico.' : 'No ocurrió en las ' + nwin + ' velas a la vista.'),
+          remove: function () { var patch = self.editBlock(s, found.uid, function () { return null; }); patch.sel = null; patch.focus = null; set(patch); },
+          close: function () { set({ focus: null, sel: null }); } };
+      } else if (zsel) {
+        var zn = 0;
+        D.z.forEach(function (z, zi) { if (z[3] <= T && z[4] >= T) { for (var q = 0; q < sides.length; q++) { if (self.zmatch(z, zi, zsel, sides[q])) { zn++; break; } } } });
+        insp = { has: true, title: self.pickText(zsel, side), kindText: kindTexts.zona,
+          help: zsel.type === 'kind' ? 'Todas las zonas de este tipo, también las que vayan apareciendo. Es una regla: se puede probar en el histórico.' : 'Solo esta zona, con sus precios. Vale en la simulación manual y en vivo; no pasa al backtesting global.',
+          hasConv: false, convText: '', lineSels: [], dirSels: [], nums: [],
+          count: zn ? 'Ahora mismo hay ' + zn + (zn === 1 ? ' zona viva' : ' zonas vivas') + ' de esta elección. El gráfico resalta las más cercanas al precio.' : 'Ahora mismo esta elección no tiene ninguna zona viva.',
+          remove: function () { set({ zPicks: s.zPicks.filter(function (x) { return x.uid !== zsel.uid; }), sel: null, focus: null }); },
+          close: function () { set({ focus: null, sel: null }); } };
+      }
+    }
+    var fc = { empty: !(aim.has || fl.has || insp.has || bxc.has || vpc.has), title: isBlank ? 'Empieza por el gráfico' : 'Sigue desde el gráfico',
+      hint: isBlank ? 'La estrategia está en blanco. Reproduce o avanza vela a vela, pausa donde veas algo y haz clic en esa vela: te digo qué se cumple ahí y lo sumas. Lo de una misma vela va al mismo paso; lo de una vela posterior, a un paso después.'
+        : 'Haz clic en otra vela para sumar lo que se cumple ahí y ver si la estrategia entra en ella. O en una zona para usarla, o en un bloque para ajustarlo.',
+      openPal: function () { set({ focus: 'pal' }); } };
+
+    var loadTpl = function (id) {
+      self.stopTimer();
+      set(Object.assign(self.template(id), { sel: null, focus: null, cand: null, zAim: null, passOpen: false, playing: false, draw: null, toast: null, log: [] }));
+    };
+    var rev = { show: !s.revHide, mine: function () { loadTpl('tuya'); }, ordered: function () { loadTpl('orden'); }, hide: function () { set({ revHide: true }); } };
+    var doc = { ver: 'borrador · v' + s.ver, tpl: '',
+      save: function () { set({ saved: s.saved.concat([{ ver: s.ver, t: T, n: nsigWin, snap: JSON.stringify(self.snapshot(s)) }]).slice(-4), ver: s.ver + 1, toast: { cls: 'ok', text: 'Versión ' + s.ver + ' guardada. Puedes volver a ella si un ajuste la empeora.', at: T } }); },
+      clear: function () { set(Object.assign(self.blank(), { sel: null, focus: null, zAim: null, passOpen: false })); },
+      load: function (e) { if (e.target.value) loadTpl(e.target.value); },
+      hasSaved: s.saved.length > 0,
+      saved: s.saved.slice().reverse().map(function (v) {
+        return { text: 'v' + v.ver + ' · ' + (v.n === 1 ? '1 señal' : v.n + ' señales'), restore: function () { set(Object.assign(JSON.parse(v.snap), { sel: null, focus: null, zAim: null })); } };
+      }) };
+
+    var esoNote = s.target === 'vp' && !s.vps ? 'Todavía no pintaste un VP fijo: elige «VP fijo» en las herramientas de la izquierda y marca la primera y la última vela del rango. Mientras tanto, el objetivo va a 2R.'
+      : s.target === 'vp' ? 'El objetivo sale de tu VP fijo: vale para las señales posteriores a su última vela (las anteriores usan 2R). Para el backtesting global se cambia por el calculado.'
+      : s.target === 'tramo' ? 'Se calcula solo sobre el tramo anterior: sirve también en el backtesting global.' : '';
+    var eso = { hasNote: !!esoNote, note: esoNote, atrxShow: s.stop === 'atrx', stopAtr: s.stopAtr, setStopAtr: function (e) { set({ stopAtr: e.target.value }); },
+      rxShow: s.target === 'rx', targetR: s.targetR, setTargetR: function (e) { set({ targetR: e.target.value }); } };
+
+    var frows = [], nCtx = ev.hasCtx ? countOf(ev.ctx) : -1, nZone = ev.hasZone ? countOf(ev.zok) : -1;
+    if (ev.hasCtx) frows.push({ label: 'Contexto', n: nCtx, unit: 'velas', cls: '' });
+    if (ev.hasZone) frows.push({ label: 'Zona', n: nZone, unit: 'velas', cls: 'zo' });
+    ev.steps.forEach(function (st) { frows.push({ label: 'Hasta el paso ' + (st.gi + 1), n: countOf(st.reach), unit: 'veces', cls: 'pa' }); });
+    if (ev.steps.length) frows.push({ label: 'Señales', n: nsigWin, unit: 'sig', cls: 'se' });
+    var fmax = 1;
+    frows.forEach(function (r) { if (r.n > fmax) fmax = r.n; });
+    var fnote = '', shortNote = '';
+    if (isBlank) fnote = 'Cuando sumes bloques, aquí verás cuántas veces se cumple cada capa y dónde se queda la estrategia.';
+    else if (!ev.steps.length) { fnote = 'Todavía no hay gatillo: el escenario se arma, pero sin un evento no hay señal.'; shortNote = 'falta el gatillo'; }
+    else if (nCtx === 0) { fnote = 'El contexto no se cumple en ninguna vela a la vista. ' + (contra || 'Revisa sus bloques, uno por uno.'); shortNote = contra ? 'el contexto se contradice' : 'el contexto no se cumple'; }
+    else if (nZone === 0) { fnote = 'El precio no se acerca a la zona elegida en ninguna vela a la vista.'; shortNote = 'la zona no se cumple'; }
+    else {
+      for (var k = 0; k < ev.steps.length && !fnote; k++) {
+        var stp = ev.steps[k], nr = countOf(stp.reach), nd = countOf(stp.done);
+        if (nr > 0) continue;
+        var g = s.gat[stp.gi], rare = null, rn = Infinity;
+        g.blocks.forEach(function (b) { var c = countOf(truthAny(b)); if (c < rn) { rn = c; rare = b; } });
+        var rtext = rare ? ' El que menos aparece: «' + txt(rare) + '», ' + self.times(rn) + '.' : '';
+        shortNote = 'se queda en el paso ' + (stp.gi + 1);
+        if (k === 0) fnote = nd === 0 ? 'Se queda en el paso ' + (stp.gi + 1) + ': no ocurrió a la vista.' + rtext : 'El paso ' + (stp.gi + 1) + ' ocurrió ' + self.times(nd) + ', pero ninguna con su contexto y su zona.';
+        else fnote = 'Se queda en el paso ' + (stp.gi + 1) + ': llegó ' + self.times(countOf(ev.steps[k - 1].reach)) + ' al paso anterior y nunca siguió.' + (nd ? ' Por su cuenta, el paso ocurrió ' + self.times(nd) + '.' : rtext);
+      }
+      if (!fnote && !nsigWin) { fnote = 'Los pasos se completan, pero sin el contexto o la zona en la señal.'; shortNote = 'falta el contexto o la zona en la señal'; }
+      if (!fnote) fnote = (nsigWin === 1 ? 'Da 1 señal' : 'Da ' + nsigWin + ' señales') + ' en lo que hay a la vista. En el gráfico, cada una va con su caja.';
+    }
+    var fun = { title: 'En las ' + nwin + ' velas a la vista', note: fnote,
+      rows: frows.map(function (r) { return { label: r.label, cls: r.cls, w: String(Math.round(r.n / fmax * 100)), nText: r.unit === 'sig' ? (r.n === 1 ? '1 señal' : r.n + ' señales') : r.unit === 'veces' ? self.times(r.n) : (r.n === 1 ? '1 vela' : r.n + ' velas') }; }) };
+
+    var sumParts = [];
+    if (yes.length === 1) sumParts.push(caught ? 'entra en tu «aquí entraría»' : 'no entra en tu «aquí entraría»');
+    else if (yes.length) sumParts.push('entra en ' + caught + ' de tus ' + yes.length + ' «aquí entraría»');
+    if (no.length === 1) sumParts.push(hitNo ? 'entra en tu «aquí no»' : 'no entra en tu «aquí no»');
+    else if (no.length) sumParts.push('entra en ' + hitNo + ' de tus ' + no.length + ' «aquí no»');
+    var csum = (sumParts.length ? self.cap(sumParts.join(' y ')) + '. ' : '')
+      + (!ev.steps.length ? 'Todavía no hay gatillo que avise.' : extra === 0 ? 'No da señales fuera de lo que marcaste.' : (extra === 1 ? 'Da 1 señal' : 'Da ' + extra + ' señales') + ' que no marcaste.') + ' Un clic en un caso dice por qué.';
+    var cs = { empty: caseKeys.length === 0, has: caseKeys.length > 0, count: caseKeys.length ? yes.length + ' sí · ' + no.length + ' no' : '', sum: csum,
+      items: caseKeys.map(function (i) {
+        var isYes = s.cases[i] === 'si', hit = nearSig(i);
+        return { text: self.when(i) + ' · ' + (isYes ? 'aquí entraría' : 'aquí no'), res: hit ? 'entra' : 'no entra', cls: isYes === hit ? 'ok' : 'bad', go: function () { set({ cand: i, focus: 'cand', zAim: null }); } };
+      }) };
+
+    var statBits = [nsigWin === 1 ? '1 señal a la vista' : nsigWin + ' señales a la vista'];
+    if (yes.length === 1) statBits.push(caught ? 'entra donde marcaste' : 'no entra donde marcaste');
+    else if (yes.length) statBits.push('entra en ' + caught + ' de tus ' + yes.length + ' «aquí entraría»');
+    if (!nsigWin && shortNote) statBits.push(shortNote);
+    var stat = { has: !isBlank, text: statBits.join(' · '), cls: (nsigWin && (!yes.length || caught === yes.length)) ? 'ok' : (!nsigWin || (yes.length && !caught)) ? 'bad' : '' };
+
+    var typeText = { sig: 'Señal', near: 'A punto', arm: 'Escenario armado' };
+    var al = { pause: s.pause, setPause: function (e) { set({ pause: e.target.value }); }, empty: s.log.length === 0,
+      items: s.log.slice().reverse().slice(0, 8).map(function (x) {
+        return { cls: x.type, text: typeText[x.type] + (x.type === 'sig' ? (x.sd < 0 ? ' de corto' : ' de largo') : ''), when: self.when(x.i), go: function () { set({ cand: x.i, focus: 'cand', zAim: null }); } };
+      }) };
+
+    var plines = [], hasOne = s.zPicks.some(function (p) { return p.type === 'one'; }), hasLiq = s.zPicks.some(function (p) { return p.kind === 'liq'; }), hasOF = false;
+    var seeOF = function (b) { var d = self.def(b.id); if (d && (d.fam === 4 || b.id === 'delta' || b.id === 'cvd')) hasOF = true; };
+    s.ctx.forEach(seeOF);
+    s.gat.forEach(function (g2) { g2.blocks.forEach(seeOF); });
+    if (!ev.steps.length) plines.push({ cls: 'bad', text: 'Todavía no hay gatillo: sin un evento no hay señal que probar.' });
+    if (hasOne) plines.push({ cls: 'bad', text: 'Tiene una zona fija («solo esta»): el backtesting global no puede probarla. Cámbiala por «todas» las de su tipo.' });
+    if (s.target === 'vp') plines.push({ cls: 'near', text: 'El objetivo sale de tu VP fijo, que es un dibujo. Para el backtesting global se cambia por el POC del tramo anterior, que se calcula solo.' });
+    if (hasOF) plines.push({ cls: '', text: 'Tiene bloques de order flow: corre solo en las monedas con almacén de trades.' });
+    if (hasLiq) plines.push({ cls: '', text: 'Usa liquidaciones: corre solo en las 7 monedas que las tienen.' });
+    plines.push({ cls: 'near', text: 'Se cocinó con velas de BTC de noviembre de 2026. Son fechas de la fase 3: el backtesting global las marcará como ya vistas para esta estrategia.' });
+    if (caseKeys.length) plines.push({ cls: '', text: 'Lleva tus ' + caseKeys.length + ' casos marcados, para verlos allá.' });
+    if (ev.steps.length && !hasOne) plines.push({ cls: 'ok', text: 'En la app, aquí se abre el backtesting global con esta regla cargada, lista para correr la fase 1 con sus controles.' });
+    var pass = { open: !!s.passOpen, toggle: function () { set({ passOpen: !s.passOpen }); }, lines: plines, fixShow: s.target === 'vp', fix: function () { set({ target: 'tramo' }); } };
+
+    var tk = s.taken, tr = { none: !tk, has: !!tk, rows: [], canOpen: false, openText: '', open: noop, drop: noop, back: function () { set({ tab: 'cocina' }); }, note: '' };
+    if (tk) {
+      var oc = this.outcome(tk, T), dist = Math.abs(tk.stop - tk.entry) / tk.entry * 100;
+      tr.rows = [{ k: 'Origen', v: (tk.mine ? 'Tu caja TP/SL' : 'Aviso de la cocina') + ' · vela del ' + self.when(tk.i) }, { k: 'Lado', v: tk.sd < 0 ? 'Corto' : 'Largo' }, { k: 'Entrada', v: self.fmt(tk.entry) },
+        { k: 'Stop', v: self.fmt(tk.stop) + ' · ' + self.r1(dist) + '%' }, { k: 'Objetivo', v: self.fmt(tk.target) + ' · ' + self.r1(tk.rr) + 'R' }, { k: 'Tamaño', v: 'por riesgo: 1% del capital' }];
+      if (tk.opened) tr.rows.push({ k: 'Estado', v: oc.exit === null ? 'Abierta (simulada)' : 'Cerró por ' + oc.why + ': ' + (oc.res > 0 ? '+' : '') + self.r1(oc.res) + ' R' });
+      tr.canOpen = !tk.opened;
+      tr.openText = tk.sd < 0 ? 'Abrir corto' : 'Abrir largo';
+      tr.open = function () { set({ taken: Object.assign({}, tk, { opened: true }), toast: { cls: 'ok', text: 'Orden simulada abierta. El Observador la une al aviso de la cocina.', at: T } }); };
+      tr.drop = function () { set({ taken: null }); };
+      tr.note = tk.opened ? 'En la app, la orden queda en el Observador unida a su aviso: así se mide lo que agrega tu criterio sobre la estrategia sola.' : 'La caja TP/SL quedó dibujada con estos precios. Puedes moverla antes de abrir, como siempre.';
+    }
+
+    var tabDefs = [['trading', 'Trading'], ['metricas', 'Métricas'], ['historial', 'Historial'], ['dashboard', 'Dashboard'], ['observador', 'Observador'], ['cocina', 'Cocina']];
+    var tabs = tabDefs.map(function (x) { return { text: x[1], cls: s.tab === x[0] ? 'on' : '', pick: function () { set({ tab: x[0] }); } }; });
+    var hover = s.zHover !== null && D.z[s.zHover] ? self.zoneInfo(s.zHover) : '';
+    ch.info = hover || (s.draw ? 'Colocando un dibujo: sigue lo que dice el aviso de arriba. «Cursor» o «Cancelar» lo dejan.'
+      : ev.steps.length || ev.hasCtx || ev.hasZone ? 'Abajo, una fila por capa, pintada donde se cumple. En «Paso», el tono claro es el paso solo y el fuerte, encadenado con lo anterior. En «Señal», el gris es «a punto». Cada señal va con su caja.'
+      : 'Haz clic en una vela para ver qué se cumple ahí, o en una zona para usarla. Nada se dibuja después de la hora simulada.');
+
+    var bvmBox = { has: false, cls: '', title: '', l1: '', l2: '', canTake: false, taken: false, take: noop };
+    if (box) {
+      bvmBox = { has: true, cls: (box.solid ? 'solid' : '') + (Number(ch.lastY) < 45 ? ' low' : ''), title: (box.solid ? 'Caja en el panel · ' : 'Señal de ') + (box.sd < 0 ? 'corto' : 'largo') + ' · ' + self.when(box.i),
+        l1: 'Entrada ' + self.fmt(box.entry) + ' · stop ' + self.fmt(box.stop),
+        l2: 'Objetivo ' + self.fmt(box.target) + ' · ' + self.r1(box.rr) + 'R' + (box.note ? ' (sin POC válido: usa 2R)' : ''),
+        canTake: !box.solid, taken: !!box.solid,
+        take: function () { set({ taken: { i: box.i, sd: box.sd, entry: box.entry, stop: box.stop, target: box.target, rr: box.rr, risk: box.risk }, tab: 'trading', toast: { cls: 'ok', text: 'La caja quedó en el panel de trading. Tú decides si abres.', at: T } }); } };
+    }
+    var toast = s.toast && !s.draw ? { has: true, cls: s.toast.cls || '', text: s.toast.text, close: function () { set({ toast: null }); } } : { has: false, cls: '', text: '', close: noop };
+
+    return { pb: pb, tg: tg, tools: tools, ch: ch, toast: toast, dr: dr, box: bvmBox,
+      tabs: tabs, tab: { c: s.tab === 'cocina', t: s.tab === 'trading', o: s.tab !== 'cocina' && s.tab !== 'trading' },
+      wide: { cls: s.wide ? 'wide' : '', text: s.wide ? 'Ancho normal' : 'Más ancho', toggle: function () { set({ wide: !s.wide }); } },
+      stat: stat, fc: fc, aim: aim, fl: fl, dg: dgv, insp: insp, bxc: bxc, vpc: vpc, rev: rev, doc: doc, side: side, setSide: function (e) { set({ side: e.target.value }); }, phrase: this.phrase(s),
+      ctx: ctx, zona: zona, gat: gat, g0: grp(0), g1: grp(1), g2: grp(2), g3: grp(3), l0: lnk(0), l1: lnk(1), l2: lnk(2), l3: { show: false, type: 'after', max: 5, setType: noop, setMax: noop },
+      stop: s.stop, setStop: function (e) { set({ stop: e.target.value }); }, target: s.target, setTarget: function (e) { set({ target: e.target.value }); },
+      eso: eso, fun: fun, cs: cs, al: al, pass: pass, tr: tr };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Watchlist · Lista</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden; font-variant-numeric: tabular-nums">
+
+<header style="height: 44px; flex-shrink: 0; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; padding: 0 12px 0 14px; font-size: 12px; white-space: nowrap">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-size: 13px; font-weight: 600; margin: 0 16px 0 7px">Altagracia</span>
+<nav aria-label="Módulos" style="display: flex; align-items: stretch; height: 44px">
+<button type="button" style="height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Gráfico</button>
+<button type="button" aria-current="page" style="height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid #2962FF; color: #1F2328; font-weight: 600; font-family: inherit; font-size: 12px">Watchlist</button>
+<button type="button" style="height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Semáforos</button>
+<button type="button" style="height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Journal</button>
+<button type="button" style="height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Bot</button>
+<button type="button" style="height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Más ▾</button>
+</nav>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #FCEFCB; color: #7A5300; font-size: 12px; font-weight: 600"><span style="width: 7px; height: 7px; border-radius: 50%; background: #D99A06"></span>DEMO · Cuenta principal</span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="color: #5F6670">Abierto <b style="color: #1F2328">0.00</b></span>
+<span style="color: #5F6670; margin-left: 12px">Hoy <b style="color: #1F2328">0.00</b></span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Bybit<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Datos</span>
+<button type="button" style="margin-left: 12px; padding: 4px 9px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #C2172C; font-family: inherit; font-size: 11px; font-weight: 600">Pausar</button>
+</header>
+
+<div style="height: 46px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 12px; white-space: nowrap">
+<div role="tablist" aria-label="Vistas de la Watchlist" style="display: flex; gap: 2px; padding: 3px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<a href="Main.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Gráficos</a>
+<a href="Opcion-Tarjetas.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Tarjetas</a>
+<span role="tab" aria-selected="true" style="padding: 5px 12px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Lista</span>
+<a href="Opcion-Mapa.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Mapa</a>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Monedas</span><b style="font-weight: 600">Mis monedas + En juego</b> ▾</span>
+<div role="group" aria-label="Marco del gráfico" style="display: flex; gap: 1px; padding: 2px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 7px; font-size: 11px">
+<span style="padding: 3px 7px; color: #5F6670">1m</span><span style="padding: 3px 7px; color: #5F6670">5m</span><span style="padding: 3px 7px; border-radius: 5px; background: #2962FF; color: #FFFFFF; font-weight: 600">15m</span><span style="padding: 3px 7px; color: #5F6670">1h</span><span style="padding: 3px 7px; color: #5F6670">4h</span><span style="padding: 3px 7px; color: #5F6670">1D</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Columnas</span><b style="font-weight: 600">precio · 24 h · volumen</b> ▾</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF">Indicadores <b style="font-size: 10px; padding: 0 5px; border-radius: 8px; background: #EAEFFF; color: #1F4FE0">4</b></span>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 16px 16px">
+
+<section aria-label="Monedas" style="width: 440px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 8px 10px; display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #EEF0F3">
+<label style="flex: 1; display: flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid #D2D3D4; border-radius: 6px; color: #8A9099; font-size: 12px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg><input placeholder="Buscar o agregar moneda" aria-label="Buscar moneda" style="border: 0; outline: 0; font-family: inherit; font-size: 12px; color: #1F2328; background: transparent; width: 100%" /></label>
+<span style="font-size: 11px; color: #5F6670">Ordenar <b style="color: #1F2328">tu orden</b> ▾</span>
+</div>
+<div style="display: grid; grid-template-columns: 104px 60px minmax(0, 1fr) 68px 52px; gap: 6px; padding: 5px 12px; background: #F7F8FA; border-bottom: 1px solid #E4E5E5; font-size: 10.5px; font-weight: 600; color: #5F6670">
+<span>Moneda</span><span>24 h</span><span style="text-align: right">Precio</span><span style="text-align: right">Cambio</span><span style="text-align: right">Vol 24 h</span>
+</div>
+<div style="flex: 1; min-height: 0; overflow: hidden">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 6px; padding: 4px 12px; background: #FAFBFC; border-bottom: 1px solid #EEF0F3; font-size: 11px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{g.color}}"></span><b>{{g.name}}</b><span style="color: #5F6670">· {{g.count}}</span><span style="flex: 1"></span><span style="color: #8A9099">{{g.note}}</span></div>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="8">
+<div style="display: grid; grid-template-columns: 104px 60px minmax(0, 1fr) 68px 52px; gap: 6px; align-items: center; padding: 4px 12px; border-bottom: 1px solid #F3F4F6; font-size: 12px; background: {{r.bg}}; box-shadow: {{r.rail}}">
+<span style="display: flex; align-items: center; gap: 5px; min-width: 0"><b>{{r.sym}}</b><sc-if value="{{r.swing}}" hint-placeholder-val="{{ false }}"><span title="Swing en vivo" style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2"></span></sc-if><sc-if value="{{r.tag}}" hint-placeholder-val="{{ false }}"><span style="font-size: 9.5px; padding: 0 4px; border-radius: 3px; background: #F2F3F5; color: #3B4048">{{r.tag}}</span></sc-if></span>
+<svg width="60" height="18" viewBox="0 0 60 18" aria-hidden="true"><polyline points="{{r.spark}}" fill="none" stroke="{{r.color}}" stroke-width="1.3" stroke-linejoin="round" /></svg>
+<span style="text-align: right">{{r.price}}</span>
+<sc-if value="{{r.up}}" hint-placeholder-val="{{ true }}"><b style="text-align: right; color: #067D69; font-size: 11.5px">▲ {{r.chg}}</b></sc-if>
+<sc-if value="{{r.down}}" hint-placeholder-val="{{ false }}"><b style="text-align: right; color: #C2172C; font-size: 11.5px">▼ {{r.chg}}</b></sc-if>
+<span style="text-align: right; color: #5F6670; font-size: 11px">{{r.vol}}</span>
+</div>
+</sc-for>
+<div style="padding: 4px 12px; border-bottom: 1px solid #EEF0F3; font-size: 11px"><span style="color: #1F4FE0">{{g.more}}</span></div>
+</sc-for>
+</div>
+<div style="padding: 6px 12px; border-top: 1px solid #EEF0F3; font-size: 10.5px; color: #5F6670">↑ ↓ cambia de moneda · Enter la abre en el gráfico · arrastra para ordenar</div>
+</section>
+
+<section aria-label="Gráfico de la moneda elegida" style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #EEF0F3">
+<b style="font-size: 16px">BTC</b><span style="font-size: 12px; color: #8A9099; margin-left: -6px">USDT · 15m</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #5F6670"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF"></span>Mis monedas</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: #F1EAF8; color: #6A1B9A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2"></span>Swing en vivo</span>
+<span style="flex: 1"></span>
+<b style="font-size: 18px; font-weight: 600">60,033.0</b>
+<span style="font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69">▲ 1.43%</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 6px; border: 0; background: #2962FF; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600">Abrir en el gráfico<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3h4v4M13 3L7.5 8.5" /></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; position: relative">
+<svg width="826" height="556" viewBox="0 0 826 556" role="img" aria-label="Velas de 15 minutos de BTC, de las 08:15 a las 20:00" style="display: block">
+<path d="{{chart.grid}}" stroke="#EEF0F3" stroke-width="1" fill="none" />
+<path d="M6 524H760" stroke="#E4E5E5" stroke-width="1" fill="none" />
+<path d="{{chart.vUp}}" fill="#BFE5DD" />
+<path d="{{chart.vDn}}" fill="#F8C9CF" />
+<path d="{{chart.wUp}}" stroke="#089981" stroke-width="1.2" fill="none" />
+<path d="{{chart.wDn}}" stroke="#F23645" stroke-width="1.2" fill="none" />
+<path d="{{chart.bUp}}" fill="#089981" />
+<path d="{{chart.bDn}}" fill="#F23645" />
+<path d="{{chart.lastLine}}" stroke="#089981" stroke-width="1" stroke-dasharray="3 3" fill="none" />
+<path d="{{chart.marker}}" fill="#7B1FA2" />
+<text x="{{chart.markerX}}" y="{{chart.markerY}}" text-anchor="middle" font-size="10" fill="#6A1B9A" font-weight="600">swing alto · 60,978</text>
+<text x="766" y="{{chart.ty0}}" font-size="10" fill="#8A9099">58,800</text>
+<text x="766" y="{{chart.ty1}}" font-size="10" fill="#8A9099">59,200</text>
+<text x="766" y="{{chart.ty2}}" font-size="10" fill="#8A9099">59,600</text>
+<text x="766" y="{{chart.ty3}}" font-size="10" fill="#8A9099">60,000</text>
+<text x="766" y="{{chart.ty4}}" font-size="10" fill="#8A9099">60,400</text>
+<text x="766" y="{{chart.ty5}}" font-size="10" fill="#8A9099">60,800</text>
+<text x="76.5" y="545" text-anchor="middle" font-size="10" fill="#8A9099">09:15</text>
+<text x="201.8" y="545" text-anchor="middle" font-size="10" fill="#8A9099">11:15</text>
+<text x="327.2" y="545" text-anchor="middle" font-size="10" fill="#8A9099">13:15</text>
+<text x="452.5" y="545" text-anchor="middle" font-size="10" fill="#8A9099">15:15</text>
+<text x="577.8" y="545" text-anchor="middle" font-size="10" fill="#8A9099">17:15</text>
+<text x="703.2" y="545" text-anchor="middle" font-size="10" fill="#8A9099">19:15</text>
+<text x="766" y="436" font-size="10" fill="#8A9099">Volumen</text>
+<rect x="762" y="{{chart.lastTagY}}" width="60" height="17" rx="2" fill="#089981" />
+<text x="792" y="{{chart.lastTextY}}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#FFFFFF">60,039</text>
+</svg>
+</div>
+<div style="padding: 8px 14px 10px; border-top: 1px solid #EEF0F3; display: grid; grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)); gap: 14px; font-size: 11px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5F6670">Rango 24 h · 58,188.7 a 60,978.3</span><span style="position: relative; height: 5px; border-radius: 3px; background: #EEF0F3"><span style="position: absolute; top: -2px; left: 66%; width: 3px; height: 9px; border-radius: 1px; background: #1F2328"></span></span></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Funding</span><b>+0.0100%</b></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Interés abierto</span><b>4.18 B</b></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Volumen 24 h</span><b>4.91 B</b></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Último swing</span><b style="color: #6A1B9A">alto · 13:15</b></div>
+</div>
+</section>
+
+<nav aria-label="Panel plegado" style="width: 40px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0">
+<button type="button" aria-label="Mercado" style="width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h12M4 11V7M8 11V3M12 11V6" /></svg></button>
+<button type="button" aria-label="Scanner" style="position: relative; width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg><span style="position: absolute; top: 2px; right: 2px; font-size: 8.5px; font-weight: 700; padding: 0 3px; border-radius: 6px; background: #2962FF; color: #FFFFFF">23</span></button>
+<button type="button" aria-label="Detectores" style="position: relative; width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v2M8 12v2M2 8h2M12 8h2" /><circle cx="8" cy="8" r="3" /></svg><span style="position: absolute; top: 2px; right: 2px; font-size: 8.5px; font-weight: 700; padding: 0 3px; border-radius: 6px; background: #F57C00; color: #FFFFFF">5</span></button>
+</nav>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = {"BTC":[0.19,0.34,0.18,0.34,0.5,0.53,0.21,-0.72,-0.97,-0.88,-0.27,-0.52,0.67,1.14,1.15,1.57,1.71,2.39,1.88,1.31,0.2,-0.39,1.46,1.46],"ETH":[0.19,0.4,0.19,0.29,0.59,0.55,0.38,-0.86,-1.41,-1.09,-0.28,-0.43,0.75,0.98,0.98,1.36,1.24,1.91,1.49,0.88,-0.27,-0.82,1.1,1.06],"SOL":[0.37,0.54,0.04,0.37,0.77,0.73,0.8,-0.51,-1.1,-0.88,0.28,0.43,1.86,2.38,2.35,2.65,2.55,3.29,2.55,1.61,0.17,-0.48,1.77,1.62],"XRP":[0.1,0.11,-0.32,-0.45,-0.37,-0.6,-0.98,-1.74,-1.93,-1.94,-1.34,-1.21,0.27,0.78,0.83,1.12,0.81,1.23,0.91,0.21,-1.06,-1.38,0.3,0.28],"DOGE":[0.18,0.2,-0.07,-0.12,0.27,-0.02,0.07,-0.94,-1.24,-1.37,-0.44,-0.18,1.61,2.61,2.36,2.96,2.71,3.25,2.7,1.79,0.51,-0.2,1.95,1.74],"BNB":[0.03,0.11,-0.06,0.14,0.25,0.15,0.01,-0.85,-1.39,-1.39,-0.7,-0.69,0.21,0.19,0.04,0.64,0.95,1.52,1.15,0.56,-0.44,-0.74,1.02,0.81],"LINK":[0.26,0.89,1.27,1.54,2.73,2.39,2.86,1.7,0.99,0.8,1.73,1.74,2.96,2.7,2.54,2.44,2.84,3.22,2.66,2.0,0.63,-0.1,1.61,1.22],"SUI":[-0.11,-0.29,-0.6,-0.32,-0.08,-0.37,-0.44,-1.32,-2.05,-2.08,-0.92,-0.69,0.67,1.22,1.24,1.76,1.73,1.74,1.12,0.46,-1.21,-1.53,0.55,0.29],"ADA":[-0.21,-0.21,-0.62,-0.41,-0.48,-1.24,-1.17,-2.14,-2.97,-2.9,-2.07,-1.79,-0.69,0.14,0.07,0.69,0.76,0.97,-0.14,-0.83,-2.14,-2.42,-0.48,-0.62],"AVAX":[0.03,-0.02,-0.37,-0.22,0.05,-0.33,-0.34,-1.68,-2.34,-2.5,-1.72,-1.43,-0.05,0.37,0.45,0.84,0.62,1.06,0.45,-0.23,-2.11,-2.76,-0.78,-0.9],"INJ":[-0.67,-0.48,-0.91,-1.33,-1.41,-1.66,-2.1,-3.04,-4.03,-3.73,-2.08,-1.89,-0.64,-0.32,-1.66,-1.6,-1.78,-0.06,-1.25,-2.56,-3.9,-4.77,-2.21,-2.29],"ZEC":[0.3,0.77,0.05,0.47,0.76,-0.3,-0.72,-2.33,-3.61,-3.15,-0.09,-0.38,0.51,1.56,2.43,3.37,4.2,5.34,3.87,2.59,0.2,-0.1,4.75,6.32],"KORU":[0.66,2.64,2.47,2.8,3.46,3.29,3.13,1.65,1.15,1.32,4.78,5.27,7.41,8.07,9.23,10.05,10.38,10.54,11.53,9.06,7.25,5.93,8.57,9.23],"HYPE":[0.04,0.4,-0.16,-0.25,1.26,0.63,0.65,-0.71,-1.53,-1.19,0.36,0.82,1.77,2.85,3.73,5.14,6.26,5.82,4.61,3.88,1.8,1.41,6.05,4.99],"PEPE":[-0.41,-0.97,-1.97,-1.76,-1.62,-1.88,-1.67,-2.17,-3.02,-3.14,-0.18,-0.35,1.53,2.64,2.23,2.58,3.29,3.52,3.02,1.73,-0.32,-0.18,2.53,3.49],"ONDO":[-1.5,-0.68,-3.37,-4.29,-5.56,-6.92,-7.67,-7.5,-8.18,-7.87,-7.02,-6.41,-5.21,-4.64,-4.74,-3.99,-4.06,-3.51,-4.36,-5.25,-7.12,-7.19,-5.25,-5.52],"TRUMP":[0.53,1.73,1.2,0.4,-1.6,-1.73,-1.46,-1.46,-1.46,-4.26,-3.06,-0.93,-1.46,-1.86,-3.72,-3.46,-3.72,-3.46,-4.52,-5.45,-6.52,-7.05,-6.38,-6.91],"WLFI":[4.35,9.06,4.72,7.78,6.55,6.49,5.94,3.86,4.65,2.33,2.94,-0.12,1.29,-1.53,-1.41,-1.47,-1.53,-2.88,-4.78,-1.71,-1.65,-2.63,-11.21,-15.43]};
+    const BTC = [[58866,60019,58850,59774,100],[59774,60091,59526,59547,37],[59547,59690,59360,59651,24],[59651,59774,59556,59571,13],[59571,59684,59533,59649,9],[59649,60180,59584,59965,37],[59965,60020,59860,59901,8],[59901,59931,59802,59847,8],[59847,59980,59830,59918,8],[59918,60020,59871,59988,5],[59988,60053,59921,59958,3],[59958,60030,59843,59855,13],[59855,60089,59850,60044,10],[60044,60096,59977,59993,8],[59993,60128,59980,60091,4],[60091,60234,60011,60100,10],[60100,60100,59800,59850,12],[59850,59969,59850,59915,5],[59915,60053,59880,60042,6],[60042,60203,59973,60188,10],[60188,60978,60180,60726,68],[60726,60840,60492,60612,26],[60612,60672,60571,60608,6],[60608,60700,60566,60589,6],[60589,60625,60332,60364,11],[60364,60461,60312,60381,10],[60381,60461,60378,60434,2],[60434,60525,60276,60286,6],[60286,60367,60137,60300,12],[60300,60314,60200,60206,3],[60206,60255,60180,60211,2],[60211,60211,59700,59946,24],[59946,59952,59660,59690,17],[59690,59692,59180,59304,41],[59304,59520,59276,59481,15],[59481,59551,59163,59290,14],[59290,59522,59274,59462,8],[59462,59484,59291,59303,5],[59303,59382,59207,59382,7],[59382,59436,58730,58940,44],[58940,59308,58940,59306,17],[59306,59944,59301,59894,47],[59894,60045,59816,59978,16],[59978,60135,59880,60038,18],[60038,60121,59825,60003,31],[60003,60104,59916,60038,8],[60038,60228,59974,60174,16],[60174,60235,59990,60039,6]];
+    const row = (sym, price, chg, vol, extra = {}) => {
+      const s = S[sym];
+      const lo = Math.min(...s), hi = Math.max(...s);
+      const up = chg >= 0;
+      return {
+        sym, price, vol, up, down: !up, chg: `${Math.abs(chg).toFixed(2)}%`, color: up ? '#089981' : '#F23645',
+        spark: s.map((v, i) => `${(i * 60 / (s.length - 1)).toFixed(1)},${(16 - (v - lo) / ((hi - lo) || 1) * 14).toFixed(1)}`).join(' '),
+        swing: !!extra.swing, tag: extra.tag || '', bg: extra.selected ? '#EEF3FF' : '#FFFFFF', rail: extra.selected ? 'inset 3px 0 0 #2962FF' : 'none',
+      };
+    };
+    const groups = [
+      { name: 'Mis monedas', color: '#2962FF', note: 'tu orden', count: 23, rows: [
+        row('BTC', '60,033.0', 1.43, '4.91 B', { swing: true, selected: true }), row('ETH', '1,656.98', 1.04, '1.74 B', { swing: true }),
+        row('SOL', '71.390', 1.75, '419 M', { swing: true }), row('XRP', '0.9397', 0.22, '181 M', { swing: true }), row('DOGE', '0.05736', 1.81, '85 M', { swing: true }),
+        row('LINK', '9.112', 1.21, '30 M'), row('BNB', '554.90', 0.73, '17 M'), row('SUI', '0.65520', 0.21, '34 M'), row('ADA', '0.1440', -0.55, '31 M'),
+        row('AVAX', '6.382', -0.82, '16 M'), row('INJ', '6.1010', -2.77, '14 M') ] },
+      { name: 'En juego', color: '#00796B', note: 'del scanner · por volumen', count: 23, rows: [
+        row('KORU', '6.63', 9.05, '33 M', { tag: 'vol ×3.0' }), row('ZEC', '766.62', 6.48, '323 M', { tag: 'vol ×3.4' }), row('HYPE', '65.520', 4.96, '168 M', { tag: 'vol ×2.6' }),
+        row('PEPE', '0.0035160', 4.12, '76 M', { tag: 'vol ×4.1' }), row('ONDO', '0.2768', -5.04, '37 M', { tag: 'vol ×2.2' }), row('TRUMP', '0.698', -6.56, '40 M', { tag: 'vol ×1.9' }) ] },
+    ].map(g => ({ ...g, more: `${g.count - g.rows.length} más · ver las ${g.count} ›` }));
+    const PW = 752, TOP = 36, H = 376, VTOP = 426, VH = 98;
+    const f = (x) => x.toFixed(1);
+    const lo = Math.min(...BTC.map(r => r[2])), hi = Math.max(...BTC.map(r => r[1]));
+    const span = hi - lo;
+    const cw = PW / BTC.length, bw = cw * 0.64;
+    const y = (v) => TOP + H * (1 - (v - lo) / span);
+    let wUp = '', wDn = '', bUp = '', bDn = '', vUp = '', vDn = '';
+    BTC.forEach((r, i) => {
+      const x = 6 + i * cw + cw / 2;
+      const up = r[3] >= r[0];
+      const wick = `M${f(x)} ${f(y(r[1]))}V${f(y(r[2]))}`;
+      const top = y(Math.max(r[0], r[3]));
+      const bh = Math.max(1, y(Math.min(r[0], r[3])) - top);
+      const body = `M${f(x - bw / 2)} ${f(top)}h${f(bw)}v${f(bh)}h${f(-bw)}Z`;
+      const vh = Math.max(1, r[4] / 100 * VH);
+      const vol = `M${f(x - bw / 2)} ${f(VTOP + VH - vh)}h${f(bw)}v${f(vh)}h${f(-bw)}Z`;
+      if (up) { wUp += wick; bUp += body; vUp += vol; } else { wDn += wick; bDn += body; vDn += vol; }
+    });
+    const levels = [58800, 59200, 59600, 60000, 60400, 60800];
+    const ly = y(BTC[BTC.length - 1][3]);
+    const mx = 6 + 20 * cw + cw / 2, my = y(BTC[20][1]) - 5;
+    const chart = {
+      wUp, wDn, bUp, bDn, vUp, vDn,
+      grid: levels.map(v => `M6 ${f(y(v))}H760`).join(''),
+      ty0: f(y(levels[0]) + 3.5), ty1: f(y(levels[1]) + 3.5), ty2: f(y(levels[2]) + 3.5),
+      ty3: f(y(levels[3]) + 3.5), ty4: f(y(levels[4]) + 3.5), ty5: f(y(levels[5]) + 3.5),
+      lastLine: `M6 ${f(ly)}H762`, lastTagY: f(ly - 8.5), lastTextY: f(ly + 4),
+      marker: `M${f(mx - 5)} ${f(my - 8)}h10l-5 8Z`, markerX: f(mx), markerY: f(my - 12),
+    };
+    return { groups, chart };
+  }
+}
+</script>
+</body>
+</html>

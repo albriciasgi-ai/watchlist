@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Watchlist · Tarjetas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden; font-variant-numeric: tabular-nums">
+
+<header style="height: 44px; flex-shrink: 0; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; padding: 0 12px 0 14px; font-size: 12px; white-space: nowrap">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-size: 13px; font-weight: 600; margin: 0 16px 0 7px">Altagracia</span>
+<nav aria-label="Módulos" style="display: flex; align-items: stretch; height: 44px">
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Gráfico</button>
+<button type="button" aria-current="page" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid #2962FF; color: #1F2328; font-weight: 600; font-family: inherit; font-size: 12px">Watchlist</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Semáforos</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Journal</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Bot</button>
+<button type="button" style="display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 10px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px">Más ▾</button>
+</nav>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #FCEFCB; color: #7A5300; font-size: 12px; font-weight: 600"><span style="width: 7px; height: 7px; border-radius: 50%; background: #D99A06"></span>DEMO · Cuenta principal</span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="color: #5F6670">Abierto <b style="color: #1F2328">0.00</b></span>
+<span style="color: #5F6670; margin-left: 12px">Hoy <b style="color: #1F2328">0.00</b></span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Bybit<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Datos</span>
+<button type="button" style="margin-left: 12px; padding: 4px 9px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #C2172C; font-family: inherit; font-size: 11px; font-weight: 600">Pausar</button>
+</header>
+
+<div style="height: 46px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 12px; white-space: nowrap">
+<div role="tablist" aria-label="Vistas de la Watchlist" style="display: flex; gap: 2px; padding: 3px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<a href="Main.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Gráficos</a>
+<span role="tab" aria-selected="true" style="padding: 5px 12px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Tarjetas</span>
+<a href="Opcion-Lista.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Lista</a>
+<a href="Opcion-Mapa.dc.html" role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670; text-decoration: none">Mapa</a>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Monedas</span><b style="font-weight: 600">Mis monedas + En juego</b> ▾</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Ventana</span><b style="font-weight: 600">24 h</b> ▾</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Ordenar</span><b style="font-weight: 600">Más movimiento</b> ▾</span>
+<div role="group" aria-label="Escala" style="display: flex; gap: 1px; padding: 2px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 7px; font-size: 11px">
+<span style="padding: 3px 9px; border-radius: 5px; background: #2962FF; color: #FFFFFF; font-weight: 600">Escala común</span><span style="padding: 3px 9px; border-radius: 5px; color: #5F6670">Propia</span>
+</div>
+<span style="flex: 1"></span>
+<span style="font-size: 11px; color: #5F6670">15 de 31 · <a href="Main.dc.html">mostrar todas</a></span>
+<button type="button" aria-label="Mostrar el panel" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #5F6670"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg></button>
+</div>
+
+<div style="flex: 1; min-height: 0; padding: 0 16px 10px; display: flex; flex-direction: column; gap: 8px">
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="15">
+<article style="background: #FFFFFF; border: 1px solid {{c.border}}; border-radius: 8px; padding: 9px 11px 8px; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden; position: relative">
+<div style="display: flex; align-items: center; gap: 6px">
+<b style="font-size: 13px">{{c.sym}}</b>
+<span style="width: 6px; height: 6px; border-radius: 50%; background: {{c.srcColor}}" title="{{c.src}}"></span>
+<span style="flex: 1"></span>
+<sc-if value="{{c.up}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #E6F5F2; color: #067D69">▲ {{c.chg}}</span></sc-if>
+<sc-if value="{{c.down}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #FDECEE; color: #C2172C">▼ {{c.chg}}</span></sc-if>
+</div>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-size: 15px; font-weight: 600">{{c.price}}</b><span style="font-size: 10.5px; color: #8A9099">vol 24 h {{c.vol}}</span></div>
+<svg width="234" height="86" viewBox="0 0 234 86" role="img" aria-label="{{c.aria}}" style="display: block; flex-shrink: 0">
+<rect x="0" y="{{c.bandY}}" width="234" height="{{c.bandH}}" fill="#F2F3F5" />
+<path d="{{c.zero}}" stroke="#C9CDD3" stroke-width="1" stroke-dasharray="3 3" fill="none" />
+<path d="{{c.area}}" fill="{{c.fill}}" />
+<polyline points="{{c.line}}" fill="none" stroke="{{c.color}}" stroke-width="1.6" stroke-linejoin="round" />
+<circle cx="{{c.lastX}}" cy="{{c.lastY}}" r="2.6" fill="{{c.color}}" />
+<text x="2" y="9" font-size="8.5" fill="#8A9099" fill-opacity="{{c.axisOpacity}}">+12%</text><text x="2" y="84" font-size="8.5" fill="#8A9099" fill-opacity="{{c.axisOpacity}}">−16%</text>
+</svg>
+<div style="display: flex; align-items: center; gap: 4px; min-height: 16px; overflow: hidden; white-space: nowrap">
+<sc-for list="{{c.chips}}" as="k" hint-placeholder-count="2"><span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: {{k.bg}}; color: {{k.fg}}">{{k.text}}</span></sc-for>
+</div>
+</article>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; font-size: 11px; color: #5F6670">
+<span>Misma escala en todas: de −16% a +12% en 24 h, así se ve cuál se movió más.</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 14px; height: 8px; background: #F2F3F5"></span>banda de ±1%</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2962FF"></span>Mis monedas</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #00796B"></span>En juego</span>
+<span style="flex: 1"></span>
+<span>Un clic abre su gráfico · el borde azul es la elegida</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = {"BTC":[0.19,0.34,0.18,0.34,0.5,0.53,0.21,-0.72,-0.97,-0.88,-0.27,-0.52,0.67,1.14,1.15,1.57,1.71,2.39,1.88,1.31,0.2,-0.39,1.46,1.46],"ETH":[0.19,0.4,0.19,0.29,0.59,0.55,0.38,-0.86,-1.41,-1.09,-0.28,-0.43,0.75,0.98,0.98,1.36,1.24,1.91,1.49,0.88,-0.27,-0.82,1.1,1.06],"SOL":[0.37,0.54,0.04,0.37,0.77,0.73,0.8,-0.51,-1.1,-0.88,0.28,0.43,1.86,2.38,2.35,2.65,2.55,3.29,2.55,1.61,0.17,-0.48,1.77,1.62],"DOGE":[0.18,0.2,-0.07,-0.12,0.27,-0.02,0.07,-0.94,-1.24,-1.37,-0.44,-0.18,1.61,2.61,2.36,2.96,2.71,3.25,2.7,1.79,0.51,-0.2,1.95,1.74],"LINK":[0.26,0.89,1.27,1.54,2.73,2.39,2.86,1.7,0.99,0.8,1.73,1.74,2.96,2.7,2.54,2.44,2.84,3.22,2.66,2.0,0.63,-0.1,1.61,1.22],"INJ":[-0.67,-0.48,-0.91,-1.33,-1.41,-1.66,-2.1,-3.04,-4.03,-3.73,-2.08,-1.89,-0.64,-0.32,-1.66,-1.6,-1.78,-0.06,-1.25,-2.56,-3.9,-4.77,-2.21,-2.29],"ARB":[-0.13,-0.04,-0.21,-0.13,0.05,-0.21,-0.31,-0.93,-1.53,-2.1,-0.54,-0.34,0.84,1.26,1.15,1.2,0.9,0.9,-0.06,-1.22,-2.94,-3.01,-1.17,-1.34],"DOT":[-0.31,0.03,-0.02,0.08,-0.06,-0.58,-0.89,-1.97,-2.22,-2.33,-1.24,-1.13,-0.16,0.05,0.08,0.69,0.34,0.75,0.14,-0.75,-2.65,-3.08,-1.22,-1.53],"ZEC":[0.3,0.77,0.05,0.47,0.76,-0.3,-0.72,-2.33,-3.61,-3.15,-0.09,-0.38,0.51,1.56,2.43,3.37,4.2,5.34,3.87,2.59,0.2,-0.1,4.75,6.32],"HYPE":[0.04,0.4,-0.16,-0.25,1.26,0.63,0.65,-0.71,-1.53,-1.19,0.36,0.82,1.77,2.85,3.73,5.14,6.26,5.82,4.61,3.88,1.8,1.41,6.05,4.99],"PEPE":[-0.41,-0.97,-1.97,-1.76,-1.62,-1.88,-1.67,-2.17,-3.02,-3.14,-0.18,-0.35,1.53,2.64,2.23,2.58,3.29,3.52,3.02,1.73,-0.32,-0.18,2.53,3.49],"ONDO":[-1.5,-0.68,-3.37,-4.29,-5.56,-6.92,-7.67,-7.5,-8.18,-7.87,-7.02,-6.41,-5.21,-4.64,-4.74,-3.99,-4.06,-3.51,-4.36,-5.25,-7.12,-7.19,-5.25,-5.52],"TRUMP":[0.53,1.73,1.2,0.4,-1.6,-1.73,-1.46,-1.46,-1.46,-4.26,-3.06,-0.93,-1.46,-1.86,-3.72,-3.46,-3.72,-3.46,-4.52,-5.45,-6.52,-7.05,-6.38,-6.91],"WLFI":[4.35,9.06,4.72,7.78,6.55,6.49,5.94,3.86,4.65,2.33,2.94,-0.12,1.29,-1.53,-1.41,-1.47,-1.53,-2.88,-4.78,-1.71,-1.65,-2.63,-11.21,-15.43],"KORU":[0.66,2.64,2.47,2.8,3.46,3.29,3.13,1.65,1.15,1.32,4.78,5.27,7.41,8.07,9.23,10.05,10.38,10.54,11.53,9.06,7.25,5.93,8.57,9.23]};
+    const MIS = { src: 'Mis monedas', srcColor: '#2962FF' };
+    const JUEGO = { src: 'En juego', srcColor: '#00796B' };
+    const why = (text) => ({ text, bg: '#F2F3F5', fg: '#3B4048' });
+    const swing = { text: 'Swing en vivo', bg: '#F1EAF8', fg: '#6A1B9A' };
+    const META = [
+      { sym: 'WLFI', chg: 13.10, price: '0.01373', vol: '110 M', ...JUEGO, chips: [why('vol ×5.8'), { text: 'aviso', bg: '#FDECEE', fg: '#C2172C' }] },
+      { sym: 'KORU', chg: 9.05, price: '6.63', vol: '33 M', ...JUEGO, chips: [why('vol ×3.0'), why('funding +0.34%')] },
+      { sym: 'TRUMP', chg: -6.56, price: '0.698', vol: '40 M', ...JUEGO, chips: [why('vol ×1.9')] },
+      { sym: 'ZEC', chg: 6.48, price: '766.62', vol: '323 M', ...JUEGO, chips: [why('vol ×3.4'), { text: '0.08 R', bg: '#E6F5F2', fg: '#067D69' }], selected: true },
+      { sym: 'ONDO', chg: -5.04, price: '0.2768', vol: '37 M', ...JUEGO, chips: [why('vol ×2.2')] },
+      { sym: 'HYPE', chg: 4.96, price: '65.520', vol: '168 M', ...JUEGO, chips: [why('vol ×2.6'), why('tendencia 7 d')] },
+      { sym: 'PEPE', chg: 4.12, price: '0.0035160', vol: '76 M', ...JUEGO, chips: [why('vol ×4.1')] },
+      { sym: 'INJ', chg: -2.77, price: '6.1010', vol: '14 M', ...MIS, chips: [] },
+      { sym: 'DOGE', chg: 1.81, price: '0.05736', vol: '85 M', ...MIS, chips: [swing] },
+      { sym: 'SOL', chg: 1.75, price: '71.390', vol: '419 M', ...MIS, chips: [swing] },
+      { sym: 'DOT', chg: -1.67, price: '0.6284', vol: '7 M', ...MIS, chips: [] },
+      { sym: 'ARB', chg: -1.50, price: '0.10970', vol: '12 M', ...MIS, chips: [swing] },
+      { sym: 'BTC', chg: 1.43, price: '60,033.0', vol: '4.9 B', ...MIS, chips: [swing, { text: 'Swing alto 13:15', bg: '#FDEBD3', fg: '#8A4100' }] },
+      { sym: 'LINK', chg: 1.21, price: '9.112', vol: '30 M', ...MIS, chips: [] },
+      { sym: 'ETH', chg: 1.04, price: '1,656.98', vol: '1.7 B', ...MIS, chips: [swing] },
+    ];
+    const W = 234, H = 86, TOP = 4, BOT = 82, LO = -16, HI = 12;
+    const y = (v) => TOP + (BOT - TOP) * (1 - (v - LO) / (HI - LO));
+    const cards = META.map((m, i) => {
+      const s = S[m.sym];
+      const pts = s.map((v, j) => [j * (W - 6) / (s.length - 1) + 3, y(v)]);
+      const line = pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      const zy = y(0);
+      const area = `M${pts[0][0].toFixed(1)} ${zy.toFixed(1)}` + pts.map(p => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('') + `L${pts[pts.length - 1][0].toFixed(1)} ${zy.toFixed(1)}Z`;
+      const up = m.chg >= 0;
+      return {
+        ...m, up, down: !up, chg: `${Math.abs(m.chg).toFixed(2)}%`,
+        line, area, zero: `M0 ${zy.toFixed(1)}H${W}`,
+        bandY: y(1).toFixed(1), bandH: (y(-1) - y(1)).toFixed(1),
+        color: up ? '#089981' : '#F23645', fill: up ? 'rgba(8, 153, 129, 0.10)' : 'rgba(242, 54, 69, 0.10)',
+        lastX: pts[pts.length - 1][0].toFixed(1), lastY: pts[pts.length - 1][1].toFixed(1),
+        border: m.selected ? '#2962FF' : '#E4E5E5', axisOpacity: i % 5 === 0 ? 1 : 0,
+        aria: `${m.sym}: ${up ? 'sube' : 'baja'} ${Math.abs(m.chg).toFixed(2)}% en 24 horas`,
+      };
+    });
+    return { cards };
+  }
+}
+</script>
+</body>
+</html>

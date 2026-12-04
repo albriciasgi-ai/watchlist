@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tutorial: tu primera simulación manual</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E4FD8}a:hover{color:#133A9E}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1000px; box-sizing: border-box; background: #F7F8FA; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #131722; display: flex; flex-direction: column">
+
+  <div style="height: 64px; box-sizing: border-box; padding: 0 40px; background: #FFFFFF; border-bottom: 1px solid #E0E3EB; display: flex; align-items: center; gap: 20px">
+    <span style="font-size: 12px; font-weight: 700; color: #1E4FD8; letter-spacing: 0.06em">TUTORIAL · APP 1</span>
+    <span style="font-size: 17px; font-weight: 600">Tu primera simulación manual, con una orden por riesgo</span>
+    <span style="margin-left: auto; font-size: 13px; color: #5D606B">Paso {{stepNo}} de {{total}} · unos 25 minutos</span>
+    <div style="width: 200px; height: 6px; background: #E0E3EB; border-radius: 3px"><div style="width: {{pct}}; height: 6px; background: #089981; border-radius: 3px"></div></div>
+  </div>
+
+  <div style="flex: 1; display: flex; min-height: 0">
+    <div style="width: 300px; flex-shrink: 0; box-sizing: border-box; padding: 24px 16px; border-right: 1px solid #E0E3EB; background: #FFFFFF; display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+        <button onClick="{{ s.pick }}" style="{{ s.rowStyle }}">
+          <span style="{{ s.dotStyle }}">{{ s.mark }}</span>
+          <span style="text-align: left; line-height: 1.35">{{ s.short }}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="flex: 1; min-width: 0; padding: 32px 40px; display: flex; gap: 32px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.01em">{{cur.title}}</h1>
+        <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #2A2E39">{{cur.body}}</p>
+
+        <div style="position: relative; height: 380px; border: 1px solid #C9CEDB; border-radius: 12px; background: #FFFFFF; overflow: hidden">
+          <div style="height: 32px; border-bottom: 1px solid #E0E3EB; background: #FAFBFC; display: flex; align-items: center; padding: 0 12px; gap: 8px; font-size: 12px; color: #5D606B">
+            <span style="width: 10px; height: 10px; border-radius: 5px; background: #E0E3EB"></span><span style="width: 10px; height: 10px; border-radius: 5px; background: #E0E3EB"></span><span style="width: 10px; height: 10px; border-radius: 5px; background: #E0E3EB"></span>
+            <span style="margin-left: 10px">{{cur.shotLabel}}</span>
+          </div>
+          <svg width="100%" height="348" viewBox="0 0 760 348" preserveAspectRatio="none" aria-hidden="true">
+            <g stroke-width="2">
+              <line x1="60" y1="210" x2="60" y2="270" stroke="#F23645"/><rect x="53" y="220" width="14" height="36" fill="#F23645"/>
+              <line x1="90" y1="230" x2="90" y2="290" stroke="#089981"/><rect x="83" y="240" width="14" height="30" fill="#089981"/>
+              <line x1="120" y1="200" x2="120" y2="250" stroke="#089981"/><rect x="113" y="210" width="14" height="28" fill="#089981"/>
+              <line x1="150" y1="180" x2="150" y2="230" stroke="#089981"/><rect x="143" y="190" width="14" height="26" fill="#089981"/>
+              <line x1="180" y1="170" x2="180" y2="220" stroke="#F23645"/><rect x="173" y="182" width="14" height="20" fill="#F23645"/>
+              <line x1="210" y1="160" x2="210" y2="210" stroke="#089981"/><rect x="203" y="170" width="14" height="28" fill="#089981"/>
+              <line x1="240" y1="140" x2="240" y2="190" stroke="#089981"/><rect x="233" y="150" width="14" height="26" fill="#089981"/>
+              <line x1="270" y1="150" x2="270" y2="200" stroke="#F23645"/><rect x="263" y="158" width="14" height="24" fill="#F23645"/>
+            </g>
+          </svg>
+          <div style="{{cur.ringStyle}}"></div>
+          <div style="{{cur.badgeStyle}}">1</div>
+        </div>
+      </div>
+
+      <div style="width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="background: #E3F4EF; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+          <b style="font-size: 13px; color: #066B5A; letter-spacing: 0.04em">DEBERÍAS VER</b>
+          <span style="font-size: 14px; line-height: 1.55; color: #0B3D33">{{cur.expect}}</span>
+        </div>
+        <div style="background: #FFF5E0; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+          <b style="font-size: 13px; color: #7A4B00; letter-spacing: 0.04em">SI NO LO VES</b>
+          <span style="font-size: 14px; line-height: 1.55; color: #5C3900">{{cur.fail}}</span>
+          <a href="Problemas.dc.html" style="font-size: 13px; font-weight: 600">Abrir el diagnóstico</a>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #E0E3EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px">
+          <b style="font-size: 13px; color: #434651; letter-spacing: 0.04em">POR QUÉ IMPORTA</b>
+          <span style="font-size: 14px; line-height: 1.55; color: #2A2E39">{{cur.why}}</span>
+        </div>
+        <div style="margin-top: auto; display: flex; gap: 10px">
+          <button onClick="{{prev}}" style="flex: 1; height: 46px; border-radius: 8px; border: 1px solid #C9CEDB; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; color: #2A2E39; cursor: pointer">Atrás</button>
+          <button onClick="{{next}}" style="flex: 2; height: 46px; border-radius: 8px; border: none; background: #1E4FD8; font: inherit; font-size: 14px; font-weight: 600; color: #FFFFFF; cursor: pointer">{{nextLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 0 }; }
+  renderVals() {
+    const S = [
+      { short: 'Abrir App 1', title: '1. Abre App 1', shotLabel: 'localhost:5173 · menú de inicio', ring: [250, 120, 260, 90],
+        body: 'Doble clic en «1.start_backtester.bat». Se abren el backend (puerto 9000) y la página (5173). Elige «Simulación manual».',
+        expect: 'El menú de inicio con dos tarjetas: «Simulación manual» y «Backtesting global».',
+        fail: 'Si la página queda en «Cargando datos…» o algo nuevo no aparece, puede haber dos backends viejos en el 9000. Ciérralos y abre de nuevo.',
+        why: 'La simulación manual es donde practicas sin dinero y sin ver el futuro.' },
+      { short: 'Fecha al azar y oculta', title: '2. Elige moneda, marco y «Fecha al azar y oculta»', shotLabel: 'Configurar simulación', ring: [60, 60, 300, 140],
+        body: 'BTCUSDT, 15m y marca «Fecha al azar y oculta». La app elige un día con datos y no te dice cuál.',
+        expect: 'Un precio cerca de 100: con la fecha oculta el precio se muestra como índice, para que no delate la época.',
+        fail: 'Si ves precios reales (por ejemplo 91,240), la casilla quedó sin marcar. Vuelve a Configurar.',
+        why: 'Si reconoces la fecha, recuerdas lo que pasó y la práctica deja de valer.' },
+      { short: 'Reproducir y «Una vela más»', title: '3. Avanza el tiempo', shotLabel: 'Encabezado · reproducción', ring: [370, 20, 280, 70],
+        body: 'Pulsa Reproducir a 1000x o avanza con «Una vela más». Nada a la derecha de la hora simulada existe todavía.',
+        expect: 'Las velas se forman en vivo y la última siempre queda a la vista.',
+        fail: 'Si avanza a saltos con el 2.º gráfico abierto, recarga las dos pestañas.',
+        why: 'Decidir con la vela en formación es lo más parecido al vivo.' },
+      { short: 'Dibuja la caja TP/SL', title: '4. Dibuja tu caja TP/SL', shotLabel: 'Barra de dibujo · TP/SL', ring: [180, 130, 220, 150],
+        body: 'En la barra de dibujo elige «TP/SL» y haz clic sobre el gráfico. Arrastra el stop y el objetivo donde los quieres.',
+        expect: 'Una caja verde arriba y roja abajo (en un largo), con sus precios al borde.',
+        fail: 'Si no aparece, revisa que la barra de dibujo no esté contraída y que el clic sea sobre las velas.',
+        why: 'El panel toma la caja que tocaste por última vez: así nunca envías el stop de otra idea.' },
+      { short: 'Orden por riesgo', title: '5. Crea la orden con tamaño por riesgo', shotLabel: 'Panel de trading', ring: [450, 40, 210, 280],
+        body: 'En el panel elige «Por riesgo», 10 USDT y tipo Auto. Revisa la confirmación y créala.',
+        expect: 'La orden en el historial con su número. Si el precio estaba lejos, queda pendiente como Limit.',
+        fail: 'Un stop del lado equivocado bloquea el botón y dice el motivo debajo.',
+        why: 'El riesgo fijo hace comparables tus trades en R, también en el Observador.' },
+      { short: 'Léelo en el Observador', title: '6. Lee tu trade en el Observador', shotLabel: 'Observador · lectura de la orden', ring: [100, 90, 560, 200],
+        body: 'Cuando la orden se cierra, abre el Observador. Verás las tres imágenes (decisión, apertura y cierre) y lo que leía la regla.',
+        expect: 'Tu trade con su R, las 58 medidas y lo que elegiste para el análisis, numerado.',
+        fail: 'Si la lectura no aparece, la orden sigue abierta: se muestra solo al cerrarse.',
+        why: 'Ver qué tenían en común tus mejores trades es el objetivo de todo el registro.' }
+    ];
+    const i = this.state.i;
+    const cur0 = S[i];
+    const [x, y, w, h] = cur0.ring;
+    const cur = Object.assign({}, cur0, {
+      ringStyle: 'position: absolute; left: ' + x + 'px; top: ' + (y + 32) + 'px; width: ' + w + 'px; height: ' + h + 'px; border: 3px solid #1E4FD8; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(19,23,34,0.28)',
+      badgeStyle: 'position: absolute; left: ' + (x + w - 14) + 'px; top: ' + (y + 18) + 'px; width: 28px; height: 28px; border-radius: 14px; background: #1E4FD8; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px #FFFFFF'
+    });
+    const steps = S.map((s, k) => ({
+      short: s.short,
+      mark: k < i ? '✓' : String(k + 1),
+      pick: () => this.setState({ i: k }),
+      rowStyle: 'display: flex; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 8px 10px; border: none; border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; ' + (k === i ? 'background: #E8EEFC; color: #131722; font-weight: 600' : 'background: transparent; color: #434651'),
+      dotStyle: 'flex-shrink: 0; width: 26px; height: 26px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; ' + (k < i ? 'background: #089981; color: #FFFFFF' : (k === i ? 'background: #1E4FD8; color: #FFFFFF' : 'background: #E0E3EB; color: #434651'))
+    }));
+    return {
+      steps, cur,
+      stepNo: i + 1, total: S.length,
+      pct: Math.round(((i + 1) / S.length) * 100) + '%',
+      nextLabel: i === S.length - 1 ? 'Terminar' : 'Hecho, siguiente',
+      prev: () => this.setState({ i: Math.max(0, i - 1) }),
+      next: () => this.setState({ i: Math.min(S.length - 1, i + 1) })
+    };
+  }
+}
+</script>
+</body>
+</html>

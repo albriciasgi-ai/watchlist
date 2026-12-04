@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Semáforos con la tira de cada estrategia</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1D6B4C}a:hover{color:#14503A}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 840px; box-sizing: border-box; background: #F2F0EB; color: #1F1C18; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 0 12px; min-height: 44px; box-sizing: border-box; background: #FBF9F4; border-bottom: 1px solid #E1DED9">
+    <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="2" width="9" height="2.4" rx="1" fill="#1D6B4C"></rect><rect x="1" y="6.8" width="14" height="2.4" rx="1" fill="#C4A23B"></rect><rect x="1" y="11.6" width="6" height="2.4" rx="1" fill="#1D6B4C"></rect></svg>
+      Altagracia
+    </span>
+    <nav aria-label="Módulos" style="display: flex; flex-wrap: wrap; gap: 2px">
+      <button type="button" style="border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 13px 10px 11px; font: inherit; color: #5E574E; cursor: pointer">Gráfico</button>
+      <button type="button" style="border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 13px 10px 11px; font: inherit; color: #5E574E; cursor: pointer">Watchlist</button>
+      <button type="button" aria-current="page" style="border: 0; border-bottom: 2px solid #1D6B4C; background: transparent; padding: 13px 10px 11px; font: inherit; font-weight: 600; color: #1F1C18; cursor: pointer">Semáforos</button>
+      <button type="button" style="border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 13px 10px 11px; font: inherit; color: #5E574E; cursor: pointer">Journal</button>
+      <button type="button" style="border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 13px 10px 11px; font: inherit; color: #5E574E; cursor: pointer">Bot</button>
+      <button type="button" style="border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 13px 10px 11px; font: inherit; color: #5E574E; cursor: pointer">Más ▾</button>
+    </nav>
+    <span style="flex: 1"></span>
+    <span style="display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 14px; background: #EDE5CD; color: #6B5508; font-weight: 600"><span style="width: 7px; height: 7px; border-radius: 50%; background: #A6850C"></span>DEMO · Cuenta principal ▾</span>
+    <span style="color: #5E574E">Abierto <b style="color: #1F1C18">0.00</b></span>
+    <span style="color: #5E574E">Hoy <b style="color: #1F1C18">0.00</b></span>
+    <span style="display: flex; align-items: center; gap: 10px; color: #5E574E">
+      <span style="display: flex; align-items: center; gap: 4px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #0E8794"></span>Bot</span>
+      <span style="display: flex; align-items: center; gap: 4px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #0E8794"></span>Bybit</span>
+      <span style="display: flex; align-items: center; gap: 4px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #0E8794"></span>Datos</span>
+    </span>
+    <button type="button" style="border: 1px solid #E3B9B4; background: #FBF9F4; color: #B8352B; border-radius: 6px; padding: 5px 12px; font: inherit; cursor: pointer">Pausar</button>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px">
+    <span style="display: flex; gap: 2px; padding: 3px; border: 1px solid #E1DED9; border-radius: 8px; background: #FBF9F4">
+      <button type="button" aria-pressed="true" style="border: 0; border-radius: 6px; background: #E5EBE3; color: #1D6B4C; padding: 5px 12px; font: inherit; cursor: pointer">Tablero en vivo</button>
+      <button type="button" aria-pressed="false" style="border: 0; border-radius: 6px; background: transparent; color: #5E574E; padding: 5px 12px; font: inherit; cursor: pointer">Estrategias</button>
+      <button type="button" aria-pressed="false" style="border: 0; border-radius: 6px; background: transparent; color: #5E574E; padding: 5px 12px; font: inherit; cursor: pointer">Señales</button>
+    </span>
+    <span style="display: flex; gap: 2px; padding: 3px; border: 1px solid #E1DED9; border-radius: 8px; background: #FBF9F4">
+      <button type="button" aria-pressed="true" style="border: 0; border-radius: 6px; background: #E5EBE3; color: #1D6B4C; padding: 5px 12px; font: inherit; cursor: pointer">Mapa</button>
+      <button type="button" aria-pressed="false" style="border: 0; border-radius: 6px; background: transparent; color: #5E574E; padding: 5px 12px; font: inherit; cursor: pointer">Lista por etapa</button>
+    </span>
+    <a href="#">¿Qué es armar, ticket y semiautomática?</a>
+    <span style="flex: 1"></span>
+    <select aria-label="Marco" style="font: inherit; padding: 5px 8px; border: 1px solid #E1DED9; border-radius: 6px; background: #FBF9F4; color: #1F1C18"><option>Marco: todos</option></select>
+    <select aria-label="Moneda" style="font: inherit; padding: 5px 8px; border: 1px solid #E1DED9; border-radius: 6px; background: #FBF9F4; color: #1F1C18"><option>Moneda: todas</option></select>
+    <button type="button" style="border: 1px solid #E1DED9; border-radius: 14px; background: #FBF9F4; color: #1F1C18; padding: 4px 12px; font: inherit; cursor: pointer">Solo lo cercano</button>
+    <span style="color: #5E574E">martes 1 dic · 21:02</span>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 10px; padding: 0 12px 10px">
+    <section style="flex: 1 1 240px; background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="display: flex; justify-content: space-between; gap: 8px; color: #5E574E; font-size: 11px"><span>Vigilante</span><span>última vuelta 21:00 · próxima 21:05</span></span>
+      <b style="display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #0E8794"></span>vigilando</b>
+      <span style="color: #5E574E; font-size: 11px">2 estrategias en 1 moneda</span>
+    </section>
+    <section style="flex: 1 1 240px; background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="color: #5E574E; font-size: 11px">Señales de hoy · día de Colombia</span>
+      <b style="font-size: 16px; font-weight: 600">0 señales</b>
+      <span style="color: #5E574E; font-size: 11px">0 enviadas · 0 solo avisaron · 0 frenadas</span>
+    </section>
+    <section style="flex: 1 1 240px; background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="color: #5E574E; font-size: 11px">Ahora mismo</span>
+      <b style="font-size: 16px; font-weight: 600">0 señales · 0 a punto</b>
+      <span style="color: #5E574E; font-size: 11px">1 en marcha · 1 quieta</span>
+    </section>
+    <section style="flex: 1 1 240px; background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px">
+      <span style="display: flex; justify-content: space-between; gap: 8px; color: #5E574E; font-size: 11px"><span>Semiautomática</span><span style="color: #1D6B4C">tope 5/día</span></span>
+      <span style="display: flex; align-items: center; gap: 8px">
+        <span style="width: 30px; height: 16px; border-radius: 8px; background: #1D6B4C; position: relative; flex: none"><span style="position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF"></span></span>
+        <b style="font-size: 16px; font-weight: 600">Encendida</b>
+        <span style="flex: 1"></span>
+        <button type="button" style="border: 1px solid #E3B9B4; background: #FBF9F4; color: #B8352B; border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 11px; cursor: pointer">Apagar todo</button>
+      </span>
+      <span style="color: #5E574E; font-size: 11px">0 de 5 órdenes hoy · <span style="color: #B8352B">el bot bloquea CENTRAL</span></span>
+    </section>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 0 12px 12px; flex: 1">
+    <section aria-label="Mapa de los semáforos" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; min-height: 560px; background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 600">Qué tan lista está cada estrategia</h2>
+        <span style="color: #5E574E">lo más cerca de una señal primero</span>
+        <span style="flex: 1"></span>
+        <span style="display: flex; align-items: center; gap: 12px; color: #5E574E">
+          <span style="display: flex; align-items: center; gap: 4px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #0B6973"></span>0 en verde</span>
+          <span style="display: flex; align-items: center; gap: 4px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #ECD986"></span>1 en amarillo</span>
+          <span style="display: flex; align-items: center; gap: 4px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #FBF9F4; border: 1px solid #C9C4BB; box-sizing: border-box"></span>1 en blanco</span>
+        </span>
+        <select aria-label="Un cuadro por" style="font: inherit; padding: 5px 8px; border: 1px solid #E1DED9; border-radius: 6px; background: #FBF9F4; color: #1F1C18"><option>Uno por estrategia y moneda</option></select>
+      </div>
+      <div style="color: #5E574E; font-size: 11px">Próximos cierres: <b style="color: #1F1C18; font-weight: 600">5m</b> a las 21:05 · en 3 min · 2 por mirar · una señal solo llega al cerrar una vela</div>
+
+      <div style="display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; flex: 1; min-height: 390px; padding-top: 4px">
+        <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="2">
+          <button type="button" style="width: 296px; height: 180px; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: {{ t.border }}; background: {{ t.bg }}; color: {{ t.fg }}; display: flex; flex-direction: column; align-items: stretch; gap: 5px; text-align: left; font: inherit; cursor: pointer">
+            <span style="display: flex; align-items: center; gap: 6px">
+              <b style="font-size: 13px; font-weight: 600">{{ t.coin }}</b>
+              <span style="flex: 1"></span>
+              <span style="font-size: 11px; padding: 1px 8px; border-radius: 9px; background: {{ t.badgeBg }}">{{ t.stage }}</span>
+            </span>
+            <span style="display: flex; align-items: center; gap: 6px; font-size: 11px">
+              <span>{{ t.name }}</span>
+              <span style="flex: 1"></span>
+              <span>{{ t.tf }}</span>
+            </span>
+            <span style="display: flex; flex-direction: column; gap: 2px; width: 255px; margin-top: 3px">
+              <span style="display: flex; align-items: center; gap: 4px">
+                <span style="width: 12px"></span>
+                <span style="display: flex; gap: 1px">
+                  <sc-for list="{{ t.marks }}" as="m" hint-placeholder-count="30">
+                    <span style="width: 7px; height: 9px; font-size: 8px; line-height: 9px; text-align: center; color: {{ m.fg }}">{{ m.glyph }}</span>
+                  </sc-for>
+                </span>
+              </span>
+              <sc-for list="{{ t.rows }}" as="row" hint-placeholder-count="3">
+                <span style="display: flex; align-items: center; gap: 4px">
+                  <span style="width: 12px; font-size: 10px; font-weight: 600; color: {{ row.fg }}">{{ row.label }}</span>
+                  <span style="display: flex; gap: 1px">
+                    <sc-for list="{{ row.cells }}" as="cell" hint-placeholder-count="30">
+                      <span style="width: 7px; height: 9px; border-radius: 1.5px; background: {{ cell.bg }}; outline: {{ cell.ring }}"></span>
+                    </sc-for>
+                  </span>
+                </span>
+              </sc-for>
+              <span style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 1px; padding-left: 16px">
+                <span>{{ t.span }}</span>
+                <span>ahora ↑</span>
+              </span>
+            </span>
+            <span style="margin-top: auto; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ t.hint }}</span>
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding-top: 8px; border-top: 1px solid #EEECE7; font-size: 11px; color: #5E574E">
+        <span style="display: flex; flex-wrap: wrap; gap: 3px">
+          <span style="padding: 2px 7px; border-radius: 4px; background: #FBF9F4; border: 1px solid #C9C4BB; color: #1F1C18">quieta</span>
+          <span style="padding: 2px 7px; border-radius: 4px; background: #F6EDCB; color: #111418">contexto</span>
+          <span style="padding: 2px 7px; border-radius: 4px; background: #F1E4AC; color: #111418">cerca</span>
+          <span style="padding: 2px 7px; border-radius: 4px; background: #ECD986; color: #111418">en la zona</span>
+          <span style="padding: 2px 7px; border-radius: 4px; background: #E6CB56; color: #111418">gatillo</span>
+          <span style="padding: 2px 7px; border-radius: 4px; background: #AAD2D3; color: #111418">señal reciente</span>
+          <span style="padding: 2px 7px; border-radius: 4px; background: #6DB5BA; color: #111418">a punto</span>
+          <span style="padding: 2px 7px; border-radius: 4px; background: #0B6973; color: #FFFFFF">señal</span>
+        </span>
+        <span style="display: flex; align-items: center; gap: 5px">
+          La tira: sus últimas 30 velas · C contexto · Z zona · 1, 2 pasos:
+          <span style="width: 7px; height: 9px; border-radius: 1.5px; background: rgba(31, 28, 24, 0.8)"></span>sí
+          <span style="width: 7px; height: 9px; border-radius: 1.5px; background: rgba(31, 28, 24, 0.32)"></span>a medias
+          <span style="width: 7px; height: 9px; border-radius: 1.5px; background: rgba(31, 28, 24, 0.08)"></span>no · ▲▼ señal
+        </span>
+        <span style="flex: 1"></span>
+        <span>Clic: al lado · doble clic: su gráfico</span>
+      </div>
+    </section>
+
+    <div style="flex: 1 1 340px; max-width: 380px; display: flex; flex-direction: column; gap: 10px">
+      <section aria-label="La estrategia elegida" style="background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #ECD986; color: #111418">
+          <b style="font-size: 15px; font-weight: 600">BTC</b>
+          <span style="font-size: 11px; padding: 1px 8px; border-radius: 9px; background: rgba(17, 20, 24, 0.1)">en la zona</span>
+          <span style="flex: 1"></span>
+          <span style="font-size: 11px">cierra en 3 min</span>
+          <button type="button" aria-label="Quitar la elegida" style="border: 0; background: transparent; font-size: 16px; line-height: 16px; color: #111418; cursor: pointer">×</button>
+        </div>
+        <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <b style="font-weight: 600">▼ prueba 2_bajista</b>
+            <span style="color: #5E574E; font-size: 11px">versión 1 · 5m · cortos</span>
+          </div>
+          <span style="font-size: 11px">Con su contexto y en su zona; el paso 1 lleva 2 de 3 bloques.</span>
+          <a href="#" aria-label="Ver su gráfico: BTC en 5m con la cocina en esta estrategia" style="display: block; width: 316px; text-decoration: none; color: inherit">
+            <span role="img" aria-label="Las últimas 40 velas de 5m de BTC, con la franja de su zona, una señal y la orden de Si se da" style="display: block; position: relative; width: 316px; height: 132px; background: #F4F2ED; border-radius: 6px; overflow: hidden">
+              <span style="position: absolute; left: 0px; top: {{ ch.zoneTop }}px; width: 224px; height: {{ ch.zoneH }}px; box-sizing: border-box; background: rgba(166, 133, 12, 0.16); border-top: 1px dashed rgba(166, 133, 12, 0.75); border-bottom: 1px dashed rgba(166, 133, 12, 0.75)"></span>
+              <span style="position: absolute; left: 4px; top: {{ ch.zoneLabelTop }}px; font-size: 10px; line-height: 11px; color: #6B5508">su zona</span>
+              <sc-for list="{{ ch.candles }}" as="c" hint-placeholder-count="40">
+                <span style="position: absolute; left: {{ c.wx }}px; top: {{ c.wt }}px; width: 1px; height: {{ c.wh }}px; background: {{ c.col }}"></span>
+                <span style="position: absolute; left: {{ c.bx }}px; top: {{ c.bt }}px; width: 3.5px; height: {{ c.bh }}px; background: {{ c.col }}"></span>
+              </sc-for>
+              <sc-for list="{{ ch.marks }}" as="m" hint-placeholder-count="1">
+                <span style="position: absolute; left: {{ m.x }}px; top: {{ m.y }}px; font-size: 10px; line-height: 10px; color: #B8352B">▼</span>
+              </sc-for>
+              <sc-for list="{{ ch.plan }}" as="p" hint-placeholder-count="3">
+                <span style="position: absolute; left: 228px; top: {{ p.y }}px; width: 88px; border-top: 1px {{ p.dash }} {{ p.col }}"></span>
+                <span style="position: absolute; right: 3px; top: {{ p.ty }}px; font-size: 10px; line-height: 11px; color: {{ p.col }}">{{ p.text }}</span>
+              </sc-for>
+            </span>
+          </a>
+          <span style="color: #5E574E; font-size: 11px">40 velas de 5m · la franja es su zona · clic: su gráfico ↗</span>
+          <div style="display: flex; flex-direction: column; gap: 5px">
+            <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #6DB5BA; flex: none"></span><b style="width: 58px; font-weight: 600">Contexto</b><span style="color: #5E574E">se cumple desde hace 16 velas</span></div>
+            <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #6DB5BA; flex: none"></span><b style="width: 58px; font-weight: 600">Zona</b><span style="color: #5E574E">tocándola: 91,180 – 91,320</span></div>
+            <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECD986; flex: none"></span><b style="width: 58px; font-weight: 600">Paso 1</b><span style="color: #5E574E">2 de 3 bloques: falta la vela de rechazo</span></div>
+            <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #FBF9F4; border: 1px solid #A39D94; box-sizing: border-box; flex: none"></span><b style="width: 58px; font-weight: 600">Paso 2</b><span style="color: #5E574E">todavía no</span></div>
+            <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; font-size: 10px; line-height: 10px; color: #5E574E; flex: none">▽</span><b style="width: 58px; font-weight: 600">Señal</b><span style="color: #5E574E">todavía no</span></div>
+          </div>
+          <div style="padding: 8px 10px; border-radius: 6px; background: #F4F2ED; font-size: 11px; line-height: 1.5"><b style="font-weight: 600">Si se da:</b> corto a mercado cerca de 91,205 · stop 91,420 (1.5 ATR) · objetivo 90,775 (2R) · 0.0465 BTC por 10 USDT de riesgo.</div>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 11px"><span style="width: 8px; height: 8px; border-radius: 50%; border: 1px solid #A39D94; box-sizing: border-box; flex: none"></span><span style="flex: 1">Sin ticket: si llega la señal, solo avisa.</span><a href="#">Poner un ticket…</a></div>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button type="button" style="border: 0; border-radius: 6px; background: #1D6B4C; color: #FFFFFF; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer">Ver su gráfico ↗</button>
+            <button type="button" style="border: 1px solid #E1DED9; border-radius: 6px; background: #FBF9F4; color: #1F1C18; padding: 6px 12px; font: inherit; cursor: pointer">Abrir en el gráfico</button>
+            <span style="flex: 1"></span>
+            <button type="button" aria-label="Más acciones" style="border: 0; background: transparent; font-size: 16px; color: #5E574E; cursor: pointer">⋯</button>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid #EEECE7">
+            <span style="color: #5E574E; font-size: 11px">También en BTC:</span>
+            <button type="button" style="border: 1px solid #E1DED9; border-radius: 12px; background: #FBF9F4; color: #1F1C18; padding: 2px 10px; font: inherit; font-size: 11px; cursor: pointer">▼ Prueba Shorts · 5m · quieta</button>
+          </div>
+        </div>
+      </section>
+      <section style="background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: baseline; gap: 8px"><b style="font-weight: 600">Señales de hoy</b><span style="color: #5E574E; font-size: 11px">0 · con lo que se hizo</span><span style="flex: 1"></span><a href="#" style="font-size: 11px">Ver todas</a></div>
+        <div style="border: 1px dashed #D5D1C9; border-radius: 8px; padding: 14px; text-align: center; color: #5E574E; font-size: 11px"><b style="display: block; color: #1F1C18; font-size: 12px; font-weight: 600; margin-bottom: 4px">Ninguna señal hoy</b>Cuando una estrategia armada dé señal, aparece aquí con lo que se hizo con ella.</div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":840}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var N = 30;
+    var hexRgb = function (hex) { var h = hex.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+    var rgba = function (hex, a) { var c = hexRgb(hex); return 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + a + ')'; };
+    var fill = function (ranges) {
+      var v = [];
+      for (var i = 0; i < N; i++) v.push(0);
+      ranges.forEach(function (r) { for (var j = r[0]; j <= r[1]; j++) v[j] = r[2]; });
+      return v;
+    };
+    var STAGES = { far: ['#FBF9F4', '#1F1C18'], context: ['#F6EDCB', '#111418'], close: ['#F1E4AC', '#111418'], zone: ['#ECD986', '#111418'],
+      trigger: ['#E6CB56', '#111418'], fired: ['#AAD2D3', '#111418'], near: ['#6DB5BA', '#111418'], signal: ['#0B6973', '#FFFFFF'] };
+    var tile = function (s) {
+      var bg = STAGES[s.stage][0];
+      var ink = STAGES[s.stage][1];
+      var light = ink === '#FFFFFF';
+      var on = light ? 0.92 : 0.8;
+      var half = light ? 0.45 : 0.32;
+      var off = light ? 0.16 : 0.08;
+      var rows = s.rows.map(function (r) {
+        return { label: r[0], fg: ink, cells: fill(r[1]).map(function (x, i) {
+          return { bg: rgba(ink, x === 2 ? on : x === 1 ? half : off), ring: i === N - 1 ? '1px solid ' + rgba(ink, 0.6) : '0px solid transparent' };
+        }) };
+      });
+      var marks = [];
+      for (var i = 0; i < N; i++) marks.push({ glyph: (s.marks || {})[i] || '', fg: ink });
+      return { coin: s.coin, name: s.name, tf: s.tf, stage: s.label, hint: s.hint, span: 'últimas 30 velas de ' + s.tf, bg: bg, fg: ink,
+        badgeBg: rgba(ink, light ? 0.22 : 0.1),
+        border: s.selected ? '2px solid #1D6B4C' : (s.stage === 'far' ? '1px solid #E1DED9' : '1px solid ' + rgba(ink, 0.12)),
+        rows: rows, marks: marks };
+    };
+    var tiles = [
+      tile({ coin: 'BTC', name: '▼ prueba 2_bajista · v1', tf: '5m', stage: 'zone', label: 'en la zona', selected: true,
+        hint: 'en su zona · el paso 1 lleva 2 de 3 bloques', marks: { 2: '▼' },
+        rows: [['C', [[0, 4, 2], [14, 29, 2]]], ['Z', [[0, 2, 2], [25, 27, 1], [28, 29, 2]]], ['1', [[1, 1, 2], [26, 29, 1]]], ['2', [[2, 2, 2]]]] }),
+      tile({ coin: 'BTC', name: '▼ Prueba Shorts · v1', tf: '5m', stage: 'far', label: 'quieta', hint: 'lejos de su zona: a 2.3 ATR',
+        rows: [['Z', [[0, 1, 1]]], ['1', [[0, 0, 1]]]] })
+    ];
+
+    var anchors = [[0, 91020], [6, 91150], [10, 91260], [12, 91215], [18, 90900], [24, 90720], [28, 90790], [33, 91000], [39, 91205]];
+    var at = function (i) {
+      for (var k = 0; k < anchors.length - 1; k++) {
+        var a = anchors[k];
+        var b = anchors[k + 1];
+        if (i >= a[0] && i <= b[0]) return a[1] + (b[1] - a[1]) * (i - a[0]) / (b[0] - a[0]);
+      }
+      return anchors[anchors.length - 1][1];
+    };
+    var seed = 11;
+    var rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    var bars = [];
+    var prev = at(0) - 20;
+    for (var i = 0; i < 40; i++) {
+      var o = prev;
+      var c = i === 39 ? 91205 : at(i) + (rnd() - 0.5) * 70;
+      var h = Math.max(o, c) + 12 + rnd() * 45;
+      var l = Math.min(o, c) - 12 - rnd() * 45;
+      if (i === 12) h = Math.max(h, 91300);
+      bars.push({ o: o, h: h, l: l, c: c });
+      prev = c;
+    }
+    var zoneLo = 91180;
+    var zoneHi = 91320;
+    var entry = 91205;
+    var stop = 91420;
+    var target = 90775;
+    var lo = Math.min.apply(null, bars.map(function (b) { return b.l; }).concat([target])) - 25;
+    var hi = Math.max.apply(null, bars.map(function (b) { return b.h; }).concat([stop, zoneHi])) + 25;
+    var y = function (p) { return Math.round((8 + (hi - p) / (hi - lo) * 116) * 10) / 10; };
+    var fmt = function (p) { return Math.round(p).toLocaleString('en-US'); };
+    var candles = bars.map(function (b, j) {
+      var x = 2 + j * 5.5;
+      var top = y(Math.max(b.o, b.c));
+      var bottom = y(Math.min(b.o, b.c));
+      return { wx: Math.round((x + 1.25) * 10) / 10, wt: y(b.h), wh: Math.max(1, Math.round((y(b.l) - y(b.h)) * 10) / 10),
+        bx: x, bt: top, bh: Math.max(1, Math.round((bottom - top) * 10) / 10), col: b.c >= b.o ? '#0E8794' : '#B8352B' };
+    });
+    var ch = {
+      candles: candles,
+      zoneTop: y(zoneHi),
+      zoneH: Math.max(2, Math.round((y(zoneLo) - y(zoneHi)) * 10) / 10),
+      zoneLabelTop: y(zoneHi) + 2,
+      marks: [{ x: 2 + 12 * 5.5 - 2.5, y: Math.max(0, y(bars[12].h) - 12) }],
+      plan: [
+        { y: y(stop), ty: y(stop) - 12, dash: 'dashed', col: '#B8352B', text: 'stop ' + fmt(stop) },
+        { y: y(entry), ty: y(entry) - 12, dash: 'solid', col: '#1F1C18', text: 'entrada ' + fmt(entry) },
+        { y: y(target), ty: y(target) - 12, dash: 'dashed', col: '#0E8794', text: 'objetivo ' + fmt(target) }
+      ]
+    };
+    return { tiles: tiles, ch: ch };
+  }
+}
+</script>
+</body>
+</html>
