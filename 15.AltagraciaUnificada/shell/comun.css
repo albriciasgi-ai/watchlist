@@ -1,0 +1,14 @@
+/* Colores de la barra y de la pagina de estado: los del estilo Nitido de App 1 */
+:root {
+  --bg: #f7f7f8; --bar: #ffffff; --card: #ffffff; --line: #e1e4e8; --ink: #1f2328; --muted: #656d76;
+  --ok: #089981; --warn: #b7791f; --bad: #f23645; --idle: #9aa0a6; --accent: #2962ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #131722; --bar: #1e222d; --card: #1e222d; --line: #2a2e39; --ink: #d1d4dc; --muted: #8b93a6; --idle: #5d6371; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 12px "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); display: inline-block; flex: none; }
+.dot.ok { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--bad); }

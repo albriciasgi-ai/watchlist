@@ -1,0 +1,251 @@
+/**
+ * Los procesos que usa la app unificada: el servidor de la suite, el backend de App 1 y el bot.
+ *
+ * Cada uno se busca primero en su puerto: si ya responde, se usa sin tocarlo (no es "propio"). Si no responde y
+ * se permite lanzarlo, se lanza sin ventana, con su salida en data/<nombre>.log. Un proceso propio que se cae se
+ * vuelve a lanzar (hasta 5 veces en 10 minutos). Al salir se cierran solo los propios que lo piden (stopOnQuit):
+ * el bot nunca, porque protege las posiciones abiertas aunque la app este cerrada.
+ *
+ * No depende de Electron: las pruebas lo corren con node.
+ */
+const { spawn, execFile } = require('child_process');
+const { EventEmitter } = require('events');
+const fs = require('fs');
+const http = require('http');
+const path = require('path');
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** GET a una direccion local. Devuelve { up, status, json } sin lanzar nunca. */
+function getJson(url, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    let req;
+    try {
+      req = http.get(url, { timeout: timeoutMs }, (res) => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { if (body.length < 1e6) body += c; });
+        res.on('end', () => {
+          let json = null;
+          try { json = JSON.parse(body); } catch { json = null; }
+          resolve({ up: true, status: res.statusCode, json });
+        });
+      });
+    } catch {
+      resolve({ up: false, status: 0, json: null });
+      return;
+    }
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', () => resolve({ up: false, status: 0, json: null }));
+  });
+}
+
+const MAX_LOG = 20 * 1024 * 1024;
+
+function rotate(file) {
+  try {
+    if (fs.statSync(file).size > MAX_LOG) fs.renameSync(file, `${file}.1`);
+  } catch { /* sin registro todavia */ }
+}
+
+/** Cierra un proceso con sus hijos (uvicorn --reload lanza otro proceso). */
+function killTree(pid) {
+  return new Promise((resolve) => {
+    if (!pid) return resolve();
+    if (process.platform === 'win32') {
+      execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve());
+    } else {
+      try { process.kill(-pid, 'SIGTERM'); } catch { try { process.kill(pid, 'SIGTERM'); } catch { /* ya cerrado */ } }
+      resolve();
+    }
+  });
+}
+
+class Proc extends EventEmitter {
+  /**
+   * @param {object} o
+   * @param {string} o.name        clave corta (suite, app1, bot): nombre del registro
+   * @param {string} o.label       nombre para mostrar
+   * @param {string} o.url         direccion de su prueba de salud
+   * @param {(r:{status:number,json:any})=>boolean} o.isOk  la respuesta es la de este proceso
+   * @param {string} o.cmd, o.cwd; @param {string[]} o.args; @param {object} o.env
+   * @param {boolean} o.launch     se puede lanzar si no responde
+   * @param {boolean} o.stopOnQuit se cierra al salir si lo lanzo esta app
+   * @param {boolean} o.detached   sigue vivo aunque la app se cierre
+   * @param {boolean} [o.relaunchForeign] tambien relanza uno que no lanzo esta app si deja de responder
+   * @param {string} o.logDir
+   * @param {number} [o.startTimeoutMs]
+   */
+  constructor(o) {
+    super();
+    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, env: {} }, o);
+    this.logFile = path.join(this.logDir, `${this.name}.log`);
+    this.state = 'desconocido';
+    this.detail = '';
+    this.child = null;
+    this.owned = false;
+    this.quitting = false;
+    this.restarts = [];
+    this.busy = false;
+  }
+
+  set(state, detail = '') {
+    if (state === this.state && detail === this.detail) return;
+    this.state = state;
+    this.detail = detail;
+    this.emit('state', this.info());
+  }
+
+  info() {
+    return { name: this.name, label: this.label, state: this.state, detail: this.detail, owned: this.owned, url: this.url, log: this.logFile };
+  }
+
+  async check(timeoutMs = 5000) {
+    const r = await getJson(this.url, timeoutMs);
+    return { ...r, ok: r.up && this.isOk(r) };
+  }
+
+  spawnChild() {
+    if (path.isAbsolute(this.cmd) && !fs.existsSync(this.cmd)) {
+      throw new Error(`No existe ${this.cmd}. Ponlo en config/unificada.json.`);
+    }
+    fs.mkdirSync(this.logDir, { recursive: true });
+    rotate(this.logFile);
+    const fd = fs.openSync(this.logFile, 'a');
+    fs.writeSync(fd, `\n===== ${new Date().toISOString()} lanzado por la app unificada: ${this.cmd} ${this.args.join(' ')} =====\n`);
+    const child = spawn(this.cmd, this.args, {
+      cwd: this.cwd,
+      windowsHide: true,
+      detached: this.detached,
+      env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', ...this.env },
+      stdio: ['ignore', fd, fd],
+    });
+    fs.closeSync(fd);
+    if (this.detached) child.unref();
+    child.on('error', (e) => this.emit('log', `${this.label}: error al lanzar: ${e.message}`));
+    child.on('exit', (code) => {
+      if (this.child !== child) return;
+      this.child = null;
+      if (this.quitting) return;
+      this.emit('log', `${this.label} se cerró (código ${code})`);
+      this.set('caido', `se cerró (código ${code})`);
+      this.relaunch(`se cerró (código ${code})`);
+    });
+    this.child = child;
+    this.owned = true;
+    return child;
+  }
+
+  async waitUp(child) {
+    const deadline = Date.now() + this.startTimeoutMs;
+    let exited = false;
+    child.once('exit', () => { exited = true; });
+    while (Date.now() < deadline) {
+      if (exited || this.quitting) return false;
+      if ((await this.check(5000)).ok) return true;
+      await wait(700);
+    }
+    return false;
+  }
+
+  /** Lo deja corriendo: lo usa si ya responde o lo lanza. Devuelve true si quedo en linea. */
+  async ensure() {
+    this.set('buscando', this.url);
+    const r = await this.check(20000);
+    if (r.ok) {
+      this.owned = false;
+      this.set('en linea', 'ya corría: se usa sin tocarlo');
+      return true;
+    }
+    if (r.up) {
+      this.set('error', `el puerto responde ${r.status}, pero no responde como «${this.label}»`);
+      return false;
+    }
+    if (!this.launch) {
+      this.set('apagado', 'no responde y esta app no lo lanza');
+      return false;
+    }
+    return this.start();
+  }
+
+  async start() {
+    this.set('arrancando', `${path.basename(this.cmd)} ${this.args.join(' ')}`);
+    let child;
+    try {
+      child = this.spawnChild();
+    } catch (e) {
+      this.set('error', e.message);
+      return false;
+    }
+    if (await this.waitUp(child)) {
+      this.set('en linea', 'lanzado por esta app');
+      return true;
+    }
+    if (!this.quitting) {
+      await this.kill();
+      this.set('error', `no respondió; mira ${this.logFile}`);
+    }
+    return false;
+  }
+
+  async relaunch(why) {
+    if (this.quitting || this.busy || !this.launch) return;
+    const now = Date.now();
+    this.restarts = this.restarts.filter((t) => now - t < 10 * 60000);
+    if (this.restarts.length >= 5) {
+      this.set('error', `se cayó 5 veces en 10 minutos (${why}); no se relanza. Mira ${this.logFile}`);
+      return;
+    }
+    this.restarts.push(now);
+    this.busy = true;
+    try {
+      await wait(3000);
+      if (this.quitting) return;
+      if ((await this.check(5000)).ok) {
+        this.set('en linea', 'otro lo levantó');
+        return;
+      }
+      this.emit('log', `${this.label}: se vuelve a lanzar (${why})`);
+      if (await this.start()) this.emit('back');
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Revision periodica: un proceso que deja de responder se marca, y se relanza si es propio o se permite. */
+  async poll() {
+    if (this.quitting || this.busy || this.state === 'arrancando' || this.state === 'buscando') return;
+    const r = await this.check(8000);
+    if (r.ok) {
+      if (this.state !== 'en linea') {
+        this.set('en linea', this.owned ? 'lanzado por esta app' : 'ya corría: se usa sin tocarlo');
+        this.emit('back');
+      }
+      return;
+    }
+    if (this.child) return; // vive pero no responde todavia (ocupado): se espera a que se cierre
+    if (this.state === 'en linea') {
+      // Uno propio se relanza; uno ajeno solo si lo permite (relaunchForeign): el bot ajeno pudo cerrarlo el
+      // usuario a proposito, y entonces solo se marca y la barra ofrece lanzarlo
+      if (this.owned || this.relaunchForeign) {
+        this.set('caido', 'dejó de responder');
+        this.relaunch('dejó de responder');
+      } else {
+        this.set('caido', 'dejó de responder (no lo lanzó esta app)');
+      }
+    }
+  }
+
+  async kill() {
+    const child = this.child;
+    this.child = null;
+    if (child && child.exitCode === null) await killTree(child.pid);
+  }
+
+  async stop() {
+    this.quitting = true;
+    if (this.owned && this.stopOnQuit) await this.kill();
+  }
+}
+
+module.exports = { Proc, getJson, killTree, wait };

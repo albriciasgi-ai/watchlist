@@ -27,7 +27,7 @@ Agente programador Python con experiencia en desarrollo de aplicaciones.
 
 ## VISION GENERAL DEL REPOSITORIO
 
-Este repositorio contiene **11 aplicaciones relacionadas** para trading de criptomonedas, más la suite nueva que las irá reemplazando (carpeta 12):
+Este repositorio contiene **11 aplicaciones relacionadas** para trading de criptomonedas, más la suite nueva que las irá reemplazando (carpeta 12) y la app que junta App 1, la suite y el bot (carpeta 15):
 
 | Carpeta | Aplicacion | Puerto Backend | Puerto Frontend |
 |---------|------------|----------------|-----------------|
@@ -44,6 +44,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 | `11.TradingJournalDesktop/` | **Trading Journal Desktop - Version Electron** | 12000 | 12002 |
 | `12.AltagraciaTradingSuite/` | **App nueva en tiempo real (gráfico de App 1 en vivo + bot), en construcción** | 13000 | 13001 (Vite) |
 | `13.AltagraciaMobile/` | **App Android (Capacitor) para seguir los trades del bot, solo lectura** | puerta móvil de la suite, 13002 | 13010 (Vite, desarrollo) |
+| `15.AltagraciaUnificada/` | **App 1, la suite y el bot en una sola ventana de Electron (03/12), sin copiarlas** | usa las de cada una | 9002 (página de App 1) |
 
 **Stack comun:**
 - Frontend: React 18 + Vite + uPlot
@@ -66,6 +67,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia unificada (carpeta 15) - 3 Diciembre 2026: App 1, la Suite y el Bot en una Sola App de Electron
 - App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
 - Altagracia Trading Suite - 3 Diciembre 2026: Cómo le va a Cada Estrategia, en los Semáforos
 - Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
@@ -80,4 +82,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite - 3 Diciembre 2026: El Seguimiento del Journal (Radiografía, Diez Informes, Cabina y Semáforos)
 - App 1 - 3 Diciembre 2026: La Búsqueda Suma Bloques de Otros Indicadores, se Compara con la Base y las Fases Pueden no Gastarse
 - App 1 - 3 Diciembre 2026: Las 50 Estrategias de la Cocina en el Backtesting Global
-- App 1 - 3 Diciembre 2026: La Búsqueda Genética Parte de una Estrategia de la Cocina

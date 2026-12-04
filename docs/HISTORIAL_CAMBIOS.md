@@ -3,6 +3,31 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: App 1, la Suite y el Bot en una Sola App de Electron
+
+**Pedido:** tras evaluar la fusión de App 1, la suite y el bot (dificultad media), «arranquemos con la implementación. Que sea una nueva app en otra carpeta y hazlo completamente autónomo y ve haciendo pruebas en cada etapa del proceso».
+
+**Cambios** (solo la carpeta nueva `15.AltagraciaUnificada/`; App 1, la suite y el bot no cambian):
+1. **Una ventana con una barra:**
+   - «Tiempo real» (la página de la suite) y «Backtester» (la de App 1, con la Simulación manual y el Backtesting global), cada una en su origen y su proceso;
+   - a la derecha, el estado de los tres procesos.
+2. **Los procesos:** cada uno se usa si ya corre o se lanza sin ventana.
+   - Se relanzan si se caen.
+   - Al salir se cierran la suite y App 1 propias; el bot sigue, porque protege las posiciones.
+3. **La página de App 1** se arma con su código (`build_app1.mjs`) y llama a su backend por un puente local (9002).
+4. **Las ventanas de las páginas:** las pestañas 2 a 5 de la suite, el 2.º gráfico, el probador y el Observador aparte. Bandeja y sin el freno en segundo plano.
+5. **Pruebas:** `tests/run_checks.cjs` (19), la integración real y la app en Electron con capturas.
+
+**IMPORTANTE:**
+- Se abre con `15.AltagraciaUnificada/INICIAR.bat`.
+- **Probado** en puertos aparte (suite 13500, App 1 9450, bot falso), con la app del usuario abierta y sin tocarla: los dos módulos, el Backtesting global de BTC 15m, las ventanas, el relevo de procesos caídos y la salida.
+- **Sin probar:** con los procesos reales del usuario, lanzar el bot de verdad y la bandeja con el mouse.
+- Los ajustes que App 1 guardaba en el navegador (localhost:9001) no pasan solos: la app es otro origen.
+
+**Ver:** `15.AltagraciaUnificada/CLAUDE.md` y `NOTAS_TECNICAS.md`
+
+---
+
 
 ### App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
 
