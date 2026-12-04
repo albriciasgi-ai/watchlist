@@ -18,6 +18,7 @@ de los libros), cómo leerlo con casos reales elegidos por un script, los ajuste
 | 8 | `liquidaciones` | `pdf/GUIA_LIQUIDACIONES.pdf` | **hecha, 04/12/2026** |
 | 9 | `order-flow` | `pdf/GUIA_ORDER_FLOW.pdf` | **hecha, 04/12/2026** |
 | 10 | `libro` | `pdf/GUIA_EL_LIBRO.pdf` (solo la suite) | **hecha, 04/12/2026** |
+| 11 | `contexto-oi` | `pdf/GUIA_CONTEXTO_OI.pdf` (indicador nuevo del 04/12) | **hecha, 04/12/2026** |
 
 ## Una guía
 

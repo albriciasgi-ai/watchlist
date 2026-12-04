@@ -966,6 +966,9 @@ const MiniChart = forwardRef(({
   const levelMenuRef = useRef(null);
   const focusMarkRef = useRef(null); // Punto al que se fue desde una imagen
   const [levelMenu, setLevelMenu] = useState(null);
+  // Detalle de una señal de un indicador (04/12: los círculos del Contexto OI), abierto con un clic sobre ella
+  const [signalDetail, setSignalDetail] = useState(null);
+  const signalDetailRef = useRef(null);
   const [textEditor, setTextEditor] = useState(null); // Caja de texto en edición: { id, x, y, width, height, value }
   const textEditorRef = useRef(null);
   const textAreaRef = useRef(null);
@@ -992,6 +995,15 @@ const MiniChart = forwardRef(({
     observer.observe(menu);
     return () => observer.disconnect();
   }, [levelMenu]);
+
+  // El globo de una señal tampoco se sale del gráfico
+  useLayoutEffect(() => {
+    const box = signalDetailRef.current;
+    if (!signalDetail || !box?.offsetParent) return;
+    const parent = box.offsetParent;
+    box.style.top = `${Math.max(0, Math.min(signalDetail.y, parent.clientHeight - box.offsetHeight))}px`;
+    box.style.left = `${Math.max(0, Math.min(signalDetail.x, parent.clientWidth - box.offsetWidth))}px`;
+  }, [signalDetail]);
 
   // Paneles a la vista, para ubicar sus bordes y flechas sobre el canvas
   const [panels, setPanels] = useState([]);
@@ -3224,6 +3236,15 @@ const MiniChart = forwardRef(({
     const y = e.clientY - rect.top;
     if (Math.hypot(x - drag.startX, y - drag.startY) > 4) return;
 
+    // Una señal con detalle bajo el clic (el círculo de una liquidación del Contexto OI): su globo, en vez del menú
+    const detail = indicatorManagerRef.current?.signalDetailAt?.(x, y);
+    if (detail) {
+      setLevelMenu(null);
+      setSignalDetail({ ...detail, x: Math.min(x + 12, rect.width - 440), y: Math.max(0, y - 20), clickX: x, clickY: y });
+      return;
+    }
+    setSignalDetail(null);
+
     // Cocina de estrategias: sin un nivel bajo el clic, se elige la vela. Va también el precio del clic: la cocina pone
     // primero la zona que quedó debajo
     if (!openLevelMenu(x, y, rect) && onPickCandle) {
@@ -4695,6 +4716,43 @@ const MiniChart = forwardRef(({
             }}
             onBlur={() => closeTextEditor(true)}
           />
+        )}
+
+        {signalDetail && (
+          <div ref={signalDetailRef} className="level-menu" style={{ left: signalDetail.x, top: signalDetail.y, width: 430 }} onMouseDown={(e) => e.stopPropagation()}>
+            <div className="level-menu-title">
+              <span style={{ color: signalDetail.color }}>{signalDetail.title}</span>
+              <button type="button" title="Cerrar" onClick={() => setSignalDetail(null)}>×</button>
+            </div>
+            {signalDetail.lines.map((line, i) => <div key={i} style={{ marginBottom: 3, lineHeight: 1.35 }}>{line}</div>)}
+            {signalDetail.rows?.length > 0 && (
+              <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6, fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
+                <thead>
+                  <tr>{signalDetail.columns.map(col => <th key={col} style={{ textAlign: 'left', padding: '2px 4px', borderBottom: '1px solid currentColor', opacity: 0.7, fontWeight: 600 }}>{col}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {signalDetail.rows.map((row, i) => (
+                    <tr key={i} style={row.current ? { fontWeight: 700, color: signalDetail.color } : undefined}>
+                      {row.cells.map((cell, j) => <td key={j} style={{ padding: '2px 4px', whiteSpace: 'nowrap' }}>{cell}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {signalDetail.note && <div style={{ marginTop: 6, fontSize: 10.5, opacity: 0.75, lineHeight: 1.35 }}>{signalDetail.note}</div>}
+            <div className="level-menu-item" style={{ marginTop: 6 }}>
+              <button type="button" className="btn-quick" style={{ width: '100%' }}
+                title="Abre el menú de siempre de este punto: incluir la marca en el análisis o usar la vela en la estrategia"
+                onClick={() => {
+                  const rect = canvasRef.current?.getBoundingClientRect();
+                  const { clickX, clickY } = signalDetail;
+                  setSignalDetail(null);
+                  if (rect) openLevelMenu(clickX, clickY, rect);
+                }}>
+                Incluir en el análisis…
+              </button>
+            </div>
+          </div>
         )}
 
         {levelMenu && (

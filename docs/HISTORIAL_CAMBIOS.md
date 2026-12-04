@@ -18,6 +18,14 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Probado con un servidor aislado que tarda 6 s en cada pedido: la lista cambia en el mismo clic y el servidor queda igual después.
 - Las paradas del servidor siguen: afectan a todo (la barra, la cabina, el gráfico), no solo al journal.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, el Detalle de una Señal con un Clic
+
+**Pedido:** «que podamos hacer click sobre uno de los círculos y nos muestre un mensaje con la información de esa señal y las velas alrededor».
+
+**Cambios:**
+1. **`OIContextIndicator.js`:** guarda dónde dibujó cada círculo y arma su detalle (`detailAt`, `signalDetail`): hora, lado y lectura, OI/delta/volumen, la zona con su fuente y precios, el barrido del SMC o el swing, las condiciones cumplidas, y una tabla de 5 velas antes y hasta 5 después (cambio, volumen contra la media, delta, cambio del OI, estado). Solo velas ya conocidas.
+2. **`IndicatorManager.signalDetailAt()`** y **`MiniChart.jsx`:** el clic en un círculo abre el globo en vez del menú de niveles; su botón «Incluir en el análisis…» abre ese menú. Sirve en App 1, el 2.º gráfico, el backtesting global, la suite y la app 15.
+3. **Manual** y notas técnicas al día.
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar los Trades de Prueba del Journal
 
 **Pedido:** «quiero que en el journal de la app 15 tengamos la opción de seleccionar trades para no tomar en cuenta en los análisis e incluso poder borrarlos del registro o archivarlos. Estamos haciendo debug y hay muchos trades que no se han abierto para comprar sino sólo por probar la app».
@@ -162,6 +170,18 @@ Las entradas nuevas van arriba, con el mismo formato.
 **IMPORTANTE:**
 - Las fórmulas de ejemplo de la guía se revisaron con `kitchen_formula.check`. El esquema del chat no es una captura de claude.ai.
 - **Visto** el PDF hoja por hoja. Sin capturas en la simulación manual ni en Electron de la app 15 (la cocina es la misma).
+
+### Guías de indicadores - 4 Diciembre 2026: Guía del Contexto OI
+
+**Pedido:** «tenemos un nuevo indicador que funciona con el open interest, el volume delta y las liquidaciones. Quiero que hagas un manual como los que hicimos esta mañana».
+
+**Cambios:**
+1. **`docs/guias/indicadores/pdf/GUIA_CONTEXTO_OI.pdf`** (12 páginas, de `contexto-oi/guia.md`): qué responde, el modo respaldo y el modo liquidación con la regla de `oiContext.js` y un esquema de los dos, las condiciones de zona, SMC y swing, la tarjeta, las señales numeradas con su zona, el detalle con un clic, los ajustes, lo que falta medir y las trampas.
+2. **Capturas** de la copia aislada (BTC 15m del 10/10/2025 y 1h del 5/3/2026), con `capturas_trio.py`; el detalle con un clic simulado sobre la señal 7. Esquema con `esquemas_contexto_oi.py`.
+
+**IMPORTANTE:**
+- El Contexto OI toma el OI al cierre de cada vela: no tiene la vela de atraso del panel Open Interest (la guía lo explica).
+- Sin medir: la guía lo dice.
 
 ### Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
 

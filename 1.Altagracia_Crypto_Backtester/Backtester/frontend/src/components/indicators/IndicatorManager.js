@@ -1641,6 +1641,16 @@ class IndicatorManager {
     return this.oiContextIndicator;
   }
 
+  /** Detalle de una señal bajo el clic (hoy los círculos del Contexto OI), o null: el gráfico lo muestra en un globo */
+  signalDetailAt(x, y) {
+    for (const indicator of this.indicators) {
+      if (!indicator.enabled || typeof indicator.detailAt !== 'function') continue;
+      const detail = indicator.detailAt(x, y);
+      if (detail) return detail;
+    }
+    return null;
+  }
+
   getVPAIndicator() {
     return this.vpaIndicator;
   }
