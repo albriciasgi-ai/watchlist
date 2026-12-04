@@ -20,6 +20,32 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Las fórmulas de ejemplo de la guía se revisaron con `kitchen_formula.check`. El esquema del chat no es una captura de claude.ai.
 - **Visto** el PDF hoja por hoja. Sin capturas en la simulación manual ni en Electron de la app 15 (la cocina es la misma).
 
+### Guías de indicadores - 4 Diciembre 2026: Interés Abierto, VPA, SMC, El Libro, Order Flow y VWAP
+
+**Pedido:** guías en PDF para cada indicador de la app 15, «similar a las de VPA y elementos de order flow, con imágenes y explicaciones claras y profundas». Se aprobó el concepto (10 guías por familia) y el piloto con la de Interés abierto.
+
+**Cambios:**
+1. **`docs/guias/indicadores/`** (nueva), con su `LEEME.md`: la lista de las 10 guías, el formato del texto y cómo se arma.
+2. **La guía piloto:** `pdf/GUIA_INTERES_ABIERTO.pdf`, de `interes-abierto/guia.md`. Trata Open Interest (Histogram, Cumulative y Flow) y OI-Volume Confluence: qué es el OI, de dónde salen los datos, el cálculo de cada modo tomado del código, la confluencia paso a paso, los ajustes, cinco casos reales de BTC 1h, lo medido antes y una medición nueva, dónde más se usa (cocina, backtesting global, suite), errores comunes y una ficha.
+3. **Herramientas** (`herramientas/`):
+   - `guia.cjs` arma el PDF con Electron, como los del manual. Lee capturas con recorte y números, esquemas SVG, avisos y tablas.
+   - `servir_app1.mjs` sirve la página de App 1 en 9351 contra un backend aislado, cambiando su `config.js` al vuelo como la app 15.
+   - `casos_oi.py` elige los casos con el cálculo del panel y hace la medición.
+   - `esquemas_oi.py` dibuja los 5 esquemas con las fórmulas del panel.
+   - `capturas_oi.py` escribe la lista de capturas.
+4. **La guía del VPA** (pedida después: «haz la del VPA, con esfuerzo bajo y medidos el gasto del plan»): `pdf/GUIA_VPA_INDICADORES.pdf` (18 páginas), de `vpa/guia.md`. Trata el Lector VPA (lo normal por hora, grados, tramo, el medidor con sus pesos, los diez elementos con su regla exacta del código) y el Volumen de Respuesta, con 7 capturas, 2 esquemas (`esquemas_vpa.py`), 5 casos de BTC 4h elegidos con `backend/vpa.py` (`casos_vpa.py`), los ajustes y lo medido.
+5. **Cuatro guías más** (pedidas en ese orden, «seguimos midiendo el consumo»):
+   - `GUIA_ESTRUCTURA_SMC.pdf` (17 páginas, `smc/`): pivotes, BOS y CHoCH, OB y breakers, iguales y barridos, rango; casos de BTC 4h elegidos con `backend/smc.py` (`casos_smc.py`).
+   - `GUIA_EL_LIBRO.pdf` (12 páginas, `libro/`): mapa de liquidez, niveles sostenidos y defensa de zona (con la regla de cada letra de `book_study.pattern`), desde una suite aislada que lee el libro grabado.
+   - `GUIA_ORDER_FLOW.pdf` (15 páginas, `order-flow/`): footprints y Elementos OF en la caída del 10/10/2025, con un esquema del footprint.
+   - `GUIA_VWAP.pdf` (13 páginas, `vwap/`): la fórmula, los tres tipos, las bandas y las barras de volatilidad (BandWidth, BBWP, TTM, con sus colores).
+6. **`docs/manual/herramientas/capturar.cjs`:** `CAPTURAS_DIR` elige otra carpeta de capturas, y una marca con `punto` pone el número en un lugar fijo, para lo que se dibuja en el lienzo del gráfico. El manual no cambia.
+
+**IMPORTANTE:**
+- **El panel de Open Interest va una vela atrasado.** Cada vela toma el OI de su inicio, así que su barra es el cambio de **la vela anterior**. En la caída del 10/10/2025, el OI de 5 minutos cae entre las 16:10 y las 16:25 (hora de Colombia), y la barra de −17,559 sale en la vela de las 17:00. La confluencia compara el delta de una vela con el OI de la anterior. Los filtros del backtesting global usan el OI al cierre y no tienen el atraso. No se cambió el código: la guía lo explica como trampa.
+- **Los grupos de la confluencia** cuentan barras seguidas entre las dibujadas, no velas seguidas. Un «4x» real abarca cuatro días.
+- **Medido para la guía** (BTC 4h, 2021-2026): después de un día en cada cuadrante de precio y OI, ninguno se separa del promedio en las 6 velas siguientes.
+- El backend aislado reescribe `backtesting_cache/BTCUSDT_backtesting_data.json.gz` (restaurado con git). También manda las alertas de Rejection Patterns a `localhost:5000` sin que se pueda cambiar: las guías con ese indicador deben evitarlo.
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
 
 **Pedido:** la app 15 no abría: «Servidor de la suite: error · no respondió el arranque en curso».

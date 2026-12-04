@@ -1,0 +1,373 @@
+{
+ "oi_desde": "2020-08-04 02:50",
+ "oi_hasta": "2026-11-05 15:30",
+ "casos_1h": {
+  "precio_sube_oi_sube": [
+   {
+    "fecha": "2025-03-03",
+    "desde": "2025-03-02 00:00",
+    "precio_pct": 8.33,
+    "oi_pct": 7.51
+   },
+   {
+    "fecha": "2026-03-05",
+    "desde": "2026-03-04 00:00",
+    "precio_pct": 7.42,
+    "oi_pct": 15.9
+   },
+   {
+    "fecha": "2026-09-22",
+    "desde": "2026-09-21 00:00",
+    "precio_pct": 4.98,
+    "oi_pct": 7.8
+   },
+   {
+    "fecha": "2026-04-14",
+    "desde": "2026-04-13 00:00",
+    "precio_pct": 4.93,
+    "oi_pct": 6.89
+   },
+   {
+    "fecha": "2026-02-26",
+    "desde": "2026-02-25 00:00",
+    "precio_pct": 4.75,
+    "oi_pct": 4.53
+   },
+   {
+    "fecha": "2026-09-19",
+    "desde": "2026-09-18 00:00",
+    "precio_pct": 4.43,
+    "oi_pct": 3.15
+   },
+   {
+    "fecha": "2025-03-05",
+    "desde": "2025-03-04 00:00",
+    "precio_pct": 4.23,
+    "oi_pct": 4.14
+   },
+   {
+    "fecha": "2026-09-04",
+    "desde": "2026-09-03 00:00",
+    "precio_pct": 4.23,
+    "oi_pct": 6.1
+   }
+  ],
+  "precio_sube_oi_baja": [
+   {
+    "fecha": "2026-02-07",
+    "desde": "2026-02-06 00:00",
+    "precio_pct": 9.01,
+    "oi_pct": -10.92
+   },
+   {
+    "fecha": "2026-08-21",
+    "desde": "2026-08-20 00:00",
+    "precio_pct": 7.96,
+    "oi_pct": -8.37
+   },
+   {
+    "fecha": "2025-02-04",
+    "desde": "2025-02-03 00:00",
+    "precio_pct": 7.84,
+    "oi_pct": -7.62
+   },
+   {
+    "fecha": "2026-08-20",
+    "desde": "2026-08-19 00:00",
+    "precio_pct": 8.07,
+    "oi_pct": -3.68
+   },
+   {
+    "fecha": "2025-07-11",
+    "desde": "2025-07-10 00:00",
+    "precio_pct": 5.2,
+    "oi_pct": -4.03
+   },
+   {
+    "fecha": "2026-08-22",
+    "desde": "2026-08-21 00:00",
+    "precio_pct": 4.59,
+    "oi_pct": -9.71
+   },
+   {
+    "fecha": "2025-04-10",
+    "desde": "2025-04-09 00:00",
+    "precio_pct": 7.35,
+    "oi_pct": -2.95
+   },
+   {
+    "fecha": "2026-03-10",
+    "desde": "2026-03-09 00:00",
+    "precio_pct": 4.39,
+    "oi_pct": -6.21
+   }
+  ],
+  "precio_baja_oi_sube": [
+   {
+    "fecha": "2025-11-21",
+    "desde": "2025-11-20 00:00",
+    "precio_pct": -7.46,
+    "oi_pct": 4.97
+   },
+   {
+    "fecha": "2026-02-05",
+    "desde": "2026-02-04 00:00",
+    "precio_pct": -7.33,
+    "oi_pct": 11.89
+   },
+   {
+    "fecha": "2026-01-30",
+    "desde": "2026-01-29 00:00",
+    "precio_pct": -6.09,
+    "oi_pct": 7.36
+   },
+   {
+    "fecha": "2025-11-18",
+    "desde": "2025-11-17 00:00",
+    "precio_pct": -5.28,
+    "oi_pct": 9.41
+   },
+   {
+    "fecha": "2025-01-08",
+    "desde": "2025-01-07 00:00",
+    "precio_pct": -5.3,
+    "oi_pct": 3.34
+   },
+   {
+    "fecha": "2025-04-09",
+    "desde": "2025-04-08 00:00",
+    "precio_pct": -4.82,
+    "oi_pct": 4.44
+   },
+   {
+    "fecha": "2026-02-23",
+    "desde": "2026-02-22 00:00",
+    "precio_pct": -4.66,
+    "oi_pct": 3.1
+   },
+   {
+    "fecha": "2025-01-27",
+    "desde": "2025-01-26 00:00",
+    "precio_pct": -4.55,
+    "oi_pct": 5.16
+   }
+  ],
+  "precio_baja_oi_baja": [
+   {
+    "fecha": "2025-03-04",
+    "desde": "2025-03-03 00:00",
+    "precio_pct": -10.2,
+    "oi_pct": -7.87
+   },
+   {
+    "fecha": "2025-10-11",
+    "desde": "2025-10-10 00:00",
+    "precio_pct": -6.84,
+    "oi_pct": -32.35
+   },
+   {
+    "fecha": "2025-02-28",
+    "desde": "2025-02-27 00:00",
+    "precio_pct": -5.57,
+    "oi_pct": -8.1
+   },
+   {
+    "fecha": "2026-02-01",
+    "desde": "2026-01-31 00:00",
+    "precio_pct": -5.99,
+    "oi_pct": -3.42
+   },
+   {
+    "fecha": "2025-02-27",
+    "desde": "2025-02-26 00:00",
+    "precio_pct": -4.05,
+    "oi_pct": -5.43
+   },
+   {
+    "fecha": "2026-02-02",
+    "desde": "2026-02-01 00:00",
+    "precio_pct": -3.9,
+    "oi_pct": -4.63
+   },
+   {
+    "fecha": "2025-03-11",
+    "desde": "2025-03-10 00:00",
+    "precio_pct": -3.47,
+    "oi_pct": -2.73
+   },
+   {
+    "fecha": "2025-08-15",
+    "desde": "2025-08-14 00:00",
+    "precio_pct": -3.47,
+    "oi_pct": -4.38
+   }
+  ]
+ },
+ "purgas_1h": [
+  {
+   "vela": "2025-10-10 17:00",
+   "oi_pct": -25.53,
+   "precio_pct": 0.29
+  },
+  {
+   "vela": "2025-07-10 17:00",
+   "oi_pct": -8.41,
+   "precio_pct": -0.4
+  },
+  {
+   "vela": "2025-04-22 17:00",
+   "oi_pct": -8.17,
+   "precio_pct": -0.26
+  }
+ ],
+ "saltos_1h": [
+  {
+   "vela": "2026-06-24 10:00",
+   "oi_pct": 8.08,
+   "precio_pct": -1.37
+  },
+  {
+   "vela": "2026-03-02 11:00",
+   "oi_pct": 7.38,
+   "precio_pct": 0.45
+  },
+  {
+   "vela": "2025-07-30 15:00",
+   "oi_pct": 7.17,
+   "precio_pct": 0.25
+  },
+  {
+   "vela": "2026-02-25 12:00",
+   "oi_pct": 7.07,
+   "precio_pct": 0.52
+  },
+  {
+   "vela": "2026-06-18 11:00",
+   "oi_pct": 7.02,
+   "precio_pct": 0.52
+  },
+  {
+   "vela": "2026-01-29 12:00",
+   "oi_pct": 6.51,
+   "precio_pct": -1.19
+  },
+  {
+   "vela": "2026-04-10 10:00",
+   "oi_pct": 6.38,
+   "precio_pct": -0.62
+  },
+  {
+   "vela": "2025-07-25 00:00",
+   "oi_pct": 5.97,
+   "precio_pct": -0.47
+  },
+  {
+   "vela": "2026-01-29 11:00",
+   "oi_pct": 5.79,
+   "precio_pct": 0.41
+  },
+  {
+   "vela": "2025-07-17 17:00",
+   "oi_pct": 5.67,
+   "precio_pct": -0.43
+  },
+  {
+   "vela": "2026-04-26 21:00",
+   "oi_pct": 5.52,
+   "precio_pct": -0.2
+  },
+  {
+   "vela": "2025-03-12 04:00",
+   "oi_pct": 5.45,
+   "precio_pct": -0.01
+  }
+ ],
+ "medicion_4h": [
+  {
+   "cuadrante": "Precio sube, OI sube",
+   "2021-2023": {
+    "n": 1262,
+    "media_atr": 0.079,
+    "margen_atr": 0.298,
+    "sigue_atr": 0.079,
+    "sube_pct": 44.1
+   },
+   "2024-2026": {
+    "n": 1679,
+    "media_atr": 0.085,
+    "margen_atr": 0.212,
+    "sigue_atr": 0.085,
+    "sube_pct": 50.5
+   }
+  },
+  {
+   "cuadrante": "Precio sube, OI baja",
+   "2021-2023": {
+    "n": 1085,
+    "media_atr": 0.107,
+    "margen_atr": 0.261,
+    "sigue_atr": 0.107,
+    "sube_pct": 46.5
+   },
+   "2024-2026": {
+    "n": 1580,
+    "media_atr": 0.107,
+    "margen_atr": 0.214,
+    "sigue_atr": 0.107,
+    "sube_pct": 51.3
+   }
+  },
+  {
+   "cuadrante": "Precio baja, OI sube",
+   "2021-2023": {
+    "n": 1288,
+    "media_atr": -0.024,
+    "margen_atr": 0.242,
+    "sigue_atr": 0.024,
+    "sube_pct": 53.0
+   },
+   "2024-2026": {
+    "n": 1552,
+    "media_atr": -0.033,
+    "margen_atr": 0.226,
+    "sigue_atr": 0.033,
+    "sube_pct": 53.2
+   }
+  },
+  {
+   "cuadrante": "Precio baja, OI baja",
+   "2021-2023": {
+    "n": 1144,
+    "media_atr": -0.037,
+    "margen_atr": 0.253,
+    "sigue_atr": 0.037,
+    "sube_pct": 53.1
+   },
+   "2024-2026": {
+    "n": 1425,
+    "media_atr": 0.063,
+    "margen_atr": 0.214,
+    "sigue_atr": -0.063,
+    "sube_pct": 54.1
+   }
+  },
+  {
+   "cuadrante": "Todas",
+   "2021-2023": {
+    "n": 4781,
+    "media_atr": 0.029,
+    "margen_atr": 0.133,
+    "sigue_atr": 0.061,
+    "sube_pct": 49.2
+   },
+   "2024-2026": {
+    "n": 6236,
+    "media_atr": 0.056,
+    "margen_atr": 0.109,
+    "sigue_atr": 0.044,
+    "sube_pct": 52.2
+   }
+  }
+ ],
+ "medicion_4h_nota": "BTC 4h, 2021-10-25 23:00 a 2026-11-04 23:00: el precio y el OI de las últimas 6 velas al cierre de cada vela, y el precio de las 6 siguientes en ATR de 14."
+}
