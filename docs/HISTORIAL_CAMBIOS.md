@@ -3,6 +3,20 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
+
+**Pedido:** la app 15 no abría: «Servidor de la suite: error · no respondió el arranque en curso».
+
+**Causa:** el servidor de la suite seguía vivo (grabando) pero ya no escuchaba en el 13000. En `suite.log`: «Accept failed on a socket» con `OSError [WinError 64] El nombre de red especificado ya no está disponible`. En Windows, asyncio (Proactor, Python 3.14) cierra el socket que escucha ante cualquier error al aceptar, y un cliente que se va a mitad del accept da ese error. No venía del cambio del journal; las pruebas en el navegador de esa tarde pudieron ser el cliente que se fue.
+
+**Cambios:**
+1. **`server/accept_guard.py` (nuevo):** reemplaza el bucle de accept de asyncio por uno igual que, con WinError 64, 1236, 10053 o 10054, descarta esa conexión, lo anota en el registro («accept: el cliente se fue… sigue escuchando») y sigue aceptando. Cualquier otro error se comporta como antes.
+2. **`server/main.py`:** lo instala antes de `uvicorn.run`.
+
+**IMPORTANTE:**
+- Probado con un servidor de asyncio y un accept que falla con WinError 64: sin la protección, las conexiones siguientes no entran; con ella, sí.
+- El bot y el backend de App 1 corren con otro Python y no tienen esta protección.
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
 
 **Pedido:** en la ficha del trade del journal, «Regla del laboratorio» y «Medidas» eran todo texto y no eran fáciles de entender; pidió un prototipo visual que cupiera en el panel. Tras verlo en el lienzo: «hagámoslo así pero que el rojo sea más suave, como en tonos pastel», y un PDF que explique cada aspecto con imágenes de lo construido.

@@ -2688,3 +2688,11 @@ lienzo de claude.ai y después en la ficha, con el rojo en pastel.
 `server/settings.py`: `orderflow_data` de fábrica es `ORDERFLOW_DATA` (o la ruta de siempre); con `ALTAGRACIA_HOME` o
 `<raíz>/instalacion.json` (instalador de la carpeta 16), `config/suite.json` (con Alpaca) es `<home>/config/suite.json`,
 los datos `<home>/suite` y el almacén `<home>/OrderFlowData`. `SUITE_CONFIG` y las demás `SUITE_*` siguen mandando.
+
+## El servidor ya no deja de escuchar (04/12)
+
+`server/accept_guard.py`, instalado en `main.py` antes de `uvicorn.run`: en Windows, `BaseProactorEventLoop._start_serving`
+cierra el socket que escucha ante cualquier `OSError` del accept. Con WinError 64 (el cliente se fue a mitad del accept)
+el proceso seguía vivo y grabando, pero el 13000 no aceptaba a nadie. El bucle de reemplazo descarta esa conexión con
+64, 1236, 10053 y 10054 y sigue; el resto, igual que Python. Si una versión nueva de Python cambia `_start_serving`,
+revisar que la copia siga igual a la suya.

@@ -839,4 +839,7 @@ if _dist.exists():
 
 if __name__ == "__main__":
     import uvicorn
+    import accept_guard
+    # En Windows, un cliente que se va a mitad del accept cerraba el puerto para siempre (04/12/2026, accept_guard.py)
+    accept_guard.install()
     uvicorn.run(app, host=CONFIG["host"], port=int(CONFIG["port"]), log_level="info")
