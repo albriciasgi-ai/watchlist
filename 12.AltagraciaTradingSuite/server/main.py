@@ -226,7 +226,7 @@ app.include_router(stock_assets.make_router(STOCK_ASSETS))
 # El simulador de órdenes de acciones y su journal de entrenamiento (fase 3): llena con los trades reales que siguen
 STOCK_SIM = stock_sim.StockSim(Path(CONFIG["data_dir"]) / "stocks", STOCK_FEED.paths, STOCK_REGISTRY, STOCK_CALENDAR,
                                STOCK_CANDLES, STOCK_FRONTIER, extra=lambda: STOCK_SCANNER.universe["stocks"].keys())
-app.include_router(stock_sim.make_router(STOCK_SIM, journal_measures.trade_measures))
+app.include_router(stock_sim.make_router(STOCK_SIM, journal_measures.trade_measures, journal=lambda: JOURNAL))
 
 
 # Los detectores en las acciones del nucleo, en diferido (01/12/2026, fase 6): el Swing y los sabios y SMC con las reglas

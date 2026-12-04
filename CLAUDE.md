@@ -70,6 +70,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 ### Últimos cambios
 
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, el Detalle de una Señal con un Clic
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar los Trades de Prueba del Journal
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, de Dónde Sale Cada Señal Ámbar
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, la Señal Ámbar en Zonas de Liquidaciones y Barridos del SMC
 - Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Arranque Rápido con Código Nuevo, y el Servidor Vivo que no Responde
@@ -83,4 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
 - Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
-- Altagracia unificada + instalador (carpeta 16) - 4 Diciembre 2026: Instalar Altagracia en Otro PC

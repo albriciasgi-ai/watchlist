@@ -619,7 +619,8 @@ class StockSim:
         return as_journal(o)
 
 
-def make_router(sim: "StockSim", measures_for=None):
+def make_router(sim: "StockSim", measures_for=None, journal=None):
+    """journal (04/12/2026): una funcion que da el JournalStore de la suite, por los trades apartados de los analisis."""
     from fastapi import APIRouter, HTTPException, Request
 
     router = APIRouter()
@@ -676,9 +677,13 @@ def make_router(sim: "StockSim", measures_for=None):
         return {"success": True, "order": sim.public(o)}
 
     @router.get("/api/stocks/sim/journal")
-    async def sim_journal(days: int = 30, symbol: Optional[str] = None):
+    async def sim_journal(days: int = 30, symbol: Optional[str] = None, marked: int = 0):
         days = max(1, min(3650, int(days)))
-        return {"success": True, "trades": sim.journal(days, symbol.upper() if symbol else None)}
+        trades = sim.journal(days, symbol.upper() if symbol else None)
+        store = journal() if journal is not None else None
+        if store is not None:
+            trades = store.apply_marks(trades, "listed" if marked else "open")
+        return {"success": True, "trades": trades}
 
     @router.get("/api/stocks/sim/measures/{order_id}")
     async def sim_measures(order_id: str):

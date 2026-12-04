@@ -11,6 +11,21 @@ Las entradas nuevas van arriba, con el mismo formato.
 1. **`OIContextIndicator.js`:** guarda dónde dibujó cada círculo y arma su detalle (`detailAt`, `signalDetail`): hora, lado y lectura, OI/delta/volumen, la zona con su fuente y precios, el barrido del SMC o el swing, las condiciones cumplidas, y una tabla de 5 velas antes y hasta 5 después (cambio, volumen contra la media, delta, cambio del OI, estado). Solo velas ya conocidas.
 2. **`IndicatorManager.signalDetailAt()`** y **`MiniChart.jsx`:** el clic en un círculo abre el globo en vez del menú de niveles; su botón «Incluir en el análisis…» abre ese menú. Sirve en App 1, el 2.º gráfico, el backtesting global, la suite y la app 15.
 3. **Manual** y notas técnicas al día.
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar los Trades de Prueba del Journal
+
+**Pedido:** «quiero que en el journal de la app 15 tengamos la opción de seleccionar trades para no tomar en cuenta en los análisis e incluso poder borrarlos del registro o archivarlos. Estamos haciendo debug y hay muchos trades que no se han abierto para comprar sino sólo por probar la app».
+
+**Cambios** (`12.AltagraciaTradingSuite`, que la app 15 muestra):
+1. **`journal_store.py`:** la marca de cada trade apartado en `data/journal/marks.json`: excluido, archivado o borrado.
+2. **`POST /api/journal/marks`** para marcar o devolver varios a la vez.
+3. **Las rutas del journal** (Bybit, Alpaca y entrenamiento) dejan fuera los apartados, salvo los abiertos; con `marked=1` la lista del Journal los trae con su marca. El informe, las medidas a Excel y el seguimiento no cuentan ninguno.
+4. **Journal › Trades:** botón «Seleccionar» con su barra (Excluir de los análisis, Archivar, Devolver, Borrar… con confirmación), filtros «Excluidos» y «Archivados», filas atenuadas con «FUERA» o «ARCHIVADO», el total del día sin ellos y «Devolver a los análisis» en la ficha.
+5. **Manual** (Trades y Resumen), un síntoma del diagnóstico y notas técnicas al día; 8 pruebas nuevas en `journal_checks.py`.
+
+**IMPORTANTE:**
+- «Borrar» quita el trade del journal de la suite, no del bot ni de Bybit: el bot lo volvería a traer al sincronizar. No se devuelve desde la app.
+- Lo apartado sale también de la Cabina, la barra «Hoy» y los Semáforos. Un trade abierto apartado sigue en la Cabina hasta cerrarse.
+- La app Android, los avisos por Telegram y correo siguen viendo todos los trades.
 
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, de Dónde Sale Cada Señal Ámbar
 

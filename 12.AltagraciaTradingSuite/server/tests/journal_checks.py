@@ -416,6 +416,38 @@ try:
               rep.get("winners") == 7 and rep.get("losers") == 6 and first.get("key") == key and first.get("share") > 0.9, str(rep)[:300])
         check("informe: avisa muestra pequena", rep.get("small_sample") is True)
 
+        # Trades apartados (04/12/2026): excluidos, archivados y borrados no cuentan en los analisis
+        r = c.post("/api/journal/marks", headers=H, json={"trade_ids": ["X-Buy-0"], "state": "excluded"})
+        check("excluir un trade", r.status_code == 200 and r.json()["changed"] == 1, r.text)
+        rep = c.get("/api/journal/report?days=30", headers=H).json()
+        check("el excluido no cuenta en el informe", rep.get("winners") == 6 and rep.get("losers") == 6, str(rep.get("winners")))
+        plain = {t["trade_id"] for t in c.get("/api/bot/journal", headers=H).json()["trades"]}
+        listed = {t["trade_id"]: t for t in c.get("/api/bot/journal?marked=1", headers=H).json()["trades"]}
+        check("sin marked el excluido no sale; con marked=1 sale con su marca",
+              "X-Buy-0" not in plain and listed.get("X-Buy-0", {}).get("mark") == "excluded", str(sorted(plain))[:200])
+        check("la ficha de un excluido sigue (medidas por su trade)", c.get("/api/journal/measures/X-Buy-0", headers=H).status_code == 200)
+        c.post("/api/journal/marks", headers=H, json={"trade_ids": ["X-Buy-1"], "state": "archived"})
+        c.post("/api/journal/marks", headers=H, json={"trade_ids": ["X-Buy-2"], "state": "deleted"})
+        listed = {t["trade_id"]: t for t in c.get("/api/bot/journal?marked=1", headers=H).json()["trades"]}
+        rep = c.get("/api/journal/report?days=30", headers=H).json()
+        check("archivado con su marca en la lista, borrado fuera de todo",
+              listed.get("X-Buy-1", {}).get("mark") == "archived" and "X-Buy-2" not in listed and rep.get("winners") == 4, str(rep.get("winners")))
+        r = c.post("/api/journal/marks", headers=H, json={"trade_ids": ["X-Buy-0", "X-Buy-1", "X-Buy-2"], "state": ""})
+        check("devolver: excluido y archivado vuelven, el borrado no", r.json()["changed"] == 2
+              and set(main.JOURNAL.marks()) == {"X-Buy-2"}, str(main.JOURNAL.marks()))
+        check("marca invalida o lista vacia: 400",
+              c.post("/api/journal/marks", headers=H, json={"trade_ids": ["X-Buy-0"], "state": "otro"}).status_code == 400
+              and c.post("/api/journal/marks", headers=H, json={"trade_ids": [], "state": "excluded"}).status_code == 400
+              and c.post("/api/journal/marks", headers=H, json={"trade_ids": ["../x"], "state": "excluded"}).status_code == 400)
+        BOT_TRADES.append({"trade_id": "OPENX-Buy-1", "symbol": "XUSDT", "side": "Buy", "opened_at": NOW - MIN, "status": "open", "pre_existing": False})
+        c.post("/api/journal/marks", headers=H, json={"trade_ids": ["OPENX-Buy-1"], "state": "excluded"})
+        plain = {t["trade_id"]: t for t in c.get("/api/bot/journal", headers=H).json()["trades"]}
+        check("un abierto apartado sigue en el journal de siempre (es una posicion de verdad), con su marca",
+              plain.get("OPENX-Buy-1", {}).get("mark") == "excluded")
+        BOT_TRADES.pop()
+        main.JOURNAL.marks_file.unlink()  # el resto de las pruebas, sin marcas
+        main.JOURNAL._marks = None
+
         # Fase 4 (02/12): por estrategia y por momento, y la tabla de todas las medidas para el Excel
         for i in range(10):
             tid = f"Y-Buy-{i}"

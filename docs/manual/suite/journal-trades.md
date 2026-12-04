@@ -19,13 +19,13 @@ archivos:
 La lista de trades del periodo, agrupada por día, y la ficha de cada uno: qué pasó, con qué imágenes, qué leía la estrategia y si la entrada era buena aparte del resultado.
 
 [marcas]
-1. **Herramientas:** Todos, Abiertos, Ganadores y Perdedores; los dos lados o uno; «Con imágenes», «Sin SL» y la búsqueda en notas y estrategias.
+1. **Herramientas:** Todos, Abiertos, Ganadores y Perdedores (y Excluidos y Archivados si hay alguno); los dos lados o uno; «Con imágenes», «Sin SL», la búsqueda en notas y estrategias, y **Seleccionar** para apartar trades de prueba.
 2. **Los grupos:** primero «Abiertos ahora», después cada día con su P&L, sus trades, cuántos ganan y su R.
 3. **El trade elegido:** hora, moneda, lado, origen, entrada → salida, P&L, R, duración y cuántas imágenes.
 4. **La ficha:** moneda, lado, origen, P&L, R, duración y cómo cerró («cerró por TP», «por SL», «liquidación», «a mano»). «Ver en el gráfico» lo abre con sus líneas.
 5. **Las partes de la ficha:** Radiografía, Resumen, Imágenes, Estrategia, Regla del laboratorio, Medidas y Notas.
 
-Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, **SIN STOP** (abierto sin SL), «sin R», «antes» (ya estaba abierto al empezar el journal).
+Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, **SIN STOP** (abierto sin SL), «sin R», «antes» (ya estaba abierto al empezar el journal), **FUERA** (excluido de los análisis) y **ARCHIVADO**. Las filas apartadas salen atenuadas.
 
 ## Revisar un trade
 
@@ -36,6 +36,27 @@ Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, 
 5. **Notas:** escribe por qué entraste y qué harías distinto (hasta 4000 caracteres) y **Guardar nota**.
 
 > [nota] El separador entre la lista y la ficha se arrastra para cambiar su ancho; doble clic lo devuelve al de siempre.
+
+## Apartar trades de prueba
+
+Los trades abiertos solo para probar la app no deben contar. Desde el 04/12:
+
+1. Pulsa **Seleccionar**. Sale una barra con «0 elegidos».
+2. Clic en cada trade de prueba (o **Todos los de la lista**, después de filtrar). Cada uno se marca con ☑.
+3. Elige qué hacer:
+   - **Excluir de los análisis:** sigue en la lista, atenuado y con «FUERA», pero no cuenta en nada.
+   - **Archivar:** sale de la lista; se ve con el filtro **Archivados**. Tampoco cuenta.
+   - **Devolver:** un excluido o archivado vuelve a contar.
+   - **Borrar…:** sale del journal para siempre. Pide confirmación.
+4. Pulsa **Terminar de elegir**.
+
+«No cuenta» quiere decir: fuera del Resumen, los Días, los Informes y el seguimiento, la barra de arriba («Hoy»), la Cabina del bot y los Semáforos. El total de cada día en la lista dice «N apartados, sin contar».
+
+En la ficha de un excluido o archivado, **Devolver a los análisis** hace lo mismo sin entrar a elegir.
+
+> [cuidado] Borrar no toca el bot ni Bybit: lo que pasó en la cuenta sigue ahí, y el bot lo vuelve a traer al sincronizar. Por eso el journal guarda la marca y no deja devolver un borrado desde la app. Si dudas, archiva.
+
+> [nota] Un trade abierto apartado sigue en la Cabina y en el gráfico mientras la posición exista: es una posición de verdad. Deja de contar al cerrarse.
 
 ## La radiografía
 
@@ -73,13 +94,15 @@ Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, 
 
 ## Errores comunes
 
-- **Buscar cómo borrar un trade o una nota:** no se puede; las notas solo se agregan. Solo se borran las imágenes del análisis post-trade.
+- **Buscar cómo borrar una nota:** no se puede; las notas solo se agregan. Se borran las imágenes del análisis post-trade y, con **Seleccionar › Borrar…**, el trade entero del journal.
+- **Borrar un trade que podrías querer ver después:** mejor archívalo; un borrado no vuelve desde la app.
 - **Leer el R de un trade sin SL:** no tiene; queda fuera del R por trade.
 
 ## Cómo funciona por dentro
 
 - La radiografía la arma el servidor (`/api/journal/xray/<id>`): cada señal es el promedio de tanh(valor × peso) de sus medidas, de −1 a +1; cuenta a favor por encima de 0.15.
 - Las imágenes y lo elegido para el análisis viven en el servidor de la suite (`data/journal`); el trade, en el bot.
+- Las marcas de los trades apartados van en `data/journal/marks.json`, por número de trade (Bybit, Alpaca y entrenamiento). La ruta del journal sin `marked=1` ya los deja fuera, salvo los abiertos.
 
 [ficha]
 - Clic en el trade: abre en Radiografía.
@@ -88,3 +111,4 @@ Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, 
 - Imágenes: las toma la pestaña 1.
 - Regla: cuántas de 8 partes y si la lectura es parcial.
 - Medidas: la barra del balance y lo que más empuja en contra.
+- Seleccionar: excluir, archivar o borrar los trades de prueba.

@@ -46,7 +46,9 @@ Debajo: **Por origen** (Panel, Central, Analizador, Externa…), **Por moneda** 
 3. Si Bybit no lo da, el bot lo arma con las ejecuciones: sale con **«≈»** (estimado) y se reemplaza solo cuando llega el de Bybit.
 4. La pestaña 1 de la suite guarda las imágenes de apertura, cierre y 10 velas después.
 
-> [cuidado] Un trade no se puede borrar ni editar: el Journal es lo que pasó en Bybit. Lo que sí se agrega son notas (en la ficha del trade).
+> [cuidado] Un trade no se puede editar: el Journal es lo que pasó en Bybit. Lo que sí se agrega son notas (en la ficha del trade).
+
+Los trades de prueba se apartan en [Trades](pagina:suite.journal-trades) con **Seleccionar** (desde el 04/12): excluidos, archivados o borrados, no cuentan en estas cifras, el calendario ni la barra de arriba.
 
 ## Los avisos
 

@@ -853,7 +853,7 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
 
     @r.get("/api/journal/insights/live-xray")
     async def live_xray():
-        trades = [t for t in await h["trades"](30) if t.get("status") == "open" and t.get("opened_at") and not t.get("pre_existing")]
+        trades = [t for t in await h["trades"](30, "open") if t.get("status") == "open" and t.get("opened_at") and not t.get("pre_existing")]
         now = int(time.time() * 1000)
         candle = now // (15 * MINUTE) * (15 * MINUTE)       # la ultima vela de 15m cerrada termina aqui
         out, missing = [], False

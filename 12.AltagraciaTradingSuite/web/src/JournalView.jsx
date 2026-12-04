@@ -33,8 +33,10 @@ const PERIOD_KEY = `suite_journal_period_${TAB}`;
 // (usa el interés abierto) ni el informe de ganadoras de Bybit
 // Desde el 02/12 también los trades de acciones del bot con Alpaca (su journal aparte), con la decisión del panel
 const SOURCES = [['bot', 'Bybit'], ['alpaca', 'Alpaca (acciones)'], ['sim', 'Entrenamiento (acciones)']];
-const SOURCE_URL = { bot: (d) => `/api/bot/journal?days=${d}`, alpaca: (d) => `/api/stocks/exec/journal?days=${d}`,
-  sim: (d) => `/api/stocks/sim/journal?days=${d}` };
+// marked=1 (04/12/2026): con los trades excluidos y archivados, cada uno con su `mark`; los borrados no vuelven
+const SOURCE_URL = { bot: (d) => `/api/bot/journal?days=${d}&marked=1`, alpaca: (d) => `/api/stocks/exec/journal?days=${d}&marked=1`,
+  sim: (d) => `/api/stocks/sim/journal?days=${d}&marked=1` };
+const MARK_DONE = { excluded: 'fuera de los análisis', archived: 'archivado(s)', deleted: 'borrado(s) del journal', '': 'de vuelta en los análisis' };
 const sourceOf = (id) => (String(id || '').startsWith('sim-') ? 'sim' : String(id || '').startsWith('alpaca:') ? 'alpaca' : 'bot');
 const SOURCE_KEY = `suite_journal_source_${TAB}`;
 // «Ver el detalle» de Informes (03/12): las tablas de siempre, plegadas bajo el informe nuevo
@@ -88,6 +90,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   const [story, setStory] = useState(null);
   const [detailOpen, setDetailOpen] = useState(() => { try { return localStorage.getItem(DETAIL_KEY) === '1'; } catch { return false; } });
   const [want, setWant] = useState(null);
+  const [markRev, setMarkRev] = useState(0);
   const detailRef = useRef(null);
   const insightsRef = useRef(null);
   const focusScroll = useRef(Boolean(focus));
@@ -122,7 +125,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     go();
     return () => { alive = false; clearTimeout(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, tab, source, period.id, period.days]);
+  }, [active, tab, source, period.id, period.days, markRev]);
 
   const read = useCallback(async () => {
     try {
@@ -165,13 +168,17 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     setFilters({ symbol: '', origin: '', account: '' });
   };
 
-  const all = useMemo(() => data?.trades || [], [data]);
-  const choices = useMemo(() => filterChoices(all), [all]);
+  // Los apartados (04/12/2026, trades de prueba): `listed` trae los excluidos y archivados para la lista de Trades;
+  // `all`, lo que cuenta en las cifras, el calendario y los informes, va sin ellos
+  const listed = useMemo(() => data?.trades || [], [data]);
+  const all = useMemo(() => listed.filter(t => !t.mark), [listed]);
+  const choices = useMemo(() => filterChoices(listed), [listed]);
   const filtered = useMemo(() => applyFilters(all, filters), [all, filters]);
+  const filteredListed = useMemo(() => applyFilters(listed, filters), [listed, filters]);
   const closed = useMemo(() => closedIn(filtered, period), [filtered, period]);
   // El informe nuevo es de todos los trades del periodo, como sus rutas: sin los filtros de moneda, origen o cuenta
   const closedAll = useMemo(() => closedIn(all, period), [all, period]);
-  const inList = useMemo(() => filtered.filter(t => t.status === 'open' || (t.closed_at >= period.from && t.closed_at < period.to)), [filtered, period]);
+  const inList = useMemo(() => filteredListed.filter(t => t.status === 'open' || (t.closed_at >= period.from && t.closed_at < period.to)), [filteredListed, period]);
 
   // Medidas y lectura de la regla del trade elegido: se piden una vez por trade (cerradas quedan guardadas en el servidor)
   const requested = useRef(new Set());
@@ -189,7 +196,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
       .catch(e => setMeasures(m => ({ ...m, [selectedId]: { available: false, error: e.message } })));
   }, [selectedId, catalog]);
   const readingAsked = useRef(new Map());
-  const selectedStatus = all.find(t => t.trade_id === selectedId)?.status;
+  const selectedStatus = listed.find(t => t.trade_id === selectedId)?.status;
   useEffect(() => {
     if (!selectedId || selectedStatus !== 'closed') return;
     if (selectedId.startsWith('sim-') || selectedId.startsWith('alpaca:')) {
@@ -240,6 +247,36 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
       await read();
     } catch (e) {
       notify({ tone: 'bad', title: 'La imagen no se borró.', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Apartar trades de prueba (04/12/2026, pedido del usuario): excluirlos de los análisis, archivarlos o borrarlos del
+  // journal; state vacío los devuelve. Devuelve true si se guardó
+  const markTrades = async (ids, state) => {
+    if (busy || !ids.length) return false;
+    const n = ids.length;
+    const what = `${n} trade${n === 1 ? '' : 's'}`;
+    if (state === 'deleted') {
+      const ok = await confirmAction({
+        title: 'Borrar del journal', subject: what, tone: 'danger', danger: true, account: false, confirmLabel: 'Borrar',
+        lines: ['Salen del journal para siempre: de la lista, las cifras, los informes, la cabina y los semáforos. No se pueden devolver desde la app.',
+          'El registro del bot y Bybit no cambian: lo que pasó en la cuenta sigue ahí. Si quieres poder verlos después, mejor archívalos.'],
+      });
+      if (!ok) return false;
+    }
+    setBusy(true);
+    try {
+      const r = await postJson('/api/journal/marks', { trade_ids: ids, state: state || '' });
+      notify({ tone: 'ok', title: `${what} ${MARK_DONE[state || '']}.`, text: r.changed === n ? undefined : `${r.changed} cambiaron; los demás ya estaban así.` });
+      if (state && ids.includes(selectedId) && state !== 'excluded') setSelectedId(null);
+      setReport(null);
+      setMarkRev(v => v + 1);   // el informe nuevo se vuelve a pedir sin ellos
+      await read();
+      return true;
+    } catch (e) {
+      notify({ tone: 'bad', title: 'No se guardó.', text: e.message });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -335,7 +372,7 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
       return (
         <JournalTrades trades={inList} live={live} now={now} selectedId={selectedId} onSelect={(id) => { focusScroll.current = false; setSelectedId(id); }}
           dayFilter={dayFilter} onClearDay={() => setDayFilter(null)} onShowTrade={onShowTrade} measures={measures} readings={readings}
-          catalog={catalog} busy={busy} onRemoveImage={removeImage} onSaveNote={saveNote} focusScroll={focusScroll.current} />
+          catalog={catalog} busy={busy} onRemoveImage={removeImage} onSaveNote={saveNote} focusScroll={focusScroll.current} onMark={markTrades} />
       );
     }
     if (tab === 'dias') return <JournalDays closed={closed} period={period} today={today} onPickDay={(day) => { setDayFilter(day); chooseTab('trades'); }} />;
