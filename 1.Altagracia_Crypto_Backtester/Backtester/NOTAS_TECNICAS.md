@@ -569,7 +569,23 @@ una vez, con sus números juntos («7, 8 · Liquidaciones (Coinalyze) · 61.9M e
 `signalDetail()` (título, renglones, columnas y filas de las velas alrededor, nota). `IndicatorManager.signalDetailAt()`
 pregunta a los indicadores encendidos con `detailAt`, y `MiniChart.handleChartClick` lo muestra en un globo
 (`signalDetail`, con la clase `level-menu`) antes de abrir el menú de niveles; su botón abre ese menú en el mismo punto.
-Las velas son las de `this.rows` (las calculadas, hasta la última a la vista): nunca después de la hora simulada. Con fecha oculta (`isBlind()`) no se nombra la fuente. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
+Las velas son las de `this.rows` (las calculadas, hasta la última a la vista): nunca después de la hora simulada.
+
+**En la cocina (04/12, «incluir este nuevo indicador en la cocina tanto en el modo en vivo como en los dos de backtesting»):**
+- `backend/oi_context.py`: el cálculo de `oiContext.js` en Python (`compute`, respaldo y liquidación candidata con su swing).
+  `tests/test_oi_context.py` lo compara con la página por node (`tests/oi_context_parity.mjs`, 3 juegos de ajustes), prueba
+  que lo cerrado no cambia, los bloques y el OI en vivo.
+- `kitchen.py`: `OIC_STATE_IDS` («oir») y `OIC_EVENT_IDS` («oin», «oil»), sus `BLOCK_PARAMS` (n, rise, vb, vr, vol, src;
+  weak en «oir»; ref, oix, dx, vx, zona, smc, swing, comb, tol, sb, sl, stol en «oil»). `Facts.oi_context(p)` (guardado en
+  `_lines` por ajustes), `Facts.oi_close()` y `Facts.oi_event()`. Con `src` = real, `block_flow` es verdadero.
+- **OI:** `oi_history.at_close(..., "bybit", "oi")`, lo que falta de `flow_filters.oi_at_close`, y en vivo `kitchen.OI_LIVE`
+  (lo pone la suite: Bybit 5 minutos, caché de 60 s) en las últimas `OI_LIVE_BARS` velas.
+- **Zona:** las de `Facts.zones("liq")` en esa vela (las del indicador al abrirla), con `tol` %. **SMC:** `smc.compute` con
+  `eqLength` y `eqThreshold` de la sesión; un barrido del lado liquidado en esa vela o la anterior. Sin Hyperliquid.
+- `candidates()` ofrece los tres en la tarjeta de la vela con sus valores de fábrica. La página: familia `oictx` en
+  `kitchenCatalog.js` (`YES_NO` y `NO_YES` pasaron antes de `BLOCKS`).
+- BTC 15m, 6,000 velas desde el 18/08/2025: «oir» 467 velas a favor de largo y 322 de corto; «oil» sin condiciones 83 y 56,
+  en zona 16 y 10 (zonas solo en las últimas 1,300 velas), SMC 8 y 1. Cada juego de ajustes, unos 0.45 s. Con fecha oculta (`isBlind()`) no se nombra la fuente. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
 confirmado antes de la vela, sin superar después, al que la mecha llega con `swingTolPct` de margen.
 
 Probado el 04/12 en una copia aislada (backend 9350, página 9351, receta de `docs/guias/indicadores/LEEME.md`) con BTC 15m

@@ -1576,6 +1576,12 @@ Paso 1 del plan `docs/PLAN_SCANNER.md` (raíz del repositorio), pedido por el us
 
 ## Central de estrategias en vivo (28/11)
 
+**El Contexto OI en la central (04/12):** los bloques «oir», «oin» y «oil» de la cocina leen el OI de 5 minutos de
+`oi_history`, que App 1 pone al día solo al arrancar su backend. `main.py` pone `kitchen.OI_LIVE = _kitchen_oi_live`:
+pide a Bybit (`/v5/market/open-interest`, 5min, hasta 8 páginas de 200) el tramo que falta al final, desde el hilo de la
+cocina, y lo guarda 60 s por moneda. Sin probar contra la red. Ver `1.Altagracia_Crypto_Backtester/Backtester/NOTAS_TECNICAS.md`,
+«CONTEXTO OI».
+
 Pedido del usuario (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»): llevar la cocina de App 1 a la suite, con el servidor evaluando y la página dibujando, un solo motor, estrategias por moneda y por lista, las mismas filas de colores, una pestaña de semáforos y una semiautomática que vale hasta que él la quite. Pasos 1 a 4 (28/11) y el 5, la automática con la capa «Salida», el 02/12 (abajo, «La automática»).
 
 **Ninguna estrategia ha pasado las tres fases del probador de App 1.** La semiautomática viene apagada, el origen `CENTRAL` viene bloqueado en el bot y nada se probó con dinero real ni contra Bybit.
