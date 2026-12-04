@@ -197,8 +197,8 @@ async def main():
         def login(self, user, password):
             seen["login"] = (user, password)
 
-        def send_message(self, msg):
-            seen["msg"] = msg
+        def send_message(self, msg, from_addr=None):
+            seen["msg"], seen["from_addr"] = msg, from_addr
 
         def quit(self):
             pass
@@ -212,6 +212,14 @@ async def main():
         msg = seen["msg"]
         check("correo: STARTTLS, login, asunto y adjunto", seen.get("starttls") and seen["login"] == ("u", "p")
               and "Abierta: Long BTCUSDT" in msg["Subject"] and any(p.get_filename() == "apertura.png" for p in msg.iter_attachments()))
+        await real.email({"host": "smtp.x", "port": 587, "security": "starttls", "user": "bot@gmail.com", "password": "p",
+                          "sender": "ALTAGRACIA_BOT", "to": "a@b"}, parts, None)
+        check("correo: un remitente sin @ es solo el nombre; el envio sale del usuario",
+              seen["msg"]["From"] == "ALTAGRACIA_BOT <bot@gmail.com>" and seen["from_addr"] == "bot@gmail.com", (seen["msg"]["From"], seen["from_addr"]))
+        await real.email({"host": "smtp.x", "port": 587, "security": "starttls", "user": "bot@gmail.com", "password": "p",
+                          "sender": "otro@x.com", "to": "a@b"}, parts, None)
+        check("correo: un remitente con @ va en From y el envio sigue saliendo del usuario",
+              seen["msg"]["From"] == "otro@x.com" and seen["from_addr"] == "bot@gmail.com")
     finally:
         trade_notify.smtplib.SMTP, trade_notify.smtplib.SMTP_SSL = orig
 

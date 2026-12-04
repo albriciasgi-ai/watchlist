@@ -13,6 +13,7 @@ Las entradas nuevas van arriba, con el mismo formato.
 3. **Pruebas:** `tests/notify_checks.py` (26 de 26); `run_checks.py` sigue 55 de 55.
 4. **Manual:** `suite/bot-config.md` con la sección de avisos y el diagnóstico «No me llegó el aviso…».
 5. **Tras la primera prueba del usuario:** escribió el chat id y pulsó «Enviar prueba» sin «Guardar», y no pasó nada (el botón esperaba lo guardado). Ahora «Enviar prueba» guarda antes lo escrito y se activa con lo que hay en los campos.
+6. **El correo:** con «ALTAGRACIA_BOT» de remitente, Gmail cortaba la conexión (SMTPServerDisconnected): se usaba como dirección de envío. Ahora un remitente sin @ es solo el nombre visible y el envío sale siempre del usuario (28 de 28 pruebas). Telegram ya se probó con una apertura manual real en Demo, con su imagen.
 
 **IMPORTANTE:**
 - Sin probar con Telegram ni un correo reales: faltan el token del bot de Telegram y la contraseña de aplicación del correo del usuario. La captura del manual (`suite-bot-monedas.png`) no muestra la sección nueva.

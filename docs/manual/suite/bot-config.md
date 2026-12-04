@@ -98,7 +98,7 @@ Cada vez que se abre una posición (desde el panel, con un ticket de la central,
 
 **Correo, una vez (Gmail):**
 1. En tu cuenta de Google, con la verificación en dos pasos, crea una **contraseña de aplicación**.
-2. **Avisos › Correo electrónico**: `smtp.gmail.com`, puerto **587**, **STARTTLS**, tu correo como usuario, la contraseña de aplicación y a quién enviar. **Enviar prueba** (guarda antes lo escrito) y enciende el interruptor.
+2. **Avisos › Correo electrónico**: `smtp.gmail.com`, puerto **587**, **STARTTLS**, tu correo como usuario, la contraseña de aplicación y a quién enviar. «Nombre del remitente» es opcional: el nombre con que llega (el correo sale siempre desde tu usuario). **Enviar prueba** (guarda antes lo escrito) y enciende el interruptor.
 
 - **Qué aperturas se avisan:** Manual, Semiautomática, Automática y Otras alertas, cada una con su interruptor.
 - **Últimos avisos:** cada aviso con su hora, si llevó imagen y si Telegram y el correo salieron (o por qué fallaron).
@@ -111,6 +111,7 @@ Cada vez que se abre una posición (desde el panel, con un ticket de la central,
 
 - **«El bot no lo aceptó.»:** el bot rechazó el valor; mira que esté dentro de los rangos de arriba.
 - **Buscar cómo quitar una moneda:** en la suite no se quitan; se dejan «Desactivada».
+- **«SMTPServerDisconnected: Connection unexpectedly closed»:** antes del 04/12, un remitente sin @ cortaba el envío de Gmail; ya se usa como nombre. Si sigue, revisa el puerto y la seguridad (587 con STARTTLS o 465 con SSL).
 - **«La prueba no salió.» en Avisos:** el texto dice por qué: token o chat id mal (Telegram responde 401 o «chat not found»: escríbele primero a tu bot) o el correo rechaza el usuario (falta la contraseña de aplicación).
 - **Cambiar algo creyendo que es para otra cuenta:** todo vale para la cuenta activa (la de la barra de arriba).
 

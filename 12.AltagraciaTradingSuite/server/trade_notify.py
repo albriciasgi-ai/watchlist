@@ -24,6 +24,7 @@ import ssl
 import time
 from datetime import datetime
 from email.message import EmailMessage
+from email.utils import formataddr
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
@@ -249,7 +250,13 @@ class Sender:
                 raise ValueError(f"falta {name}")
         msg = EmailMessage()
         msg["Subject"] = parts["subject"]
-        msg["From"] = cfg.get("sender") or cfg.get("user") or cfg["to"]
+        # El envio sale siempre desde el usuario (Gmail corta la conexion con un MAIL FROM que no es una direccion).
+        # El remitente es una direccion o, sin @, solo el nombre visible (04/12/2026: «ALTAGRACIA_BOT» lo cortaba)
+        address = cfg.get("user") if "@" in str(cfg.get("user") or "") else cfg["to"]
+        sender = str(cfg.get("sender") or "").strip()
+        if "@" in sender:
+            address, sender = sender, ""
+        msg["From"] = formataddr((sender, address)) if sender else address
         msg["To"] = cfg["to"]
         msg.set_content(parts["plain"])
         msg.add_alternative(parts["html"], subtype="html")
@@ -269,7 +276,7 @@ class Sender:
                     server.starttls(context=context)
                 if cfg.get("user"):
                     server.login(cfg["user"], cfg.get("password") or "")
-                server.send_message(msg)
+                server.send_message(msg, from_addr=cfg.get("user") if "@" in str(cfg.get("user") or "") else address)
             finally:
                 try:
                     server.quit()
