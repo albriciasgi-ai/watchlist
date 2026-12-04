@@ -19,6 +19,6 @@ Copia hecha el 4 de diciembre de 2026, por si la cuenta deja el plan Max. Son lo
 
 ## Cómo se abren
 
-- **Las tres páginas web (10 a 12)** son un solo `index.html` completo. Se abren con doble clic en el navegador, sin internet salvo las fuentes de Google.
+- **Las tres páginas web (10 a 12)** son un solo `index.html` completo. Se abren con doble clic en el navegador, sin internet salvo las fuentes de Google. También con los `.bat` de la carpeta de la app 15: `ABRIR_GIMNASIO_TRADING.bat`, `ABRIR_PRICE_LADDER.bat` y `ABRIR_LABORATORIO_ORDER_FLOW.bat`.
 - **Los nueve lienzos (01 a 09)** guardan lo que es tuyo: cada pantalla (`project/*.dc.html`) y la disposición del lienzo (`project/canvas.json`). Lo que los dibuja dentro de claude.ai (el visor «Design», unos 10 MB de Anthropic) no se puede descargar. Abiertos fuera de claude.ai, el texto, los colores y la estructura se ven, pero algunas partes interactivas o la colocación del lienzo pueden fallar. Sirven para rehacer cada pantalla o publicarla otra vez.
 - El laboratorio (12) es la copia local que ya existía en `C:\Users\inven\OrderFlowData\research\lab\laboratorio.html`. Es igual a la publicada: solo cambian las primeras líneas que agrega el servidor. Su fuente y pruebas siguen en esa carpeta.

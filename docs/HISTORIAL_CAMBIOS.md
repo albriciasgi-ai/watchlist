@@ -9,7 +9,7 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 **Cambios:**
 1. **`15.AltagraciaUnificada/artefactos/`:** los 12 artefactos de la cuenta en su última versión, uno por carpeta (`01_` a `12_`), con `LEEME.md` (título, fecha y enlace de cada uno). 75 archivos, 6,8 MB; las huellas sha256 coinciden con las del servidor. Ninguno tenía imágenes ni archivos subidos aparte.
-2. **Tres páginas web** (Gimnasio Trading, Price ladder y footprint, Laboratorio de Order Flow): un `index.html` completo cada una. El laboratorio (4,7 MB) es la copia local de `OrderFlowData\research\lab\laboratorio.html`, igual a la publicada salvo las primeras líneas que pone el servidor.
+2. **Tres páginas web** (Gimnasio Trading, Price ladder y footprint, Laboratorio de Order Flow): un `index.html` completo cada una. El laboratorio (4,7 MB) es la copia local de `OrderFlowData\research\lab\laboratorio.html`, igual a la publicada salvo las primeras líneas que pone el servidor. Cada una se abre con su `.bat` en la carpeta de la app 15 (`ABRIR_GIMNASIO_TRADING.bat`, `ABRIR_PRICE_LADDER.bat`, `ABRIR_LABORATORIO_ORDER_FLOW.bat`), pedidos después.
 3. **Nueve lienzos** (manuales, panel del backtesting global, informes del journal, barrido y búsqueda, radiografía del trade, tira de los semáforos, watchlist, concepto de Bot/Journal/Semáforos, editor por bloques): sus pantallas `project/*.dc.html` y `project/canvas.json`.
 
 **IMPORTANTE:**
