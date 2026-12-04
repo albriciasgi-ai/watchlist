@@ -6,8 +6,9 @@
  *    «Backtester» la de App 1 (armada por build_app1.mjs y servida por lib/app1web.cjs, que pasa /api a su
  *    backend). Cada una en su propio proceso de pagina y su propio origen: sus ajustes guardados no se mezclan.
  *  - La barra dice como esta cada proceso: el servidor de la suite, el backend de App 1 y el bot. Cada uno se
- *    usa si ya corre o se lanza sin ventana (lib/services.cjs). Al salir se cierran los que lanzo esta app,
- *    salvo el bot, que sigue protegiendo las posiciones.
+ *    usa si ya corre o se lanza sin ventana y desprendido (lib/services.cjs). Un clic en su punto abre su menu:
+ *    lanzar, detener, reiniciar (con confirmacion; la del bot dice sus posiciones), su registro y que hacer con el
+ *    al salir (lib/control.cjs). Tambien los que lanzo otra app: se encuentran por su puerto (lib/sysproc.cjs).
  *  - Sin el freno de las pestanas en segundo plano, con bandeja: cerrar la ventana la oculta.
  *
  * Configuracion: config/unificada.json (ver unificada.example.json) y variables UNI_*; la suite usa la suya.
@@ -20,6 +21,8 @@ const { loadConfig } = require('./lib/config.cjs');
 const { makeServices } = require('./lib/services.cjs');
 const { ensureSuitePage, ensureApp1Page, newest } = require('./lib/build.cjs');
 const { startApp1Web } = require('./lib/app1web.cjs');
+const { Control } = require('./lib/control.cjs');
+const { confirmText } = require('./lib/confirm.cjs');
 
 // ---------- sin freno en segundo plano (antes de app.whenReady) ----------
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -54,6 +57,7 @@ function testPos() {
 
 // ---------- estado ----------
 const svc = makeServices(CFG);
+const control = new Control({ svc, settingsFile: path.join(CFG.dataDir, 'ajustes.json'), confirm: askConfirm, log: dlog });
 const pages = { suite: 'pendiente', app1: 'pendiente' }; // armado de cada pagina: pendiente, armando, lista, error
 const pageMsg = { suite: '', app1: '' };
 let buildLog = '';
@@ -61,6 +65,7 @@ let active = process.env.UNI_START_MODULE === 'app1' ? 'app1' : 'suite';
 let win = null;
 let views = null;    // { bar, suite, app1, status }
 const loaded = { suite: false, app1: false };
+const codeOld = { suite: false, app1: false, bot: false }; // el proceso que corre arranco antes que su codigo
 let app1Web = null;
 let app1WebError = '';
 let tray = null;
@@ -80,7 +85,9 @@ function ready(name) {
 function snapshot() {
   return {
     active,
-    procs: Object.fromEntries(Object.entries(svc).map(([k, p]) => [k, { ...p.info(), canLaunch: p.launch }])),
+    procs: Object.fromEntries(Object.entries(svc).map(([k, p]) => [k, {
+      ...p.info(), canLaunch: p.launchable, held: p.held, onExit: control.settings.onExit[k], codeOld: codeOld[k],
+    }])),
     pages: { ...pages },
     pageMsg: { ...pageMsg },
     web: { up: !!app1Web, error: app1WebError, origin: CFG.app1.webOrigin },
@@ -307,11 +314,17 @@ ipcMain.on('uni:show', (e, name) => {
   if (fromTab) showMain();
 });
 ipcMain.on('uni:retry', (_e, name) => retry(name));
-ipcMain.on('uni:log', (_e, name) => openLog(name));
+ipcMain.on('uni:log', (_e, name) => openLogViewer(name));
+ipcMain.on('uni:menu', (_e, name) => procMenu(name));
+ipcMain.handle('uni:readLog', (_e, name) => readLog(name));
+ipcMain.on('uni:openLogFile', (_e, name) => openLog(name));
 ipcMain.on('uni:reload', (_e, name) => reloadModule(name));
 ipcMain.on('uni:extra', () => openSuiteExtra());
 // Solo en pruebas (perfil propio): salir como con «Salir» de la bandeja
-if (process.env.UNI_PROFILE) ipcMain.on('uni:quit-test', () => quitForReal());
+if (process.env.UNI_PROFILE) {
+  ipcMain.on('uni:quit-test', () => quitForReal());
+  ipcMain.handle('uni:action-test', async (_e, name, action) => { await runAction(name, action); return svc[name].info(); });
+}
 
 function openLog(name) {
   const file = name === 'app' ? APP_LOG : svc[name] ? svc[name].logFile : null;
@@ -329,11 +342,145 @@ async function retry(name) {
     if (name === 'app1' && !app1Web) await startWeb();
   }
   const p = svc[name];
-  if (p && p.state !== 'en linea' && p.state !== 'arrancando' && p.state !== 'buscando') {
-    p.quitting = false;
-    if (name === 'bot' && !p.launch) p.launch = CFG.bot.launch;
-    await p.ensure();
+  if (p && !['en linea', 'arrancando', 'buscando', 'deteniendo'].includes(p.state)) await control.launch(name);
+}
+
+// ---------- control de los procesos ----------
+const busy = new Set();
+const NAMES = { suite: 'el servidor de la suite', app1: 'el backend de App 1', bot: 'el bot' };
+
+async function askConfirm(name, action) {
+  const t = await confirmText(name, action, { botUrl: CFG.bot.url });
+  // Solo en pruebas (perfil propio): la respuesta viene de UNI_TEST_CONFIRM y el texto queda en el registro
+  if (process.env.UNI_PROFILE && process.env.UNI_TEST_CONFIRM) {
+    dlog(`[prueba] confirmacion «${t.title}»: ${t.detail.split(String.fromCharCode(10)).join(' | ')}`);
+    return process.env.UNI_TEST_CONFIRM === 'si';
   }
+  const parent = win && !win.isDestroyed() ? win : undefined;
+  const r = await dialog.showMessageBox(parent, {
+    type: t.type, title: t.title, message: t.message, detail: t.detail,
+    buttons: [t.cancel, t.ok], defaultId: 0, cancelId: 0, noLink: true,
+  });
+  if (r.response !== 1) return false;
+  // Bot con posiciones sin stop (o sin poder leerlas): una segunda confirmacion
+  if (t.risky && action !== 'cerrar al salir') {
+    const r2 = await dialog.showMessageBox(parent, {
+      type: 'warning', title: t.title, message: 'Hay posiciones sin stop, o no se pudieron leer.',
+      detail: 'Sin el bot nadie las vigila. ¿Seguro?', buttons: ['Cancelar', `Sí, ${action} el bot`], defaultId: 0, cancelId: 0, noLink: true,
+    });
+    if (r2.response !== 1) return false;
+  }
+  return true;
+}
+
+async function runAction(name, action) {
+  if (busy.has(name)) return;
+  busy.add(name);
+  try {
+    dlog(`${action} ${name} (pedido desde la app)`);
+    let r;
+    if (action === 'lanzar') r = { ok: await control.launch(name) };
+    else if (action === 'detener') r = await control.stop(name);
+    else r = await control.restart(name, { ask: action !== 'reiniciar-sin-preguntar' });
+    if (r.ok && action !== 'detener') await refreshCodeOld(name);
+    if (r.ok && action !== 'detener' && action !== 'lanzar') codeOld[name] = false;
+    if (!r.ok && r.why && r.why !== 'cancelado' && process.env.UNI_TEST_CONFIRM) dlog(`[prueba] no se pudo: ${r.why}`);
+    else if (!r.ok && r.why && r.why !== 'cancelado') {
+      dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'error', title: APP_NAME, message: `No se pudo ${action.split('-')[0]} ${NAMES[name]}.`, detail: r.why }).catch(() => {});
+    }
+    if (r.ok && name === 'suite' && action !== 'detener') reloadModule('suite');
+  } finally {
+    busy.delete(name);
+    push();
+  }
+}
+
+function procMenu(name) {
+  const p = svc[name];
+  if (!p) return;
+  const on = p.state === 'en linea';
+  const working = busy.has(name) || ['arrancando', 'buscando', 'deteniendo'].includes(p.state);
+  const exit = control.settings.onExit[name];
+  const who = on ? (p.owned ? 'lanzado por esta app' : 'lo lanzó otro (se maneja igual)') : p.detail;
+  const items = [
+    { label: `${p.label}: ${p.state === 'en linea' ? 'en línea' : p.state}`, enabled: false },
+    ...(who ? [{ label: who.length > 90 ? `${who.slice(0, 87)}…` : who, enabled: false }] : []),
+    ...(codeOld[name] ? [{ label: name === 'bot' ? 'Tiene código nuevo: reinícialo cuando convenga' : 'Tiene código nuevo: reinícialo', enabled: false }] : []),
+    { type: 'separator' },
+    { label: 'Lanzar', enabled: !on && !working && p.launchable, click: () => runAction(name, 'lanzar') },
+    { label: 'Reiniciar…', enabled: on && !working && p.launchable, click: () => runAction(name, 'reiniciar') },
+    { label: 'Detener…', enabled: on && !working, click: () => runAction(name, 'detener') },
+    { type: 'separator' },
+    { label: 'Ver el registro', click: () => openLogViewer(name) },
+    { type: 'separator' },
+    { label: 'Al salir de la app', enabled: false },
+    { label: '   Dejarlo corriendo', type: 'radio', checked: exit !== 'cerrar', click: () => { control.setOnExit(name, 'dejar'); push(); } },
+    { label: name === 'bot' ? '   Cerrarlo si lo lanzó esta app (preguntará antes)' : '   Cerrarlo si lo lanzó esta app', type: 'radio', checked: exit === 'cerrar', click: () => { control.setOnExit(name, 'cerrar'); push(); } },
+  ];
+  Menu.buildFromTemplate(items).popup();
+}
+
+// Codigo que usa cada proceso: si el que corre arranco antes, tiene codigo viejo
+function codeOf(name) {
+  const repo = CFG.repo;
+  if (name === 'suite') {
+    return Math.max(
+      newest([path.join(CFG.suite.dir, 'server'), CFG.app1.backendDir], { depth: 1, ext: /\.py$/ }),
+      newest([path.join(repo, '5.Order_flow', 'backend', 'local_tape.py'), path.join(repo, '5.Order_flow', 'cloud_collector'),
+        path.join(repo, 'PanelOrderFlow', 'sync_nube.py')], { depth: 1, ext: /\.py$/ }),
+    );
+  }
+  if (name === 'bot') return newest([path.join(CFG.bot.dir, 'backend')], { depth: 2, ext: /\.py$/ });
+  return 0; // App 1 corre con --reload: toma solo el codigo nuevo
+}
+
+async function refreshCodeOld(name) {
+  const code = codeOf(name);
+  if (!code || svc[name].state !== 'en linea') { codeOld[name] = false; return false; }
+  const started = await control.startedAt(name);
+  codeOld[name] = started > 0 && started < code;
+  push();
+  return codeOld[name];
+}
+
+// ---------- registro dentro de la app ----------
+const logWindows = new Map();
+
+function logFileOf(name) {
+  return name === 'app' ? APP_LOG : svc[name] ? svc[name].logFile : null;
+}
+
+function readLog(name) {
+  const file = logFileOf(name);
+  if (!file) return { file: '', text: '' };
+  try {
+    const st = fs.statSync(file);
+    const max = 400 * 1024;
+    const fd = fs.openSync(file, 'r');
+    const len = Math.min(st.size, max);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, st.size - len);
+    fs.closeSync(fd);
+    return { file, text: buf.toString('utf-8'), size: st.size, cut: st.size > max };
+  } catch {
+    return { file, text: '', missing: true };
+  }
+}
+
+function openLogViewer(name) {
+  const open = logWindows.get(name);
+  if (open && !open.isDestroyed()) {
+    open.show();
+    open.focus();
+    return;
+  }
+  const w = new BrowserWindow({
+    width: 1000, height: 640, title: `${APP_NAME} · registro`, icon: ICON, autoHideMenuBar: true, backgroundColor: '#ffffff', ...testPos(),
+    webPreferences: { ...WEB_PREFS, preload: path.join(__dirname, 'preload.cjs') },
+  });
+  w.loadFile(path.join(__dirname, 'shell', 'registro.html'), { query: { proceso: name } });
+  logWindows.set(name, w);
+  w.on('closed', () => { if (logWindows.get(name) === w) logWindows.delete(name); });
 }
 
 // ---------- arranque ----------
@@ -394,13 +541,20 @@ async function start() {
   }
   // Las dos paginas y los tres procesos a la vez; cada modulo aparece cuando lo suyo esta listo
   await Promise.all([
-    (async () => { if (await buildPage('suite')) await svc.suite.ensure(); })(),
+    (async () => {
+      if (!(await buildPage('suite'))) return;
+      // Como la app de escritorio de la suite: un servidor que corre con codigo viejo se reinicia al abrir la app
+      if (await svc.suite.ensure() && !svc.suite.owned && (await control.adopt('suite'), true) && await refreshCodeOld('suite')) {
+        trayBalloon('El servidor de la suite tenía código viejo: se reinicia.');
+        await runAction('suite', 'reiniciar-sin-preguntar');
+      }
+    })(),
     (async () => {
       const ok = await buildPage('app1');
-      await svc.app1.ensure();
+      if (await svc.app1.ensure()) await control.adopt('app1');
       if (ok) await startWeb();
     })(),
-    svc.bot.ensure(),
+    svc.bot.ensure().then(async (ok) => { if (ok) { await control.adopt('bot'); await refreshCodeOld('bot'); } }),
   ]);
   pollTimer = setInterval(() => { for (const p of Object.values(svc)) p.poll().catch(() => {}); }, 10000);
 }
@@ -419,10 +573,10 @@ function quitForReal() {
 }
 
 const logsMenu = () => [
-  { label: 'Servidor de la suite', click: () => openLog('suite') },
-  { label: 'Backend de App 1', click: () => openLog('app1') },
-  { label: 'Bot (si lo lanzo esta app)', click: () => openLog('bot') },
-  { label: 'Esta app', click: () => openLog('app') },
+  { label: 'Servidor de la suite', click: () => openLogViewer('suite') },
+  { label: 'Backend de App 1', click: () => openLogViewer('app1') },
+  { label: 'Bot (si lo lanzó esta app)', click: () => openLogViewer('bot') },
+  { label: 'Esta app', click: () => openLogViewer('app') },
 ];
 
 function createTray() {
@@ -507,14 +661,15 @@ let stopping = false;
 app.on('before-quit', (e) => {
   quitting = true;
   if (stopping) return;
-  // Cerrar lo propio (la suite y App 1; el bot sigue) antes de salir
+  // Antes de salir, cada proceso segun «Al salir»
   e.preventDefault();
   stopping = true;
   dlog(`saliendo${process.env.UNI_DEBUG ? ` ${new Error().stack}` : ''}`);
   if (pollTimer) clearInterval(pollTimer);
   if (app1Web) app1Web.close();
+  // Cada proceso segun «Al salir»: de fabrica, la suite y el bot siguen y App 1 se cierra
   Promise.race([
-    Promise.all(Object.values(svc).map((p) => p.stop().catch(() => {}))),
-    new Promise((r) => setTimeout(r, 8000)),
+    control.onQuit().catch((err) => dlog(`al salir: ${err.message}`)),
+    new Promise((r) => setTimeout(r, 120000)),
   ]).then(() => app.quit());
 });

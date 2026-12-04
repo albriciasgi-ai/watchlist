@@ -71,7 +71,8 @@ function loadConfig(env = process.env) {
       url: botUrl,
       python: first(env.UNI_BOT_PYTHON, fromCfg(c.bot.python), path.join(BOT_DIR, 'backend', '.venv', 'Scripts', 'python.exe')),
       script: path.join(BOT_DIR, 'backend', 'main.py'),
-      // El bot escucha siempre en 127.0.0.1:5000: solo se lanza si su direccion es esa
+      // El bot escucha siempre en 127.0.0.1:5000: solo se puede lanzar si su direccion es esa
+      launchable: /^http:\/\/(127\.0\.0\.1|localhost):5000$/.test(botUrl),
       launch: flag(first(env.UNI_BOT_LAUNCH, c.bot.launch), true) && /^http:\/\/(127\.0\.0\.1|localhost):5000$/.test(botUrl),
     },
   };

@@ -87,3 +87,47 @@ Juntarlas en una sola página queda para después, si hace falta.
 **Probado** en la copia aislada: la pestaña 2 con su barra, y su «Backtester» dejó la principal en App 1.
 
 **Visto en su registro, sin cambiar:** con la app de escritorio de la suite abierta a la vez, las dos relanzan el servidor de la suite cuando cambia el código. La que llega segunda se cierra («código 1»), porque el puerto ya está tomado.
+
+## Todo se maneja desde la app, con los procesos sueltos (03/12)
+
+**Pedido:** «que todo se controle desde la app 15 (los servidores y el bot) aunque sean independientes». Después: «hagámoslo así, con el servidor de la suite desprendido, con todas las medidas de seguridad necesarias y que todo quede centralizado en la app 15».
+
+**Cambios:**
+- `lib/lanzador.cjs`: la app lanza un lanzador intermedio que lanza el proceso y termina. El proceso queda sin padre vivo.
+  - «Desprendido» a secas no alcanzaba: protegía de la caída de la app, pero en Windows 11 «Finalizar tarea» cierra todo el grupo de la app, y el proceso estaba dentro.
+  - Así van la suite, App 1 y el bot.
+- `lib/sysproc.cjs`: quién escucha en un puerto y sus padres, en una sola consulta de PowerShell (unos 5 s; casi todo es `Get-NetTCPConnection`).
+  - Solo se cierra un Python con su script (la suite y el bot, `main.py`; App 1, `uvicorn main:app` o su hijo de `--reload`).
+  - Se cierra desde su ancestro reconocido más alto, con su árbol.
+- `lib/control.cjs`: lanzar, detener, reiniciar, «Al salir» y reconocer lo propio por su pid. Guarda en `data/ajustes.json`.
+- `lib/confirm.cjs`: el texto de cada confirmación. La del bot lee `/api/positions?all=true` y `/api/orders/open`.
+- `main.cjs`:
+  - el menú de cada proceso;
+  - el visor del registro (`shell/registro.html`: los últimos 400 KB, al día cada 2 s, con filtro);
+  - la suite con código viejo se reinicia al abrir la app;
+  - la salida según «Al salir».
+- Detenido a mano (`held`): ni el arranque ni la vigilancia lo lanzan. Si otro lo lanza por fuera, se usa y deja de estar detenido.
+- El bot en línea pide ahora `status: "online"` y App 1 `status: "ok"`.
+
+**Decisiones mías, por confirmar:**
+- **De fábrica al salir:** la suite sigue, para que la central no se detenga; App 1 se cierra; el bot sigue.
+- **«Cerrarlo al salir» no cierra lo ajeno:** un App 1 abierto con su `.bat` se detiene a mano desde su menú.
+- **Al abrir, la suite con código viejo se reinicia sin preguntar,** como su app de escritorio. Un bot con código viejo no: solo se marca.
+
+**Probado:**
+- `run_checks.cjs`: 28 de 28, con procesos de verdad. Detener, lanzar y reiniciar uno ajeno se probaron por su puerto con `taskkill`.
+- En Electron, con capturas, en puertos aparte:
+  - la suite y App 1 lanzadas sin padre;
+  - cerrada la app con «Finalizar árbol» (`taskkill /T /F`), las dos siguieron respondiendo;
+  - al reabrirla, las usó;
+  - detuvo la suite ajena, con su confirmación;
+  - no tocó el bot falso (un Node que no se reconoce como bot) y lo dijo;
+  - la confirmación del bot listó una posición sin stop y una orden;
+  - la suite quedó detenida tras reabrir, y «Lanzar» la levantó suelta;
+  - el visor del registro;
+  - con su código más nuevo, la suite se reinició sola al abrir.
+- Al salir: App 1 se cerró y la suite siguió.
+
+**Sin probar:**
+- Con los procesos reales del usuario; el bot real (detener o reiniciar).
+- El menú nativo con el mouse: se probó por un gancho de prueba que llama a lo mismo.

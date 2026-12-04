@@ -1,5 +1,5 @@
 // Pruebas de la app unificada sin Electron: configuracion, procesos y la pagina de App 1.
-// Uso: node tests/run_checks.cjs   (usa los puertos 15901 a 15909, solo en 127.0.0.1)
+// Uso: node tests/run_checks.cjs   (usa los puertos 15901 a 15920, solo en 127.0.0.1)
 const assert = require('assert');
 const fs = require('fs');
 const http = require('http');
@@ -8,6 +8,8 @@ const path = require('path');
 const { loadConfig } = require('../lib/config.cjs');
 const { Proc, getJson, wait } = require('../lib/procs.cjs');
 const { startApp1Web } = require('../lib/app1web.cjs');
+const { Control } = require('../lib/control.cjs');
+const { confirmText } = require('../lib/confirm.cjs');
 
 const FAKE = path.join(__dirname, 'fake_server.cjs');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'uni-checks-'));
@@ -49,6 +51,9 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     cwd: __dirname,
     launch: true,
     stopOnQuit: true,
+    port,
+    // Se reconoce por su linea de comando, como un Python con su script en la app
+    match: (p) => /node/i.test(p.name || '') && String(p.cmd || '').includes('fake_server.cjs') && String(p.cmd || '').includes(String(port)),
     logDir: TMP,
     startTimeoutMs: 15000,
     ...extra,
@@ -195,6 +200,177 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     await wait(300);
     assert.strictEqual((await getJson('http://127.0.0.1:15908/api/status', 1500)).up, true);
     process.kill(pid);
+  });
+
+  // ---- control: detener, lanzar, reiniciar y al salir ----
+  const spawnOutside = (port, kind = 'app1', env = {}) => {
+    const { spawn } = require('child_process');
+    const c = spawn(process.execPath, [FAKE, String(port), kind], { stdio: 'ignore', detached: true, env: { ...process.env, ...env } });
+    c.unref();
+    return c;
+  };
+  const upAt = async (port) => (await getJson(`http://127.0.0.1:${port}/api/status`, 1500)).up;
+  const untilUp = async (port) => { for (let i = 0; i < 40 && !(await upAt(port)); i += 1) await wait(250); };
+
+  await check('detener a mano: cierra, queda detenido y no se relanza', async () => {
+    const p = fakeProc(15912);
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj1.json') });
+    await p.ensure();
+    const r = await ctl.stop('a');
+    assert.ok(r.ok, r.why);
+    assert.strictEqual(p.state, 'detenido');
+    assert.strictEqual(await upAt(15912), false);
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(TMP, 'aj1.json'), 'utf-8')).held.a, true);
+    // Otra app (o un reinicio de esta) lo lee y no lo lanza
+    const q = fakeProc(15912);
+    const ctl2 = new Control({ svc: { a: q }, settingsFile: path.join(TMP, 'aj1.json') });
+    assert.strictEqual(q.held, true);
+    assert.strictEqual(await q.ensure(), false);
+    assert.strictEqual(q.state, 'detenido');
+    await q.poll();
+    assert.strictEqual(await upAt(15912), false, 'la vigilancia no lo relanza');
+    assert.strictEqual(await ctl2.launch('a'), true);
+    assert.strictEqual(q.held, false);
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(TMP, 'aj1.json'), 'utf-8')).held.a, undefined);
+    await ctl2.stop('a', { ask: false, hold: false });
+  });
+
+  await check('detener uno lanzado por otro (por su puerto)', async () => {
+    spawnOutside(15913);
+    await untilUp(15913);
+    const p = fakeProc(15913);
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj2.json') });
+    await p.ensure();
+    assert.strictEqual(p.owned, false);
+    const r = await ctl.stop('a', { ask: false });
+    assert.ok(r.ok, r.why);
+    assert.strictEqual(await upAt(15913), false);
+  });
+
+  await check('lo que no se reconoce en el puerto no se toca', async () => {
+    const other = spawnOutside(15914);
+    await untilUp(15914);
+    const p = fakeProc(15914, 'app1', { match: () => false });
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj3.json') });
+    await p.ensure();
+    const r = await ctl.stop('a', { ask: false });
+    assert.strictEqual(r.ok, false);
+    assert.match(r.why, /no se reconoce/);
+    assert.strictEqual(p.held, false, 'no queda detenido');
+    assert.strictEqual(p.state, 'en linea', 'sigue en linea');
+    assert.strictEqual(await upAt(15914), true, 'sigue vivo');
+    process.kill(other.pid);
+  });
+
+  await check('reiniciar uno ajeno: queda lanzado por esta app', async () => {
+    const other = spawnOutside(15915);
+    await untilUp(15915);
+    const p = fakeProc(15915, 'app1', { detached: true });
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj4.json') });
+    await p.ensure();
+    const r = await ctl.restart('a', { ask: false });
+    assert.ok(r.ok, r.why);
+    assert.strictEqual(p.owned, true);
+    assert.notStrictEqual(p.child.pid, other.pid);
+    assert.strictEqual(p.held, false);
+    await ctl.stop('a', { ask: false, hold: false });
+  });
+
+  await check('la confirmacion se respeta: cancelar no cierra nada', async () => {
+    const p = fakeProc(15916);
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj5.json'), confirm: async () => false });
+    await p.ensure();
+    assert.deepStrictEqual(await ctl.stop('a'), { ok: false, why: 'cancelado' });
+    assert.deepStrictEqual(await ctl.restart('a'), { ok: false, why: 'cancelado' });
+    assert.strictEqual(await upAt(15916), true);
+    await ctl.stop('a', { ask: false, hold: false });
+  });
+
+  await check('al salir: cada uno segun «Al salir», y el bot pregunta', async () => {
+    const a = fakeProc(15917, 'app1', { detached: true });
+    const b = fakeProc(15918, 'app1', { detached: true });
+    const bot = fakeProc(15919, 'bot', { detached: true });
+    const asked = [];
+    const ctl = new Control({ svc: { app1: a, suite: b, bot }, settingsFile: path.join(TMP, 'aj6.json'), confirm: async (n, act) => { asked.push(`${n}:${act}`); return false; } });
+    ctl.setOnExit('bot', 'cerrar'); // pide cerrarse, pero el usuario dice que no al salir
+    await Promise.all([a.ensure(), b.ensure(), bot.ensure()]);
+    await ctl.onQuit();
+    assert.deepStrictEqual(asked, ['bot:cerrar al salir']);
+    assert.strictEqual(await upAt(15917), false, 'App 1 (de fabrica: se cierra)');
+    assert.strictEqual(await upAt(15918), true, 'la suite (de fabrica: sigue)');
+    assert.strictEqual(await upAt(15919), true, 'el bot (dijo que no)');
+    await b.poll();
+    assert.strictEqual(b.child.pid > 0, true);
+    for (const p of [b, bot]) process.kill(p.child.pid);
+  });
+
+  await check('lanzado suelto: sin padre vivo, fuera del arbol de la app', async () => {
+    const sysproc = require('../lib/sysproc.cjs');
+    const p = fakeProc(15921, 'app1', { orphan: true, detached: true });
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj7.json') });
+    assert.strictEqual(await p.ensure(), true);
+    assert.strictEqual(p.owned, true);
+    assert.ok(p.orphanPid > 0);
+    const chain = await sysproc.portChain(15921);
+    assert.strictEqual(chain[0].pid, p.orphanPid);
+    assert.notStrictEqual(chain[0].ppid, process.pid, 'su padre no es esta app');
+    assert.ok(!chain[1] || chain[1].pid !== process.pid, 'el padre (el lanzador) ya no existe');
+    // Se cae: la vigilancia lo relanza
+    process.kill(p.orphanPid);
+    await wait(500);
+    await p.poll();
+    for (let i = 0; i < 40 && p.state !== 'en linea'; i += 1) await wait(250);
+    assert.strictEqual(p.state, 'en linea');
+    assert.ok(await upAt(15921));
+    await ctl.stop('a', { ask: false, hold: false });
+    assert.strictEqual(await upAt(15921), false);
+  });
+
+  await check('lo lanzado por la app se reconoce tras reiniciarla; lo ajeno no se cierra al salir', async () => {
+    const p = fakeProc(15922, 'app1', { orphan: true, detached: true });
+    const ctl = new Control({ svc: { app1: p }, settingsFile: path.join(TMP, 'aj8.json') });
+    await p.ensure();
+    const pid = p.orphanPid;
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(TMP, 'aj8.json'), 'utf-8')).pids.app1, pid);
+    // La app se reinicia: otro Proc y otro Control con los mismos ajustes
+    const q = fakeProc(15922, 'app1', { orphan: true, detached: true });
+    const ctl2 = new Control({ svc: { app1: q }, settingsFile: path.join(TMP, 'aj8.json') });
+    await q.ensure();
+    assert.strictEqual(q.owned, false);
+    await ctl2.adopt('app1');
+    assert.strictEqual(q.owned, true);
+    assert.strictEqual(q.orphanPid, pid);
+    // Uno ajeno (lanzado aparte) con «cerrar al salir» de fabrica (App 1) no se cierra
+    const other = spawnOutside(15923);
+    await untilUp(15923);
+    const r = fakeProc(15923, 'app1');
+    const ctl3 = new Control({ svc: { app1: r }, settingsFile: path.join(TMP, 'aj9.json') });
+    await r.ensure();
+    await ctl3.adopt('app1');
+    assert.strictEqual(r.owned, false);
+    await ctl3.onQuit();
+    assert.strictEqual(await upAt(15923), true, 'el ajeno sigue');
+    process.kill(other.pid);
+    await ctl2.onQuit();
+    assert.strictEqual(await upAt(15922), false, 'el propio se cierra');
+  });
+
+  await check('confirmacion del bot: posiciones, sin stop y ordenes', async () => {
+    const fb = { positions: [{ symbol: 'BTCUSDT', side: 'Sell', size: 0.01, stopLoss: 90000 }, { symbol: 'ETHUSDT', side: 'Buy', size: 1, stopLoss: null }], orders: [{}, {}] };
+    const c = spawnOutside(15920, 'bot', { FAKE_BOT: JSON.stringify(fb) });
+    await untilUp(15920);
+    const t = await confirmText('bot', 'detener', { botUrl: 'http://127.0.0.1:15920' });
+    assert.match(t.detail, /Posiciones abiertas: 2/);
+    assert.match(t.detail, /Órdenes abiertas: 2/);
+    assert.match(t.detail, /SIN STOP: ETHUSDT largo/);
+    assert.strictEqual(t.risky, true);
+    process.kill(c.pid);
+    await wait(300);
+    const t2 = await confirmText('bot', 'detener', { botUrl: 'http://127.0.0.1:15920' });
+    assert.match(t2.detail, /No se pudieron leer/);
+    assert.strictEqual(t2.risky, true);
+    const t3 = await confirmText('suite', 'detener');
+    assert.match(t3.detail, /central de estrategias/);
   });
 
   // ---- pagina de App 1 ----

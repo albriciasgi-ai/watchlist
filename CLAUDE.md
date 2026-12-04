@@ -68,6 +68,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Todo se Maneja desde la App, con los Procesos Sueltos
 - Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
 - Altagracia unificada (carpeta 15) - 3 Diciembre 2026: App 1, la Suite y el Bot en una Sola App de Electron
 - Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
@@ -82,4 +83,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - App 1 - 3 Diciembre 2026: Guardar una Candidata de la Búsqueda como Estrategia Nueva
 - Altagracia Trading Suite + App 1 - 3 Diciembre 2026: La Radiografía con Todas sus Señales
 - App 1 - 3 Diciembre 2026: El Informe Nuevo del Barrido y la Búsqueda
-- App 1 - 3 Diciembre 2026: El Barrido de Señales con la Cocina

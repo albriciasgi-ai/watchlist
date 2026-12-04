@@ -34,7 +34,7 @@ for (const k of ['RECORD', 'SWING', 'SCANNER', 'RULES', 'DX', 'HL', 'HL_CLOUD', 
 const withBot = !process.argv.includes('--sin-bot');
 const bot = withBot ? spawn(process.execPath, [path.join(__dirname, 'fake_server.cjs'), String(PORTS.bot), 'bot'], { stdio: 'ignore' }) : null;
 const electron = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron.exe');
-const child = spawn(electron, ['--remote-debugging-port=9560', ROOT], { env, stdio: 'inherit' });
+const child = spawn(electron, [`--remote-debugging-port=${process.env.UNI_CDP_PORT || 9560}`, ROOT], { env, stdio: 'inherit' });
 child.on('exit', (code) => {
   if (bot) bot.kill();
   console.log(`[prueba] electron termino (${code})`);

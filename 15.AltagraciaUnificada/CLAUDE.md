@@ -10,17 +10,25 @@ evaluar la fusión: «que sea una nueva app en otra carpeta». **No copia ni cam
 - **Una ventana con una barra arriba:**
   - «Tiempo real» (Ctrl+1) muestra la página de la suite, la de su servidor;
   - «Backtester» (Ctrl+2) muestra la de App 1, con la Simulación manual y el Backtesting global;
-  - a la derecha, el estado de los tres procesos (verde, ámbar, rojo o gris). Un clic en uno caído lo intenta otra vez;
-    en uno en línea abre su registro.
+  - a la derecha, el estado de los tres procesos (verde, ámbar, rojo o gris; ↻ si corre con código viejo). Un clic abre
+    su menú: lanzar, reiniciar, detener, su registro dentro de la app y «Al salir de la app»;
+  - las pestañas 2 a 5 de la suite llevan la misma barra.
 - **Cada página en su propio origen y su propio proceso:** sus ajustes guardados no se mezclan (las dos usan claves como
   `ui_theme`). Son orígenes nuevos: los ajustes que App 1 tenía en el navegador (localhost:9001) no pasan solos.
-- **Procesos** (`lib/services.cjs`): cada uno se usa si ya responde o se lanza sin ventana, con su salida en
-  `data/registros/<nombre>.log`.
-  - Uno propio que se cae se relanza, hasta 5 veces en 10 minutos.
-  - La suite y App 1 se relanzan también si los tenía otro y se cerraron (por ejemplo, la app de escritorio de la suite).
-  - El bot ajeno no: pudo cerrarlo el usuario a propósito.
-  - Al salir se cierran la suite y App 1 si los lanzó esta app. **El bot nunca:** se lanza desprendido y sigue
-    protegiendo las posiciones.
+- **Procesos** (`lib/services.cjs`, `lib/control.cjs`): todo se maneja desde aquí, pero cada uno es su propio proceso.
+  - Cada uno se usa si ya responde o se lanza **suelto** (`lib/lanzador.cjs`): sin padre vivo, fuera del grupo de la
+    app. Si la app se traba, se cae o se cierra con «Finalizar tarea», la suite, App 1 y el bot siguen.
+  - Su salida va a `data/registros/<nombre>.log`. La app recuerda los pid que lanzó (`data/ajustes.json`), así los
+    reconoce como suyos aunque se reinicie.
+  - Los lanzados por otro (la app vieja, un `.bat`) se manejan igual: se encuentran por su puerto (`lib/sysproc.cjs`) y
+    solo se cierran si se reconocen (un Python con su script). Lo que no se reconoce no se toca.
+  - Uno propio que se cae se relanza (hasta 5 veces en 10 minutos). La suite y App 1 ajenos también; el bot ajeno no.
+  - **Detener** pide confirmación. La del bot dice sus posiciones, órdenes y cuáles no tienen stop; con alguna sin stop, o
+    sin poder leerlas, pide una segunda. Uno detenido a mano queda así, también al reabrir la app, hasta «Lanzar».
+  - **Al salir:** de fábrica, la suite y el bot siguen y App 1 se cierra. «Cerrarlo» vale solo para lo que lanzó esta app;
+    el del bot pregunta antes.
+  - Al abrir la app, un servidor de la suite con código viejo se reinicia solo, como en su app de escritorio. El bot con
+    código viejo solo se marca (↻).
 - **Sin el freno de las pestañas en segundo plano**, con bandeja: cerrar la ventana la oculta. «Salir» cierra de verdad.
 
 ## Reglas
@@ -47,12 +55,15 @@ nuevo la reinicia.
 
 ## Pruebas
 
-- `node tests/run_checks.cjs`: configuración, procesos (lanzar, usar uno que ya corre, puerto ocupado, relanzar,
-  desprendido) y la página de App 1 (archivos, `/api`, Host, 502). Puertos 15901 a 15911.
+- `node tests/run_checks.cjs` (28): configuración, procesos (lanzar, usar uno que ya corre, puerto ocupado, relanzar,
+  suelto), el control (detener, lanzar, reiniciar uno ajeno, no tocar lo desconocido, al salir, reconocer lo propio
+  tras reiniciar, la confirmación del bot) y la página de App 1. Puertos 15901 a 15923.
 - `node tests/integracion.cjs [--quedarse]`: la suite y App 1 reales en 13500 y 9450/9452, con un bot falso en 5450.
   La suite va con datos temporales y todo lo de fondo apagado.
-- `node tests/prueba_electron.cjs`: la app con perfil propio, fuera de la pantalla, con depuración en 9560.
-  `node tests/cdp.mjs lista | eval | foto` la maneja.
+- `node tests/prueba_electron.cjs`: la app con perfil propio, fuera de la pantalla, con depuración en 9560
+  (`UNI_CDP_PORT` para otro). `node tests/cdp.mjs lista | eval | foto` la maneja. Con `UNI_TEST_CONFIRM=si|no` las
+  confirmaciones se responden solas y `uni.actionTest(nombre, acción)` actúa sin el menú. **El puerto de depuración lo
+  heredan los procesos sueltos:** tras cerrar la app a la fuerza queda tomado hasta cerrarlos; usar otro.
 
 ## Notas técnicas
 

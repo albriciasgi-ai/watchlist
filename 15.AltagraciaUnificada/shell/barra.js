@@ -8,18 +8,10 @@
     $('tab-suite').firstChild.textContent = `Tiempo real · pestaña ${tab}`;
     $('tab-app1').title = 'Abre el Backtester en la ventana principal (Ctrl+2)';
   }
-  // La barra solo dice el estado; para el detalle, un clic en un proceso abre su estado (la pagina de estado)
   $('tab-suite').onclick = () => uni.show('suite');
   $('tab-app1').onclick = () => uni.show('app1');
-  for (const name of ['suite', 'app1', 'bot']) {
-    $(`p-${name}`).onclick = () => {
-      // Un proceso caido o apagado se vuelve a intentar; uno en linea abre su registro
-      const s = window.__state;
-      const p = s && s.procs[name];
-      if (p && p.state !== 'en linea') uni.retry(name);
-      else uni.log(name);
-    };
-  }
+  // Un clic en un proceso abre su menu: lanzar, reiniciar, detener, su registro y que hacer con el al salir
+  for (const name of ['suite', 'app1', 'bot']) $(`p-${name}`).onclick = () => uni.menu(name);
   function render(s) {
     window.__state = s;
     const active = tab ? 'suite' : s.active;
@@ -32,7 +24,8 @@
       const p = s.procs[name];
       const el = $(`p-${name}`);
       el.querySelector('.dot').className = `dot ${uniText.dotClass(p.state)}`;
-      el.title = `${uniText.procTitle(p)}\n${p.state === 'en linea' ? 'Clic: abrir su registro' : 'Clic: volver a intentarlo'}`;
+      el.classList.toggle('old', !!p.codeOld);
+      el.title = `${uniText.procTitle(p)}${p.codeOld ? '\nTiene código nuevo: reinícialo desde su menú' : ''}\nAl salir: ${p.onExit === 'cerrar' ? 'se cierra' : 'sigue corriendo'}\nClic: su menú`;
     }
   }
   uni.onState(render);

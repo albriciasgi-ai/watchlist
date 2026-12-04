@@ -1,0 +1,82 @@
+/**
+ * Los procesos del sistema detras de un puerto: quien escucha, sus padres y cuando arranco. Sirve para manejar desde
+ * la app unificada un proceso que no lanzo ella (la suite que dejo corriendo otra app, el bot lanzado a mano).
+ *
+ * Seguridad: solo se cierra un proceso que pasa su comprobacion (match): un Python con el script esperado. Nunca se
+ * cierra lo que no se reconoce. Se cierra desde el ancestro mas alto que tambien pasa la comprobacion (el vigilante
+ * de uvicorn --reload, por ejemplo), con todo su arbol.
+ */
+const { execFile } = require('child_process');
+
+const PS_SCRIPT = (port) => `
+$ErrorActionPreference = 'SilentlyContinue'
+$c = Get-NetTCPConnection -State Listen -LocalPort ${Number(port)} | Select-Object -First 1
+if (-not $c) { '[]'; exit }
+$all = @{}; Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine,CreationDate | ForEach-Object { $all[[int]$_.ProcessId] = $_ }
+$out = @(); $id = [int]$c.OwningProcess; $seen = @{}
+for ($i = 0; $i -lt 4 -and $id -gt 0 -and -not $seen[$id]; $i++) {
+  $seen[$id] = $true
+  $p = $all[$id]
+  if (-not $p) { break }
+  $out += [pscustomobject]@{ pid = [int]$p.ProcessId; ppid = [int]$p.ParentProcessId; name = $p.Name; exe = $p.ExecutablePath; cmd = $p.CommandLine; created = if ($p.CreationDate) { ([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds() } else { 0 } }
+  $id = [int]$p.ParentProcessId
+}
+ConvertTo-Json -InputObject @($out) -Compress -Depth 3
+`;
+
+function ps(script, timeoutMs = 20000) {
+  return new Promise((resolve) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 },
+      (err, stdout) => resolve(err ? null : String(stdout || '').trim()));
+  });
+}
+
+/** El proceso que escucha en el puerto y sus padres (hasta 3), del mas cercano al mas lejano. [] si nadie escucha. */
+async function portChain(port) {
+  if (process.platform !== 'win32') return [];
+  const out = await ps(PS_SCRIPT(port));
+  if (!out) return [];
+  try {
+    const j = JSON.parse(out);
+    return Array.isArray(j) ? j : [j];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Lo que se cerraria para liberar el puerto: el dueno reconocido y su ancestro reconocido mas alto.
+ * @returns {{ root: object|null, owner: object|null, why: string }}
+ */
+async function resolveTarget(port, match) {
+  const chain = await portChain(port);
+  if (!chain.length) return { root: null, owner: null, why: 'nadie escucha en el puerto' };
+  const owner = chain[0];
+  if (!match(owner)) {
+    return { root: null, owner, why: `el puerto ${port} lo tiene ${owner.name || 'otro programa'} (pid ${owner.pid}), que no se reconoce: no se toca` };
+  }
+  let root = owner;
+  for (const p of chain.slice(1)) {
+    if (match(p)) root = p;
+    else break;
+  }
+  return { root, owner, why: '' };
+}
+
+function killTree(pid) {
+  return new Promise((resolve) => {
+    execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, (err, stdout, stderr) => resolve({ ok: !err, out: String(stdout || stderr || '').trim() }));
+  });
+}
+
+/** Comprobaciones: un Python (o el Node de las pruebas) con lo que se espera en su linea de comando. */
+const isPython = (p) => /python(w)?(\d+(\.\d+)?)?\.exe$/i.test(p.name || '') || /python/i.test(p.exe || '');
+const cmdHas = (p, ...parts) => parts.every((x) => String(p.cmd || '').toLowerCase().includes(x.toLowerCase()));
+
+const matchers = {
+  suite: (p) => isPython(p) && cmdHas(p, 'main.py'),
+  app1: (p) => isPython(p) && (cmdHas(p, 'uvicorn', 'main:app') || cmdHas(p, 'multiprocessing') || cmdHas(p, 'spawn_main')),
+  bot: (p) => isPython(p) && cmdHas(p, 'main.py'),
+};
+
+module.exports = { portChain, resolveTarget, killTree, matchers, isPython };

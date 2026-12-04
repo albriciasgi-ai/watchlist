@@ -78,7 +78,7 @@ class Proc extends EventEmitter {
    */
   constructor(o) {
     super();
-    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, env: {} }, o);
+    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, launchable: true, held: false, orphan: false, orphanPid: null, port: 0, match: () => false, env: {} }, o);
     this.logFile = path.join(this.logDir, `${this.name}.log`);
     this.state = 'desconocido';
     this.detail = '';
@@ -136,11 +136,48 @@ class Proc extends EventEmitter {
     return child;
   }
 
+  /**
+   * Lanzado por lib/lanzador.cjs: el proceso queda sin padre vivo, fuera del arbol de la app («Finalizar tarea» sobre
+   * la app no lo cierra). No hay objeto del hijo: se sigue por su pid y por su puerto.
+   */
+  async spawnOrphan() {
+    if (path.isAbsolute(this.cmd) && !fs.existsSync(this.cmd)) {
+      throw new Error(`No existe ${this.cmd}. Ponlo en config/unificada.json.`);
+    }
+    fs.mkdirSync(this.logDir, { recursive: true });
+    rotate(this.logFile);
+    fs.appendFileSync(this.logFile, `
+===== ${new Date().toISOString()} lanzado por la app unificada: ${this.cmd} ${this.args.join(' ')} =====
+`);
+    const payload = Buffer.from(JSON.stringify({ cmd: this.cmd, args: this.args, cwd: this.cwd, log: this.logFile })).toString('base64');
+    const out = await new Promise((resolve) => {
+      let text = '';
+      const l = spawn(process.execPath, [path.join(__dirname, 'lanzador.cjs'), payload], {
+        windowsHide: true,
+        detached: true,
+        env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', ...this.env, ELECTRON_RUN_AS_NODE: '1' },
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      l.stdout.on('data', (d) => { text += d; });
+      l.on('error', (e) => resolve({ error: e.message }));
+      l.on('close', () => { try { resolve(JSON.parse(text)); } catch { resolve({ error: `el lanzador no respondio (${text.slice(0, 200)})` }); } });
+    });
+    if (out.error || !out.pid) throw new Error(`No se pudo lanzar: ${out.error || 'sin pid'}`);
+    this.orphanPid = out.pid;
+    this.owned = true;
+    return { pid: out.pid };
+  }
+
+  alive(pid) {
+    try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+  }
+
   async waitUp(child) {
     const deadline = Date.now() + this.startTimeoutMs;
     let exited = false;
-    child.once('exit', () => { exited = true; });
+    if (typeof child.once === 'function') child.once('exit', () => { exited = true; });
     while (Date.now() < deadline) {
+      if (typeof child.once !== 'function' && !this.alive(child.pid)) exited = true;
       if (exited || this.quitting) return false;
       if ((await this.check(5000)).ok) return true;
       await wait(700);
@@ -148,8 +185,11 @@ class Proc extends EventEmitter {
     return false;
   }
 
-  /** Lo deja corriendo: lo usa si ya responde o lo lanza. Devuelve true si quedo en linea. */
-  async ensure() {
+  /**
+   * Lo deja corriendo: lo usa si ya responde o lo lanza. Devuelve true si quedo en linea.
+   * Uno detenido a mano (held) no se lanza solo: solo con force (el boton «Lanzar»).
+   */
+  async ensure({ force = false } = {}) {
     this.set('buscando', this.url);
     const r = await this.check(20000);
     if (r.ok) {
@@ -161,8 +201,12 @@ class Proc extends EventEmitter {
       this.set('error', `el puerto responde ${r.status}, pero no responde como «${this.label}»`);
       return false;
     }
-    if (!this.launch) {
-      this.set('apagado', 'no responde y esta app no lo lanza');
+    if (this.held && !force) {
+      this.set('detenido', 'detenido a mano: no se relanza hasta «Lanzar»');
+      return false;
+    }
+    if (!this.launchable || (!this.launch && !force)) {
+      this.set('apagado', this.launchable ? 'no responde y esta app no lo lanza sola' : 'no responde y esta app no puede lanzarlo');
       return false;
     }
     return this.start();
@@ -172,13 +216,14 @@ class Proc extends EventEmitter {
     this.set('arrancando', `${path.basename(this.cmd)} ${this.args.join(' ')}`);
     let child;
     try {
-      child = this.spawnChild();
+      child = this.orphan ? await this.spawnOrphan() : this.spawnChild();
     } catch (e) {
       this.set('error', e.message);
       return false;
     }
     if (await this.waitUp(child)) {
       this.set('en linea', 'lanzado por esta app');
+      this.emit('launched');
       return true;
     }
     if (!this.quitting) {
@@ -189,7 +234,7 @@ class Proc extends EventEmitter {
   }
 
   async relaunch(why) {
-    if (this.quitting || this.busy || !this.launch) return;
+    if (this.quitting || this.busy || this.held || !this.launchable) return;
     const now = Date.now();
     this.restarts = this.restarts.filter((t) => now - t < 10 * 60000);
     if (this.restarts.length >= 5) {
@@ -214,8 +259,18 @@ class Proc extends EventEmitter {
 
   /** Revision periodica: un proceso que deja de responder se marca, y se relanza si es propio o se permite. */
   async poll() {
-    if (this.quitting || this.busy || this.state === 'arrancando' || this.state === 'buscando') return;
+    if (this.quitting || this.busy || ['arrancando', 'buscando', 'deteniendo'].includes(this.state)) return;
     const r = await this.check(8000);
+    if (this.held) {
+      // Detenido a mano, pero alguien lo lanzo por fuera: se usa, y deja de estar detenido
+      if (r.ok) {
+        this.held = false;
+        this.emit('held');
+        this.owned = false;
+        this.set('en linea', 'lo lanzó otro');
+      }
+      return;
+    }
     if (r.ok) {
       if (this.state !== 'en linea') {
         this.set('en linea', this.owned ? 'lanzado por esta app' : 'ya corría: se usa sin tocarlo');
@@ -224,6 +279,7 @@ class Proc extends EventEmitter {
       return;
     }
     if (this.child) return; // vive pero no responde todavia (ocupado): se espera a que se cierre
+    if (this.orphanPid && this.alive(this.orphanPid)) return; // lo mismo, lanzado por el lanzador
     if (this.state === 'en linea') {
       // Uno propio se relanza; uno ajeno solo si lo permite (relaunchForeign): el bot ajeno pudo cerrarlo el
       // usuario a proposito, y entonces solo se marca y la barra ofrece lanzarlo
@@ -240,6 +296,9 @@ class Proc extends EventEmitter {
     const child = this.child;
     this.child = null;
     if (child && child.exitCode === null) await killTree(child.pid);
+    const pid = this.orphanPid;
+    this.orphanPid = null;
+    if (pid && this.alive(pid)) await killTree(pid);
   }
 
   async stop() {

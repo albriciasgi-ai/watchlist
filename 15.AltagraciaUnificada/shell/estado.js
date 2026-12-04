@@ -43,8 +43,13 @@
 
   function render(s) {
     const name = s.active;
-    $('title').textContent = name === 'suite' ? 'Tiempo real · preparando la suite' : 'Backtester · preparando App 1';
-    $('lead').textContent = 'El módulo aparece solo cuando su página y su proceso están listos. El otro módulo sigue disponible arriba.';
+    const held = s.procs[name].state === 'detenido';
+    $('title').textContent = name === 'suite'
+      ? (held ? 'Tiempo real · el servidor de la suite está detenido' : 'Tiempo real · preparando la suite')
+      : (held ? 'Backtester · el backend de App 1 está detenido' : 'Backtester · preparando App 1');
+    $('lead').textContent = held
+      ? 'Lo detuviste desde la app y queda así hasta «Lanzar» (aquí o en su menú de la barra). El otro módulo sigue disponible arriba.'
+      : 'El módulo aparece solo cuando su página y su proceso están listos. El otro módulo sigue disponible arriba.';
     const steps = $('steps');
     steps.replaceChildren();
     steps.append(pageRow(s, name));

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Registro</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--bar); }
+  h1 { font-size: 13px; margin: 0; }
+  .file { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  label { display: flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; }
+  input[type=search] { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); color: var(--ink); width: 180px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+  pre { flex: 1; margin: 0; padding: 8px 12px; overflow: auto; font: 11px Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note { padding: 4px 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  mark { background: #ffe58f; color: inherit; }
+</style>
+</head>
+<body>
+  <header>
+    <h1 id="title">Registro</h1>
+    <span class="file" id="file"></span>
+    <input type="search" id="find" placeholder="Filtrar líneas">
+    <label><input type="checkbox" id="follow" checked> Seguir al final</label>
+    <button id="open">Abrir el archivo</button>
+  </header>
+  <div class="note" id="note" hidden></div>
+  <pre id="log"></pre>
+  <script src="registro.js"></script>
+</body>
+</html>
