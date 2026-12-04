@@ -1405,7 +1405,8 @@ const MiniChart = forwardRef(({
     const crispCandles = barWidth * pixelRatio() >= 1;
     // Velas con ancho por volumen (Lector VPA): una parte del lugar de cada vela; sin ella, el 70% de siempre
     const widthFactors = orderFlowReplacesCandles ? null : indicatorManagerRef.current?.candleWidthFactors?.(visibleCandles, displayCandles);
-    if (!orderFlowReplacesCandles) visibleCandles.forEach((d, i) => {
+    // Las que pasan de su lugar (volumen muy alto, «La más ancha» del Lector VPA) van al final, encima de sus vecinas
+    const drawCandle = (d, i) => {
       const x = marginLeft + (i * barWidth);
       const yOpen = marginTop + priceChartHeight - (d.open - minPrice) * yScale + verticalOffset;
       const yClose = marginTop + priceChartHeight - (d.close - minPrice) * yScale + verticalOffset;
@@ -1445,7 +1446,11 @@ const MiniChart = forwardRef(({
         const topY = Math.min(yOpen, yClose);
         ctx.fillRect(x + (barWidth - bodyWidth) / 2, topY, bodyWidth, Math.max(bodyHeight, 2));
       }
-    });
+    };
+    if (!orderFlowReplacesCandles) {
+      visibleCandles.forEach((d, i) => { if (!(widthFactors?.[i] > 1)) drawCandle(d, i); });
+      if (widthFactors) visibleCandles.forEach((d, i) => { if (widthFactors[i] > 1) drawCandle(d, i); });
+    }
 
     // 🎯 ORDER FLOW: Renderizar overlays DESPUÉS de las velas (para que se vean encima)
     if (indicatorManagerRef.current) {

@@ -67,9 +67,16 @@ export function defaultVpaParams() {
  * normal (el ancho de siempre), lo doble de volumen llena el lugar y poco volumen la angosta hasta 0.25. Raíz cuadrada:
  * el contraste se ve sin que las velas de poco volumen desaparezcan. Sin volumen relativo todavía, null (ancho de siempre).
  */
-export function volumeWidthFactor(rv) {
+export function volumeWidthFactor(rv, from = 0.15, to = 2, max = 1) {
   if (!Number.isFinite(rv) || rv < 0) return null;
-  return Math.max(0.25, Math.min(1, 0.7 * Math.sqrt(rv)));
+  // Escala (04/12): con «from» veces lo normal o menos, el ancho mínimo (0.25); con «to» o más, todo el lugar; en medio,
+  // por la raíz. Con 0.15 y 2 es la curva de antes (lo normal, 0.7); subir «from» angosta las velas de volumen flojo
+  // para que solo las de buen volumen se vean anchas. Ninguna vela queda con el ancho de siempre por no pasar el filtro
+  const lo = Math.sqrt(Math.max(0, from)), hi = Math.sqrt(to);
+  if (!(hi > lo)) return null;
+  // Más allá de «to» sigue creciendo por la misma curva hasta «max» veces su lugar (1: no pasa de su lugar), para que
+  // el volumen muy alto se note; esas velas invaden el lugar de las vecinas y MiniChart las dibuja encima
+  return Math.max(0.25, Math.min(Math.max(1, max), 0.25 + 0.75 * (Math.sqrt(rv) - lo) / (hi - lo)));
 }
 
 export function defaultVpaConfig() {
@@ -78,8 +85,14 @@ export function defaultVpaConfig() {
     // La prueba de poco volumen sale muy seguido y en la fase 1 perdió: apagada de fábrica, como el cruce del medidor
     // widthByVolume: el cuerpo de cada vela, más ancho cuanto más volumen tuvo frente a lo normal de su hora (apagado)
     // Los dos del motor 7 (esfuerzo con resultado y el giro del medidor), apagados: el primero sale en 1 de cada 12 velas
-    show: { meter: true, marks: true, widthByVolume: false, QA: true, QV: false, QB: true, QF: true, QR: true, QT: false, QS: true, QC: true, QE: false, QG: false },
-    minPx: 3
+    // panel: el histograma de abajo (04/12); apagado, el lector sigue con sus marcas y el ancho de las velas
+    show: { panel: true, meter: true, marks: true, widthByVolume: false, QA: true, QV: false, QB: true, QF: true, QR: true, QT: false, QS: true, QC: true, QE: false, QG: false },
+    minPx: 3,
+    // Escala del ancho de las velas, en veces lo normal de su hora (04/12): de fábrica, la curva de siempre
+    widthFrom: 0.15,
+    widthTo: 2,
+    // La más ancha, en veces su lugar: con 1 llena su lugar y no pasa; más, el volumen muy alto invade a las vecinas
+    widthMax: 1
   };
 }
 
@@ -116,12 +129,20 @@ export function cleanVpaParams(values = {}) {
   return out;
 }
 
+function cleanWidthFilter(values, base) {
+  const widthFrom = clamp(values.widthFrom, [0, 10], base.widthFrom);
+  const widthTo = clamp(values.widthTo, [0.1, 50], base.widthTo);
+  const widthMax = clamp(values.widthMax, [1, 3], base.widthMax);
+  return widthTo > widthFrom ? { widthFrom, widthTo, widthMax } : { widthFrom: base.widthFrom, widthTo: base.widthTo, widthMax };
+}
+
 export function cleanVpaConfig(values = {}) {
   const base = defaultVpaConfig();
   return {
     params: cleanVpaParams(values.params || {}),
     show: { ...base.show, ...Object.fromEntries(Object.entries(values.show || {}).filter(([k, v]) => k in base.show && typeof v === 'boolean')) },
-    minPx: clamp(values.minPx, [1, 20], base.minPx)
+    minPx: clamp(values.minPx, [1, 20], base.minPx),
+    ...cleanWidthFilter(values, base)
   };
 }
 

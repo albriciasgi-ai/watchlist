@@ -99,9 +99,31 @@ const VPASettings = ({ symbol, indicator, onApply, onClose }) => {
 
           <div className="settings-section">
             <h4>Qué se dibuja</h4>
+            {check('panel', 'Histograma abajo del gráfico (apagado, el panel no ocupa lugar; las marcas y el ancho de las velas siguen)')}
             {check('meter', 'Medidor en el panel')}
             {check('marks', 'Elementos sobre las velas (verde: fuerza, rojo: debilidad; más opaco, más grado)')}
             {check('widthByVolume', 'Velas con ancho por volumen (más ancha, más volumen frente a lo normal de su hora; la de siempre es el volumen normal)')}
+            {values.show.widthByVolume && (<>
+              <div className="setting-row">
+                <label>Escala del ancho: de la más angosta a la más ancha</label>
+                <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <span>desde</span>
+                  <input type="number" step={0.1} min={0} max={10} style={{ width: 70 }} value={values.widthFrom ?? ''} onChange={(e) => setValues(previous => ({ ...previous, widthFrom: e.target.value }))} />
+                  <span>hasta</span>
+                  <input type="number" step={0.1} min={0.1} max={50} style={{ width: 70 }} value={values.widthTo ?? ''} onChange={(e) => setValues(previous => ({ ...previous, widthTo: e.target.value }))} />
+                  <span>veces lo normal</span>
+                </span>
+                <span className="hint">Con el primero o menos, la vela más angosta; con el segundo, llena su lugar; en medio, crece con el volumen. De fábrica 0.15 y 2 (lo normal, el ancho de siempre). Subir el primero, por ejemplo a 1, angosta las de volumen flojo y deja anchas solo las de buen volumen.</span>
+              </div>
+              <div className="setting-row">
+                <label>La más ancha</label>
+                <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input type="number" step={0.1} min={1} max={3} style={{ width: 70 }} value={values.widthMax ?? ''} onChange={(e) => setValues(previous => ({ ...previous, widthMax: e.target.value }))} />
+                  <span>veces su lugar</span>
+                </span>
+                <span className="hint">Con 1 ninguna vela pasa de su lugar. Con más, pasado el segundo valor la vela sigue creciendo con el volumen hasta este tope y se dibuja encima de sus vecinas: el volumen muy alto salta a la vista. Con la escala de fábrica y 1.6, la vela llega a 1.6 con unas 5 veces el volumen normal.</span>
+              </div>
+            </>)}
             <div style={{ columns: 2 }}>
               {Object.entries(VPA_CODES).map(([code, name]) => <div key={code} title={code}>{check(code, `${name} (${VPA_GLYPHS[code]})`)}</div>)}
             </div>
