@@ -25,6 +25,7 @@ Las entradas nuevas van arriba, con el mismo formato.
 - La app 15 usa la misma cocina de App 1: hay que reiniciar el backend de App 1 y volver a armar su página (`build_app1.mjs`) para verlo ahí.
 - Nada de esto valida una estrategia: lo dice «Probar» en el backtesting global.
 - **Visto** en una copia aislada (backend del worktree en 9100 con estrategias en una carpeta temporal, página en 5180), a 1366×768, en el backtesting global: pegar con un bloque inventado y una fórmula mala, corregirla (14,730 de 129,214 velas en la fase 1), el evento por fórmula (11,445) y copiar el kit con un clic. Sin ver en la simulación manual (la copia no terminó de cargar las velas), en Electron ni en Oscuro. Sin capturas nuevas para el manual.
+- **Después (04/12, al revisar «pruebaSonnet»):** al pegar, un estado dentro de un paso quedaba sin su «se cumple en esas velas» y un evento en el contexto sin su «en las últimas N velas»: el motor lo ponía solo, pero la página lo rotulaba distinto. `normalizeDoc` lo saca ahora de la capa, como `addBlock`.
 ### Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
 
 **Pedido:** «mirando el heatmap de la app15, veo que aparecen muchos mensajes encima del gráfico y no se ve lo que ocurre»; eligió mostrar el detalle solo al pasar el mouse y juntar las leyendas de arriba en una fila corta («haz a+d, para la app 15, las otras las estamos dejando atrás»).
