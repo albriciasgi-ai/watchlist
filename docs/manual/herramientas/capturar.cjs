@@ -14,7 +14,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const ROOT = path.resolve(__dirname, '../../..');
-const IMG = path.join(ROOT, 'docs', 'manual', 'img');
+// Las guías de indicadores (04/12/2026) usan esta misma herramienta con su propia carpeta: CAPTURAS_DIR=<carpeta img>
+const IMG = process.env.CAPTURAS_DIR ? path.resolve(process.env.CAPTURAS_DIR) : path.join(ROOT, 'docs', 'manual', 'img');
 
 function findElectron() {
   if (process.env.ELECTRON_EXE) return process.env.ELECTRON_EXE;
@@ -155,6 +156,8 @@ async function shoot(item, base) {
   await sleep(item.calma ?? 1200);
   const marks = [];
   for (const mark of item.marcas || []) {
+    // Un número en un punto fijo (04/12/2026): para lo que se dibuja en el lienzo del gráfico y no es un elemento
+    if (mark.punto) { marks.push({ n: mark.n, x: mark.punto[0], y: mark.punto[1] }); continue; }
     const box = await win.webContents.executeJavaScript(`window.__manualFind(${JSON.stringify(mark)})`);
     // Una marca que no se encuentra se salta (04/12/2026): la imagen sale igual y la prueba del manual avisa
     if (!box) { console.warn(`aviso ${item.archivo}: la marca ${mark.n} no encuentra ${JSON.stringify(mark)}`); continue; }

@@ -1,0 +1,152 @@
+{
+ "nota": "Capturas de la guía de El libro: copia aislada de la suite (13400/13401), sin grabar ni bot.",
+ "base": {
+  "suite": "http://127.0.0.1:13401"
+ },
+ "capturas": [
+  {
+   "archivo": "vista.png",
+   "url": "suite:/?modulo=mapa&moneda=BTCUSDT&marco=15",
+   "pasos": [
+    {
+     "hasta": {
+      "selector": "select[aria-label=\"Moneda\"]"
+     },
+     "max": 180000
+    },
+    {
+     "esperar": 15000
+    },
+    {
+     "js": "(() => {\n  const want = {\"checks\": {\"Ladder\": false, \"Cinta de operaciones grandes\": false}};\n  const capas = [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Capas'));\n  capas.click();\n  setTimeout(() => {\n    for (const [label, on] of Object.entries(want.checks || {})) {\n      const l = [...document.querySelectorAll('label')].find(x => x.textContent.trim().startsWith(label));\n      const i = l && (l.querySelector('input') || l.nextElementSibling);\n      if (i && i.checked !== on) i.click();\n    }\n    for (const [option, value] of Object.entries(want.selects || {})) {\n      const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text === option));\n      if (!s) continue;\n      const o = [...s.options].find(o => o.text === value);\n      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);\n      s.dispatchEvent(new Event('change', { bubbles: true }));\n    }\n    capas.click();\n  }, 400);\n  return true;\n})()"
+    },
+    {
+     "esperar": 15000
+    }
+   ],
+   "marcas": [
+    {
+     "n": 1,
+     "texto": "Capas",
+     "etiqueta": "button",
+     "donde": "abajo"
+    },
+    {
+     "n": 2,
+     "selector": "input[aria-label=\"Solo lo grande\"]",
+     "donde": "abajo"
+    }
+   ]
+  },
+  {
+   "archivo": "capas.png",
+   "url": "suite:/?modulo=mapa&moneda=BTCUSDT&marco=15",
+   "pasos": [
+    {
+     "hasta": {
+      "selector": "select[aria-label=\"Moneda\"]"
+     },
+     "max": 180000
+    },
+    {
+     "esperar": 15000
+    },
+    {
+     "js": "(() => {\n  const want = {\"checks\": {\"Ladder\": false, \"Cinta de operaciones grandes\": false}};\n  const capas = [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Capas'));\n  capas.click();\n  setTimeout(() => {\n    for (const [label, on] of Object.entries(want.checks || {})) {\n      const l = [...document.querySelectorAll('label')].find(x => x.textContent.trim().startsWith(label));\n      const i = l && (l.querySelector('input') || l.nextElementSibling);\n      if (i && i.checked !== on) i.click();\n    }\n    for (const [option, value] of Object.entries(want.selects || {})) {\n      const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text === option));\n      if (!s) continue;\n      const o = [...s.options].find(o => o.text === value);\n      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);\n      s.dispatchEvent(new Event('change', { bubbles: true }));\n    }\n    \n  }, 400);\n  return true;\n})()"
+    },
+    {
+     "esperar": 15000
+    }
+   ],
+   "marcas": []
+  },
+  {
+   "archivo": "mapa-toda.png",
+   "url": "suite:/?modulo=mapa&moneda=BTCUSDT&marco=15",
+   "pasos": [
+    {
+     "hasta": {
+      "selector": "select[aria-label=\"Moneda\"]"
+     },
+     "max": 180000
+    },
+    {
+     "esperar": 15000
+    },
+    {
+     "js": "(() => {\n  const want = {\"checks\": {\"Ladder\": false, \"Cinta de operaciones grandes\": false, \"Niveles\": false, \"Defensa de zona\": false}, \"selects\": {\"Solo la sostenida\": \"Toda la liquidez\"}};\n  const capas = [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Capas'));\n  capas.click();\n  setTimeout(() => {\n    for (const [label, on] of Object.entries(want.checks || {})) {\n      const l = [...document.querySelectorAll('label')].find(x => x.textContent.trim().startsWith(label));\n      const i = l && (l.querySelector('input') || l.nextElementSibling);\n      if (i && i.checked !== on) i.click();\n    }\n    for (const [option, value] of Object.entries(want.selects || {})) {\n      const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text === option));\n      if (!s) continue;\n      const o = [...s.options].find(o => o.text === value);\n      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);\n      s.dispatchEvent(new Event('change', { bubbles: true }));\n    }\n    capas.click();\n  }, 400);\n  return true;\n})()"
+    },
+    {
+     "esperar": 15000
+    }
+   ],
+   "marcas": []
+  },
+  {
+   "archivo": "mapa-sostenida.png",
+   "url": "suite:/?modulo=mapa&moneda=BTCUSDT&marco=15",
+   "pasos": [
+    {
+     "hasta": {
+      "selector": "select[aria-label=\"Moneda\"]"
+     },
+     "max": 180000
+    },
+    {
+     "esperar": 15000
+    },
+    {
+     "js": "(() => {\n  const want = {\"checks\": {\"Ladder\": false, \"Cinta de operaciones grandes\": false, \"Niveles\": false, \"Defensa de zona\": false}};\n  const capas = [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Capas'));\n  capas.click();\n  setTimeout(() => {\n    for (const [label, on] of Object.entries(want.checks || {})) {\n      const l = [...document.querySelectorAll('label')].find(x => x.textContent.trim().startsWith(label));\n      const i = l && (l.querySelector('input') || l.nextElementSibling);\n      if (i && i.checked !== on) i.click();\n    }\n    for (const [option, value] of Object.entries(want.selects || {})) {\n      const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text === option));\n      if (!s) continue;\n      const o = [...s.options].find(o => o.text === value);\n      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);\n      s.dispatchEvent(new Event('change', { bubbles: true }));\n    }\n    capas.click();\n  }, 400);\n  return true;\n})()"
+    },
+    {
+     "esperar": 15000
+    }
+   ],
+   "marcas": []
+  },
+  {
+   "archivo": "niveles.png",
+   "url": "suite:/?modulo=mapa&moneda=BTCUSDT&marco=15",
+   "pasos": [
+    {
+     "hasta": {
+      "selector": "select[aria-label=\"Moneda\"]"
+     },
+     "max": 180000
+    },
+    {
+     "esperar": 15000
+    },
+    {
+     "js": "(() => {\n  const want = {\"checks\": {\"Ladder\": false, \"Cinta de operaciones grandes\": false, \"Defensa de zona\": false}};\n  const capas = [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Capas'));\n  capas.click();\n  setTimeout(() => {\n    for (const [label, on] of Object.entries(want.checks || {})) {\n      const l = [...document.querySelectorAll('label')].find(x => x.textContent.trim().startsWith(label));\n      const i = l && (l.querySelector('input') || l.nextElementSibling);\n      if (i && i.checked !== on) i.click();\n    }\n    for (const [option, value] of Object.entries(want.selects || {})) {\n      const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text === option));\n      if (!s) continue;\n      const o = [...s.options].find(o => o.text === value);\n      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);\n      s.dispatchEvent(new Event('change', { bubbles: true }));\n    }\n    capas.click();\n  }, 400);\n  return true;\n})()"
+    },
+    {
+     "esperar": 15000
+    }
+   ],
+   "marcas": []
+  },
+  {
+   "archivo": "defensa.png",
+   "url": "suite:/?modulo=mapa&moneda=BTCUSDT&marco=15",
+   "pasos": [
+    {
+     "hasta": {
+      "selector": "select[aria-label=\"Moneda\"]"
+     },
+     "max": 180000
+    },
+    {
+     "esperar": 15000
+    },
+    {
+     "js": "(() => {\n  const want = {\"checks\": {\"Ladder\": false, \"Cinta de operaciones grandes\": false, \"Niveles\": false}};\n  const capas = [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Capas'));\n  capas.click();\n  setTimeout(() => {\n    for (const [label, on] of Object.entries(want.checks || {})) {\n      const l = [...document.querySelectorAll('label')].find(x => x.textContent.trim().startsWith(label));\n      const i = l && (l.querySelector('input') || l.nextElementSibling);\n      if (i && i.checked !== on) i.click();\n    }\n    for (const [option, value] of Object.entries(want.selects || {})) {\n      const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.text === option));\n      if (!s) continue;\n      const o = [...s.options].find(o => o.text === value);\n      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);\n      s.dispatchEvent(new Event('change', { bubbles: true }));\n    }\n    capas.click();\n  }, 400);\n  return true;\n})()"
+    },
+    {
+     "esperar": 15000
+    }
+   ],
+   "marcas": []
+  }
+ ]
+}

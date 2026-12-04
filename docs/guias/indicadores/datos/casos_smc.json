@@ -1,0 +1,332 @@
+{
+ "velas": 11036,
+ "por_codigo": {
+  "BS": 48,
+  "EQ": 32,
+  "OB": 52,
+  "BK": 41
+ },
+ "casos": {
+  "BS": [
+   {
+    "vela": "2025-01-07 19:00",
+    "lado": "alcista",
+    "info": {
+     "tag": "CHoCH",
+     "scope": "swing",
+     "level": 99950.0,
+     "pivot": 1735171200000,
+     "break": 1736164800000,
+     "pullback": 1736280000000,
+     "extreme": 96113.4
+    },
+    "fecha_simulacion": "2025-01-11"
+   },
+   {
+    "vela": "2025-01-18 07:00",
+    "lado": "alcista",
+    "info": {
+     "tag": "CHoCH",
+     "scope": "swing",
+     "level": 102702.1,
+     "pivot": 1736208000000,
+     "break": 1737115200000,
+     "pullback": 1737187200000,
+     "extreme": 102244.0
+    },
+    "fecha_simulacion": "2025-01-22"
+   },
+   {
+    "vela": "2025-07-25 07:00",
+    "lado": "bajista",
+    "info": {
+     "tag": "CHoCH",
+     "scope": "swing",
+     "level": 115750.0,
+     "pivot": 1752580800000,
+     "break": 1753401600000,
+     "pullback": 1753430400000,
+     "extreme": 116793.1
+    },
+    "fecha_simulacion": "2025-07-29"
+   },
+   {
+    "vela": "2025-08-25 15:00",
+    "lado": "bajista",
+    "info": {
+     "tag": "CHoCH",
+     "scope": "swing",
+     "level": 111870.0,
+     "pivot": 1754179200000,
+     "break": 1756094400000,
+     "pullback": 1756137600000,
+     "extreme": 112945.4
+    },
+    "fecha_simulacion": "2025-08-29"
+   },
+   {
+    "vela": "2025-11-05 19:00",
+    "lado": "bajista",
+    "info": {
+     "tag": "BOS",
+     "scope": "swing",
+     "level": 103437.4,
+     "pivot": 1760688000000,
+     "break": 1762257600000,
+     "pullback": 1762372800000,
+     "extreme": 104500.0
+    },
+    "fecha_simulacion": "2025-11-09"
+   },
+   {
+    "vela": "2026-01-08 03:00",
+    "lado": "alcista",
+    "info": {
+     "tag": "CHoCH",
+     "scope": "swing",
+     "level": 90588.8,
+     "pivot": 1766404800000,
+     "break": 1767470400000,
+     "pullback": 1767844800000,
+     "extreme": 89586.5
+    },
+    "fecha_simulacion": "2026-01-12"
+   }
+  ],
+  "OB": [
+   {
+    "vela": "2025-01-03 15:00",
+    "lado": "bajista",
+    "info": {
+     "scope": "swing",
+     "candle": 1735171200000,
+     "top": 99950.0,
+     "bottom": 98418.3,
+     "created": 1735560000000,
+     "touch": 1735920000000
+    },
+    "fecha_simulacion": "2025-01-07"
+   },
+   {
+    "vela": "2025-02-02 23:00",
+    "lado": "alcista",
+    "info": {
+     "scope": "swing",
+     "candle": 1736769600000,
+     "top": 93050.9,
+     "bottom": 89100.0,
+     "created": 1737115200000,
+     "touch": 1738540800000,
+     "impulse": 1.92
+    },
+    "fecha_simulacion": "2025-02-06"
+   },
+   {
+    "vela": "2025-06-29 07:00",
+    "lado": "bajista",
+    "info": {
+     "scope": "swing",
+     "candle": 1749499200000,
+     "top": 110660.8,
+     "bottom": 108372.2,
+     "created": 1750593600000,
+     "touch": 1751184000000
+    },
+    "fecha_simulacion": "2025-07-03"
+   },
+   {
+    "vela": "2025-10-03 11:00",
+    "lado": "bajista",
+    "info": {
+     "scope": "swing",
+     "candle": 1755129600000,
+     "top": 124571.2,
+     "bottom": 123298.4,
+     "created": 1756094400000,
+     "touch": 1759507200000
+    },
+    "fecha_simulacion": "2025-10-07"
+   },
+   {
+    "vela": "2026-01-21 11:00",
+    "lado": "alcista",
+    "info": {
+     "scope": "swing",
+     "candle": 1766577600000,
+     "top": 87444.0,
+     "bottom": 86363.3,
+     "created": 1767470400000,
+     "touch": 1769011200000
+    },
+    "fecha_simulacion": "2026-01-25"
+   },
+   {
+    "vela": "2026-03-22 15:00",
+    "lado": "alcista",
+    "info": {
+     "scope": "swing",
+     "candle": 1773000000000,
+     "top": 67487.7,
+     "bottom": 65580.0,
+     "created": 1773691200000,
+     "touch": 1774209600000
+    },
+    "fecha_simulacion": "2026-03-26"
+   }
+  ],
+  "BK": [
+   {
+    "vela": "2025-01-17 23:00",
+    "lado": "alcista",
+    "info": {
+     "scope": "swing",
+     "candle": 1736208000000,
+     "top": 102702.1,
+     "bottom": 101454.1,
+     "broken": 1737115200000,
+     "touch": 1737172800000
+    },
+    "fecha_simulacion": "2025-01-21"
+   },
+   {
+    "vela": "2025-05-08 23:00",
+    "lado": "alcista",
+    "info": {
+     "scope": "swing",
+     "candle": 1738612800000,
+     "top": 102457.8,
+     "bottom": 100867.2,
+     "broken": 1746734400000,
+     "touch": 1746748800000
+    },
+    "fecha_simulacion": "2025-05-12"
+   },
+   {
+    "vela": "2025-08-25 11:00",
+    "lado": "bajista",
+    "info": {
+     "scope": "swing",
+     "candle": 1754179200000,
+     "top": 113706.0,
+     "bottom": 111870.0,
+     "broken": 1756094400000,
+     "touch": 1756123200000
+    },
+    "fecha_simulacion": "2025-08-29"
+   },
+   {
+    "vela": "2025-11-19 11:00",
+    "lado": "alcista",
+    "info": {
+     "scope": "swing",
+     "candle": 1742817600000,
+     "top": 88740.0,
+     "bottom": 87109.2,
+     "broken": 1745323200000,
+     "touch": 1763568000000
+    },
+    "fecha_simulacion": "2025-11-23"
+   },
+   {
+    "vela": "2026-03-15 23:00",
+    "lado": "bajista",
+    "info": {
+     "scope": "swing",
+     "candle": 1743998400000,
+     "top": 77947.3,
+     "bottom": 74456.2,
+     "broken": 1770206400000,
+     "touch": 1773633600000
+    },
+    "fecha_simulacion": "2026-03-19"
+   },
+   {
+    "vela": "2026-06-05 07:00",
+    "lado": "bajista",
+    "info": {
+     "scope": "swing",
+     "candle": 1771934400000,
+     "top": 63999.0,
+     "bottom": 62422.3,
+     "broken": 1780646400000,
+     "touch": 1780660800000
+    },
+    "fecha_simulacion": "2026-06-09"
+   }
+  ],
+  "EQ": [
+   {
+    "vela": "2025-02-07 11:00",
+    "lado": "bajista",
+    "info": {
+     "level": 99170.0,
+     "first": 1738756800000,
+     "second": 1738828800000,
+     "reclaimed": true,
+     "sweep": 1738929600000
+    },
+    "fecha_simulacion": "2025-02-11"
+   },
+   {
+    "vela": "2025-02-09 19:00",
+    "lado": "alcista",
+    "info": {
+     "level": 95556.5,
+     "first": 1738958400000,
+     "second": 1739016000000,
+     "reclaimed": true,
+     "sweep": 1739131200000
+    },
+    "fecha_simulacion": "2025-02-13"
+   },
+   {
+    "vela": "2025-05-19 07:00",
+    "lado": "alcista",
+    "info": {
+     "level": 102539.7,
+     "first": 1747440000000,
+     "second": 1747483200000,
+     "reclaimed": true,
+     "sweep": 1747627200000
+    },
+    "fecha_simulacion": "2025-05-23"
+   },
+   {
+    "vela": "2025-09-23 23:00",
+    "lado": "alcista",
+    "info": {
+     "level": 111410.0,
+     "first": 1758513600000,
+     "second": 1758585600000,
+     "reclaimed": true,
+     "sweep": 1758657600000
+    },
+    "fecha_simulacion": "2025-09-27"
+   },
+   {
+    "vela": "2025-12-30 07:00",
+    "lado": "alcista",
+    "info": {
+     "level": 87200.1,
+     "first": 1766793600000,
+     "second": 1766836800000,
+     "reclaimed": true,
+     "sweep": 1767009600000
+    },
+    "fecha_simulacion": "2026-01-03"
+   },
+   {
+    "vela": "2026-07-06 11:00",
+    "lado": "alcista",
+    "info": {
+     "level": 62311.8,
+     "first": 1783137600000,
+     "second": 1783238400000,
+     "reclaimed": true,
+     "sweep": 1783339200000
+    },
+    "fecha_simulacion": "2026-07-10"
+   }
+  ]
+ }
+}
