@@ -46,6 +46,7 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 | `12.AltagraciaTradingSuite/` | **App nueva en tiempo real (gráfico de App 1 en vivo + bot), en construcción** | 13000 | 13001 (Vite) |
 | `13.AltagraciaMobile/` | **App Android (Capacitor) para seguir los trades del bot, solo lectura** | puerta móvil de la suite, 13002 | 13010 (Vite, desarrollo) |
 | `15.AltagraciaUnificada/` | **App 1, la suite y el bot en una sola ventana de Electron (03/12), sin copiarlas** | usa las de cada una | 9002 (página de App 1) |
+| `16.AltagraciaInstalador/` | **Instalador (Setup.exe) de la app 15 para otro PC (04/12)** | — | — |
 
 **Stack comun:**
 - Frontend: React 18 + Vite + uPlot
@@ -68,6 +69,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia unificada + instalador (carpeta 16) - 4 Diciembre 2026: Instalar Altagracia en Otro PC
 - App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
 - App 1 + Altagracia unificada - 4 Diciembre 2026: Pasar los Ajustes de App 1 a la App 15, y la Medición en 5m
 - Altagracia unificada + Suite + App 1 - 4 Diciembre 2026: Más Gráfico, y el VP Fijo con Dos Clics
@@ -82,4 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
 - Altagracia Trading Suite - 3 Diciembre 2026: Cómo le va a Cada Estrategia, en los Semáforos
 - Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
-- App 1 - 3 Diciembre 2026: El Perfil de la Sesión Anterior en la Cocina, Zonas por Tipo, el Marco y la Pantalla Completa

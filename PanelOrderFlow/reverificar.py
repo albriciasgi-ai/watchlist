@@ -41,7 +41,7 @@ MINUTE = 600000        # un minuto en unidades del tape (1e-4 s)
 EDGE = 200             # 20 ms: el reloj de las velas va unos milisegundos detrás o delante del archivo
 LAST = 10000           # 1 s: ventana para un cierre negociado justo antes del final del minuto
 PREFETCH = 3           # días cuyas velas se piden por adelantado
-DEFAULT_DATA = r'C:\Users\inven\OrderFlowData'
+DEFAULT_DATA = __import__('os').environ.get('ORDERFLOW_DATA') or r'C:\Users\inven\OrderFlowData'  # ORDERFLOW_DATA, como App 1
 FINAL = ('ok', 'incompleto', 'revisar')
 
 

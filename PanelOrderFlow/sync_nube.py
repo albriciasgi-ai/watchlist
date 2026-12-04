@@ -37,7 +37,7 @@ from pathlib import Path
 
 import numpy as np
 
-DEFAULT_DATA = r"C:\Users\inven\OrderFlowData"
+DEFAULT_DATA = __import__('os').environ.get('ORDERFLOW_DATA') or r"C:\Users\inven\OrderFlowData"  # ORDERFLOW_DATA, como App 1
 DEFAULT_URL = "https://p01--altagracia--rxv8nrbhxln9.code.run"
 REPO = Path(__file__).resolve().parents[1]
 TAPE_FORMAT = REPO / "5.Order_flow" / "cloud_collector" / "tape_format.py"

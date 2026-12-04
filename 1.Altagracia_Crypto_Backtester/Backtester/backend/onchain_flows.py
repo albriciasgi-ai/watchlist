@@ -22,12 +22,14 @@ poco al revisarse: lo bajado hoy de fechas viejas ya está revisado.
 """
 import json
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import time
 from pathlib import Path
 
 import numpy as np
 
-DIR = Path(os.environ.get("TESTER_ONCHAIN", "C:/Users/inven/OrderFlowData/onchain"))
+DIR = Path(os.environ.get("TESTER_ONCHAIN", of_paths.data("onchain")))
 FILE = DIR / "coinmetrics.json"
 API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
 WANT = {"btc": ("FlowInExNtv", "FlowOutExNtv", "SplyExNtv"), "eth": ("FlowInExNtv", "FlowOutExNtv", "SplyExNtv"),

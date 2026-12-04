@@ -3,6 +3,21 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada + instalador (carpeta 16) - 4 Diciembre 2026: Instalar Altagracia en Otro PC
+
+**Pedido:** el instalador profesional de la app 15 para otro PC (otra cuenta de Windows, sin OneDrive, otra cuenta Bybit Demo y otra de Alpaca paper), en una carpeta nueva, hecho de forma autónoma y probado en cada etapa.
+
+**Cambios:**
+1. **`ORDERFLOW_DATA` en un solo lugar:** `of_paths.py` en el backend de App 1 (13 archivos lo usan, y las carpetas que App 1 guardaba junto a su backend), `settings.py` de la suite, el panel de Order Flow. De fábrica, la ruta de siempre.
+2. **Carpeta de la instalación (`ALTAGRACIA_HOME`):** la variable o `instalacion.json` en la raíz del programa. Con ella, App 1, la suite, el bot, la tarea de liquidaciones y la app 15 leen sus datos, claves y configuración de esa carpeta. Sin ella, nada cambia.
+3. **App 15:** «Exportar mis registros…» e «Importar registros de otro PC…» en el menú Altagracia (`lib/registros.py`): el Observador, la cocina, las sesiones de App 1 (de su IndexedDB), el journal y la central de la suite y los trades del bot. Las estrategias se suman sin repetir; lo demás entra aparte en `OrderFlowData/del_otro_pc/<pc>_<fecha>`; las sesiones con «(del otro PC: …)».
+4. **`16.AltagraciaInstalador/`:** `ARMAR.bat` arma `Altagracia-Setup-1.0.0.exe` (NSIS con desinstalador; Python 3.14 con todos los paquetes, las dos páginas armadas, Electron y el código). El asistente pide la carpeta del programa y la de datos, «Copiar la historia de mercado del disco», las claves (Bybit Demo, Alpaca paper, Coinalyze) y las opciones (acceso directo, menú Inicio, abrir con Windows, tarea diaria). `EXPORTAR_DATOS.bat` arma `datos\` en el disco externo. Actualizar = otro Setup encima.
+
+**IMPORTANTE:**
+- Probado de punta a punta en este PC, en otra carpeta y con otra carpeta de datos, puertos aparte y claves falsas: instalar, la app con la suite y App 1, el bot en Demo, exportar e importar, actualizar y desinstalar. Ninguna orden; los procesos del usuario sin tocar.
+- **Sin probar con otro usuario de Windows** (no creé una cuenta) ni el asistente con ventanas (se probó en silencio). El Setup no está firmado: SmartScreen avisa.
+- Las pruebas de App 1 y de la suite dan lo mismo antes y después. Detalle en `16.AltagraciaInstalador/NOTAS_TECNICAS.md`.
+
 ### App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
 
 **Pedido:** «Haz ahora las demás fases de manera completamente autónoma con gráficos claros y explicativos de cada parte de la app. Muéstrame el trabajo ya terminado.»

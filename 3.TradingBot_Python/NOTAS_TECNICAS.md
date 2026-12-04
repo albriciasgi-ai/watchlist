@@ -1675,3 +1675,8 @@ if (indicatorStates['Rejection Patterns'] === true) {
 
 ---
 
+## Instalado en otro PC (04/12/2026)
+
+`backend/main.py`: con `ALTAGRACIA_HOME` o `<raíz>/instalacion.json` (instalador de la carpeta 16), la configuración y las
+claves (`credentials.json`, `accounts.json`…) van en `<home>/bot/config`, el journal en `<home>/bot/journal` y los
+registros de alertas en `<home>/bot/logs`. `BOT_CONFIG_DIR`, `BOT_JOURNAL_DIR` y `BOT_LOG_DIR` siguen mandando.

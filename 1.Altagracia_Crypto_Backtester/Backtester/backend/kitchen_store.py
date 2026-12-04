@@ -17,6 +17,8 @@
 # La suite importa este módulo sin copiarlo y monta las mismas rutas.
 import json
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import re
 import threading
 import time
@@ -34,7 +36,7 @@ _lock = threading.RLock()
 
 
 def folder() -> Path:
-    return Path(os.environ.get("ORDERFLOW_STRATEGIES", r"C:\Users\inven\OrderFlowData\strategies"))
+    return Path(os.environ.get("ORDERFLOW_STRATEGIES", of_paths.data("strategies")))
 
 
 def _path() -> Path:

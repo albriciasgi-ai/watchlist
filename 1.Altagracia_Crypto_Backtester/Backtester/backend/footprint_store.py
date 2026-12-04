@@ -17,13 +17,15 @@ import datetime as dt
 import json
 import math
 import os
+
+import of_paths  # noqa: E402  (ORDERFLOW_DATA en un solo lugar)
 import threading
 from collections import OrderedDict
 from pathlib import Path
 
 import numpy as np
 
-STORE_DIR = Path(os.environ.get("ORDERFLOW_STORE", r"C:\Users\inven\OrderFlowData\store"))
+STORE_DIR = Path(os.environ.get("ORDERFLOW_STORE", of_paths.data("store")))
 LIVE_DIR = Path(os.environ.get("ORDERFLOW_LIVE_STORE", str(STORE_DIR.parent / "live" / "store")))
 USE_LIVE = os.environ.get("ORDERFLOW_USE_LIVE", "0") == "1"
 ALPACA_STORE_DIR = Path(os.environ.get("ALPACA_STORE", str(STORE_DIR.parent / "alpaca" / "store")))

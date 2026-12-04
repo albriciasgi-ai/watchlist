@@ -1,0 +1,13 @@
+{
+  "name": "altagracia-instalador",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arma Setup.exe de Altagracia (app 15 con la suite, App 1 y el bot) para instalar en otro PC",
+  "scripts": {
+    "armar": "node armar.mjs"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

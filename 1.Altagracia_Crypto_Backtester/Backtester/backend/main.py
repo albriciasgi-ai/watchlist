@@ -52,11 +52,13 @@ limiter = Limiter(key_func=get_remote_address)
 
 # Configuración global
 COLOMBIA_TZ = timezone(timedelta(hours=-5))
-CACHE_DIR = Path("cache")
-CACHE_DIR.mkdir(exist_ok=True)
-BACKTESTING_CACHE_DIR = Path("backtesting_cache")
-BACKTESTING_CACHE_DIR.mkdir(exist_ok=True)
-SCREENSHOTS_DIR = Path("screenshots/sessions")
+# Relativas a la carpeta del backend, como siempre; instalado (of_paths.HOME), en la carpeta de datos
+import of_paths  # noqa: E402
+CACHE_DIR = of_paths.app1("cache")
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+BACKTESTING_CACHE_DIR = of_paths.app1("backtesting_cache")
+BACKTESTING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+SCREENSHOTS_DIR = of_paths.app1("screenshots") / "sessions"
 SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -2757,8 +2759,8 @@ async def update_backtesting_data(symbol: str):
 
 # ==================== DRAWING TOOLS ENDPOINTS ====================
 
-DRAWINGS_DIR = Path("drawings")
-DRAWINGS_DIR.mkdir(exist_ok=True)
+DRAWINGS_DIR = of_paths.app1("drawings")
+DRAWINGS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @app.get("/api/drawings/{symbol}")
@@ -3648,8 +3650,8 @@ async def get_orderflow_historical(
         # 3. Determinar ruta del archivo (simular estructura de OrderFlowDesktop)
         # En producción, esto debería apuntar a la carpeta real de userData
         # Por ahora, usar carpeta local en el proyecto
-        archive_dir = Path("orderflow_archive")
-        archive_dir.mkdir(exist_ok=True)
+        archive_dir = of_paths.app1("orderflow_archive")
+        archive_dir.mkdir(parents=True, exist_ok=True)
 
         safe_symbol = sanitize_filename(symbol)
         archive_file = archive_dir / f"{safe_symbol}_1.json"

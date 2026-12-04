@@ -7587,3 +7587,13 @@ if (backtestingMode && onRequestTimeChange) {
 |---------|--------|
 | `frontend/src/components/MiniChart.jsx` | Fix centerOnTimestamp: usar allCandlesRef + actualizar playback time + prevenir recalculo de offset |
 | `CLAUDE.md` | Documentación completa de ambos fixes |
+
+## ORDERFLOW_DATA en un solo lugar (04/12/2026)
+
+`backend/of_paths.py`: `DATA` = `ORDERFLOW_DATA`, o `<ALTAGRACIA_HOME>/OrderFlowData` en una instalación (carpeta 16), o
+`C:\Users\inven\OrderFlowData`. Los 13 módulos que tenían la ruta escrita la usan como valor de fábrica
+(`of_paths.data("carpeta")`; sus variables `ORDERFLOW_STORE`, `ORDERFLOW_OBSERVER`, `TESTER_CANDLES`… siguen mandando).
+Las carpetas que `main.py` guarda junto al backend (`cache`, `backtesting_cache`, `screenshots`, `drawings`,
+`orderflow_archive`) y la lectura de `backtesting_cache` de `measures.py` y `rule_tester.py` pasan por `of_paths.app1()`:
+relativas como siempre, o en `<home>/app1` instalado. `liq_auto.py` lee los datos de la suite en `<home>/suite`.
+Las pruebas dan lo mismo antes y después (1206 pasan; las 13 fallas y el error de recogida ya estaban).

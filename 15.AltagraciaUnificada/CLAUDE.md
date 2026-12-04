@@ -69,3 +69,13 @@ nuevo la reinicia.
 ## Notas técnicas
 
 El detalle (cómo se probó y lo que queda) está en `NOTAS_TECNICAS.md`.
+
+## Instalada en otro PC y registros (04/12)
+
+- Con `instalacion.json` en la carpeta de arriba (la deja el instalador de `16.AltagraciaInstalador`) o `ALTAGRACIA_HOME`,
+  la configuración, los registros y los datos van a esa carpeta y los tres procesos usan el Python del programa
+  (`lib/config.cjs`). Sin ella, nada cambia.
+- Menú Altagracia: «Exportar mis registros…» e «Importar registros de otro PC…» (`lib/registros.py`; pruebas:
+  `tests/registros_checks.py` con el Python de App 1, 9). Las estrategias se suman sin repetir; el Observador, el
+  journal, la central y los trades del bot entran aparte en `OrderFlowData/del_otro_pc/`; las sesiones de App 1 se suman
+  en su página (con la del Backtester abierta) con «(del otro PC: …)» en el nombre.

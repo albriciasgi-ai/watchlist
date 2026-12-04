@@ -2663,3 +2663,9 @@ Lo que faltaba de programar para el «paso a real», con lo de la fase 8 del bot
   LISTO; CENTRAL permitido en el bot falso; Activos con la sección del periodo y la columna de las fases.
 - **Sin ver:** una orden real a Alpaca paper (pide el visto bueno del usuario), el bot real con esta sección, el periodo
   bajando de verdad, Electron y los estilos oscuros.
+
+## Instalada en otro PC (04/12/2026)
+
+`server/settings.py`: `orderflow_data` de fábrica es `ORDERFLOW_DATA` (o la ruta de siempre); con `ALTAGRACIA_HOME` o
+`<raíz>/instalacion.json` (instalador de la carpeta 16), `config/suite.json` (con Alpaca) es `<home>/config/suite.json`,
+los datos `<home>/suite` y el almacén `<home>/OrderFlowData`. `SUITE_CONFIG` y las demás `SUITE_*` siguen mandando.
