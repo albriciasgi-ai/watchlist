@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía: reglas nuevas para la cocina con Sonnet</title>
+<style>
+@page { size: A4; margin: 14mm 14mm 16mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', Inter, system-ui, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1F2328; }
+h1 { font-size: 26pt; margin: 0 0 6mm; line-height: 1.1; }
+h2 { font-size: 16pt; margin: 0 0 3mm; }
+h3 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+p { margin: 0 0 2.2mm; }
+ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+li { margin-bottom: 1mm; }
+code { font-family: Consolas, 'Courier New', monospace; font-size: 9.5pt; background: #F3F5F8; padding: 0 1mm; border-radius: 1mm; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.kicker { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #2962FF; font-weight: 700; margin-bottom: 2mm; }
+.lead { font-size: 11.5pt; color: #3A4049; }
+.row { display: flex; gap: 7mm; align-items: flex-start; margin-bottom: 5mm; break-inside: avoid; }
+.row img { width: 78mm; flex-shrink: 0; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5; }
+.row img.narrow { width: 66mm; }
+.row .txt { flex: 1; min-width: 0; }
+.box { border-radius: 2mm; padding: 3mm 4mm; margin: 2mm 0 4mm; background: #F3F5F8; break-inside: avoid; }
+.box.warn { background: #FEF3DC; color: #6E4A00; }
+.box.tip { background: #E8F0FF; color: #1E3A8A; }
+.small { font-size: 9pt; color: #5F6670; }
+.tight td, .tight th { padding: .8mm 2mm; }
+.tight table { margin-bottom: 2mm; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 1mm 0 3mm; }
+th, td { text-align: left; padding: 1.2mm 2mm; border-bottom: .3mm solid #E4E5E5; vertical-align: top; }
+th { font-size: 8.5pt; color: #5F6670; text-transform: uppercase; letter-spacing: .04em; }
+.cover { display: flex; flex-direction: column; justify-content: space-between; min-height: 262mm; }
+.toc li { margin-bottom: 1.5mm; }
+/* El recorrido de la portada */
+.flow { display: flex; align-items: stretch; gap: 2mm; margin: 4mm 0; }
+.flow .st { flex: 1; border-radius: 2mm; padding: 3mm; background: #F3F5F8; font-size: 9pt; }
+.flow .st b { display: block; font-size: 10pt; margin-bottom: 1mm; }
+.flow .st .n { display: inline-block; width: 6mm; height: 6mm; border-radius: 3mm; background: #2962FF; color: #fff; text-align: center; line-height: 6mm; font-weight: 700; font-size: 9pt; margin-bottom: 1.5mm; }
+.flow .st.ai { background: #EFE9FB; }
+.flow .st.ai .n { background: #6B4FBB; }
+.flow .ar { align-self: center; color: #8A9099; font-size: 14pt; }
+/* El esquema del chat (no es una captura de claude.ai) */
+.chat { border: .3mm solid #E4E5E5; border-radius: 2mm; padding: 3mm 4mm; background: #FBFBFC; break-inside: avoid; margin-bottom: 4mm; }
+.chat .who { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #5F6670; margin: 2mm 0 1mm; }
+.chat .me { background: #E8F0FF; border-radius: 2mm; padding: 2.5mm 3mm; margin-left: 12mm; }
+.chat .it { background: #fff; border: .3mm solid #ECEDEF; border-radius: 2mm; padding: 2.5mm 3mm; margin-right: 12mm; }
+.chat .file { display: inline-block; border: .3mm solid #C9D3E6; border-radius: 1.5mm; padding: .5mm 2mm; font-size: 8.5pt; background: #fff; margin-bottom: 1.5mm; }
+.chat pre { margin: 1.5mm 0 0; font-family: Consolas, monospace; font-size: 7.6pt; line-height: 1.3; background: #1F2328; color: #E6EDF3; border-radius: 1.5mm; padding: 2mm 3mm; white-space: pre-wrap; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.two > div { break-inside: avoid; }
+.two img { display: block; max-width: 100%; max-height: 185mm; margin: 0 auto 2mm; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <div>
+    <div class="kicker">Altagracia · Cocina de estrategias (App 1 y app 15)</div>
+    <h1>Reglas nuevas para la cocina, con Sonnet</h1>
+    <p class="lead">Cómo convertir una idea de trading en una estrategia de la cocina pidiéndosela a Sonnet en el plan gratuito de claude.ai, sin gastar el plan Max ni tocar el código. Y cómo escribir a mano lo que la cocina no trae, con el bloque por fórmula.</p>
+    <p class="small">4 de diciembre de 2026. Las imágenes son de la cocina del backtesting global, en una copia de prueba de App 1, con una estrategia de ejemplo pegada. En la app 15 se ve igual, en la pestaña Backtester.</p>
+  </div>
+
+  <div>
+    <h3>El recorrido, de un vistazo</h3>
+    <div class="flow">
+      <div class="st"><span class="n">1</span><b>Bajar el kit</b>En la cocina, sección Guardar: «Bajar el kit (.md)» o «Copiar kit para Sonnet».</div>
+      <div class="ar">→</div>
+      <div class="st ai"><span class="n">2</span><b>Pedírsela a Sonnet</b>Chat nuevo en claude.ai: el kit y tu idea, con tus palabras.</div>
+      <div class="ar">→</div>
+      <div class="st"><span class="n">3</span><b>Pegarla</b>«Pegar estrategia (JSON)» con la respuesta entera y «Abrir en la cocina».</div>
+      <div class="ar">→</div>
+      <div class="st"><span class="n">4</span><b>Revisarla y guardarla</b>Avisos, capas y gráfico. «Guardar versión».</div>
+      <div class="ar">→</div>
+      <div class="st"><span class="n">5</span><b>Probarla</b>«Probar en el backtesting global ↗»: lo único que dice si gana.</div>
+    </div>
+  </div>
+
+  <div>
+    <h3>Contenido</h3>
+    <ol class="toc">
+      <li>Los botones nuevos de la sección Guardar</li>
+      <li>Paso 1 y 2: el kit y el chat con Sonnet</li>
+      <li>Paso 3: pegar la respuesta</li>
+      <li>Paso 4: revisar lo que entró y guardarlo</li>
+      <li>Los avisos al pegar, y qué hacer con cada uno</li>
+      <li>El bloque por fórmula: escribir una regla a mano</li>
+      <li>Paso 5, consejos y lo que no hace</li>
+    </ol>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">1 · Dónde está</div>
+  <h2>Los botones nuevos de la sección Guardar</h2>
+  <p>Están en la cocina de la simulación manual (pestaña 🍳 Cocina del panel derecho) y en la del backtesting global (pestaña Armar, «Con la cocina»). Al final del panel, en la sección <b>Guardar</b>.</p>
+  <div class="row">
+    <img src="img/guardar.png">
+    <div class="txt">
+      <h3>Para traer y llevar estrategias</h3>
+      <ul>
+        <li><b>Pegar estrategia (JSON):</b> abre una caja donde pegas la respuesta de Sonnet (u otra IA) entera, o solo el JSON. Entra como un borrador <b>sin guardar</b>.</li>
+        <li><b>Copiar como JSON:</b> copia la estrategia que está en la cocina. Sirve para guardarla aparte o para pedirle a Sonnet que la cambie. Gris mientras la cocina está en blanco.</li>
+        <li><b>Copiar kit para Sonnet:</b> copia el kit: las instrucciones para la IA, el formato y la lista de todos los bloques, con sus campos y rangos.</li>
+        <li><b>Bajar el kit (.md):</b> el mismo kit como archivo, <code>KIT_COCINA_SONNET.md</code>, para adjuntarlo en el chat en vez de pegarlo.</li>
+      </ul>
+      <h3>Los de siempre</h3>
+      <ul>
+        <li><b>Guardar versión</b> y <b>Guardar como nueva</b>, <b>Espejar los bloques</b>, <b>Vaciar la cocina</b> y el botón para pasarla a la otra ventana (aquí, «Verla en la simulación manual ↗»; en la simulación, «Probar en el backtesting global ↗»).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="box tip"><b>El kit nunca queda viejo.</b> Se arma en el momento con la misma lista de bloques que usa la cocina. Si mañana la cocina suma un bloque, el kit lo trae. Pesa unos 42 KB (unos 12 mil tokens): entra de sobra en un chat del plan gratuito.</div>
+  <div class="box">Si al copiar el sistema no da permiso al portapapeles, el texto queda a la vista, ya seleccionado, con el aviso «no se pudo copiar solo»: cópialo con Ctrl+C. «Bajar el kit (.md)» no depende del portapapeles.</div>
+</section>
+
+<section class="page">
+  <div class="kicker">2 · Pasos 1 y 2</div>
+  <h2>El kit y el chat con Sonnet</h2>
+  <ol>
+    <li>En la cocina, pulsa <b>Bajar el kit (.md)</b> (o <b>Copiar kit para Sonnet</b>).</li>
+    <li>En claude.ai abre un <b>chat nuevo</b> y elige Sonnet. Sirve el plan gratuito.</li>
+    <li>Adjunta el archivo (o pega el kit) y, en el mismo mensaje, escribe tu idea con tus palabras. No hace falta explicarle el formato: el kit ya le dice qué hacer y le pide una sola estrategia en un bloque JSON.</li>
+    <li>Sonnet responde con unas líneas de explicación y la estrategia en JSON. <b>Lee la explicación:</b> ahí dice qué parte de tu idea no pudo expresar.</li>
+  </ol>
+  <p class="small">Esquema del chat (no es una captura de claude.ai):</p>
+  <div class="chat">
+    <div class="who">Tú</div>
+    <div class="me"><span class="file">📎 KIT_COCINA_SONNET.md</span><br>Usa el kit adjunto. Quiero una estrategia de cortos en 15m: el precio por debajo de la EMA 200, que llegue a una resistencia, que haga una vela de rechazo con volumen alto (más del doble de lo normal) y que el delta de esa vela sea vendedor. Stop en el swing anterior y objetivo de 2R.</div>
+    <div class="who">Sonnet</div>
+    <div class="it">La armé con un contexto bajo la EMA 200, la zona en resistencias que la vela toca y un solo paso de 1 vela: rechazo, volumen alto con una fórmula y delta vendedor. Stop en el swing anterior, 2R.
+<pre>```json
+{ "side": "short", "ctxWhen": "last",
+  "ctx": [{ "id": "side", "p": { "line": "e200", "dir": "favor" } }],
+  "zone": { "picks": [{ "type": "kind", "kind": "sr", "dir": "favor" }], "rel": "in", "when": "last" },
+  "gat": [{ "mode": "all", "win": 1, "blocks": [
+    { "id": "zrech", "p": {} },
+    { "id": "fx", "p": { "f": "volumen > 2 * media(ant(volumen, 1), 20)" } },
+    { "id": "delta", "p": { "min": 0, "dir": "favor" } } ] }],
+  "exit": { "stop": "swing", "buf": 0.1, "rr": 2, "maxAtr": 5, "sizeMode": "risk", "amount": 10 } }
+```</pre></div>
+  </div>
+  <h3>Cómo pedir bien</h3>
+  <ul>
+    <li><b>Di el lado y el marco:</b> «cortos en 15m», «largos y cortos en 1h».</li>
+    <li><b>Di el orden de las cosas:</b> qué ya venía pasando (contexto), dónde (zona) y qué tiene que ocurrir, paso por paso (gatillo).</li>
+    <li><b>Di la salida:</b> dónde va el stop y cuántas R de objetivo. Si no la pides, queda la de fábrica.</li>
+    <li><b>Una estrategia por mensaje.</b> Para la siguiente idea sigue en el mismo chat: no hace falta mandar el kit otra vez, y gastas menos del límite del plan gratuito.</li>
+  </ul>
+</section>
+
+<section class="page">
+  <div class="kicker">3 · Paso 3</div>
+  <h2>Pegar la respuesta</h2>
+  <div class="row">
+    <img src="img/pegar-caja.png">
+    <div class="txt">
+      <ol>
+        <li>En Sonnet, copia <b>la respuesta entera</b>: la explicación y el bloque JSON. La cocina toma solo el JSON (lo que va entre <code>```json</code> y <code>```</code>, o si no hay, de la primera llave a la última).</li>
+        <li>En la cocina, pulsa <b>Pegar estrategia (JSON)</b>: sale la caja «Pega aquí la respuesta de la IA entera, o solo el JSON».</li>
+        <li>Pégala y pulsa <b>Abrir en la cocina</b>. Si la cocina tenía algo sin guardar, pregunta antes de reemplazarlo.</li>
+      </ol>
+      <p>También sirve un JSON escrito a mano, uno copiado con «Copiar como JSON» o una estrategia guardada entera: de esta última toma su última versión.</p>
+    </div>
+  </div>
+  <div class="row">
+    <img src="img/pegada-aviso.png">
+    <div class="txt">
+      <h3>Sin problemas</h3>
+      <p>Debajo de los botones dice <b>«Estrategia pegada en la cocina, sin guardar todavía.»</b> Nada más: todos los bloques existían, traía salida y sus fórmulas valen.</p>
+      <p>La estrategia entra como una estrategia <b>nueva y sin nombre</b>. La que tenías abierta queda como estaba en el disco.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">4 · Paso 4</div>
+  <h2>Revisar lo que entró y guardarlo</h2>
+  <div class="row">
+    <img src="img/pegada-capas.png" class="narrow">
+    <div class="txt">
+      <p>La estrategia queda armada en sus capas, igual que si la hubieras sumado a mano. Revisa que diga lo que querías:</p>
+      <ul>
+        <li><b>Capa 1 · Contexto:</b> «Cierra por debajo de la EMA 200», mirado en la señal.</li>
+        <li><b>Capa 2 · Zona:</b> «Resistencias», el precio «la toca», mirado en la señal.</li>
+        <li><b>Capa 3 · Gatillo, Paso 1:</b> «Rechazo en la zona», la fórmula del volumen y «delta de la vela vendedor», los tres en 1 vela («todos, en 1 velas»).</li>
+      </ul>
+      <p>Los estados dentro de un paso dicen <b>«Se cumple: …»</b> (que se cumplan en esas velas); los eventos en el contexto dirían «…, en las últimas N velas».</p>
+      <p>El borde rojo con ▼ es el lado bajista: en una estrategia de cortos, «a favor del trade». La fórmula dice <b>«lado −1»</b>: en un corto, la serie <code>lado</code> vale −1 (ver la sección 6).</p>
+      <h3>Antes de guardar</h3>
+      <ul>
+        <li>Míralo en el gráfico: bajo las velas, una fila por capa pintada donde se cumple, y el triángulo de cada señal.</li>
+        <li>Cada bloque dice cuántas veces se cumple. Si la estrategia no da señales, el paso donde se corta es el que tiene pocas veces «encadenado».</li>
+        <li>Ponle nombre (hasta 60 letras) y pulsa <b>Guardar versión</b>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">4 · Paso 4 (sigue)</div>
+  <h2>La salida que trajo</h2>
+  <div class="row">
+    <img src="img/pegada-salida.png">
+    <div class="txt">
+      <p>La <b>Capa 4 · Salida</b> queda con lo que pediste: aquí, stop en el swing anterior con 0.1 ATR de aire (si no hay swing, a 1.5 ATR), a lo sumo a 5 ATR, objetivo de 2R y 10 USDT de riesgo por trade.</p>
+      <div class="box warn"><b>Ojo con el stop pegado.</b> En el backtesting global, una señal cuyo stop está tan cerca que la comisión pasa de 0.3 R no se opera. En la estrategia de ejemplo, contada en la fase 1 de BTC en 15m (abril de 2020 a diciembre de 2023), el stop mediano quedó a 0.25 % del precio: la comisión se come 0.45 R por trade, y 69 de sus 114 señales pasan ese tope. Con un stop así conviene probar el de ATR, o más aire detrás del swing.</div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">5 · Los avisos</div>
+  <h2>Cuando lo pegado trae fallas</h2>
+  <div class="row">
+    <img src="img/pegada-fallas.png">
+    <div class="txt">
+      <p>La cocina abre igual lo que entiende y dice qué dejó fuera. En esta respuesta de ejemplo venían tres fallas a la vez:</p>
+      <ul>
+        <li><b>«Se descartó un bloque que la cocina no conoce: rsi_bajo.»</b> La IA inventó un bloque.</li>
+        <li><b>«No traía salida: queda la de fábrica (1.5 ATR, 2R, 10 USDT de riesgo).»</b></li>
+        <li><b>«Ojo, una fórmula no vale y no se cumple nunca hasta corregirla en sus opciones: …»</b>, con el motivo: «precio» no es una serie conocida.</li>
+      </ul>
+    </div>
+  </div>
+  <table>
+    <tr><th>Aviso</th><th>Qué hacer</th></tr>
+    <tr><td>Se descartó un bloque (o N bloques)</td><td>Dile a Sonnet: «la cocina descartó rsi_bajo: usa solo los id del kit, o escríbelo como fórmula». Un RSI, por ejemplo, va como <code>rsi(cierre, 14) &lt; 30</code>.</td></tr>
+    <tr><td>No traía salida</td><td>Pídesela, o ponla tú en la Capa 4.</td></tr>
+    <tr><td>Una fórmula no vale</td><td>Ábrela en sus <b>Opciones</b>, corrígela y pulsa <b>Aplicar</b> (sección 6). O pásale el aviso a Sonnet tal cual.</td></tr>
+    <tr><td>No encontré un JSON en lo pegado</td><td>La respuesta no traía el bloque entre llaves. Pídele que repita solo el JSON.</td></tr>
+    <tr><td>El JSON no se puede leer (…)</td><td>Vino cortado o con un error de comas o llaves. Pídele que lo repita completo.</td></tr>
+    <tr><td>No parece una estrategia de la cocina</td><td>Al JSON le faltan «ctx» y «gat». Pídele que use el formato del kit.</td></tr>
+    <tr><td>Traía N pasos: quedan los primeros 4</td><td>La cocina admite hasta 4 pasos. Pídele una versión más corta.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="kicker">6 · El bloque por fórmula</div>
+  <h2>Escribir una regla a mano</h2>
+  <p>Lo que la lista de bloques no trae se escribe como una condición sobre las velas ya cerradas. Sonnet lo usa solo cuando hace falta (como el volumen alto del ejemplo), y tú puedes sumarlo sin IA.</p>
+  <div class="row">
+    <img src="img/paleta-formula.png">
+    <div class="txt">
+      <h3>Dónde está</h3>
+      <p>En <b>Buscar un bloque</b> (con «Abrir»), familia <b>«Fórmula escrita a mano»</b>. Escribiendo «Fórmula» en el buscador quedan solo los dos:</p>
+      <ul>
+        <li><b>«Fórmula: …»</b>, un <b>estado</b>: se cumple en cada vela en que la condición dice sí. Para el contexto o para filtrar un paso.</li>
+        <li><b>«Fórmula pasa a sí: …»</b>, un <b>evento</b>: solo la vela en que pasa de no a sí. Para el gatillo. En el contexto cuenta si ocurrió en las últimas velas que elijas.</li>
+      </ul>
+      <p>Entran con un ejemplo (<code>cierre &gt; ema(cierre, 50)</code> y <code>cruza_arriba(cierre, ema(cierre, 20))</code>) que luego cambias.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">6 · El bloque por fórmula (sigue)</div>
+  <h2>Escribirla y corregirla</h2>
+  <p>Un clic en <b>Opciones</b> del bloque abre la caja de la fórmula. Escribe la condición y pulsa <b>Aplicar</b> (o Ctrl+Enter): se revisa antes de entrar. «Qué se puede escribir» despliega la lista de series, funciones y operadores (la de la página siguiente).</p>
+  <div class="two">
+    <div>
+      <img src="img/formula-opciones.png">
+      <p class="small">La fórmula del ejemplo, ya en la estrategia: <b>Aplicar</b> queda gris hasta que cambies algo. <b>Lado</b> le da la vuelta: con «Alcista», <code>lado</code> vale 1 aunque la estrategia sea de cortos.</p>
+    </div>
+    <div>
+      <img src="img/formula-error.png">
+      <p class="small">Una fórmula que no vale: el motivo sale en rojo («media() lleva 2 datos: media(serie, velas).»), y «Sin aplicar» avisa que la estrategia sigue con la anterior.</p>
+    </div>
+  </div>
+  <div class="box tip">Lo mismo se ve al abrir un bloque pegado cuya fórmula no vale: el aviso en rojo sale apenas abres sus Opciones.</div>
+</section>
+
+<section class="page tight">
+  <div class="kicker">6 · El bloque por fórmula (sigue)</div>
+  <h2>Qué se puede escribir</h2>
+  <table>
+    <tr><th style="width:30%">Series</th><th>Qué es</th></tr>
+    <tr><td><code>apertura</code> <code>alto</code> <code>bajo</code> <code>cierre</code> <code>volumen</code></td><td>Los precios y el volumen de la vela (en inglés también: open, high, low, close, volume).</td></tr>
+    <tr><td><code>atr</code></td><td>El ATR de 14 velas.</td></tr>
+    <tr><td><code>hora</code> · <code>dia</code></td><td>Hora UTC en que abre la vela (0 a 23) y día de la semana UTC (0 lunes … 6 domingo).</td></tr>
+    <tr><td><code>lado</code></td><td>1 en un largo y −1 en un corto. Multiplicar por <code>lado</code> hace que una sola fórmula sirva en espejo.</td></tr>
+    <tr><td><code>delta</code></td><td>El delta real de la vela (compra menos venta agresiva). Solo en monedas con almacén de trades.</td></tr>
+  </table>
+  <table>
+    <tr><th style="width:30%">Funciones</th><th>Qué hace</th></tr>
+    <tr><td><code>ema(x, n)</code> · <code>media(x, n)</code></td><td>Media exponencial o simple de n velas. <code>ema(cierre, 50)</code> es la misma EMA 50 de los demás bloques.</td></tr>
+    <tr><td><code>rsi(x, n)</code></td><td>RSI de Wilder.</td></tr>
+    <tr><td><code>maximo(x, n)</code> · <code>minimo(x, n)</code></td><td>El mayor o el menor de las últimas n velas, con la actual.</td></tr>
+    <tr><td><code>suma(x, n)</code> · <code>mediana(x, n)</code> · <code>desv(x, n)</code></td><td>Suma, mediana (hasta 300 velas) y desviación estándar de n velas.</td></tr>
+    <tr><td><code>ant(x, n)</code></td><td>El valor de hace n velas: <code>ant(cierre, 1)</code> es el cierre anterior. Solo hacia atrás.</td></tr>
+    <tr><td><code>cruza_arriba(a, b)</code> · <code>cruza_abajo(a, b)</code></td><td>a pasa al otro lado de b en esta vela.</td></tr>
+    <tr><td><code>mayor(a, b)</code> · <code>menor(a, b)</code> · <code>abs(x)</code> · <code>signo(x)</code></td><td>Vela a vela.</td></tr>
+  </table>
+  <p><b>Operadores:</b> <code>+ - * /</code>, <code>&gt; &lt; &gt;= &lt;= = !=</code>, <code>y</code>, <code>o</code>, <code>no</code> y paréntesis. El número de velas (<code>n</code>) va fijo: <code>ema(cierre, 50)</code>, nunca <code>ema(cierre, x)</code>. La fórmula entera tiene que terminar en un sí o no: una comparación, un cruce o varias unidas con y/o. Mientras una serie no tiene dato (el arranque de una EMA larga), esa vela no cuenta, tampoco con <code>no</code> delante. Nada puede mirar velas futuras.</p>
+  <h3>Ejemplos</h3>
+  <table>
+    <tr><th style="width:52%">Fórmula</th><th>Dice</th></tr>
+    <tr><td><code>volumen &gt; 2 * media(ant(volumen, 1), 20)</code></td><td>Más del doble del volumen medio de las 20 velas anteriores.</td></tr>
+    <tr><td><code>(cierre - ant(cierre, 10)) * lado &gt; 2 * atr</code></td><td>Avanzó más de 2 ATR en 10 velas a favor del trade, en largos y en cortos.</td></tr>
+    <tr><td><code>maximo(alto, 5) - minimo(bajo, 5) &lt;= 1.5 * atr y hora &gt;= 13 y hora &lt;= 20</code></td><td>Cinco velas quietas, en horario de Nueva York (UTC).</td></tr>
+    <tr><td><code>delta * lado &gt; 0.3 * volumen</code></td><td>El delta de la vela a favor, de al menos el 30 % de su volumen.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="kicker">7 · Paso 5</div>
+  <h2>Probarla, consejos y lo que no hace</h2>
+  <h3>Probar</h3>
+  <p>Con la estrategia guardada, <b>Probar en el backtesting global ↗</b> (desde la simulación) la lleva a la pestaña Armar. Ahí se cuenta en la fase 1 entera sin gastar nada, y la barra de abajo la corre con las fases del probador, con comisiones y una posición a la vez.</p>
+  <div class="box warn"><b>Que pinte muchas señales no dice si gana.</b> Ni la cocina, ni Sonnet, ni una fórmula validan una estrategia: lo dice solo el backtesting global, contra el azar. Las fases se gastan: cada versión probada es una variante más.</div>
+  <h3>Para pedirle cambios a Sonnet</h3>
+  <ol>
+    <li>Abre la estrategia en la cocina y pulsa <b>Copiar como JSON</b>.</li>
+    <li>Pégasela en el mismo chat con lo que quieres cambiar: «súbele el objetivo a 3R y pon el stop en ATR».</li>
+    <li>Pega su respuesta con <b>Pegar estrategia (JSON)</b>. Entra como estrategia nueva: si es una variante de la que tenías, guárdala con otro nombre o con «Guardar como nueva».</li>
+  </ol>
+  <h3>Consejos</h3>
+  <ul>
+    <li><b>Lee siempre la explicación de Sonnet.</b> Si dice que algo no se pudo, no está en la estrategia aunque el JSON se vea bien.</li>
+    <li><b>Revisa la frase de las capas</b> contra tu idea antes de guardar: es la estrategia leída en palabras.</li>
+    <li><b>Prefiere los bloques de la lista</b> a una fórmula cuando existen: los elementos de order flow, VPA, SMC y Williams se calculan con los detectores del backtesting global, y una fórmula no los alcanza.</li>
+    <li><b>Sin IA también sirve:</b> el JSON se puede escribir o cambiar a mano y pegarlo igual.</li>
+  </ul>
+  <h3>Lo que no hace</h3>
+  <ul>
+    <li>Las fórmulas no leen otros marcos de tiempo, otras monedas, el interés abierto, el libro de órdenes ni los indicadores del gráfico. Para eso están los bloques de la lista (los que leen tu gráfico piden su indicador encendido).</li>
+    <li>Sonnet no ve tus datos ni tu gráfico: solo lo que le escribes y el kit.</li>
+    <li>Pegar no guarda: hasta «Guardar versión», la estrategia vive solo en la cocina abierta.</li>
+  </ul>
+  <p class="small">Más en el manual de App 1, capítulo «08 · La cocina»: «Bloques por fórmula y estrategias armadas con Sonnet».</p>
+</section>
+
+</body>
+</html>

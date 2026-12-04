@@ -3,6 +3,23 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 (y la app 15) - 4 Diciembre 2026: Guía en PDF de las Reglas con Sonnet
+
+**Pedido:** «puedes hacer una guía pdf con el procedimiento para las reglas con sonnet?»
+
+**Cambios:**
+1. **`docs/guias/GUIA_REGLAS_CON_SONNET.pdf`** (11 hojas):
+   - el recorrido en cinco pasos, los botones de la sección Guardar y un esquema del chat con Sonnet;
+   - pegar la respuesta, revisar las capas y la salida, y los avisos al pegar con qué hacer en cada uno;
+   - el bloque por fórmula (dónde está, escribirlo y corregirlo, la tabla de series, funciones y ejemplos), probar y consejos.
+2. **Nueve capturas** de una copia aislada (backend en el 9100 con estrategias temporales, página en el 5180), tomadas con `capturar.cjs` a 2x; el texto en `guia.html` y el PDF con `pdf.cjs` (`docs/guias/reglas-con-sonnet/`, con su `LEEME.md`).
+3. **Arreglo encontrado al capturar:** en las opciones de un bloque por fórmula, la revisión de la fórmula guardada (al abrirlo) podía llegar después de la de «Aplicar» y borrar el aviso en rojo. Ahora solo cuenta la última (`KitchenPanel.jsx`).
+4. **Manual:** `app1/cocina-formula.md` remite a la guía.
+
+**IMPORTANTE:**
+- Las fórmulas de ejemplo de la guía se revisaron con `kitchen_formula.check`. El esquema del chat no es una captura de claude.ai.
+- **Visto** el PDF hoja por hoja. Sin capturas en la simulación manual ni en Electron de la app 15 (la cocina es la misma).
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
 
 **Pedido:** la app 15 no abría: «Servidor de la suite: error · no respondió el arranque en curso».
