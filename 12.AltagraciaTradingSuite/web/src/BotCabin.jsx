@@ -73,7 +73,7 @@ function PositionRow({ v, now, busy, onSl, onTp, onClose, onChart }) {
         </div>
         <div className="ux-row ux-gap-4">
           {v.noStop && <button type="button" className="ux-btn ux-btn-xs ux-btn-danger-solid" disabled={busy} onClick={onSl}>Poner SL…</button>}
-          <button type="button" className="ux-btn ux-btn-xs" onClick={onChart} title="Abrir la moneda en el gráfico, con la posición y sus líneas">Gráfico</button>
+          <button type="button" className="ux-btn ux-btn-xs" onClick={onChart} title="Abrir la moneda en el gráfico, en otra pestaña, con la posición y sus líneas">Gráfico</button>
           {!v.noStop && <button type="button" className="ux-btn ux-btn-xs" disabled={busy} onClick={onSl}>Mover SL</button>}
           {!v.noStop && <button type="button" className="ux-btn ux-btn-xs" disabled={busy} onClick={onTp}>{v.tp ? 'TP' : 'Poner TP'}</button>}
           <button type="button" className="ux-btn ux-btn-xs ux-btn-danger" disabled={busy} onClick={onClose}>Cerrar…</button>

@@ -22,6 +22,8 @@ Un cuadro por moneda (o por estrategia y moneda) que dice qué tan cerca está c
 3. **Cada cuadro:** la moneda y la estrategia, y su tira: las últimas velas en su marco, una fila por capa (C contexto, Z zona, 1, 2… los pasos), con ▲ o ▼ donde dio señal.
 4. **El detalle del elegido:** cada capa con su luz y **«Si se da»**: la orden exacta que saldría con una señal ahora, con su stop, su objetivo y su riesgo.
 
+> [nota] «Abrir en el gráfico» (y un clic en una señal) abre la moneda en otra pestaña, la de los Semáforos: el tablero sigue a la vista. Con las pestañas 2 a 5 ocupadas se abre en esta.
+
 > [nota] El mapa solo mira: mandar órdenes depende del ticket, de la semiautomática o de la automática de cada estrategia, y de los frenos de la central.
 
 > [dinero] Sin el permiso de Real, la central solo envía con una cuenta Demo activa. Con la Real activa y sin el permiso, la señal solo avisa.

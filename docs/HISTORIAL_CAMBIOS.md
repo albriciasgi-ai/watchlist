@@ -20,6 +20,21 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 ---
 
+### Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
+
+**Pedido:** que el gráfico de la moneda que se abre desde cada trade del bot, y desde el semáforo, salga en una pestaña nueva y no en la misma ventana.
+
+**Cambios** (`tabs.js`, `tabChoice.js`, `SuiteApp.jsx`):
+1. **Bot › Cabina** («Gráfico» de cada posición) y **Semáforos** («Abrir en el gráfico» del menú de una fila y del detalle del mapa, las señales de hoy y la tabla de Señales) abren la moneda en otra pestaña, como el scanner: cada módulo reusa la suya («Pestaña N · Bot» o «· Semáforos») o toma la primera libre de la 2 a la 5, sin tocar un gráfico abierto a mano.
+2. **Con las pestañas 2 a 5 ocupadas** se abre en esta, como antes, con un aviso. «Ver su gráfico ↗» de una estrategia ya iba aparte y no cambia.
+3. **Pruebas:** `tabchoice.test.mjs` suma 1 (7); la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla.
+- **Sin ver en pantalla** ni en Electron: el panel de pruebas no abre ventanas.
+
+---
+
 ### App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
 
 **Pedido:** manuales y tutoriales de App 1 y la suite, visuales, con todo y con solución de problemas. Vio un concepto y seis prototipos en un lienzo (https://claude.ai/artifact/1eBQmXra59vbHnxdKuTo13) y decidió:
