@@ -156,6 +156,18 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Las fórmulas de ejemplo de la guía se revisaron con `kitchen_formula.check`. El esquema del chat no es una captura de claude.ai.
 - **Visto** el PDF hoja por hoja. Sin capturas en la simulación manual ni en Electron de la app 15 (la cocina es la misma).
 
+### Guías de indicadores - 4 Diciembre 2026: Guía del Contexto OI
+
+**Pedido:** «tenemos un nuevo indicador que funciona con el open interest, el volume delta y las liquidaciones. Quiero que hagas un manual como los que hicimos esta mañana».
+
+**Cambios:**
+1. **`docs/guias/indicadores/pdf/GUIA_CONTEXTO_OI.pdf`** (12 páginas, de `contexto-oi/guia.md`): qué responde, el modo respaldo y el modo liquidación con la regla de `oiContext.js` y un esquema de los dos, las condiciones de zona, SMC y swing, la tarjeta, las señales numeradas con su zona, el detalle con un clic, los ajustes, lo que falta medir y las trampas.
+2. **Capturas** de la copia aislada (BTC 15m del 10/10/2025 y 1h del 5/3/2026), con `capturas_trio.py`; el detalle con un clic simulado sobre la señal 7. Esquema con `esquemas_contexto_oi.py`.
+
+**IMPORTANTE:**
+- El Contexto OI toma el OI al cierre de cada vela: no tiene la vela de atraso del panel Open Interest (la guía lo explica).
+- Sin medir: la guía lo dice.
+
 ### Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
 
 **Pedido:** guías en PDF para cada indicador de la app 15, «similar a las de VPA y elementos de order flow, con imágenes y explicaciones claras y profundas». Se aprobó el concepto (10 guías por familia) y el piloto con la de Interés abierto.
