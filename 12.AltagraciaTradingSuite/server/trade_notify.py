@@ -24,7 +24,7 @@ import ssl
 import time
 from datetime import datetime
 from email.message import EmailMessage
-from email.utils import formataddr
+from email.utils import formataddr, parseaddr
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
@@ -255,7 +255,10 @@ class Sender:
         address = cfg.get("user") if "@" in str(cfg.get("user") or "") else cfg["to"]
         sender = str(cfg.get("sender") or "").strip()
         if "@" in sender:
-            address, sender = sender, ""
+            # «correo» o «Nombre <correo>» (04/12/2026: con Brevo el usuario no es un remitente verificado)
+            name, addr = parseaddr(sender)
+            if "@" in addr:
+                address, sender = addr, name
         msg["From"] = formataddr((sender, address)) if sender else address
         msg["To"] = cfg["to"]
         msg.set_content(parts["plain"])

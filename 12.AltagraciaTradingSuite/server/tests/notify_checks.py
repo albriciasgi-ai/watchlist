@@ -222,6 +222,10 @@ async def main():
                           "sender": "otro@x.com", "to": "a@b"}, parts, None)
         check("correo: un remitente con @ va en From y el envio sigue saliendo del usuario",
               seen["msg"]["From"] == "otro@x.com" and seen["from_addr"] == "bot@gmail.com")
+        await real.email({"host": "smtp-relay.brevo.com", "port": 587, "security": "starttls", "user": "c6@smtp-brevo.com",
+                          "password": "k", "sender": "ALTAGRACIA_BOT <yo@gmail.com>", "to": "a@b"}, parts, None)
+        check("correo: «Nombre <correo>» da el nombre y la direccion del remitente",
+              seen["msg"]["From"] == "ALTAGRACIA_BOT <yo@gmail.com>" and seen["from_addr"] == "c6@smtp-brevo.com", seen["msg"]["From"])
         await real.email({"host": "smtp.gmail.com", "port": 587, "security": "starttls", "user": "bot@gmail.com",
                           "password": "abcd efgh ijkl mnop", "to": "a@b"}, parts, None)
         check("Gmail: la contraseña de aplicación va sin los espacios", seen["login"] == ("bot@gmail.com", "abcdefghijklmnop"))

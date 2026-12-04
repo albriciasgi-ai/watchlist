@@ -15,6 +15,7 @@ Las entradas nuevas van arriba, con el mismo formato.
 5. **Tras la primera prueba del usuario:** escribió el chat id y pulsó «Enviar prueba» sin «Guardar», y no pasó nada (el botón esperaba lo guardado). Ahora «Enviar prueba» guarda antes lo escrito y se activa con lo que hay en los campos.
 6. **El correo:** con «ALTAGRACIA_BOT» de remitente, Gmail cortaba la conexión (SMTPServerDisconnected): se usaba como dirección de envío. Ahora un remitente sin @ es solo el nombre visible y el envío sale siempre del usuario (28 de 28 pruebas). Telegram ya se probó con una apertura manual real en Demo, con su imagen.
 7. **Seguía cortándose:** la clave guardada no era una contraseña de aplicación (11 caracteres, no 16 letras), y Gmail cortaba al iniciar sesión. El error dice ahora el paso (conectar, cifrar, iniciar sesión, enviar) y, con Gmail, pide la contraseña de aplicación; sus espacios se quitan solos (30 de 30 pruebas). La conexión a smtp.gmail.com por 587 y 465 se comprobó desde este PC.
+8. **Con Brevo:** Telegram llegó y el correo quedó «enviado» (Brevo lo aceptó) pero no apareció en Gmail: salía con remitente `…@smtp-brevo.com`, que no es un remitente verificado. «Remitente» acepta ahora «Nombre <correo>» para poner el verificado (31 de 31 pruebas). Hotmail personal no sirve por SMTP con clave (Microsoft pide OAuth).
 
 **IMPORTANTE:**
 - Sin probar con Telegram ni un correo reales: faltan el token del bot de Telegram y la contraseña de aplicación del correo del usuario. La captura del manual (`suite-bot-monedas.png`) no muestra la sección nueva.

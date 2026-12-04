@@ -162,7 +162,7 @@ export default function NotifyConfig({ active }) {
             <input className="ux-input" type="password" autoComplete="new-password" value={mail.password} onChange={setM('password')}
               placeholder={email.password_set ? 'guardada · escribe otra para cambiarla' : 'contraseña de aplicación'} />
           </label>
-          <label className="ux-field">Nombre del remitente (opcional)<input className="ux-input" value={mail.sender} onChange={setM('sender')} placeholder="ej: Altagracia" /></label>
+          <label className="ux-field">Remitente (opcional)<input className="ux-input" value={mail.sender} onChange={setM('sender')} placeholder="Altagracia <tu@gmail.com>" /></label>
           <label className="ux-field">Enviar a<input className="ux-input" value={mail.to} onChange={setM('to')} placeholder="destino@correo.com" /></label>
         </div>
         <div className="ux-row ux-gap-6">
