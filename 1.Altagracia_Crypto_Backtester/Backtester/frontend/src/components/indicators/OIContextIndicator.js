@@ -10,7 +10,7 @@ import { atrOf } from './williams.js';
 import { DAY_MS, activeSource, binWidthFor, buildZones, money, pickZones, windowRange } from './liquidationZones.js';
 import { pickBands } from '../hlLiquidations.js';
 import { TF_MS } from '../backtesting/replayClock.js';
-import { volumeText } from '../backtesting/blindClock.js';
+import { isBlind, volumeText } from '../backtesting/blindClock.js';
 import { alignY, crispWidth } from '../chartPixels.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 
@@ -206,7 +206,8 @@ class OIContextIndicator extends IndicatorBase {
     const width = binWidthFor(price, L.config.binPct, source.cell_width || 0);
     const zones = buildZones(cells, from, to, width, L.config);
     return pickZones(zones, price, L.config).zones.map(zone => ({
-      kind: 'liq', low: zone.low, high: zone.high, usd: zone.total, side: zone.side, source: source.label || source.id
+      kind: 'liq', low: zone.low, high: zone.high, usd: zone.total, side: zone.side, source: source.label || source.id, birth: zone.birth,
+      lookbackDays: L.config.lookbackDays
     }));
   }
 
@@ -293,9 +294,21 @@ class OIContextIndicator extends IndicatorBase {
     return `Sin respaldo · ${reading.points}/3`;
   }
 
+  /** De qué indicador viene la zona: «Liquidaciones (Coinalyze)» o «Hyperliquid»; con fecha oculta, sin la fuente */
+  zoneSource(zone) {
+    if (zone.kind === 'hl') return 'Liquidaciones Hyperliquid';
+    return isBlind() || !zone.source ? 'Liquidaciones' : `Liquidaciones (${zone.source})`;
+  }
+
   zoneText(zone) {
-    if (zone.kind === 'hl') return `en franja HL de ${zone.side === 'long' ? 'largos' : 'cortos'} ${money(zone.usd)}`;
-    return `en zona de liq. ${money(zone.usd)}`;
+    if (zone.kind === 'hl') return `en franja de ${zone.side === 'long' ? 'largos' : 'cortos'} ${money(zone.usd)} de ${this.zoneSource(zone)}`;
+    return `en zona ${money(zone.usd)} de ${this.zoneSource(zone)}`;
+  }
+
+  /** La zona que mandó, en una línea: para la etiqueta junto a su franja */
+  zoneLabel(n, zone) {
+    if (zone.kind === 'hl') return `${n} · ${this.zoneSource(zone)} · ${zone.side === 'long' ? 'largos' : 'cortos'} ${money(zone.usd)}`;
+    return `${n} · ${this.zoneSource(zone)} · ${money(zone.usd)} en ${zone.lookbackDays} d`;
   }
 
   liqText(liq) {
@@ -349,6 +362,7 @@ class OIContextIndicator extends IndicatorBase {
     // Liquidaciones a la vista, numeradas en orden
     this.visibleLiqs = visibleCandles.filter(c => this.readings.get(c.timestamp)?.liq).map(c => c.timestamp);
     const barWidth = bounds.width / visibleCandles.length;
+    if (this.config.showZones) this._drawSources(ctx, bounds, barWidth, priceContext, colors);
     if (this.config.showMarks && barWidth >= MIN_MARK_WIDTH) {
       const r = Math.max(6, Math.min(9, barWidth * 0.6));
       this.visibleLiqs.forEach((timestamp, k) => {
@@ -364,6 +378,89 @@ class OIContextIndicator extends IndicatorBase {
     }
 
     if (this.config.showCard) this._card(ctx, bounds, visibleCandles, colors);
+  }
+
+  /**
+   * Lo que hizo salir cada señal ámbar a la vista: la zona de Liquidaciones (desde que nació) o la franja de Hyperliquid,
+   * hasta unas velas después de la señal, y el nivel de los iguales del SMC que barrió, desde su primer pivote
+   */
+  _drawSources(ctx, bounds, barWidth, { priceToY, timeToX }, colors) {
+    const top = bounds.y;
+    const bottom = bounds.y + bounds.height;
+    const right = bounds.x + bounds.width;
+    ctx.save();
+    ctx.font = '10px Inter, sans-serif';
+    ctx.textBaseline = 'bottom';
+    const label = (text, x, y) => {
+      const w = ctx.measureText(text).width + 6;
+      const lx = Math.min(right - w - 2, Math.max(bounds.x + 2, x - w));
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(lx, y - 13, w, 13);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = colors.liq;
+      ctx.textAlign = 'left';
+      ctx.fillText(text, lx + 3, y - 1);
+    };
+    // Varias señales en la misma zona (o los mismos iguales) se dibujan una vez, con sus números juntos
+    const zones = new Map();
+    const levels = new Map();
+    this.visibleLiqs.forEach((timestamp, k) => {
+      const liq = this.readings.get(timestamp)?.liq;
+      const x = timeToX(timestamp);
+      if (!liq || x === null || x === undefined) return;
+      if (liq.zone) {
+        const key = `${liq.zone.kind}|${liq.zone.low}|${liq.zone.high}`;
+        const item = zones.get(key) || { zone: liq.zone, numbers: [], first: x, last: x };
+        item.numbers.push(k + 1);
+        item.last = x;
+        zones.set(key, item);
+      }
+      if (liq.smc) {
+        const key = `${liq.smc.dir}|${liq.smc.level}`;
+        const item = levels.get(key) || { smc: liq.smc, numbers: [], first: x, last: x };
+        item.numbers.push(k + 1);
+        item.last = x;
+        levels.set(key, item);
+      }
+    });
+    for (const { zone, numbers, first, last } of zones.values()) {
+      const yHigh = priceToY(zone.high);
+      const yLow = priceToY(zone.low);
+      if (yLow < top || yHigh > bottom) continue;
+      const end = Math.min(right, last + barWidth * 12);
+      const born = zone.birth ? timeToX(zone.birth) : null;
+      const start = Math.max(bounds.x, born ?? first - barWidth * 12, first - barWidth * 300);
+      const y = Math.max(top, yHigh);
+      const h = Math.max(2, Math.min(bottom, yLow) - y);
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = colors.liq;
+      ctx.fillRect(start, y, end - start, h);
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = colors.liq;
+      ctx.lineWidth = crispWidth(1);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(start, alignY(y), end - start, h);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      label(this.zoneLabel(numbers.join(', '), zone), end, y - 1);
+    }
+    for (const { smc, numbers, first, last } of levels.values()) {
+      const y = alignY(priceToY(smc.level));
+      if (y < top || y > bottom) continue;
+      const from = Math.max(bounds.x, timeToX(smc.first) ?? first - barWidth * 20);
+      const smcEnd = Math.min(right, last + barWidth * 6);
+      ctx.strokeStyle = colors.liq;
+      ctx.lineWidth = crispWidth(1.5);
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.moveTo(from, y);
+      ctx.lineTo(smcEnd, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      label(`${numbers.join(', ')} · ${smc.dir > 0 ? 'EQH' : 'EQL'} del SMC`, smcEnd, smc.dir > 0 ? y - 2 : y + 14);
+    }
+    ctx.restore();
   }
 
   /** Círculo ámbar con su número; con dos condiciones o más (zona y barrido del SMC, por ejemplo), un aro marcado */

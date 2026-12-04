@@ -46,7 +46,8 @@ export const OI_CONTEXT_DEFAULTS = {
   showStrip: true,
   showHisto: true,
   showCard: true,
-  showMarks: true
+  showMarks: true,
+  showZones: true        // La zona, la franja o el nivel del SMC que hizo salir cada señal ámbar
 };
 
 export const OI_CONTEXT_LIMITS = {
@@ -64,7 +65,7 @@ export const OI_CONTEXT_LIMITS = {
   zoneTolPct: [0, 1]
 };
 
-const BOOL_KEYS = ['requireVolume', 'liqAtZone', 'liqAtSmc', 'liqAtSwing', 'useLiqZones', 'useHyperliquid', 'showStrip', 'showHisto', 'showCard', 'showMarks'];
+const BOOL_KEYS = ['requireVolume', 'liqAtZone', 'liqAtSmc', 'liqAtSwing', 'useLiqZones', 'useHyperliquid', 'showStrip', 'showHisto', 'showCard', 'showMarks', 'showZones'];
 const INT_KEYS = ['window', 'volBars', 'liqRef', 'swingBars', 'swingLookback'];
 
 /** Ajustes dentro de sus límites; lo que no es número vuelve al de fábrica */

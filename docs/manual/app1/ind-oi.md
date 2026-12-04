@@ -83,9 +83,13 @@ Lo que dibuja:
    Con las dos apagadas el panel desaparece y el precio gana ese alto.
 2. **Tarjeta «Contexto ahora»** arriba a la izquierda del precio: el estado de la última vela cerrada a la vista
    («Respaldo alcista · 3/3») y por qué, con ✓ o ✗ en el OI, el delta y el volumen; debajo, las dos últimas liquidaciones
-   a la vista («8. Liq. de largos · en zona de liq. 61.9M · barrió EQL del SMC ↩ · hace 31 velas»). Si no hay de dónde sacar zonas lo dice
+   a la vista, con el indicador del que salió su zona («8. Liq. de largos · en zona 61.9M de Liquidaciones (Coinalyze) ·
+   barrió EQL del SMC ↩ · hace 31 velas»). Con fecha oculta no nombra la fuente. Si no hay de dónde sacar zonas lo dice
    («Sin zonas de liquidaciones para esta moneda»).
 3. **Números ámbar** en las velas de liquidación: el mismo número en el precio, en el histograma y en la tarjeta.
+4. **La zona que mandó**, punteada en ámbar: la de Liquidaciones desde que nació (o la franja de Hyperliquid) hasta unas
+   velas después de la señal, con su etiqueta («4 · Liquidaciones (Coinalyze) · 65.8M en 30 d»), y la línea de los
+   iguales del SMC que barrió, desde su primer pivote («4 · EQL del SMC»). Se apaga en «Sobre el precio».
 
 En sus ajustes (⚙️ en la lista) se cambian los umbrales de los dos modos y lo que se dibuja. Valen para todos los
 marcos de la moneda y se guardan en el navegador. Cada vela entra con su lectura en «Incluir en el análisis», y las
