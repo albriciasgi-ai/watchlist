@@ -3,6 +3,18 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai
+
+**Pedido:** «revisa los artefactos y guarda una copia en la carpeta de la app15», por si la cuenta deja el plan Max (la ayuda de Anthropic no dice qué pasa con ellos al bajar al plan gratuito).
+
+**Cambios:**
+1. **`15.AltagraciaUnificada/artefactos/`:** los 12 artefactos de la cuenta en su última versión, uno por carpeta (`01_` a `12_`), con `LEEME.md` (título, fecha y enlace de cada uno). 75 archivos, 6,8 MB; las huellas sha256 coinciden con las del servidor. Ninguno tenía imágenes ni archivos subidos aparte.
+2. **Tres páginas web** (Gimnasio Trading, Price ladder y footprint, Laboratorio de Order Flow): un `index.html` completo cada una. El laboratorio (4,7 MB) es la copia local de `OrderFlowData\research\lab\laboratorio.html`, igual a la publicada salvo las primeras líneas que pone el servidor.
+3. **Nueve lienzos** (manuales, panel del backtesting global, informes del journal, barrido y búsqueda, radiografía del trade, tira de los semáforos, watchlist, concepto de Bot/Journal/Semáforos, editor por bloques): sus pantallas `project/*.dc.html` y `project/canvas.json`.
+
+**IMPORTANTE:**
+- El visor «Design» que dibuja los lienzos en claude.ai es de Anthropic y no se descarga: fuera de claude.ai se ve el contenido, pero lo interactivo o la colocación pueden fallar.
+
 ### App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
 
 **Pedido:** «Haz ahora las demás fases de manera completamente autónoma con gráficos claros y explicativos de cada parte de la app. Muéstrame el trabajo ya terminado.»

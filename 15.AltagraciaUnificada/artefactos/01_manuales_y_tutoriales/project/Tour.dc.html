@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tour dentro de la Suite: Semáforos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E4FD8}a:hover{color:#133A9E}
+</style>
+</helmet>
+<div style="position: relative; width: 1366px; height: 768px; overflow: hidden; background: #F7F8FA; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #131722">
+
+  <div style="height: 44px; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E0E3EB; display: flex; align-items: center; padding: 0 16px; gap: 6px; font-size: 13px">
+    <span style="font-weight: 700; margin-right: 14px">Altagracia Suite</span>
+    <span style="padding: 6px 10px; border-radius: 6px; color: #434651">Gráfico</span>
+    <span style="padding: 6px 10px; border-radius: 6px; color: #434651">Watchlist</span>
+    <span style="padding: 6px 10px; border-radius: 6px; color: #434651">Bot</span>
+    <span style="padding: 6px 10px; border-radius: 6px; color: #434651">Journal</span>
+    <span style="padding: 6px 10px; border-radius: 6px; background: #E8EEFC; color: #1E4FD8; font-weight: 600">Semáforos</span>
+    <span style="padding: 6px 10px; border-radius: 6px; color: #434651">Activos</span>
+    <span style="margin-left: auto; padding: 4px 10px; border-radius: 5px; background: #E3F4EF; color: #066B5A; font-weight: 700; font-size: 12px">DEMO · Cuenta principal</span>
+    <span style="color: #434651; margin-left: 12px">Abierto <b style="color: #066B5A">+12.40</b></span>
+    <span style="color: #434651; margin-left: 12px">Hoy <b style="color: #A3162A">−3.10</b></span>
+    <span style="margin-left: 12px; display: flex; gap: 4px; align-items: center"><span style="width: 8px; height: 8px; border-radius: 4px; background: #089981"></span><span style="width: 8px; height: 8px; border-radius: 4px; background: #089981"></span><span style="width: 8px; height: 8px; border-radius: 4px; background: #089981"></span></span>
+    <span style="margin-left: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid #C9CEDB; font-weight: 600">Pausar</span>
+  </div>
+
+  <div style="display: flex; gap: 16px; padding: 16px; height: 724px; box-sizing: border-box">
+    <div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 118px; gap: 10px">
+      <div style="border-radius: 8px; background: #089981; color: #FFF; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>ETH · T04</b><span>con señal ▲</span></div>
+      <div style="border-radius: 8px; background: #3FB89E; color: #FFF; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>SOL · T06</b><span>a punto</span></div>
+      <div style="border-radius: 8px; background: #E5579C; color: #FFF; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>BTC · T08</b><span>en la zona</span></div>
+      <div style="border-radius: 8px; background: #F2A5C8; color: #4A1030; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>ARB · T05</b><span>con su contexto</span></div>
+      <div style="border-radius: 8px; background: #F2A5C8; color: #4A1030; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>XRP · T07</b><span>cerca de la zona</span></div>
+      <div style="border-radius: 8px; background: #FFFFFF; border: 1px solid #E0E3EB; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>DOGE · T04</b><span style="color: #5D606B">quieta</span></div>
+      <div style="border-radius: 8px; background: #FFFFFF; border: 1px solid #E0E3EB; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>LINK · T06</b><span style="color: #5D606B">quieta</span></div>
+      <div style="border-radius: 8px; background: #FFFFFF; border: 1px solid #E0E3EB; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>ADA · T07</b><span style="color: #5D606B">quieta</span></div>
+      <div style="border-radius: 8px; background: #FFFFFF; border: 1px solid #E0E3EB; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>AVAX · T08</b><span style="color: #5D606B">quieta</span></div>
+      <div style="border-radius: 8px; background: #FFFFFF; border: 1px solid #E0E3EB; padding: 10px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between"><b>SUI · T05</b><span style="color: #5D606B">quieta</span></div>
+    </div>
+    <div style="width: 330px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E0E3EB; border-radius: 10px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+      <b style="font-size: 15px">ETH · T04 · 1h</b>
+      <div style="display: flex; gap: 6px"><span style="padding: 3px 8px; border-radius: 4px; background: #089981; color: #FFF">C</span><span style="padding: 3px 8px; border-radius: 4px; background: #089981; color: #FFF">Z</span><span style="padding: 3px 8px; border-radius: 4px; background: #089981; color: #FFF">1</span><span style="padding: 3px 8px; border-radius: 4px; background: #089981; color: #FFF">2</span></div>
+      <div style="padding: 10px; border-radius: 8px; background: #F3F6FD; line-height: 1.5"><b>Si se da</b> · largo a mercado, stop 2 ATR, objetivo 2.5R, 10 USDT de riesgo.</div>
+      <div style="color: #5D606B">Ticket: listo · semiautomática encendida</div>
+      <span style="padding: 8px; border-radius: 6px; border: 1px solid #C9CEDB; text-align: center; font-weight: 600">Ver su gráfico</span>
+    </div>
+  </div>
+
+  <sc-if value="{{closed}}" hint-placeholder-val="{{ false }}">
+    <button onClick="{{reopen}}" style="position: absolute; left: 16px; bottom: 16px; height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: #1E4FD8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Ver el tour otra vez</button>
+  </sc-if>
+
+  <div style="{{spot}}"></div>
+
+  <div style="{{bubble}}" role="dialog" aria-label="Tour de los Semáforos">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 12px; font-weight: 700; color: #1E4FD8; letter-spacing: 0.05em">TOUR · {{n}} DE {{total}}</span>
+      <button onClick="{{close}}" aria-label="Cerrar el tour" style="width: 32px; height: 32px; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#5D606B" stroke-width="2" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+    </div>
+    <b style="font-size: 17px">{{s.title}}</b>
+    <span style="font-size: 14px; line-height: 1.55; color: #2A2E39">{{s.text}}</span>
+    <div style="display: flex; gap: 8px; align-items: center; margin-top: 4px">
+      <a href="Referencia.dc.html" style="font-size: 13px; font-weight: 600">Leer más en el manual</a>
+      <button onClick="{{prev}}" style="margin-left: auto; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #C9CEDB; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Atrás</button>
+      <button onClick="{{next}}" style="height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: #1E4FD8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{nextLabel}}</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 0, open: true }; }
+  renderVals() {
+    const S = [
+      { title: 'Los módulos', text: 'Cambia de módulo sin perder nada: el Bot, el Journal y los Semáforos siguen armados al volver.', r: [150, 6, 430, 32], b: [150, 60] },
+      { title: 'La cuenta activa', text: 'DEMO en verde, REAL en rojo. Es a donde va toda orden, también las de la central.', r: [1004, 8, 160, 28], b: [820, 60] },
+      { title: 'El mapa de semáforos', text: 'Verde: con señal o a punto. Fucsia: va a medio camino (contexto, zona o pasos). Blanco: quieta. Lo más listo va primero.', r: [12, 56, 1000, 252], b: [300, 330] },
+      { title: '«Si se da»', text: 'La orden exacta que saldría con una señal ahora, con el stop, el objetivo y el riesgo de su ticket.', r: [1028, 56, 328, 230], b: [672, 300] },
+      { title: 'Pausar', text: 'Detiene toda orden nueva del bot al instante. Las posiciones abiertas conservan su stop y su objetivo.', r: [1288, 8, 72, 28], b: [930, 60] }
+    ];
+    const i = this.state.i;
+    const s = S[i];
+    const [x, y, w, h] = s.r;
+    const open = this.state.open;
+    return {
+      s, n: i + 1, total: S.length,
+      spot: open ? 'position: absolute; left: ' + (x - 6) + 'px; top: ' + (y - 6) + 'px; width: ' + (w + 12) + 'px; height: ' + (h + 12) + 'px; border-radius: 10px; border: 2px solid #1E4FD8; box-shadow: 0 0 0 9999px rgba(19,23,34,0.55); pointer-events: none' : 'display: none',
+      bubble: open ? 'position: absolute; left: ' + s.b[0] + 'px; top: ' + s.b[1] + 'px; width: 400px; box-sizing: border-box; background: #FFFFFF; border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 32px rgba(19,23,34,0.28)' : 'display: none',
+      nextLabel: i === S.length - 1 ? 'Listo' : 'Siguiente',
+      prev: () => this.setState({ i: Math.max(0, i - 1) }),
+      next: () => (i === S.length - 1 ? this.setState({ open: false }) : this.setState({ i: i + 1 })),
+      close: () => this.setState({ open: false }),
+      closed: !open,
+      reopen: () => this.setState({ open: true, i: 0 })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-29T21:42:37Z"},
+  "title": "Concepto: Bot, Journal y Semáforos de la suite",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1366, "h": 1800, "title": "1 · Concepto"},
+    "Bot-Cabina.dc.html": {"x": 0, "y": 2220, "w": 1366, "h": 768, "title": "2 · Bot · Cabina en vivo"},
+    "Bot-Configuracion.dc.html": {"x": 1446, "y": 2220, "w": 1366, "h": 768, "title": "3 · Bot · Configuración"},
+    "Journal-Resumen.dc.html": {"x": 0, "y": 3388, "w": 1366, "h": 768, "title": "4 · Journal · Resumen"},
+    "Journal-Trades.dc.html": {"x": 1446, "y": 3388, "w": 1366, "h": 768, "title": "5 · Journal · Trades y ficha del trade"},
+    "Semaforos-Tablero.dc.html": {"x": 0, "y": 4556, "w": 1366, "h": 768, "title": "6 · Semáforos · Tablero en vivo"},
+    "Semaforos-Armar.dc.html": {"x": 1446, "y": 4556, "w": 1366, "h": 768, "title": "7 · Semáforos · Estrategias y armar"},
+    "Piezas.dc.html": {"x": 0, "y": 5724, "w": 1366, "h": 1180, "title": "8 · Piezas del sistema visual"}
+  },
+  "order": [
+    "Main.dc.html",
+    "Bot-Cabina.dc.html",
+    "Bot-Configuracion.dc.html",
+    "Journal-Resumen.dc.html",
+    "Journal-Trades.dc.html",
+    "Semaforos-Tablero.dc.html",
+    "Semaforos-Armar.dc.html",
+    "Piezas.dc.html"
+  ],
+  "notes": {
+    "leer": {"x": 1446, "y": 0, "w": 440, "size": "m", "fill": "blue", "text": "Cómo leer este lienzo\n\nCada fila es una parte: Bot, Journal y Semáforos; al final, las piezas que comparten.\n\nCada pantalla mide 1366 × 768, como tu portátil, con el estilo Nítido de App 1.\n\nLos datos son de ejemplo (cuenta DEMO) y cuadran entre pantallas: el mismo momento (sábado 29/11, 11:06), las mismas posiciones, los mismos trades y las mismas señales.\n\nNada de esto está construido todavía: es el concepto para decidir."},
+    "fila-bot": {"x": 0, "y": 1960, "text": "Bot · ¿cómo está mi cuenta ahora?", "kind": "title1", "maxW": 2812},
+    "fila-journal": {"x": 0, "y": 3128, "text": "Journal · ¿cómo me fue?", "kind": "title1", "maxW": 2812},
+    "fila-semaforos": {"x": 0, "y": 4296, "text": "Semáforos · ¿qué está cerca de dar señal?", "kind": "title1", "maxW": 2812},
+    "nota-bot": {"x": 2892, "y": 2220, "w": 440, "size": "m", "text": "Bot · qué cambia\n\n• Arriba, siempre: la cuenta (DEMO o REAL), el patrimonio, el P&L abierto, lo de hoy y el riesgo del día con su barra.\n\n• Cada posición con su barra del stop al objetivo: dónde está el precio, cuánto falta, y sus botones ahí mismo (hoy solo están en el gráfico).\n\n• Una posición sin stop sube arriba, en rojo, con «Poner SL».\n\n• Órdenes, alertas y avisos en una sola línea de tiempo, en palabras.\n\n• Configuración por secciones; cada moneda se edita en un panel que muestra antes → después.\n\nDatos: los mismos de hoy, del bot por su API. El bot no cambia."},
+    "nota-journal": {"x": 2892, "y": 3388, "w": 440, "size": "m", "text": "Journal · qué cambia\n\n• Pasa a ser un módulo propio (hoy es una sección dentro de Bot).\n\n• Resumen: seis tarjetas con su mini-gráfica, la curva de P&L con las barras de cada día, el calendario del mes y los desgloses por origen, moneda y R.\n\n• Trades: agrupados por día, filtros arriba y el detalle en un panel lateral con pestañas. Hoy el detalle aparece debajo de una tabla de 14 columnas.\n\n• La línea de tiempo del trade junta decisión, apertura, cambios de SL y TP, cierre e imágenes.\n\n• Las 58 medidas y la regla del laboratorio quedan en sus pestañas, sin estorbar.\n\nEl servidor no cambia."},
+    "nota-semaforos": {"x": 2892, "y": 4556, "w": 440, "size": "m", "text": "Semáforos · qué cambia\n\n• Mapa de proximidad: cada estrategia por moneda con su etapa; se ve de un golpe qué está cerca.\n\n• La tabla nombra cada luz en columnas (Contexto, Zona, Gatillo, Señal): ya no hay cuadros sin etiqueta.\n\n• Agrupado por etapa: Señal, A punto y En marcha; lo lejano, plegado.\n\n• Guardar, armar, ticket y desarmar en un solo lugar, con un resumen de lo que va a pasar antes de confirmar.\n\n• La semiautomática es un interruptor visible arriba, con su tope del día y si el bot permite CENTRAL.\n\nEl servidor no cambia."}
+  },
+  "designSystems": []
+}

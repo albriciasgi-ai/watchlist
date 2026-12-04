@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Watchlist · Piezas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; padding: 18px 20px 20px; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+
+<div style="display: flex; align-items: baseline; gap: 10px">
+<b style="font-size: 16px">Piezas comunes</b>
+<span style="font-size: 12px; color: #5F6670">Lo que se repite en las cuatro vistas, con los colores del estilo Nítido. En Oscuro y los demás estilos salen de su tema.</span>
+</div>
+
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 460px 410px minmax(0, 1fr); gap: 12px">
+
+<section aria-label="Anatomía de una celda" style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden">
+<b style="font-size: 13px">Anatomía de una celda (vista Gráficos)</b>
+<div style="position: relative; margin-left: 24px; width: 400px">
+<div style="width: 400px; box-sizing: border-box; border: 1px solid #DADCE0; border-radius: 8px; overflow: hidden; background: #FFFFFF">
+<div style="height: 40px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 7px; font-size: 12px">
+<b style="font-size: 14px">BTC</b>
+<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: #5F6670"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF"></span>Mis monedas</span>
+<span style="flex: 1"></span>
+<b style="font-size: 14px">60,033.0</b>
+<span style="font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69">▲ 1.43%</span>
+</div>
+<div style="height: 26px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 6px">
+<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F1EAF8; color: #6A1B9A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2"></span>Swing en vivo</span>
+<span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #FDEBD3; color: #8A4100">Swing alto · 13:15</span>
+</div>
+<div style="position: relative; height: 150px; border-top: 1px solid #F0F1F3">
+<svg width="398" height="150" viewBox="0 0 398 150" role="img" aria-label="Velas de 15 minutos de BTC" style="display: block">
+<path d="{{chart.grid}}" stroke="#F0F1F3" stroke-width="1" fill="none" />
+<path d="{{chart.vUp}}" fill="#BFE5DD" />
+<path d="{{chart.vDn}}" fill="#F8C9CF" />
+<path d="{{chart.wUp}}" stroke="#089981" stroke-width="1" fill="none" />
+<path d="{{chart.wDn}}" stroke="#F23645" stroke-width="1" fill="none" />
+<path d="{{chart.bUp}}" fill="#089981" />
+<path d="{{chart.bDn}}" fill="#F23645" />
+<path d="{{chart.lastLine}}" stroke="#089981" stroke-width="1" stroke-dasharray="3 3" fill="none" />
+<path d="{{chart.marker}}" fill="#7B1FA2" />
+<text x="346" y="{{chart.ty0}}" font-size="9" fill="#8A9099">59,000</text>
+<text x="346" y="{{chart.ty1}}" font-size="9" fill="#8A9099">59,500</text>
+<text x="346" y="{{chart.ty2}}" font-size="9" fill="#8A9099">60,000</text>
+<text x="346" y="{{chart.ty3}}" font-size="9" fill="#8A9099">60,500</text>
+<rect x="342" y="{{chart.lastTagY}}" width="52" height="15" rx="2" fill="#089981" />
+<text x="368" y="{{chart.lastTextY}}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#FFFFFF">60,039</text>
+</svg>
+<div style="position: absolute; top: 8px; right: 62px; display: flex; gap: 5px">
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #D2D3D4; box-shadow: 0 1px 3px rgba(31, 35, 40, 0.15); font-size: 11px">Abrir<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3h4v4M13 3L7.5 8.5" /></svg></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; border: 1px solid #D2D3D4; box-shadow: 0 1px 3px rgba(31, 35, 40, 0.15); font-size: 11px"><svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l2 4.3 4.6.5-3.4 3.1 1 4.6L8 11.6 3.8 14l1-4.6L1.4 6.3 6 5.8z" fill="none" stroke="#5F6670" stroke-width="1.4" stroke-linejoin="round" /></svg>Fijar</span>
+</div>
+</div>
+<div style="height: 46px; box-sizing: border-box; padding: 0 12px; border-top: 1px solid #F0F1F3; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 12px; align-items: center; font-size: 10.5px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #5F6670">Rango 24 h</span><span style="position: relative; height: 4px; border-radius: 2px; background: #EEF0F3"><span style="position: absolute; top: -2px; left: 66%; width: 2px; height: 8px; border-radius: 1px; background: #1F2328"></span></span></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Funding</span><b>+0.0100%</b></div>
+<div style="display: flex; flex-direction: column; gap: 1px"><span style="color: #5F6670">Interés abierto</span><b>4.18 B</b></div>
+</div>
+</div>
+<span style="position: absolute; left: -24px; top: 11px; width: 18px; height: 18px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+<span style="position: absolute; left: -24px; top: 45px; width: 18px; height: 18px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+<span style="position: absolute; left: -24px; top: 133px; width: 18px; height: 18px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+<span style="position: absolute; left: -24px; top: 231px; width: 18px; height: 18px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center">4</span>
+<span style="position: absolute; right: 196px; top: 77px; width: 18px; height: 18px; border-radius: 50%; background: #1F2328; color: #FFFFFF; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center">5</span>
+</div>
+<ol style="margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; line-height: 1.4; color: #3B4048">
+<li><b style="color: #1F2328">Cabecera:</b> la moneda, de dónde viene (azul si es tuya, verde azulado si la trajo el scanner), su precio en vivo y el cambio de 24 h con su flecha.</li>
+<li><b style="color: #1F2328">Por qué está aquí:</b> lo que el servidor ve en ella (Swing en vivo, la última señal) o la razón del scanner con su costo en R.</li>
+<li><b style="color: #1F2328">El gráfico:</b> el marco de todas las celdas, el último precio y lo que marcó el detector.</li>
+<li><b style="color: #1F2328">El pie:</b> dónde está el precio en su rango de 24 h, el funding y el interés abierto.</li>
+<li><b style="color: #1F2328">Al pasar el mouse:</b> «Abrir» la lleva al gráfico grande; «Fijar» la deja en la cuadrícula aunque salga de la lista del scanner.</li>
+</ol>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 12px; min-height: 0">
+<section aria-label="Colores con significado" style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 11.5px">
+<b style="font-size: 13px">Colores con significado</b>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">DE DÓNDE VIENE LA MONEDA</span>
+<span style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2962FF"></span><b>Mis monedas</b><span style="color: #5F6670">las que agregaste a la suite</span></span>
+<span style="display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #00796B"></span><b>Del scanner</b><span style="color: #5F6670">En juego, Tendencia o Rápidos</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">LO QUE VE EL SERVIDOR</span>
+<span style="display: flex; align-items: center; gap: 7px"><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #F1EAF8; color: #6A1B9A"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2"></span>Swing en vivo</span><span style="color: #5F6670">el detector vigila esta moneda</span></span>
+<span style="display: flex; align-items: center; gap: 7px"><span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #FDEBD3; color: #8A4100">Swing alto · 13:15</span><span style="color: #5F6670">lo último que marcó, con su hora</span></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">COSTO DE ENTRAR Y SALIR, CONTRA EL RIESGO TÍPICO</span>
+<span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+<span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #E6F5F2; color: #067D69; font-weight: 600">0.08 R</span><span style="color: #5F6670">barato</span>
+<span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #FEF3C7; color: #8A5A00; font-weight: 600; margin-left: 6px">0.21 R</span><span style="color: #5F6670">medio</span>
+<span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #FDECEE; color: #C2172C; font-weight: 600; margin-left: 6px">0.41 R</span><span style="color: #5F6670">caro</span>
+<span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #FDECEE; color: #C2172C; font-weight: 700; margin-left: 6px">aviso</span><span style="color: #5F6670">algo raro</span>
+</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">CAMBIO · EL COLOR NUNCA VA SOLO</span>
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69">▲ 1.43%</span>
+<span style="font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #FDECEE; color: #C2172C">▼ 2.77%</span>
+<span style="font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #F2F3F5; color: #3B4048">— 0.00%</span>
+<span style="color: #5F6670">siempre con signo y flecha</span>
+</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">ESCALA DEL MAPA, LA MISMA PARA TODAS LAS MONEDAS</span>
+<div style="width: 300px">
+<div style="display: flex; height: 10px; border-radius: 3px; overflow: hidden"><span style="flex: 1; background: #A3141F"></span><span style="flex: 1; background: #D42F40"></span><span style="flex: 1; background: #E9707C"></span><span style="flex: 1; background: #F3AEB6"></span><span style="flex: 1; background: #F9D7DB"></span><span style="flex: 1; background: #FCF0F1"></span><span style="flex: 1; background: #EEF7F5"></span><span style="flex: 1; background: #D3EFE9"></span><span style="flex: 1; background: #A6E0D4"></span><span style="flex: 1; background: #4DBFA9"></span><span style="flex: 1; background: #0B7F6A"></span><span style="flex: 1; background: #075E4F"></span></div>
+<div style="position: relative; height: 14px; font-size: 10px; color: #5F6670">
+<span style="position: absolute; left: 8.33%; transform: translateX(-50%); top: 2px">−10%</span>
+<span style="position: absolute; left: 25%; transform: translateX(-50%); top: 2px">−3%</span>
+<span style="position: absolute; left: 50%; transform: translateX(-50%); top: 2px">0</span>
+<span style="position: absolute; left: 75%; transform: translateX(-50%); top: 2px">+3%</span>
+<span style="position: absolute; left: 91.67%; transform: translateX(-50%); top: 2px">+10%</span>
+</div>
+</div>
+</div>
+</section>
+
+<section aria-label="Reglas" style="flex: 1; min-height: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 11.5px; overflow: hidden">
+<b style="font-size: 13px">Reglas que siguen todas</b>
+<ul style="margin: 0; padding: 0 0 0 16px; display: flex; flex-direction: column; gap: 4px; line-height: 1.4; color: #3B4048">
+<li>Un solo menú en toda la suite: los módulos arriba y, debajo, los controles de la vista.</li>
+<li>Lo tuyo en azul, lo del scanner en verde azulado, lo que detecta el servidor en morado.</li>
+<li>El color nunca va solo: siempre signo, flecha o texto.</li>
+<li>Una escala común cuando se comparan monedas (Tarjetas y Mapa).</li>
+<li>Cifras alineadas y con los decimales de cada moneda.</li>
+</ul>
+</section>
+</div>
+
+<section aria-label="Controles" style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 11px; font-size: 12px; overflow: hidden">
+<b style="font-size: 13px">Controles</b>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">VISTAS DE LA WATCHLIST · SE RECUERDA LA ÚLTIMA</span>
+<div style="display: flex; gap: 2px; padding: 3px; width: fit-content; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<span style="padding: 5px 12px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Gráficos</span><span style="padding: 5px 12px; color: #5F6670">Tarjetas</span><span style="padding: 5px 12px; color: #5F6670">Lista</span><span style="padding: 5px 12px; color: #5F6670">Mapa</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">PESTAÑAS DEL PANEL · CON SU CUENTA</span>
+<div style="display: flex; gap: 2px; padding: 3px; width: 330px; background: #F5F6F8; border-radius: 8px">
+<span style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; background: #FFFFFF; font-weight: 600; box-shadow: 0 1px 2px rgba(31, 35, 40, 0.10)">Mercado</span><span style="flex: 1; text-align: center; padding: 5px 0; color: #5F6670">Scanner <b style="font-size: 10px; color: #1F4FE0">23</b></span><span style="flex: 1; text-align: center; padding: 5px 0; color: #5F6670">Detectores <b style="font-size: 10px; color: #8A4100">5</b></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">QUÉ MONEDAS MUESTRA · REEMPLAZA AL BOTÓN «SCANNER»</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 5px 10px; border-radius: 6px; border: 1px solid #2962FF; background: #FFFFFF; box-shadow: 0 0 0 3px #EAEFFF"><span style="color: #5F6670">Monedas</span><b style="font-weight: 600">Mis monedas + En juego</b> ▴</span>
+<div style="width: 300px; border: 1px solid #DADCE0; border-radius: 8px; background: #FFFFFF; box-shadow: 0 6px 16px rgba(31, 35, 40, 0.12); padding: 6px 0; font-size: 12px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 5px 12px"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#2962FF" /><path d="M4.5 8.2l2.3 2.3 4.7-5" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span style="width: 7px; height: 7px; border-radius: 50%; background: #2962FF"></span>Mis monedas<span style="flex: 1"></span><span style="color: #8A9099">23</span></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 5px 12px"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="#2962FF" /><path d="M4.5 8.2l2.3 2.3 4.7-5" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span style="width: 7px; height: 7px; border-radius: 50%; background: #00796B"></span>En juego<span style="flex: 1"></span><span style="color: #8A9099">23</span></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 5px 12px"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#B8BCC2" /></svg><span style="width: 7px; height: 7px; border-radius: 50%; background: #00796B"></span>Tendencia con fuerza<span style="flex: 1"></span><span style="color: #8A9099">2</span></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 5px 12px"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#FFFFFF" stroke="#B8BCC2" /></svg><span style="width: 7px; height: 7px; border-radius: 50%; background: #00796B"></span>Rápidos<span style="flex: 1"></span><span style="color: #8A9099">1</span></div>
+<div style="height: 1px; background: #EEF0F3; margin: 4px 0"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 5px 12px; color: #5F6670">Del scanner, hasta<b style="color: #1F2328">12</b>· por volumen ▾</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">BOTONES E INTERRUPTORES</span>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="padding: 5px 11px; border-radius: 6px; background: #2962FF; color: #FFFFFF; font-weight: 600">Abrir en el gráfico</span>
+<span style="padding: 5px 11px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF">+ Moneda</span>
+<span style="padding: 4px 10px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #C2172C; font-weight: 600; font-size: 11px">Pausar</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #5F6670"><span style="position: relative; width: 32px; height: 18px; border-radius: 9px; background: #089981"><span style="position: absolute; top: 2px; left: 16px; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span>encendido</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #5F6670"><span style="position: relative; width: 32px; height: 18px; border-radius: 9px; background: #C7CBD1"><span style="position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></span>apagado</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 5px">
+<span style="font-size: 10.5px; font-weight: 600; color: #5F6670">RECUADRO DEL MERCADO</span>
+<div style="width: 170px; padding: 8px 10px; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 10.5px; color: #5F6670">Volatilidad · ATR diario</span>
+<b style="font-size: 15px">5.0%</b>
+<span style="position: relative; height: 5px; border-radius: 3px; background: #EEF0F3"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 92%; border-radius: 3px; background: #F57C00"></span></span>
+<span style="font-size: 10px; color: #8A4100">más que el 92% del año</span>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const BTC = [[58866,60019,58850,59774,100],[59774,60091,59526,59547,37],[59547,59690,59360,59651,24],[59651,59774,59556,59571,13],[59571,59684,59533,59649,9],[59649,60180,59584,59965,37],[59965,60020,59860,59901,8],[59901,59931,59802,59847,8],[59847,59980,59830,59918,8],[59918,60020,59871,59988,5],[59988,60053,59921,59958,3],[59958,60030,59843,59855,13],[59855,60089,59850,60044,10],[60044,60096,59977,59993,8],[59993,60128,59980,60091,4],[60091,60234,60011,60100,10],[60100,60100,59800,59850,12],[59850,59969,59850,59915,5],[59915,60053,59880,60042,6],[60042,60203,59973,60188,10],[60188,60978,60180,60726,68],[60726,60840,60492,60612,26],[60612,60672,60571,60608,6],[60608,60700,60566,60589,6],[60589,60625,60332,60364,11],[60364,60461,60312,60381,10],[60381,60461,60378,60434,2],[60434,60525,60276,60286,6],[60286,60367,60137,60300,12],[60300,60314,60200,60206,3],[60206,60255,60180,60211,2],[60211,60211,59700,59946,24],[59946,59952,59660,59690,17],[59690,59692,59180,59304,41],[59304,59520,59276,59481,15],[59481,59551,59163,59290,14],[59290,59522,59274,59462,8],[59462,59484,59291,59303,5],[59303,59382,59207,59382,7],[59382,59436,58730,58940,44],[58940,59308,58940,59306,17],[59306,59944,59301,59894,47],[59894,60045,59816,59978,16],[59978,60135,59880,60038,18],[60038,60121,59825,60003,31],[60003,60104,59916,60038,8],[60038,60228,59974,60174,16],[60174,60235,59990,60039,6]];
+    const PW = 334, TOP = 14, H = 96, VTOP = 116, VH = 26;
+    const f = (x) => x.toFixed(1);
+    const lo = Math.min(...BTC.map(r => r[2])), hi = Math.max(...BTC.map(r => r[1]));
+    const cw = PW / BTC.length, bw = cw * 0.62;
+    const y = (v) => TOP + H * (1 - (v - lo) / (hi - lo));
+    let wUp = '', wDn = '', bUp = '', bDn = '', vUp = '', vDn = '';
+    BTC.forEach((r, i) => {
+      const x = 6 + i * cw + cw / 2;
+      const up = r[3] >= r[0];
+      const wick = `M${f(x)} ${f(y(r[1]))}V${f(y(r[2]))}`;
+      const top = y(Math.max(r[0], r[3]));
+      const bh = Math.max(1, y(Math.min(r[0], r[3])) - top);
+      const body = `M${f(x - bw / 2)} ${f(top)}h${f(bw)}v${f(bh)}h${f(-bw)}Z`;
+      const vh = Math.max(1, r[4] / 100 * VH);
+      const vol = `M${f(x - bw / 2)} ${f(VTOP + VH - vh)}h${f(bw)}v${f(vh)}h${f(-bw)}Z`;
+      if (up) { wUp += wick; bUp += body; vUp += vol; } else { wDn += wick; bDn += body; vDn += vol; }
+    });
+    const levels = [59000, 59500, 60000, 60500];
+    const ly = y(BTC[BTC.length - 1][3]);
+    const mx = 6 + 20 * cw + cw / 2, my = y(BTC[20][1]) - 3;
+    const chart = {
+      wUp, wDn, bUp, bDn, vUp, vDn,
+      grid: levels.map(v => `M6 ${f(y(v))}H340`).join(''),
+      ty0: f(y(levels[0]) + 3), ty1: f(y(levels[1]) + 3), ty2: f(y(levels[2]) + 3), ty3: f(y(levels[3]) + 3),
+      lastLine: `M6 ${f(ly)}H342`, lastTagY: f(ly - 7.5), lastTextY: f(ly + 3.5),
+      marker: `M${f(mx - 4)} ${f(my - 6)}h8l-4 6Z`,
+    };
+    return { chart };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Al arrastrar un evento</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.ed button{font:inherit}
+.ed select{font:inherit;color:#1F2328;background:#FFFFFF;border:1px solid #C9CED6;border-radius:4px;height:26px;padding:0 6px;box-sizing:border-box}
+.lane{background:#FFFFFF;border:1px solid #E4E7EC;border-radius:6px;padding:8px 10px;box-sizing:border-box}
+.lane.fit{border:1px dashed #2962FF;background:#F3F7FF}
+.lane.conv{border:1px dashed #9A5B00;background:#FFF9EE}
+.lane.no{border:1px dashed #8A919C;background:#F6F7F9}
+.pal{display:inline-flex;align-items:center;gap:6px;height:26px;box-sizing:border-box;border:0;cursor:grab;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;height:26px;box-sizing:border-box;white-space:nowrap}
+.chip button{background:none;border:0;color:inherit;cursor:pointer;height:100%}
+.chip-main{display:inline-flex;align-items:center;gap:6px;padding:0 4px 0 0}
+.chip-x{padding:0 3px;font-size:14px;line-height:1}
+.g{display:inline-block;flex:none}
+.k-estado{background:#E6EEFF;color:#1A3FA8;border-radius:13px;padding:0 10px;box-shadow:inset 0 0 0 1px #9DB7FF}
+.k-estado .g{width:10px;height:4px;border-radius:2px;background:currentColor}
+.k-evento{background:#FFE9C7;color:#7A4100;padding:0 20px 0 10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.k-evento .g{width:7px;height:7px;background:currentColor;transform:rotate(45deg)}
+.k-zona{background:#EFEAFB;color:#4A2F99;padding:0 10px;border-top:2px solid #6B4FBB;border-bottom:2px solid #6B4FBB}
+.k-zona .g{width:10px;height:8px;box-sizing:border-box;border-top:2px solid currentColor;border-bottom:2px solid currentColor}
+.chip.k-estado,.chip.k-zona{padding-right:4px}
+.chip.sel,.pal.on{font-weight:600;box-shadow:inset 0 0 0 2px #2962FF}
+.join{height:20px;padding:0 6px;border:0;border-radius:3px;background:#EEF0F3;color:#4A5160;font-size:11px;cursor:pointer}
+.put{height:26px;padding:0 10px;border:0;border-radius:4px;background:#2962FF;color:#FFFFFF;cursor:pointer}
+.put.c2{background:#8A5200}
+.why{color:#4A5160}
+.btn{height:26px;padding:0 10px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#1F2328;cursor:pointer}
+.run{height:30px;padding:0 14px;border:0;border-radius:4px;background:#1F2328;color:#FFFFFF;cursor:pointer}
+.tog{height:26px;padding:0 10px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#4A5160;cursor:pointer}
+.tog.on{border-color:#1F2328;background:#1F2328;color:#FFFFFF}
+.famh{display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;padding:0 2px;border:0;border-top:1px solid #E4E7EC;background:none;color:#1F2328;font-weight:600;cursor:pointer}
+.famh span:last-child{font-weight:400;color:#5F6670}
+</style>
+</helmet>
+<div class="ed" style="min-height: 768px; display: flex; flex-direction: column; background: #F3F4F6; color: #1F2328; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; line-height: 1.4">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 40px; padding: 0 12px; background: #FFFFFF; border-bottom: 1px solid #E4E7EC">
+<strong style="font-size: 13px; font-weight: 600">Estrategias</strong>
+<nav aria-label="Vistas" style="display: flex; gap: 16px; align-self: stretch; align-items: stretch">
+<span style="display: flex; align-items: center; font-weight: 600; color: #2962FF; border-bottom: 2px solid #2962FF">Armar</span>
+<span style="display: flex; align-items: center; color: #5F6670">Probar</span>
+<span style="display: flex; align-items: center; color: #5F6670">Informe</span>
+<span style="display: flex; align-items: center; color: #5F6670">En vivo</span>
+</nav>
+<span style="margin-left: auto; color: #5F6670">Retroceso a zona · borrador · cifras de ejemplo</span>
+</header>
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<aside aria-label="Bloques" style="flex: 1 1 250px; box-sizing: border-box; padding: 12px; background: #FFFFFF; border-right: 1px solid #E4E7EC">
+<h2 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">Bloques</h2>
+<div role="group" aria-label="Filtrar por tipo" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px">
+<button class="pal k-estado"><span class="g" aria-hidden="true"></span>Estados</button>
+<button class="pal k-evento"><span class="g" aria-hidden="true"></span>Eventos</button>
+<button class="pal k-zona"><span class="g" aria-hidden="true"></span>Zonas</button>
+</div>
+<p style="margin: 0 0 10px; color: #5F6670">Estado: se cumple o no en cada vela. Evento: ocurre en una vela. Zona: un área de precio que dura.</p>
+<button class="famh" aria-expanded="false"><span>Tendencia y régimen</span><span>4</span></button>
+<button class="famh" aria-expanded="false"><span>Flujo</span><span>3</span></button>
+<button class="famh" aria-expanded="true"><span>Velas y volumen</span><span>6</span></button>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<button class="pal k-evento on"><span class="g" aria-hidden="true"></span>FVG nuevo</button>
+<button class="pal k-evento"><span class="g" aria-hidden="true"></span>Impulso</button>
+<button class="pal k-evento"><span class="g" aria-hidden="true"></span>Ruptura de caja</button>
+<button class="pal k-evento"><span class="g" aria-hidden="true"></span>Ruptura con volumen</button>
+<button class="pal k-evento"><span class="g" aria-hidden="true"></span>Flecha de volumen</button>
+<button class="pal k-evento"><span class="g" aria-hidden="true"></span>Cambio de carácter</button>
+</div>
+<button class="famh" aria-expanded="false"><span>Order flow</span><span>4</span></button>
+<button class="famh" aria-expanded="false"><span>Con la zona</span><span>3</span></button>
+<button class="famh" aria-expanded="false"><span>Zonas</span><span>6</span></button>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; background: #1F2328; color: #FFFFFF">
+<span>Llevas «FVG nuevo». Cada capa dice si encaja.</span>
+<button class="btn" style="margin-left: auto">Soltar</button>
+</div>
+<section class="lane conv">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 1 · Contexto</strong>
+<label style="display: inline-flex; align-items: center; gap: 6px; color: #5F6670">Marco
+<select><option>4 horas</option><option>1 día</option><option>1 hora</option></select>
+</label>
+<span style="color: #5F6670">Se cumplen todos</span>
+<span style="margin-left: auto; color: #5F6670">Se cumple el 31% del tiempo</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<span class="chip k-estado"><button class="chip-main"><span class="g" aria-hidden="true"></span>EMA 200 a favor</button><button class="chip-x" aria-label="Quitar bloque">×</button></span>
+<button class="join" aria-label="Cambiar cómo se combinan los bloques">y</button>
+<span class="chip k-estado"><button class="chip-main"><span class="g" aria-hidden="true"></span>Fuera de un rango</button><button class="chip-x" aria-label="Quitar bloque">×</button></span>
+<button class="put c2">Poner aquí con un ajuste</button>
+<span class="why">Un evento entra aquí como «ocurrió en las últimas 5 velas».</span>
+</div>
+</section>
+<section class="lane no">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 2 · Zona</strong>
+<label style="display: inline-flex; align-items: center; gap: 6px; color: #5F6670">Marco
+<select><option>1 hora</option><option>4 horas</option><option>15 minutos</option></select>
+</label>
+<span style="color: #5F6670">Vale cualquiera</span>
+<span style="margin-left: auto; color: #5F6670">1,840 zonas</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<span class="chip k-zona"><button class="chip-main"><span class="g" aria-hidden="true"></span>Order block vigente</button><button class="chip-x" aria-label="Quitar bloque">×</button></span>
+<button class="join" aria-label="Cambiar cómo se combinan los bloques">o</button>
+<span class="chip k-zona"><button class="chip-main"><span class="g" aria-hidden="true"></span>FVG abierto de 0.3 ATR</button><button class="chip-x" aria-label="Quitar bloque">×</button></span>
+<span class="why">No encaja: esta capa solo recibe zonas, que son áreas de precio.</span>
+</div>
+</section>
+<section class="lane fit" style="position: relative">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 3 · Gatillo</strong>
+<label style="display: inline-flex; align-items: center; gap: 6px; color: #5F6670">Marco
+<select><option>15 minutos</option><option>1 hora</option><option>5 minutos</option></select>
+</label>
+<span style="color: #5F6670">En este orden, en 5 velas</span>
+<span style="margin-left: auto; color: #5F6670">Quedan 210 señales</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<span class="chip k-evento"><button class="chip-main"><span class="g" aria-hidden="true"></span>El precio llega a la zona</button><button class="chip-x" aria-label="Quitar bloque">×</button></span>
+<button class="join" aria-label="Cambiar cómo se combinan los bloques">después</button>
+<span class="chip k-evento"><button class="chip-main"><span class="g" aria-hidden="true"></span>Absorción en un nivel</button><button class="chip-x" aria-label="Quitar bloque">×</button></span>
+<button class="join" aria-label="Cambiar cómo se combinan los bloques">después</button>
+<span class="chip k-evento"><button class="chip-main"><span class="g" aria-hidden="true"></span>Divergencia de delta</button><button class="chip-x" aria-label="Quitar bloque">×</button></span>
+<button class="put">Poner aquí</button>
+</div>
+<span class="pal k-evento" aria-hidden="true" style="position: absolute; right: 96px; top: 46px; font-weight: 600; background: #FFD79A">
+<span class="g"></span>FVG nuevo</span>
+<svg width="16" height="20" viewBox="0 0 16 20" aria-hidden="true" style="position: absolute; right: 100px; top: 62px"><path d="M1 1 L1 15 L5 11.5 L8 18 L10.5 17 L7.5 10.5 L13 10.5 Z" fill="#1F2328" stroke="#FFFFFF" stroke-width="1"></path></svg>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<section class="lane" style="flex: 1 1 260px">
+<label style="display: flex; flex-direction: column; gap: 6px"><strong style="font-weight: 600">Entrada</strong>
+<select><option>Limit en el borde cercano de la zona</option><option>A mercado, en la vela siguiente</option><option>Orden stop a favor</option></select>
+</label>
+</section>
+<section class="lane" style="flex: 1 1 260px">
+<label style="display: flex; flex-direction: column; gap: 6px"><strong style="font-weight: 600">Stop</strong>
+<select><option>Detrás de la zona, más 0.1 ATR</option><option>A 1.5 ATR de la entrada</option><option>En el swing anterior</option></select>
+</label>
+</section>
+</div>
+<section class="lane">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px"><strong style="font-weight: 600">Salida</strong><span style="color: #5F6670">Lo primero que ocurra entre lo encendido</span></div>
+<div role="group" aria-label="Salidas" style="display: flex; flex-wrap: wrap; gap: 6px">
+<button class="tog on" aria-pressed="true">Objetivo de 3R</button>
+<button class="tog on" aria-pressed="true">Stop a la entrada en 1.5R</button>
+<button class="tog" aria-pressed="false">Trailing del stop a 3 ATR</button>
+<button class="tog on" aria-pressed="true">Cierre a las 96 velas</button>
+<button class="tog" aria-pressed="false">Señal contraria</button>
+</div>
+</section>
+<section class="lane">
+<strong style="font-weight: 600">La estrategia, en una frase</strong>
+<p style="margin: 4px 0 8px; font-size: 13px; line-height: 1.5">En 4 horas, EMA 200 a favor y fuera de un rango. La zona, en 1 hora: order block vigente o FVG abierto de 0.3 ATR. En 15 minutos, el precio llega a la zona, después absorción en un nivel, después divergencia de delta, en 5 velas. Entra con una limit en el borde cercano de la zona, con el stop detrás de la zona, más 0.1 ATR. Sale por lo primero que ocurra: objetivo de 3R, stop a la entrada en 1.5R o cierre a las 96 velas.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<span style="color: #5F6670">Por los bloques de order flow, corre solo en las monedas con almacén de trades.</span>
+<button class="run">Probar en la fase 1</button>
+</div>
+</section>
+</main>
+<aside aria-label="Bloque elegido" style="flex: 1 1 250px; box-sizing: border-box; padding: 12px; background: #FFFFFF; border-left: 1px solid #E4E7EC">
+<h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 600">FVG nuevo</h2>
+<div style="margin-bottom: 8px; color: #5F6670">Evento: ocurre en una vela</div>
+<p style="margin: 0 0 10px">Tres velas dejan un hueco sin negociar. Se conoce al cerrar la tercera.</p>
+<h3 style="margin: 0 0 6px; font-size: 12px; font-weight: 600">Dónde encaja</h3>
+<p style="margin: 0 0 4px">Gatillo: directo.</p>
+<p style="margin: 0 0 4px">Contexto: con un ajuste, si ocurrió en las últimas velas.</p>
+<p style="margin: 0">Zona: no encaja.</p>
+<p style="margin: 10px 0 0; padding-top: 10px; border-top: 1px solid #E4E7EC; color: #5F6670">Datos: solo velas. Corre en las 50 monedas del probador.</p>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

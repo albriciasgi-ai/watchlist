@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Idea 1: La estrategia en vivo contra su backtest</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#2962FF}a:hover{color:#1E4BD8}
+</style>
+</helmet>
+<div style="font-family: 'Segoe UI', system-ui, sans-serif; color: #131722; background: #F4F5F7; padding: 24px; box-sizing: border-box; max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5D6470">Idea 1 · Con la estrategia</span>
+<span style="font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #FFF1CC; color: #7A4F00">Datos de ejemplo</span>
+</div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 700">La estrategia en vivo contra su backtest</h1>
+<span style="font-size: 14px; color: #39404A; max-width: 980px">¿Es una mala racha normal o la estrategia dejó de funcionar? La curva en Demo se dibuja sobre lo que daba su backtest; si se sale de la franja, avisa.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch"><section style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 999 1 640px"><h2 style="margin: 0; font-size: 16px">T08 VPA v1: el vivo sobre la franja de su backtest</h2><svg viewBox="0 0 760 300" role="img" aria-label="Curva en vivo sobre la franja del backtest" style="width: 100%; height: auto; display: block">
+<polygon points="36.0,210.6 53.2,196.4 70.4,182.1 87.6,167.8 104.8,175.0 122.0,160.7 139.2,146.4 156.4,153.6 173.6,139.3 190.8,146.4 208.0,132.2 225.2,139.3 242.4,125.0 259.6,132.2 276.8,117.9 294.0,125.0 311.2,110.8 328.4,117.9 345.6,103.6 362.8,110.8 380.0,117.9 397.2,103.6 414.4,110.8 431.6,96.5 448.8,103.6 466.0,89.4 483.2,75.1 500.4,82.2 517.6,67.9 534.8,75.1 552.0,60.8 569.2,67.9 586.4,53.7 603.6,60.8 620.8,67.9 638.0,53.7 655.2,60.8 672.4,46.5 689.6,53.7 706.8,39.4 724.0,25.1 724.0,260.6 706.8,253.5 689.6,267.7 672.4,260.6 655.2,253.5 638.0,267.7 620.8,260.6 603.6,253.5 586.4,267.7 569.2,260.6 552.0,274.9 534.8,267.7 517.6,260.6 500.4,253.5 483.2,267.7 466.0,260.6 448.8,253.5 431.6,267.7 414.4,260.6 397.2,253.5 380.0,246.3 362.8,260.6 345.6,253.5 328.4,246.3 311.2,260.6 294.0,253.5 276.8,246.3 259.6,239.2 242.4,253.5 225.2,246.3 208.0,239.2 190.8,253.5 173.6,246.3 156.4,239.2 139.2,253.5 122.0,246.3 104.8,239.2 87.6,232.1 70.4,224.9 53.2,217.8 36.0,210.6" fill="#2962FF" fill-opacity="0.10"></polygon>
+<polyline points="36.0,210.6 53.2,217.8 70.4,203.5 87.6,210.6 104.8,196.4 122.0,203.5 139.2,210.6 156.4,196.4 173.6,203.5 190.8,189.2 208.0,196.4 225.2,182.1 242.4,189.2 259.6,175.0 276.8,182.1 294.0,189.2 311.2,175.0 328.4,182.1 345.6,189.2 362.8,175.0 380.0,182.1 397.2,167.8 414.4,175.0 431.6,182.1 448.8,167.8 466.0,175.0 483.2,160.7 500.4,167.8 517.6,175.0 534.8,160.7 552.0,167.8 569.2,153.6 586.4,160.7 603.6,167.8 620.8,153.6 638.0,160.7 655.2,146.4 672.4,153.6 689.6,160.7 706.8,146.4 724.0,153.6" fill="none" stroke="#2962FF" stroke-width="1.5" stroke-dasharray="5 4"></polyline>
+<line x1="36" x2="724" y1="210.6" y2="210.6" stroke="#9AA1AB"></line>
+<polyline points="36.0,210.6 53.2,217.8 70.4,224.9 87.6,232.1 104.8,217.8 122.0,224.9 139.2,232.1 156.4,239.2 173.6,246.3 190.8,253.5 208.0,246.3 225.2,253.5 242.4,260.6 259.6,267.7" fill="none" stroke="#D9480F" stroke-width="3"></polyline>
+<circle cx="259.6" cy="267.7" r="6" fill="#D9480F"></circle>
+<text x="269.6" y="271.7" font-size="12" font-weight="700" fill="#A63A0A">vivo: −8 R en 13 trades</text>
+<text x="720.0" y="19.1" text-anchor="end" font-size="11" fill="#1E40AF">lo bueno del backtest (95 %)</text>
+<text x="720.0" y="274.6" text-anchor="end" font-size="11" fill="#1E40AF">lo malo del backtest (5 %)</text>
+<text x="36" y="296" font-size="11" fill="#5D6470">trade 1</text>
+<text x="724" y="296" text-anchor="end" font-size="11" fill="#5D6470">trade 40</text>
+</svg><span style="font-size: 12px; color: #5D6470">La franja azul son 2,000 caminos del Monte Carlo con los trades del backtesting global de esa versión exacta. La línea roja es lo que lleva en Demo.</span></section><div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 12px"><section style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 240px"><span style="font-size: 28px; font-weight: 700; color: #A63A0A">Fuera de lo esperado</span><span style="font-size: 14px; font-weight: 700">T08 v1 va peor que el 95 % de sus caminos</span><span style="font-size: 13px; color: #39404A">Una mala racha de este tamaño pasa menos de 1 vez en 20 si la estrategia sigue siendo la del backtest. El aviso llega a los Semáforos y a tu celular.</span></section><section style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 240px"><span style="font-size: 28px; font-weight: 700; color: #131722">8 trades más</span><span style="font-size: 14px; font-weight: 700">para que el aviso sea firme</span><span style="font-size: 13px; color: #39404A">Con menos de 20 trades en vivo la franja es ancha: el aviso dice «vigilar», no «apagar».</span></section></div></div><section style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; "><h2 style="margin: 0; font-size: 16px">Todas las estrategias armadas</h2><div style="overflow-x: auto"><table style="border-collapse: collapse; width: 100%; font-size: 13px"><thead><tr style="text-align: left; color: #5D6470; font-size: 12px"><th style="padding: 6px">Estrategia</th><th style="padding: 6px">R por trade en el backtest</th><th style="padding: 6px">R por trade en vivo</th><th style="padding: 6px">Trades en vivo</th><th style="padding: 6px">Estado</th></tr></thead><tbody><tr><td style="padding: 8px 6px; font-weight: 600">T08 VPA v1</td><td style="padding: 8px 6px">+0.21 R</td><td style="padding: 8px 6px">−0.62 R</td><td style="padding: 8px 6px">13</td><td style="padding: 8px 6px"><span style="font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #FBE3D7; color: #A63A0A; white-space: nowrap">Fuera de lo esperado</span></td></tr><tr><td style="padding: 8px 6px; font-weight: 600">T04 Ruptura de caja v1</td><td style="padding: 8px 6px">+0.18 R</td><td style="padding: 8px 6px">+0.35 R</td><td style="padding: 8px 6px">9</td><td style="padding: 8px 6px"><span style="font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #D7F2EC; color: #05705F; white-space: nowrap">Dentro</span></td></tr><tr><td style="padding: 8px 6px; font-weight: 600">prueba 2_bajista v1</td><td style="padding: 8px 6px">sin backtest</td><td style="padding: 8px 6px">+0.32 R</td><td style="padding: 8px 6px">5</td><td style="padding: 8px 6px"><span style="font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #EEF0F3; color: #39404A; white-space: nowrap">Probar en el global</span></td></tr><tr><td style="padding: 8px 6px; font-weight: 600">Prueba Shorts v1</td><td style="padding: 8px 6px">sin backtest</td><td style="padding: 8px 6px">−1.30 R</td><td style="padding: 8px 6px">3</td><td style="padding: 8px 6px"><span style="font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #EEF0F3; color: #39404A; white-space: nowrap">Probar en el global</span></td></tr></tbody></table></div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":760}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

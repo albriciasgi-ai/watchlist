@@ -1,0 +1,1207 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor con grupos, cruces y zonas en el gráfico</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+sc-for,sc-if{display:contents}
+.ed button{font:inherit}
+.ed select,.ed input{font:inherit;color:#1F2328;background:#FFFFFF;border:1px solid #C9CED6;border-radius:4px;height:24px;max-width:100%;padding:0 4px;box-sizing:border-box}
+.ed button:focus-visible,.ed select:focus-visible,.ed input:focus-visible{outline:2px solid #2962FF;outline-offset:1px}
+.lane{background:#FFFFFF;border:1px solid #E4E7EC;border-radius:6px;padding:8px 10px;box-sizing:border-box}
+.grp{border:1px solid #D5DAE1;border-radius:6px;padding:6px 8px;background:#FAFBFC;box-sizing:border-box}
+.lane.fit,.grp.fit{border:1px dashed #2962FF;background:#F3F7FF}
+.lane.conv,.grp.conv{border:1px dashed #9A5B00;background:#FFF9EE}
+.lane.no{border:1px dashed #8A919C;background:#F6F7F9}
+.lb{display:inline-flex;align-items:center;gap:5px;color:#4A5160}
+.pal{display:inline-flex;align-items:center;gap:6px;height:26px;box-sizing:border-box;border:0;cursor:grab;white-space:nowrap}
+.fil{cursor:pointer}
+.chip{display:inline-flex;align-items:center;min-height:26px;max-width:100%;box-sizing:border-box}
+.chip button{background:none;border:0;color:inherit;cursor:pointer}
+.chip-main{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 0;text-align:left}
+.lb{max-width:100%}
+.chip-x{padding:0 3px;font-size:14px;line-height:1}
+.g{display:inline-block;flex:none}
+.k-estado{background:#E6EEFF;color:#1A3FA8;border-radius:13px;padding:0 10px;box-shadow:inset 0 0 0 1px #9DB7FF}
+.k-estado .g{width:10px;height:4px;border-radius:2px;background:currentColor}
+.k-evento{background:#FFE9C7;color:#7A4100;padding:0 20px 0 10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.k-evento .g{width:7px;height:7px;background:currentColor;transform:rotate(45deg)}
+.k-zona{background:#EFEAFB;color:#4A2F99;padding:0 10px;border-top:2px solid #6B4FBB;border-bottom:2px solid #6B4FBB}
+.k-zona .g{width:10px;height:8px;box-sizing:border-box;border-top:2px solid currentColor;border-bottom:2px solid currentColor}
+.chip.k-estado,.chip.k-zona{padding-right:4px}
+.chip.sel,.pal.on{font-weight:600;box-shadow:inset 0 0 0 2px #2962FF}
+.slot{display:inline-flex;align-items:center;height:26px;box-sizing:border-box;padding:0 10px;color:#5F6670}
+.s-estado{border:1px dashed #7F9BEB;border-radius:13px}
+.s-evento{background:#FFF4E0;padding-right:20px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.s-zona{border-top:2px dashed #A692E0;border-bottom:2px dashed #A692E0}
+.put{height:26px;padding:0 10px;border:0;border-radius:4px;background:#2962FF;color:#FFFFFF;cursor:pointer}
+.put.c2{background:#8A5200}
+.why{color:#4A5160}
+.note{margin:8px 0 0;padding:6px 8px;border-radius:4px;background:#FFF4E0;color:#6B3F00}
+.btn{height:24px;padding:0 8px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#1F2328;cursor:pointer}
+.btn:hover{background:#F3F4F6}
+.run{height:30px;padding:0 14px;border:0;border-radius:4px;background:#1F2328;color:#FFFFFF;cursor:pointer}
+.tog{height:26px;padding:0 10px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#4A5160;cursor:pointer}
+.tog.on{border-color:#1F2328;background:#1F2328;color:#FFFFFF}
+.famh{display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;padding:0 2px;border:0;border-top:1px solid #E4E7EC;background:none;color:#1F2328;font-weight:600;cursor:pointer}
+.famh span:last-child{font-weight:400;color:#5F6670}
+.plot{position:absolute;left:0;top:0;right:58px;bottom:18px;overflow:hidden}
+.plot svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.gl{position:absolute;left:0;right:0;height:1px;background:#EEF0F3}
+.lnw{position:absolute;left:0;top:0;width:100%;height:100%;display:none;pointer-events:none}
+.lnw.on{display:block}
+.lg{display:none;margin-right:8px;font-size:11px;font-weight:600}
+.lg.on{display:inline}
+.zn{position:absolute;box-sizing:border-box;min-height:6px;margin:0;padding:0 0 0 3px;border:1px solid;border-radius:2px;cursor:pointer;text-align:left;line-height:1}
+.zk-ob{border-color:#8E7AD6;background:rgba(107,79,187,.10);color:#4A2F99}
+.zk-fvg{border-color:#6C93FF;background:rgba(41,98,255,.09);color:#1A3FA8}
+.zk-val{border-color:#B98A3C;background:rgba(201,160,92,.18);color:#5E3F06}
+.zk-liq{border-color:#D4537E;background:rgba(212,83,126,.16);color:#72243E}
+.zk-sr{border-color:#4A5160;background:rgba(74,81,96,.14);color:#1F2328}
+.zn:hover{box-shadow:inset 0 0 0 1px #1F2328}
+.zn.on{border-width:2px}
+.zk-ob.on{background:rgba(107,79,187,.30)}
+.zk-fvg.on{background:rgba(41,98,255,.26)}
+.zk-val.on{background:rgba(201,160,92,.42)}
+.zk-liq.on{background:rgba(212,83,126,.40)}
+.zk-sr.on{background:rgba(74,81,96,.45)}
+.zn.aim{outline:2px solid #1F2328;outline-offset:1px}
+.zn.off{display:none}
+.zl{font-size:11px;line-height:12px;white-space:nowrap}
+.zt{height:24px;padding:0 8px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#4A5160;cursor:pointer}
+.zt.on{font-weight:600}
+.zt.on.zk-ob{border-color:#8E7AD6;background:rgba(107,79,187,.16);color:#4A2F99}
+.zt.on.zk-fvg{border-color:#6C93FF;background:rgba(41,98,255,.14);color:#1A3FA8}
+.zt.on.zk-val{border-color:#B98A3C;background:rgba(201,160,92,.24);color:#5E3F06}
+.zt.on.zk-liq{border-color:#D4537E;background:rgba(212,83,126,.20);color:#72243E}
+.zt.on.zk-sr{border-color:#4A5160;background:rgba(74,81,96,.18);color:#1F2328}
+.mk{position:absolute;pointer-events:none}
+.mk.up{width:0;height:0;margin-left:-5px;margin-top:5px;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #089981}
+.mk.dn{width:0;height:0;margin-left:-5px;margin-top:-13px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid #F23645}
+.mk.nt{width:8px;height:8px;margin-left:-4px;margin-top:-4px;border-radius:4px;background:#1F2328}
+.vpb{position:absolute;box-sizing:border-box;border:1px dashed #8A919C;pointer-events:none;font-size:11px;color:#5F6670}
+.vpb span{position:absolute;left:4px;bottom:2px}
+.vpp{position:absolute;height:0;border-top:2px solid #B98A3C;pointer-events:none}
+.vpp span{position:absolute;right:4px;top:-16px;padding:0 3px;font-size:11px;color:#5E3F06;background:#FFFFFF}
+.ax{position:absolute;right:4px;transform:translateY(-50%);font-size:11px;color:#5F6670}
+.dt{position:absolute;bottom:2px;font-size:11px;color:#5F6670}
+.opt{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;flex:1 1 200px;padding:8px 10px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#1F2328;cursor:pointer}
+.opt:hover{border-color:#1F2328}
+</style>
+</helmet>
+<div class="ed" style="min-height: 820px; display: flex; flex-direction: column; background: #F3F4F6; color: #1F2328; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; line-height: 1.4">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 40px; padding: 0 12px; background: #FFFFFF; border-bottom: 1px solid #E4E7EC">
+<strong style="font-size: 13px; font-weight: 600">Estrategias</strong>
+<nav aria-label="Vistas" style="display: flex; gap: 16px; align-self: stretch; align-items: stretch">
+<span style="display: flex; align-items: center; font-weight: 600; color: #2962FF; border-bottom: 2px solid #2962FF">Armar</span>
+<span style="display: flex; align-items: center; color: #5F6670">Probar</span>
+<span style="display: flex; align-items: center; color: #5F6670">Informe</span>
+<span style="display: flex; align-items: center; color: #5F6670">En vivo</span>
+</nav>
+<span style="margin-left: auto; color: #5F6670">Giro tras un tramo fuerte · borrador · prototipo 2</span>
+</header>
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<aside aria-label="Bloques" style="flex: 1 1 212px; box-sizing: border-box; padding: 12px; background: #FFFFFF; border-right: 1px solid #E4E7EC">
+<h2 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">Bloques</h2>
+<div role="group" aria-label="Filtrar por tipo" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px">
+<button class="pal fil k-estado {{ kf.eCls }}" aria-pressed="{{ kf.e }}" onClick="{{ kf.setE }}"><span class="g" aria-hidden="true"></span>Estados</button>
+<button class="pal fil k-evento {{ kf.vCls }}" aria-pressed="{{ kf.v }}" onClick="{{ kf.setV }}"><span class="g" aria-hidden="true"></span>Eventos</button>
+<span class="pal k-zona" style="cursor: default"><span class="g" aria-hidden="true"></span>Zonas</span>
+</div>
+<p style="margin: 0 0 10px; color: #5F6670">Estado: se cumple o no en cada vela. Evento: ocurre en una vela. Zona: un área de precio; se elige en el gráfico, con el mouse.</p>
+<sc-if value="{{ f0.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f0.open }}" onClick="{{ f0.toggle }}"><span>Líneas y cruces</span><span>{{ f0.count }}</span></button>
+<sc-if value="{{ f0.open }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f0.items }}" as="p" hint-placeholder-count="4">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f1.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f1.open }}" onClick="{{ f1.toggle }}"><span>Tendencia y régimen</span><span>{{ f1.count }}</span></button>
+<sc-if value="{{ f1.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f1.items }}" as="p" hint-placeholder-count="3">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f2.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f2.open }}" onClick="{{ f2.toggle }}"><span>Flujo</span><span>{{ f2.count }}</span></button>
+<sc-if value="{{ f2.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f2.items }}" as="p" hint-placeholder-count="3">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f3.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f3.open }}" onClick="{{ f3.toggle }}"><span>Velas y volumen</span><span>{{ f3.count }}</span></button>
+<sc-if value="{{ f3.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f3.items }}" as="p" hint-placeholder-count="6">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f4.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f4.open }}" onClick="{{ f4.toggle }}"><span>Order flow</span><span>{{ f4.count }}</span></button>
+<sc-if value="{{ f4.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f4.items }}" as="p" hint-placeholder-count="5">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f5.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f5.open }}" onClick="{{ f5.toggle }}"><span>Con la zona</span><span>{{ f5.count }}</span></button>
+<sc-if value="{{ f5.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f5.items }}" as="p" hint-placeholder-count="4">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+</aside>
+<main style="flex: 6 1 470px; min-width: 0; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px">
+<label class="lb">Lado
+<select value="{{ side }}" onChange="{{ setSide }}"><option value="short">Solo cortos</option><option value="long">Solo largos</option><option value="both">Los dos, en espejo</option></select>
+</label>
+<sc-if value="{{ pick.none }}" hint-placeholder-val="{{ true }}">
+<span style="color: #5F6670">Arrastra un bloque a una capa o a un paso, o haz clic en él y después en «Poner aquí».</span>
+</sc-if>
+<sc-if value="{{ pick.has }}" hint-placeholder-val="{{ false }}">
+<span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; background: #1F2328; color: #FFFFFF"><span>Llevas «{{ pick.name }}». Cada lugar dice si encaja.</span><button class="btn" onClick="{{ pick.cancel }}">Soltar</button></span>
+</sc-if>
+</div>
+<section class="lane {{ ctx.cls }}" onDragOver="{{ over }}" onDrop="{{ ctx.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 1 · Contexto</strong>
+<label class="lb">Marco
+<select value="{{ ctx.tf }}" onChange="{{ ctx.setTf }}"><option value="1440">1 día</option><option value="240">4 horas</option><option value="60">1 hora</option><option value="30">30 minutos</option><option value="15">15 minutos</option><option value="5">5 minutos</option></select>
+</label>
+<label class="lb">Se cumplen
+<select value="{{ ctx.mode }}" onChange="{{ ctx.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select>
+</label>
+<sc-if value="{{ ctx.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ ctx.min }}" onChange="{{ ctx.setMin }}" style="width: 44px" aria-label="Cuántos como mínimo">{{ ctx.of }}</label></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<sc-for list="{{ ctx.blocks }}" as="b" hint-placeholder-count="2">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ ctx.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-estado">Aquí va un estado</span></sc-if>
+<sc-if value="{{ ctx.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ ctx.putCls }}" onClick="{{ ctx.put }}">{{ ctx.putText }}</button></sc-if>
+<sc-if value="{{ ctx.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ ctx.how }}</span></sc-if>
+</div>
+<sc-if value="{{ ctx.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ ctx.note }}</p></sc-if>
+</section>
+<section class="lane {{ zona.cls }}" onDragOver="{{ over }}" onDrop="{{ zona.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 2 · Zona</strong>
+<label class="lb">Marco
+<select value="{{ zona.tf }}" onChange="{{ zona.setTf }}"><option value="1440">1 día</option><option value="240">4 horas</option><option value="60">1 hora</option><option value="30">30 minutos</option><option value="15">15 minutos</option><option value="5">5 minutos</option></select>
+</label>
+<label class="lb">El gatillo cuenta si el precio
+<select value="{{ zona.rel }}" onChange="{{ zona.setRel }}"><option value="near">se acerca a menos de 0.5 ATR</option><option value="in">está dentro</option><option value="after">la tocó en las últimas 10 velas</option><option value="free">está en cualquier lugar</option></select>
+</label>
+<span style="margin-left: auto; color: #5F6670">{{ zona.stat }}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<sc-for list="{{ zona.picks }}" as="z" hint-placeholder-count="2">
+<sc-if value="{{ z.join }}" hint-placeholder-val="{{ false }}"><span style="color: #5F6670">o</span></sc-if>
+<span class="chip k-zona {{ z.sel }}"><button class="chip-main" onClick="{{ z.select }}"><span class="g" aria-hidden="true"></span>{{ z.text }}</button><button class="chip-x" onClick="{{ z.remove }}" aria-label="Quitar zona">×</button></span>
+</sc-for>
+<sc-if value="{{ zona.idle }}" hint-placeholder-val="{{ true }}"><span class="slot s-zona">Elige más zonas en el gráfico, con el mouse</span></sc-if>
+<sc-if value="{{ zona.showNo }}" hint-placeholder-val="{{ false }}"><span class="why">{{ zona.why }}</span></sc-if>
+</div>
+<sc-if value="{{ zona.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ zona.note }}</p></sc-if>
+</section>
+<section class="lane">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 3 · Gatillo</strong>
+<label class="lb">Marco
+<select value="{{ gat.tf }}" onChange="{{ gat.setTf }}"><option value="1440">1 día</option><option value="240">4 horas</option><option value="60">1 hora</option><option value="30">30 minutos</option><option value="15">15 minutos</option><option value="5">5 minutos</option></select>
+</label>
+<span style="color: #5F6670">Dentro de un paso, las señales se juntan en cualquier orden.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{ g0.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp {{ g0.cls }}" onDragOver="{{ over }}" onDrop="{{ g0.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<strong style="font-weight: 600">Paso 1</strong>
+<label class="lb">se juntan<select value="{{ g0.mode }}" onChange="{{ g0.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g0.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g0.min }}" onChange="{{ g0.setMin }}" style="width: 44px" aria-label="Cuántos como mínimo">{{ g0.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g0.win }}" onChange="{{ g0.setWin }}" style="width: 48px">{{ g0.winText }}</label>
+<sc-for list="{{ g0.blocks }}" as="b" hint-placeholder-count="1">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g0.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí va un evento</span></sc-if>
+<sc-if value="{{ g0.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ g0.putCls }}" onClick="{{ g0.put }}">{{ g0.putText }}</button></sc-if>
+<sc-if value="{{ g0.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ g0.how }}</span></sc-if>
+<sc-if value="{{ g0.canRemove }}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{ g0.remove }}" style="margin-left: auto">Quitar paso</button></sc-if>
+</div>
+<sc-if value="{{ g0.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ g0.note }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ l0.show }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 14px">
+<label class="lb">y<select value="{{ l0.type }}" onChange="{{ l0.setType }}"><option value="after">después</option><option value="same">al tiempo o después</option><option value="any">en cualquier orden</option></select></label>
+<sc-if value="{{ l0.maxShow }}" hint-placeholder-val="{{ true }}"><label class="lb">hasta<input type="number" min="1" max="50" step="1" value="{{ l0.max }}" onChange="{{ l0.setMax }}" style="width: 48px">velas</label></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ g1.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp {{ g1.cls }}" onDragOver="{{ over }}" onDrop="{{ g1.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<strong style="font-weight: 600">Paso 2</strong>
+<label class="lb">se juntan<select value="{{ g1.mode }}" onChange="{{ g1.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g1.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g1.min }}" onChange="{{ g1.setMin }}" style="width: 44px" aria-label="Cuántos como mínimo">{{ g1.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g1.win }}" onChange="{{ g1.setWin }}" style="width: 48px">{{ g1.winText }}</label>
+<sc-for list="{{ g1.blocks }}" as="b" hint-placeholder-count="3">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g1.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí va un evento</span></sc-if>
+<sc-if value="{{ g1.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ g1.putCls }}" onClick="{{ g1.put }}">{{ g1.putText }}</button></sc-if>
+<sc-if value="{{ g1.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ g1.how }}</span></sc-if>
+<sc-if value="{{ g1.canRemove }}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{ g1.remove }}" style="margin-left: auto">Quitar paso</button></sc-if>
+</div>
+<sc-if value="{{ g1.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ g1.note }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ l1.show }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 14px">
+<label class="lb">y<select value="{{ l1.type }}" onChange="{{ l1.setType }}"><option value="after">después</option><option value="same">al tiempo o después</option><option value="any">en cualquier orden</option></select></label>
+<sc-if value="{{ l1.maxShow }}" hint-placeholder-val="{{ true }}"><label class="lb">hasta<input type="number" min="1" max="50" step="1" value="{{ l1.max }}" onChange="{{ l1.setMax }}" style="width: 48px">velas</label></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ g2.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp {{ g2.cls }}" onDragOver="{{ over }}" onDrop="{{ g2.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<strong style="font-weight: 600">Paso 3</strong>
+<label class="lb">se juntan<select value="{{ g2.mode }}" onChange="{{ g2.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g2.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g2.min }}" onChange="{{ g2.setMin }}" style="width: 44px" aria-label="Cuántos como mínimo">{{ g2.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g2.win }}" onChange="{{ g2.setWin }}" style="width: 48px">{{ g2.winText }}</label>
+<sc-for list="{{ g2.blocks }}" as="b" hint-placeholder-count="1">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g2.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí va un evento</span></sc-if>
+<sc-if value="{{ g2.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ g2.putCls }}" onClick="{{ g2.put }}">{{ g2.putText }}</button></sc-if>
+<sc-if value="{{ g2.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ g2.how }}</span></sc-if>
+<sc-if value="{{ g2.canRemove }}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{ g2.remove }}" style="margin-left: auto">Quitar paso</button></sc-if>
+</div>
+<sc-if value="{{ g2.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ g2.note }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ l2.show }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 14px">
+<label class="lb">y<select value="{{ l2.type }}" onChange="{{ l2.setType }}"><option value="after">después</option><option value="same">al tiempo o después</option><option value="any">en cualquier orden</option></select></label>
+<sc-if value="{{ l2.maxShow }}" hint-placeholder-val="{{ true }}"><label class="lb">hasta<input type="number" min="1" max="50" step="1" value="{{ l2.max }}" onChange="{{ l2.setMax }}" style="width: 48px">velas</label></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ g3.show }}" hint-placeholder-val="{{ true }}">
+<div class="grp {{ g3.cls }}" onDragOver="{{ over }}" onDrop="{{ g3.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<strong style="font-weight: 600">Paso 4</strong>
+<label class="lb">se juntan<select value="{{ g3.mode }}" onChange="{{ g3.setMode }}"><option value="all">todos</option><option value="min">al menos</option><option value="any">cualquiera</option></select></label>
+<sc-if value="{{ g3.minShow }}" hint-placeholder-val="{{ false }}"><label class="lb"><input type="number" min="1" max="6" step="1" value="{{ g3.min }}" onChange="{{ g3.setMin }}" style="width: 44px" aria-label="Cuántos como mínimo">{{ g3.of }}</label></sc-if>
+<label class="lb">en<input type="number" min="1" max="50" step="1" value="{{ g3.win }}" onChange="{{ g3.setWin }}" style="width: 48px">{{ g3.winText }}</label>
+<sc-for list="{{ g3.blocks }}" as="b" hint-placeholder-count="2">
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ g3.idle }}" hint-placeholder-val="{{ false }}"><span class="slot s-evento">Aquí va un evento</span></sc-if>
+<sc-if value="{{ g3.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ g3.putCls }}" onClick="{{ g3.put }}">{{ g3.putText }}</button></sc-if>
+<sc-if value="{{ g3.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ g3.how }}</span></sc-if>
+<sc-if value="{{ g3.canRemove }}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{ g3.remove }}" style="margin-left: auto">Quitar paso</button></sc-if>
+</div>
+<sc-if value="{{ g3.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ g3.note }}</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ gat.canAdd }}" hint-placeholder-val="{{ false }}"><div><button class="btn" onClick="{{ gat.add }}">Agregar un paso</button></div></sc-if>
+</div>
+</section>
+<section class="lane">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px">
+<label class="lb"><strong style="font-weight: 600; color: #1F2328">Entrada</strong>
+<select value="{{ entry }}" onChange="{{ setEntry }}"><option value="market">A mercado, en la vela siguiente</option><option value="limit">Limit en el borde cercano de la zona</option><option value="stop">Orden stop a favor</option></select>
+</label>
+<label class="lb"><strong style="font-weight: 600; color: #1F2328">Stop</strong>
+<select value="{{ stop }}" onChange="{{ setStop }}"><option value="swing">En el swing anterior</option><option value="zona">Detrás de la zona, más 0.1 ATR</option><option value="atr">A 1.5 ATR de la entrada</option><option value="vela">En el extremo de la vela del gatillo</option></select>
+</label>
+<label class="lb"><strong style="font-weight: 600; color: #1F2328">Objetivo</strong>
+<select value="{{ target }}" onChange="{{ setTarget }}"><option value="vpfijo">POC de un VP fijo que dibujaste</option><option value="tramo">POC del tramo anterior, calculado solo</option><option value="sesion">POC de la sesión anterior</option><option value="r3">3R</option><option value="none">Sin objetivo</option></select>
+</label>
+</div>
+<div role="group" aria-label="Otras salidas" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px">
+<span style="color: #5F6670">Y sale antes si ocurre</span>
+<sc-for list="{{ exits }}" as="x" hint-placeholder-count="4">
+<button class="tog {{ x.cls }}" aria-pressed="{{ x.on }}" onClick="{{ x.toggle }}">{{ x.text }}</button>
+</sc-for>
+</div>
+</section>
+<section class="lane">
+<strong style="font-weight: 600">La estrategia, en una frase</strong>
+<p style="margin: 4px 0 8px; font-size: 13px; line-height: 1.5">{{ phrase }}</p>
+<sc-if value="{{ warn.has }}" hint-placeholder-val="{{ false }}"><p class="note" style="margin: 0 0 8px">{{ warn.text }}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<span style="flex: 1 1 260px; color: #5F6670">{{ preflight }}</span>
+<button class="run" onClick="{{ run }}">Probar en la fase 1</button>
+</div>
+<sc-if value="{{ ran }}" hint-placeholder-val="{{ false }}"><p class="note">{{ ranText }}</p></sc-if>
+</section>
+</main>
+<aside aria-label="Gráfico" style="flex: 8 1 520px; min-width: 0; box-sizing: border-box; padding: 10px 12px; background: #FFFFFF; border-left: 1px solid #E4E7EC">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px">
+<strong style="font-weight: 600">BTCUSDT · 1 hora</strong>
+<span style="color: #5F6670">Velas reales del 20 al 25 de noviembre, hora UTC</span>
+</div>
+<div role="group" aria-label="Zonas a la vista" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px">
+<span style="color: #5F6670">Zonas a la vista</span>
+<button class="zt zk-liq {{ zt.liqCls }}" aria-pressed="{{ zt.liq }}" onClick="{{ zt.setLiq }}">Liquidaciones</button>
+<button class="zt zk-sr {{ zt.srCls }}" aria-pressed="{{ zt.sr }}" onClick="{{ zt.setSr }}">Soportes y resistencias</button>
+<button class="zt zk-ob {{ zt.obCls }}" aria-pressed="{{ zt.ob }}" onClick="{{ zt.setOb }}">Order blocks</button>
+<button class="zt zk-fvg {{ zt.fvgCls }}" aria-pressed="{{ zt.fvg }}" onClick="{{ zt.setFvg }}">FVG abiertos</button>
+<button class="zt zk-val {{ zt.valCls }}" aria-pressed="{{ zt.val }}" onClick="{{ zt.setVal }}">Valor del día anterior</button>
+</div>
+<div style="position: relative; height: 330px; border: 1px solid #E4E7EC; border-radius: 6px; overflow: hidden; background: #FFFFFF">
+<div class="plot">
+<div class="gl" style="top: 8.9%"></div>
+<div class="gl" style="top: 28.7%"></div>
+<div class="gl" style="top: 48.5%"></div>
+<div class="gl" style="top: 68.3%"></div>
+<div class="gl" style="top: 88.1%"></div>
+<svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+<path style="fill: none; stroke: #089981; stroke-width: 1px; vector-effect: non-scaling-stroke" d="M12.5 218.5V266.7M20.8 222.9V238.9M37.5 228.1V239.7M45.8 225.2V238.7M87.5 269.8V388.1M112.5 270.3V283.9M129.2 248.6V279.7M137.5 227.7V268.7M145.8 157.4V242.4
+M170.8 185.4V204.2M179.2 181.7V197.4M187.5 185.2V192.8M195.8 176.2V191.1M204.2 175.3V183.5M212.5 172.9V182M229.2 181.8V196.6M287.5 223.2V238M295.8 225.9V234.2
+M304.2 178.7V231.6M312.5 140V208.9M329.2 149.3V162.4M354.2 152.6V171.1M370.8 138.7V160.3M404.2 156.4V172.3M412.5 150.5V160.9M420.8 150.9V164.8M429.2 139.5V164
+M437.5 135.4V153.6M462.5 117V171.7M479.2 122.8V151.6M504.2 131.8V150.3M529.2 134V144.7M545.8 39.9V152.8M562.5 49.8V91.8M612.5 137.3V153M629.2 131.7V150.3
+M637.5 140.5V154M662.5 179V217.6M670.8 167.8V184.4M679.2 164.5V182.6M729.2 176.5V214.5M737.5 169.2V188.3M754.2 167.7V196M779.2 188.2V224.5M804.2 198.5V215.8
+M812.5 196V207M820.8 191.2V200.2M862.5 207.9V233.9M887.5 220.7V235.2M904.2 215.4V246.1M937.5 243V256.1M954.2 256.2V302.7M962.5 245.5V287.3M970.8 234.3V270.3
+M979.2 196.4V256.3M987.5 190.6V215.8M995.8 179V207.5"></path>
+<path style="fill: none; stroke: #F23645; stroke-width: 1px; vector-effect: non-scaling-stroke" d="M4.2 243.1V266.5M29.2 223.3V240.8M54.2 231.5V251.5M62.5 250.4V339.2M70.8 320.5V372.4M79.2 333.6V365.3M95.8 248.2V285.1M104.2 268.9V298.9M120.8 265.3V280.9
+M154.2 155.8V189.2M162.5 175.3V207.7M220.8 176.2V190.6M237.5 181V189.1M245.8 185V194.7M254.2 187.7V218.1M262.5 210.7V229.6M270.8 207.9V227.6M279.2 221.8V244.9
+M320.8 143.8V168M337.5 129.1V176.8M345.8 157.8V175.1M362.5 152.7V165.4M379.2 144.7V165.2M387.5 160.9V173.8M395.8 163.6V170.5M445.8 141.4V163.5M454.2 158.9V180.2
+M470.8 136V153.5M487.5 122.4V139.8M495.8 132.7V139.8M512.5 117.7V144.9M520.8 135.8V144.2M537.5 137.8V153.1M554.2 13V91.9M570.8 78.5V124.2M579.2 106.1V146.1
+M587.5 125.4V143.3M595.8 124.8V165.4M604.2 136.9V153.4M620.8 139.8V152.4M645.8 128V153M654.2 150.9V192.5M687.5 169.6V181.4M695.8 172.3V183.8M704.2 172.5V192.7
+M712.5 184.6V204.8M720.8 191.9V219.4M745.8 171.9V205.3M762.5 173.9V210.8M770.8 200.3V222.1M787.5 183.8V200.4M795.8 192.1V208.5M829.2 192.5V204.7M837.5 201.8V217.1
+M845.8 204.5V231.9M854.2 220.3V237.2M870.8 218.2V236.6M879.2 222.6V235.1M895.8 218.6V250.6M912.5 217.4V242.4M920.8 226.5V243.4M929.2 237.8V256.4M945.8 237.8V277.2"></path>
+<path style="fill: #089981" d="M9.8 234.2h5.3v21.7h-5.3zM18.2 228.4h5.3v5.7h-5.3zM34.8 233.7h5.3v3.2h-5.3zM43.2 233.7h5.3v0.6h-5.3zM84.8 272.5h5.3v88.8h-5.3zM109.8 273.6h5.3v8.6h-5.3z
+M126.5 265.9h5.3v11h-5.3zM134.8 240.2h5.3v25.7h-5.3zM143.2 173.6h5.3v66.6h-5.3zM168.2 193h5.3v4.8h-5.3zM176.5 192.3h5.3v0.7h-5.3zM184.8 188.8h5.3v3.5h-5.3z
+M193.2 181.2h5.3v7.7h-5.3zM201.5 177h5.3v4.2h-5.3zM209.8 176.2h5.3v0.7h-5.3zM226.5 186.7h5.3v2.4h-5.3zM284.8 228.7h5.3v9.4h-5.3zM293.2 227.8h5.3v0.8h-5.3z
+M301.5 203.4h5.3v24.4h-5.3zM309.8 150.5h5.3v53h-5.3zM326.5 153.2h5.3v7.5h-5.3zM351.5 158.2h5.3v7.7h-5.3zM368.2 145.7h5.3v14.2h-5.3zM401.5 159.1h5.3v6.9h-5.3z
+M409.8 157.5h5.3v1.7h-5.3zM418.2 150.9h5.3v6.5h-5.3zM426.5 144.9h5.3v6h-5.3zM434.8 141.8h5.3v3.1h-5.3zM459.8 144.3h5.3v26.5h-5.3zM476.5 128.2h5.3v17.8h-5.3z
+M501.5 135h5.3v2.2h-5.3zM526.5 138.9h5.3v0.6h-5.3zM543.2 42h5.3v100.9h-5.3zM559.8 80.3h5.3v0.6h-5.3zM609.8 142.4h5.3v3.8h-5.3zM626.5 144.9h5.3v0.7h-5.3z
+M634.8 142.5h5.3v2.4h-5.3zM659.8 182.1h5.3v10.1h-5.3zM668.2 180.3h5.3v1.8h-5.3zM676.5 170.2h5.3v10.2h-5.3zM726.5 178.1h5.3v25.5h-5.3zM734.8 175.8h5.3v2.3h-5.3z
+M751.5 177.7h5.3v16.8h-5.3zM776.5 190.7h5.3v27.5h-5.3zM801.5 203.9h5.3v3.9h-5.3zM809.8 199.4h5.3v4.5h-5.3zM818.2 195.7h5.3v3.7h-5.3zM859.8 218.2h5.3v7.2h-5.3z
+M884.8 225.5h5.3v2.8h-5.3zM901.5 218.1h5.3v27.1h-5.3zM934.8 244.6h5.3v4.7h-5.3zM951.5 264.9h5.3v6.4h-5.3zM959.8 261h5.3v3.9h-5.3zM968.2 249.9h5.3v11.1h-5.3z
+M976.5 210.8h5.3v39.1h-5.3zM984.8 205.9h5.3v4.9h-5.3zM993.2 199.7h5.3v6.2h-5.3z"></path>
+<path style="fill: #F23645" d="M1.5 252.5h5.3v3.4h-5.3zM26.5 228.4h5.3v8.5h-5.3zM51.5 233.7h5.3v16.7h-5.3zM59.8 250.4h5.3v74.4h-5.3zM68.2 324.8h5.3v17.2h-5.3zM76.5 342h5.3v19.3h-5.3z
+M93.2 272.5h5.3v2.2h-5.3zM101.5 274.7h5.3v7.5h-5.3zM118.2 273.6h5.3v3.3h-5.3zM151.5 173.6h5.3v8.4h-5.3zM159.8 182h5.3v15.8h-5.3zM218.2 176.2h5.3v12.9h-5.3z
+M234.8 186.7h5.3v0.6h-5.3zM243.2 187.1h5.3v3.4h-5.3zM251.5 190.6h5.3v24.6h-5.3zM259.8 215.1h5.3v5.1h-5.3zM268.2 220.2h5.3v2.3h-5.3zM276.5 222.5h5.3v15.6h-5.3z
+M318.2 150.5h5.3v10.2h-5.3zM334.8 153.2h5.3v8.1h-5.3zM343.2 161.3h5.3v4.6h-5.3zM359.8 158.2h5.3v1.7h-5.3zM376.5 145.7h5.3v16.9h-5.3zM384.8 162.6h5.3v2.2h-5.3z
+M393.2 164.8h5.3v1.3h-5.3zM443.2 141.8h5.3v18.8h-5.3zM451.5 160.6h5.3v10.2h-5.3zM468.2 144.3h5.3v1.7h-5.3zM484.8 128.2h5.3v9h-5.3zM493.2 137.2h5.3v0.6h-5.3z
+M509.8 135h5.3v3.1h-5.3zM518.2 138.2h5.3v0.7h-5.3zM534.8 138.9h5.3v4h-5.3zM551.5 42h5.3v38.7h-5.3zM568.2 80.3h5.3v26.2h-5.3zM576.5 106.5h5.3v22.6h-5.3z
+M584.8 129.1h5.3v11.4h-5.3zM593.2 140.6h5.3v4.7h-5.3zM601.5 145.3h5.3v0.9h-5.3zM618.2 142.4h5.3v3.2h-5.3zM643.2 142.5h5.3v9.4h-5.3zM651.5 152h5.3v40.2h-5.3z
+M684.8 170.2h5.3v6.2h-5.3zM693.2 176.4h5.3v1.8h-5.3zM701.5 178.2h5.3v6.9h-5.3zM709.8 185.1h5.3v10.5h-5.3zM718.2 195.7h5.3v7.9h-5.3zM743.2 175.8h5.3v18.8h-5.3z
+M759.8 177.7h5.3v28.8h-5.3zM768.2 206.5h5.3v11.7h-5.3zM784.8 190.7h5.3v9.5h-5.3zM793.2 200.2h5.3v7.6h-5.3zM826.5 195.7h5.3v6.4h-5.3zM834.8 202.1h5.3v6.5h-5.3z
+M843.2 208.6h5.3v15.8h-5.3zM851.5 224.3h5.3v1.1h-5.3zM868.2 218.2h5.3v7.7h-5.3zM876.5 225.9h5.3v2.4h-5.3zM893.2 225.5h5.3v19.8h-5.3zM909.8 218.1h5.3v13h-5.3z
+M918.2 231.2h5.3v7.3h-5.3zM926.5 238.4h5.3v10.8h-5.3zM943.2 244.6h5.3v26.8h-5.3z"></path>
+</svg>
+<div class="vpb" style="left: 8.3%; top: 3.2%; width: 47.5%; height: 93.8%" aria-hidden="true"><span>VP fijo dibujado sobre la subida</span></div>
+<div class="vpp" style="left: 8.3%; right: 0; top: 40.4%" aria-hidden="true"><span>POC del VP fijo · 60,823.2</span></div>
+<div class="lnw {{ ch.ema20 }}"><svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path style="fill: none; stroke: #00A3C4; stroke-width: 1.5px; vector-effect: non-scaling-stroke" d="M4.2 170.8L12.5 176.8L20.8 181.7L29.2 187L37.5 191.4L45.8 195.5L54.2 200.7L62.5 212.5L70.8 224.9L79.2 237.9L87.5 241.2L95.8 244.4L104.2 248L112.5 250.4
+L120.8 252.9L129.2 254.2L137.5 252.8L145.8 245.3L154.2 239.2L162.5 235.3L170.8 231.3L179.2 227.6L187.5 223.9L195.8 219.8L204.2 215.7L212.5 212L220.8 209.8
+L229.2 207.6L237.5 205.6L245.8 204.2L254.2 205.2L262.5 206.7L270.8 208.2L279.2 211L287.5 212.7L295.8 214.1L304.2 213.1L312.5 207.2L320.8 202.7L329.2 198
+L337.5 194.5L345.8 191.8L354.2 188.6L362.5 185.9L370.8 182L379.2 180.2L387.5 178.7L395.8 177.5L404.2 175.8L412.5 174L420.8 171.8L429.2 169.3L437.5 166.7
+L445.8 166.1L454.2 166.5L462.5 164.4L470.8 162.7L479.2 159.4L487.5 157.3L495.8 155.4L504.2 153.4L512.5 152L520.8 150.7L529.2 149.6L537.5 149L545.8 138.8
+L554.2 133.3L562.5 128.2L570.8 126.1L579.2 126.4L587.5 127.8L595.8 129.4L604.2 131L612.5 132.1L620.8 133.4L629.2 134.5L637.5 135.3L645.8 136.9L654.2 142.1
+L662.5 145.9L670.8 149.2L679.2 151.2L687.5 153.6L695.8 156L704.2 158.7L712.5 162.3L720.8 166.2L729.2 167.3L737.5 168.1L745.8 170.6L754.2 171.3L762.5 174.7
+L770.8 178.8L779.2 179.9L787.5 181.9L795.8 184.3L804.2 186.2L812.5 187.5L820.8 188.2L829.2 189.6L837.5 191.4L845.8 194.5L854.2 197.5L862.5 199.4L870.8 202
+L879.2 204.5L887.5 206.5L895.8 210.2L904.2 210.9L912.5 212.9L920.8 215.3L929.2 218.5L937.5 221L945.8 225.8L954.2 229.5L962.5 232.5L970.8 234.2L979.2 232
+L987.5 229.5L995.8 226.6"></path></svg></div>
+<div class="lnw {{ ch.ema50 }}"><svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path style="fill: none; stroke: #F57C00; stroke-width: 1.5px; vector-effect: non-scaling-stroke" d="M4.2 120.3L12.5 124.8L20.8 128.8L29.2 133.1L37.5 137L45.8 140.8L54.2 145.1L62.5 152.2L70.8 159.6L79.2 167.5L87.5 171.6L95.8 175.7L104.2 179.8L112.5 183.5
+L120.8 187.2L129.2 190.3L137.5 192.2L145.8 191.5L154.2 191.1L162.5 191.4L170.8 191.4L179.2 191.5L187.5 191.4L195.8 191L204.2 190.4L212.5 189.9L220.8 189.8
+L229.2 189.7L237.5 189.6L245.8 189.7L254.2 190.7L262.5 191.8L270.8 193L279.2 194.8L287.5 196.1L295.8 197.4L304.2 197.6L312.5 195.7L320.8 194.4L329.2 192.7
+L337.5 191.5L345.8 190.5L354.2 189.2L362.5 188.1L370.8 186.4L379.2 185.5L387.5 184.7L395.8 184L404.2 183L412.5 182L420.8 180.8L429.2 179.4L437.5 177.9
+L445.8 177.2L454.2 177L462.5 175.7L470.8 174.5L479.2 172.7L487.5 171.3L495.8 170L504.2 168.6L512.5 167.4L520.8 166.3L529.2 165.2L537.5 164.3L545.8 159.5
+L554.2 156.5L562.5 153.5L570.8 151.6L579.2 150.7L587.5 150.3L595.8 150.1L604.2 150L612.5 149.7L620.8 149.5L629.2 149.4L637.5 149.1L645.8 149.2L654.2 150.9
+L662.5 152.1L670.8 153.2L679.2 153.9L687.5 154.8L695.8 155.7L704.2 156.8L712.5 158.4L720.8 160.1L729.2 160.8L737.5 161.4L745.8 162.7L754.2 163.3L762.5 165
+L770.8 167.1L779.2 168L787.5 169.3L795.8 170.8L804.2 172.1L812.5 173.2L820.8 174L829.2 175.1L837.5 176.5L845.8 178.3L854.2 180.2L862.5 181.7L870.8 183.4
+L879.2 185.2L887.5 186.8L895.8 189L904.2 190.2L912.5 191.8L920.8 193.6L929.2 195.8L937.5 197.7L945.8 200.6L954.2 203.1L962.5 205.4L970.8 207.1L979.2 207.3
+L987.5 207.2L995.8 206.9"></path></svg></div>
+<div class="lnw {{ ch.ema200 }}"><svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path style="fill: none; stroke: #5A6170; stroke-width: 1.5px; vector-effect: non-scaling-stroke" d="M20.8 -13.9L29.2 -11.4L37.5 -9L45.8 -6.5L54.2 -4L62.5 -0.7L70.8 2.7L79.2 6.3L87.5 8.9L95.8 11.6L104.2 14.3L112.5 16.8L120.8 19.4L129.2 21.9L137.5 24.1
+L145.8 25.5L154.2 27.1L162.5 28.8L170.8 30.4L179.2 32L187.5 33.6L195.8 35.1L204.2 36.5L212.5 37.9L220.8 39.4L229.2 40.8L237.5 42.3L245.8 43.8L254.2 45.5
+L262.5 47.2L270.8 49L279.2 50.8L287.5 52.6L295.8 54.4L304.2 55.8L312.5 56.8L320.8 57.8L329.2 58.8L337.5 59.8L345.8 60.8L354.2 61.8L362.5 62.8L370.8 63.6
+L379.2 64.6L387.5 65.6L395.8 66.6L404.2 67.5L412.5 68.4L420.8 69.2L429.2 70L437.5 70.7L445.8 71.6L454.2 72.6L462.5 73.3L470.8 74L479.2 74.6L487.5 75.2
+L495.8 75.8L504.2 76.4L512.5 77L520.8 77.6L529.2 78.2L537.5 78.9L545.8 78.5L554.2 78.5L562.5 78.5L570.8 78.8L579.2 79.3L587.5 79.9L595.8 80.6L604.2 81.2
+L612.5 81.8L620.8 82.5L629.2 83.1L637.5 83.7L645.8 84.4L654.2 85.4L662.5 86.4L670.8 87.3L679.2 88.2L687.5 89L695.8 89.9L704.2 90.9L712.5 91.9L720.8 93
+L729.2 93.9L737.5 94.7L745.8 95.7L754.2 96.5L762.5 97.6L770.8 98.8L779.2 99.7L787.5 100.7L795.8 101.8L804.2 102.8L812.5 103.8L820.8 104.7L829.2 105.6L837.5 106.7
+L845.8 107.8L854.2 109L862.5 110.1L870.8 111.2L879.2 112.4L887.5 113.5L895.8 114.8L904.2 115.9L912.5 117L920.8 118.2L929.2 119.5L937.5 120.8L945.8 122.3
+L954.2 123.7L962.5 125.1L970.8 126.3L979.2 127.1L987.5 127.9L995.8 128.6"></path></svg></div>
+<div class="lnw {{ ch.lips }}"><svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path style="fill: none; stroke: #089981; stroke-width: 1.5px; vector-effect: non-scaling-stroke" d="M4.2 165.9L12.5 182.6L20.8 198.4L29.2 209.7L37.5 216.3L45.8 219.2L54.2 221.8L62.5 224.2L70.8 225.8L79.2 228.9L87.5 242.1L95.8 263L104.2 280.3L112.5 290
+L120.8 285.3L129.2 285.1L137.5 283.5L145.8 281.4L154.2 277.9L162.5 272L170.8 257.6L179.2 240.6L187.5 230.7L195.8 223.6L204.2 216.7L212.5 211.2L220.8 205.7
+L229.2 200.4L237.5 195.8L245.8 193.4L254.2 192.5L262.5 191L270.8 190.8L279.2 193.2L287.5 198.6L295.8 202.4L304.2 208.6L312.5 213L320.8 216.4L329.2 214.2
+L337.5 206.2L345.8 196.2L354.2 188.1L362.5 181.1L370.8 178.2L379.2 174.9L387.5 171.7L395.8 167.3L404.2 164.8L412.5 165.3L420.8 165.7L429.2 165.4L437.5 163.5
+L445.8 162.3L454.2 160.2L462.5 157.1L470.8 156.2L479.2 158.8L487.5 155.9L495.8 153.7L504.2 150.4L512.5 146.5L520.8 144.5L529.2 143.8L537.5 141.3L545.8 141
+L554.2 140.7L562.5 141.7L570.8 132.6L579.2 116.6L587.5 107.4L595.8 106.2L604.2 110.2L612.5 115L620.8 121L629.2 125.9L637.5 129.7L645.8 133L654.2 134.6
+L662.5 137.1L670.8 137.8L679.2 144.6L687.5 155.3L695.8 159.5L704.2 162.3L712.5 164.9L720.8 167.6L729.2 170.6L737.5 175.4L745.8 181.4L754.2 184.3L762.5 183.1
+L770.8 184.2L779.2 183.8L787.5 185.5L795.8 190.6L804.2 193.8L812.5 193.4L820.8 194.8L829.2 197.3L837.5 198.1L845.8 197.6L854.2 197.8L862.5 200.1L870.8 203.8
+L879.2 208.8L887.5 211.2L895.8 214.4L904.2 217.3L912.5 219.4L920.8 222.5L929.2 224.1L937.5 225.3L945.8 227.2L954.2 231.2L962.5 234.9L970.8 239.4L979.2 247.4
+L987.5 251.2L995.8 251.4"></path></svg></div>
+<div class="lnw {{ ch.teeth }}"><svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path style="fill: none; stroke: #F23645; stroke-width: 1.5px; vector-effect: non-scaling-stroke" d="M4.2 125.4L12.5 137.7L20.8 148.6L29.2 161.2L37.5 173.7L45.8 183.9L54.2 191.2L62.5 196.2L70.8 200.7L79.2 204.8L87.5 208.2L95.8 212.4L104.2 222.7L112.5 238.1
+L120.8 252.1L129.2 261.7L137.5 262.3L145.8 265L154.2 266.5L162.5 267.3L170.8 266.9L179.2 264.6L187.5 256.5L195.8 246L204.2 239.2L212.5 233.6L220.8 228.1
+L229.2 223.2L237.5 218.3L245.8 213.4L254.2 208.9L262.5 205.7L270.8 203.7L279.2 201.3L287.5 199.9L295.8 200.3L304.2 202.8L312.5 204.6L320.8 208.2L329.2 211
+L337.5 213.4L345.8 212.4L354.2 207.6L362.5 201.2L370.8 195.5L379.2 190.2L387.5 187.2L395.8 184.1L404.2 180.9L412.5 177L420.8 174.2L429.2 173.4L437.5 172.6
+L445.8 171.6L454.2 169.6L462.5 168.1L470.8 166.1L479.2 163.4L487.5 162L495.8 163L504.2 160.6L512.5 158.6L520.8 156L529.2 152.9L537.5 150.8L545.8 149.6
+L554.2 147.3L562.5 146.4L570.8 145.5L579.2 145.5L587.5 139.3L595.8 128.5L604.2 121.3L612.5 118.8L620.8 119.7L629.2 121.5L637.5 124.5L645.8 127.1L654.2 129.3
+L662.5 131.4L670.8 132.6L679.2 134.4L687.5 135.2L695.8 139.8L704.2 147.1L712.5 150.7L720.8 153.6L729.2 156.3L737.5 159L745.8 162L754.2 166.1L762.5 171
+L770.8 174.1L779.2 174.6L787.5 176.4L795.8 177.1L804.2 179L812.5 183L820.8 185.9L829.2 186.7L837.5 188.4L845.8 190.7L854.2 192.1L862.5 192.5L870.8 193.3
+L879.2 195.3L887.5 198.2L895.8 202L904.2 204.4L912.5 207.2L920.8 209.9L929.2 212.2L937.5 215L945.8 217L954.2 218.6L962.5 220.6L970.8 223.9L979.2 227.1
+L987.5 230.9L995.8 237"></path></svg></div>
+<div class="lnw {{ ch.jaw }}"><svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path style="fill: none; stroke: #2962FF; stroke-width: 1.5px; vector-effect: non-scaling-stroke" d="M4.2 106.5L12.5 108.2L20.8 109.5L29.2 114.1L37.5 122.5L45.8 130.4L54.2 139.5L62.5 148.9L70.8 157.1L79.2 163.7L87.5 168.8L95.8 173.7L104.2 178.3L112.5 182.4
+L120.8 187L129.2 195.3L137.5 206.9L145.8 217.9L154.2 226.4L162.5 229.5L170.8 233.7L179.2 237L187.5 239.8L195.8 241.7L204.2 242.2L212.5 238.9L220.8 233.8
+L229.2 230.6L237.5 227.8L245.8 224.9L254.2 222.1L262.5 219.2L270.8 216.1L279.2 213.1L287.5 210.8L295.8 209.2L304.2 207.3L312.5 206L320.8 205.7L329.2 206.8
+L337.5 207.7L345.8 209.7L354.2 211.3L362.5 212.7L370.8 212.1L379.2 209.2L387.5 205.1L395.8 201.3L404.2 197.6L412.5 195.2L420.8 192.7L429.2 190.1L437.5 187
+L445.8 184.5L454.2 183.2L462.5 181.9L470.8 180.6L479.2 178.7L487.5 177.1L495.8 175.1L504.2 172.8L512.5 171.2L520.8 171.1L529.2 169L537.5 167.2L545.8 164.8
+L554.2 162.3L562.5 160.3L570.8 158.8L579.2 156.7L587.5 155.4L595.8 154.1L604.2 153.5L612.5 149.1L620.8 141.6L629.2 136.2L637.5 133.5L645.8 132.9L654.2 133.1
+L662.5 134L670.8 134.8L679.2 135.6L687.5 136.4L695.8 136.8L704.2 137.6L712.5 137.8L720.8 140.4L729.2 144.9L737.5 147.3L745.8 149.3L754.2 151.3L762.5 153.4
+L770.8 155.6L779.2 158.6L787.5 162.2L795.8 164.8L804.2 165.9L812.5 167.6L820.8 168.7L829.2 170.5L837.5 173.7L845.8 176.2L854.2 177.4L862.5 179.2L870.8 181.3
+L879.2 182.9L887.5 183.9L895.8 185L904.2 186.9L912.5 189.3L920.8 192.3L929.2 194.5L937.5 197L945.8 199.5L954.2 201.7L962.5 204.2L970.8 206.3L979.2 208.1
+L987.5 210.1L995.8 213"></path></svg></div>
+<button class="zn zk-ob {{ zc.ob1 }}" style="left: 14.2%; top: 67.5%; width: 85.8%; height: 29.6%" onClick="{{ zk.ob1 }}" onMouseEnter="{{ zh.ob1 }}" onMouseLeave="{{ zh.out }}" aria-label="Order block alcista, 55,100.0 a 58,086.4"><span class="zl">OB ▲</span></button>
+<button class="zn zk-fvg {{ zc.fv1 }}" style="left: 9.2%; top: 71.3%; width: 90.8%; height: 12.1%" onClick="{{ zk.fv1 }}" onMouseEnter="{{ zh.fv1 }}" onMouseLeave="{{ zh.out }}" aria-label="FVG alcista, 56,476.8 a 57,700.0"><span class="zl">FVG ▲</span></button>
+<button class="zn zk-ob {{ zc.ob2 }}" style="left: 65.0%; top: 31.2%; width: 35.0%; height: 10.2%" onClick="{{ zk.ob2 }}" onMouseEnter="{{ zh.ob2 }}" onMouseLeave="{{ zh.out }}" aria-label="Order block bajista, 60,723.0 a 61,750.0"><span class="zl">OB ▼</span></button>
+<button class="zn zk-fvg {{ zc.fv3 }}" style="left: 65.8%; top: 38.2%; width: 34.2%; height: 6.5%" onClick="{{ zk.fv3 }}" onMouseEnter="{{ zh.fv3 }}" onMouseLeave="{{ zh.out }}" aria-label="FVG bajista, 60,380.0 a 61,038.0"><span class="zl">FVG ▼</span></button>
+<button class="zn zk-val {{ zc.va }}" style="left: 83.3%; top: 43.8%; width: 16.7%; height: 7.7%" onClick="{{ zk.va }}" onMouseEnter="{{ zh.va }}" onMouseLeave="{{ zh.out }}" aria-label="Valor del 24 de noviembre, 59,694.3 a 60,473.9"></button>
+<button class="zn zk-ob {{ zc.ob4 }}" style="left: 0.0%; top: 8.2%; width: 100.0%; height: 4.0%" onClick="{{ zk.ob4 }}" onMouseEnter="{{ zh.ob4 }}" onMouseLeave="{{ zh.out }}" aria-label="Order block bajista, 63,663.7 a 64,067.7"><span class="zl">OB ▼</span></button>
+<button class="zn zk-fvg {{ zc.fv2 }}" style="left: 57.5%; top: 22.9%; width: 42.5%; height: 3.6%" onClick="{{ zk.fv2 }}" onMouseEnter="{{ zh.fv2 }}" onMouseLeave="{{ zh.out }}" aria-label="FVG bajista, 62,221.4 a 62,582.4"><span class="zl">FVG ▼</span></button>
+<button class="zn zk-ob {{ zc.ob3 }}" style="left: 85.0%; top: 45.9%; width: 15.0%; height: 4.1%" onClick="{{ zk.ob3 }}" onMouseEnter="{{ zh.ob3 }}" onMouseLeave="{{ zh.out }}" aria-label="Order block bajista, 59,840.0 a 60,259.1"><span class="zl">OB ▼</span></button>
+<button class="zn zk-fvg {{ zc.fv4 }}" style="left: 98.3%; top: 54.0%; width: 1.7%; height: 4.6%" onClick="{{ zk.fv4 }}" onMouseEnter="{{ zh.fv4 }}" onMouseLeave="{{ zh.out }}" aria-label="FVG alcista, 58,982.8 a 59,450.9"></button>
+<button class="zn zk-liq {{ zc.lq1 }}" style="left: 0.0%; top: 67.3%; width: 100.0%; height: 1.8%" onClick="{{ zk.lq1 }}" onMouseEnter="{{ zh.lq1 }}" onMouseLeave="{{ zh.out }}" aria-label="Zona de liquidaciones, 57,920.2 a 58,106.3"></button>
+<button class="zn zk-liq {{ zc.lq2 }}" style="left: 0.0%; top: 33.5%; width: 100.0%; height: 1.8%" onClick="{{ zk.lq2 }}" onMouseEnter="{{ zh.lq2 }}" onMouseLeave="{{ zh.out }}" aria-label="Zona de liquidaciones, 61,331.0 a 61,517.0"></button>
+<button class="zn zk-liq {{ zc.lq3 }}" style="left: 0.0%; top: 14.5%; width: 100.0%; height: 1.8%" onClick="{{ zk.lq3 }}" onMouseEnter="{{ zh.lq3 }}" onMouseLeave="{{ zh.out }}" aria-label="Zona de liquidaciones, 63,253.4 a 63,439.4"></button>
+<button class="zn zk-val {{ zc.poc }}" style="left: 83.3%; top: 48.3%; width: 16.7%; height: 1.2%" onClick="{{ zk.poc }}" onMouseEnter="{{ zh.poc }}" onMouseLeave="{{ zh.out }}" aria-label="POC del 24 de noviembre, 59,986.7"></button>
+<button class="zn zk-sr {{ zc.r1 }}" style="left: 55.0%; top: 2.6%; width: 45.0%; height: 1.2%" onClick="{{ zk.r1 }}" onMouseEnter="{{ zh.r1 }}" onMouseLeave="{{ zh.out }}" aria-label="Resistencia en 64,572.5"></button>
+<button class="zn zk-sr {{ zc.r2 }}" style="left: 0.0%; top: 7.6%; width: 100.0%; height: 1.2%" onClick="{{ zk.r2 }}" onMouseEnter="{{ zh.r2 }}" onMouseLeave="{{ zh.out }}" aria-label="Resistencia en 64,067.7"></button>
+<button class="zn zk-sr {{ zc.r3 }}" style="left: 64.2%; top: 31.4%; width: 35.8%; height: 1.2%" onClick="{{ zk.r3 }}" onMouseEnter="{{ zh.r3 }}" onMouseLeave="{{ zh.out }}" aria-label="Resistencia en 61,667.7"></button>
+<button class="zn zk-sr {{ zc.r4 }}" style="left: 75.0%; top: 41.3%; width: 25.0%; height: 1.2%" onClick="{{ zk.r4 }}" onMouseEnter="{{ zh.r4 }}" onMouseLeave="{{ zh.out }}" aria-label="Resistencia en 60,666.5"></button>
+<button class="zn zk-sr {{ zc.r5 }}" style="left: 78.3%; top: 45.3%; width: 21.7%; height: 1.2%" onClick="{{ zk.r5 }}" onMouseEnter="{{ zh.r5 }}" onMouseLeave="{{ zh.out }}" aria-label="Resistencia en 60,259.1"></button>
+<button class="zn zk-sr {{ zc.s1 }}" style="left: 95.0%; top: 75.1%; width: 5.0%; height: 1.2%" onClick="{{ zk.s1 }}" onMouseEnter="{{ zh.s1 }}" onMouseLeave="{{ zh.out }}" aria-label="Soporte en 57,257.0"></button>
+<button class="zn zk-sr {{ zc.s2 }}" style="left: 8.3%; top: 96.4%; width: 91.7%; height: 1.2%" onClick="{{ zk.s2 }}" onMouseEnter="{{ zh.s2 }}" onMouseLeave="{{ zh.out }}" aria-label="Soporte en 55,100.0"></button>
+<sc-for list="{{ ch.marks }}" as="m" hint-placeholder-count="1">
+<span class="mk {{ m.cls }}" style="left: {{ m.x }}%; top: {{ m.y }}%"></span>
+</sc-for>
+<div style="position: absolute; left: 6px; top: 4px">
+<span class="lg {{ ch.ema20 }}" style="color: #00728F">EMA 20</span><span class="lg {{ ch.ema50 }}" style="color: #B25600">EMA 50</span><span class="lg {{ ch.ema200 }}" style="color: #4A5160">EMA 200</span><span class="lg {{ ch.lips }}" style="color: #067A66">Labios</span><span class="lg {{ ch.teeth }}" style="color: #C4202E">Dientes</span><span class="lg {{ ch.jaw }}" style="color: #2962FF">Mandíbula</span>
+</div>
+</div>
+<div style="position: absolute; top: 0; right: 0; bottom: 18px; width: 58px; border-left: 1px solid #E4E7EC">
+<span class="ax" style="top: 8.9%">64,000</span>
+<span class="ax" style="top: 28.7%">62,000</span>
+<span class="ax" style="top: 68.3%">58,000</span>
+<span class="ax" style="top: 88.1%">56,000</span>
+<span style="position: absolute; right: 0; top: 49.9%; transform: translateY(-50%); padding: 1px 4px; background: #1F2328; color: #FFFFFF; font-size: 11px">59,856.6</span>
+</div>
+<div style="position: absolute; left: 0; right: 58px; bottom: 0; height: 18px; border-top: 1px solid #E4E7EC">
+<span class="dt" style="left: 3.3%">21 nov</span>
+<span class="dt" style="left: 23.3%">22 nov</span>
+<span class="dt" style="left: 43.3%">23 nov</span>
+<span class="dt" style="left: 63.3%">24 nov</span>
+<span class="dt" style="left: 83.3%">25 nov</span>
+</div>
+</div>
+<p style="margin: 6px 0 0; min-height: 34px">{{ ch.info }}</p>
+<sc-if value="{{ aim.has }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 6px; padding: 10px; border: 1px solid #1F2328; border-radius: 6px">
+<strong style="font-weight: 600">¿Qué quieres usar?</strong>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px">
+<button class="opt" onClick="{{ aim.pickKind }}"><span style="font-weight: 600">{{ aim.kindTitle }}</span><span>Es una regla: se puede probar en el histórico.</span></button>
+<button class="opt" onClick="{{ aim.pickOne }}"><span style="font-weight: 600">Solo esta zona: {{ aim.rng }}</span><span>Es una zona fija: sirve para seguirla en vivo, no para probar.</span></button>
+<button class="btn" onClick="{{ aim.cancel }}">Cancelar</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ insp.has }}" hint-placeholder-val="{{ true }}">
+<div style="margin-top: 6px; padding: 10px; border: 1px solid #E4E7EC; border-radius: 6px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">{{ insp.title }}</h2>
+<span style="color: #5F6670">{{ insp.kindText }}</span>
+</div>
+<p style="margin: 4px 0 8px">{{ insp.help }}</p>
+<sc-if value="{{ insp.hasConv }}" hint-placeholder-val="{{ false }}"><p class="note" style="margin: 0 0 8px">{{ insp.convText }}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px">
+<sc-for list="{{ insp.lineSels }}" as="f" hint-placeholder-count="1">
+<label class="lb">{{ f.label }}
+<select value="{{ f.value }}" onChange="{{ f.set }}"><option value="ema20">EMA 20</option><option value="ema50">EMA 50</option><option value="ema200">EMA 200</option><option value="lips">Labios del Alligator</option><option value="teeth">Dientes del Alligator</option><option value="jaw">Mandíbula del Alligator</option></select>
+</label>
+</sc-for>
+<sc-for list="{{ insp.dirSels }}" as="f" hint-placeholder-count="1">
+<label class="lb">{{ f.label }}
+<select value="{{ f.value }}" onChange="{{ f.set }}"><option value="favor">a favor del trade</option><option value="contra">en contra del trade</option></select>
+</label>
+</sc-for>
+<sc-for list="{{ insp.nums }}" as="f" hint-placeholder-count="1">
+<label class="lb">{{ f.label }}
+<input type="number" value="{{ f.value }}" min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}" onChange="{{ f.set }}" style="width: 64px">
+</label>
+</sc-for>
+</div>
+<p style="margin: 8px 0 0; color: #5F6670">{{ insp.need }}</p>
+<sc-if value="{{ insp.canMove }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px">
+<button class="btn" onClick="{{ insp.left }}">Mover antes</button>
+<button class="btn" onClick="{{ insp.right }}">Mover después</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":860}}'>
+class Component extends DCLogic {
+  ln(line) {
+    var names = { ema20: 'la EMA 20', ema50: 'la EMA 50', ema200: 'la EMA 200', lips: 'los labios', teeth: 'los dientes', jaw: 'la mandíbula' };
+    return names[line] || line;
+  }
+
+  cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  low(t) {
+    if (t.indexOf('Alligator') === 0) return t;
+    var a = t.charAt(0), b = t.charAt(1);
+    return b && b === b.toLowerCase() && b !== b.toUpperCase() ? a.toLowerCase() + t.slice(1) : t;
+  }
+
+  val(v) { return v === '' || v === null || v === undefined ? '…' : v; }
+
+  crossText(p, side) {
+    var favor = p.dir !== 'contra';
+    if (side === 'both') return favor ? ' a favor' : ' en contra';
+    var up = (side === 'long') === favor;
+    return up ? ' hacia arriba' : ' hacia abajo';
+  }
+
+  defs() {
+    if (this._defs) return this._defs;
+    var E = 'estado', V = 'evento';
+    var x2 = function (p, c, side) {
+      var plural = p.a === 'lips' || p.a === 'teeth';
+      return c.cap(c.ln(p.a)) + (plural ? ' cruzan ' : ' cruza ') + c.ln(p.b) + c.crossText(p, side);
+    };
+    var sideWord = function (side, a, b, n) { return side === 'short' ? a : side === 'long' ? b : n; };
+    this._defs = [
+      { id: 'side', t: 'side', k: E, fam: 0, name: 'Precio del lado de una línea', p: { line: 'ema200' }, ls: [['line', 'Línea']],
+        lab: function (p, c, side) { return sideWord(side, 'Cierra por debajo de ', 'Cierra por encima de ', 'Cierra del lado a favor de ') + c.ln(p.line); },
+        help: 'El cierre queda del lado de la línea que favorece al trade: arriba en un largo, abajo en un corto.', need: 'v' },
+      { id: 'lejos', t: 'lejos', k: E, fam: 0, name: 'Precio lejos de una línea', p: { line: 'ema50', atr: 2 }, ls: [['line', 'Línea']], f: [['atr', 'Distancia mínima (ATR)', 1, 8, 1]],
+        lab: function (p, c, side) { return 'Está a más de ' + c.val(p.atr) + ' ATR ' + sideWord(side, 'por encima de ', 'por debajo de ', 'de ') + c.ln(p.line) + (side === 'both' ? ', en contra' : ''); },
+        help: 'El precio se estiró lejos de la línea, en contra del trade: muy arriba antes de un corto, muy abajo antes de un largo.', need: 'v' },
+      { id: 'order', t: 'order', k: E, fam: 0, name: 'EMA ordenadas', p: {},
+        lab: function (p, c, side) { return 'EMA 20, 50 y 200 ordenadas ' + sideWord(side, 'a la baja', 'al alza', 'a favor'); },
+        help: 'La EMA 20 sobre la 50 y la 50 sobre la 200 en un largo; al revés en un corto.', need: 'v' },
+      { id: 'awake', t: 'awake', k: E, fam: 0, name: 'Alligator despierto', p: {},
+        lab: function (p, c, side) { return 'Alligator despierto ' + sideWord(side, 'a la baja', 'al alza', 'a favor'); },
+        help: 'Labios, dientes y mandíbula ordenados y separados, a favor del trade.', need: 'v' },
+      { id: 'sleep', t: 'sleep', k: E, fam: 0, name: 'Alligator dormido', p: {}, help: 'Las tres líneas del Alligator están juntas o entrelazadas.', need: 'v' },
+      { id: 'cross', t: 'cross', k: V, fam: 0, name: 'Precio cruza una línea', p: { line: 'ema20', dir: 'favor' }, ls: [['line', 'Línea']], ds: [['dir', 'Sentido']],
+        lab: function (p, c, side) { return 'El precio cruza ' + c.ln(p.line) + c.crossText(p, side); },
+        help: 'El cierre pasa al otro lado de la línea. A favor: hacia arriba en un largo, hacia abajo en un corto.', need: 'v' },
+      { id: 'bounce', t: 'bounce', k: V, fam: 0, name: 'Precio rebota en una línea', p: { line: 'ema50' }, ls: [['line', 'Línea']],
+        lab: function (p, c) { return 'El precio rebota en ' + c.ln(p.line); },
+        help: 'La vela toca la línea y cierra de vuelta del lado en que venía.', need: 'v' },
+      { id: 'xline', t: 'xline', k: V, fam: 0, name: 'Dos líneas se cruzan', p: { a: 'ema20', b: 'ema50', dir: 'favor' }, ls: [['a', 'Línea que cruza'], ['b', 'Línea cruzada']], ds: [['dir', 'Sentido']], lab: x2,
+        help: 'Una línea pasa al otro lado de la otra. A favor: hacia arriba en un largo, hacia abajo en un corto.', need: 'v' },
+      { id: 'gx', t: 'xline', k: V, fam: 0, name: 'Alligator: sus líneas se cruzan', p: { a: 'lips', b: 'teeth', dir: 'favor' }, ls: [['a', 'Línea que cruza'], ['b', 'Línea cruzada']], ds: [['dir', 'Sentido']], lab: x2,
+        help: 'Los labios, los dientes o la mandíbula del Alligator se cruzan entre sí.', need: 'v' },
+      { id: 'tramo', t: 'tramo', k: E, fam: 1, name: 'Viene de un tramo fuerte', p: { atr: 4, n: 24 }, f: [['atr', 'Avance mínimo (ATR)', 3, 10, 1], ['n', 'En cuántas velas', 5, 100, 1]],
+        lab: function (p, c, side) { return sideWord(side, 'Viene de subir ', 'Viene de caer ', 'Viene de un tramo en contra de ') + c.val(p.atr) + ' ATR en ' + c.val(p.n) + ' velas'; },
+        help: 'El precio avanzó mucho en poco tiempo, en contra del trade: subió fuerte antes de un corto, cayó fuerte antes de un largo.', need: 'v' },
+      { id: 'rango', k: E, fam: 1, name: 'Fuera de un rango', p: { out: 6 }, f: [['out', 'Cierres fuera que terminan el rango', 1, 50, 1]], help: 'La vela no está dentro de una caja del detector de rangos.', need: 'v' },
+      { id: 'estr', k: E, fam: 1, name: 'Estructura a favor', p: { sw: 50 }, f: [['sw', 'Velas del swing mayor', 5, 300, 1]], help: 'La tendencia de la estructura mayor va a favor del trade.', need: 'v' },
+      { id: 'vpa', k: E, fam: 1, name: 'Medidor VPA a favor', p: { u: 1 }, f: [['u', 'Umbral del medidor', 0, 5, 0.1]], help: 'El medidor del Lector VPA suma más fuerza que debilidad a favor del trade.', need: 'v' },
+      { id: 'cvd', k: E, fam: 2, name: 'CVD a favor', p: { n: 20 }, f: [['n', 'Velas', 2, 500, 1]], lab: function (p, c) { return 'CVD de ' + c.val(p.n) + ' velas a favor'; }, help: 'El delta acumulado de las últimas velas va a favor del trade.', need: 'v' },
+      { id: 'oi', k: E, fam: 2, name: 'OI subiendo', p: { pct: 2, n: 6 }, f: [['pct', 'Subida mínima (%)', 0, 50, 0.5], ['n', 'Velas', 1, 100, 1]], lab: function (p, c) { return 'OI sube ' + c.val(p.pct) + '% en ' + c.val(p.n) + ' velas'; }, help: 'El interés abierto creció en las últimas velas.', need: 'o' },
+      { id: 'mult', k: E, fam: 2, name: 'Sin ir con la multitud', p: {}, help: 'El funding no muestra a la multitud del mismo lado del trade.', need: 'o' },
+      { id: 'hm', k: V, fam: 3, mk: 'hm', name: 'Martillo o estrella', p: { wick: 2 }, f: [['wick', 'Mecha mínima (cuerpos)', 0.5, 10, 0.5]],
+        lab: function (p, c, side) { return sideWord(side, 'Estrella fugaz', 'Martillo', 'Martillo o estrella'); },
+        help: 'Vela de mecha larga y cuerpo chico, en un swing: martillo en un largo, estrella fugaz en un corto.', need: 'v' },
+      { id: 'vh', k: V, fam: 3, mk: 'vh', name: 'Vela con volumen alto', p: { x: 2 }, f: [['x', 'Veces el volumen de su hora', 1.2, 20, 0.1]],
+        lab: function (p, c, side) { return sideWord(side, 'Vela bajista con volumen alto', 'Vela alcista con volumen alto', 'Vela con volumen alto, a favor'); },
+        help: 'Una vela del color del trade con varias veces el volumen normal de su hora.', need: 'v' },
+      { id: 'qa', k: V, fam: 3, mk: 'qa', name: 'Esfuerzo sin resultado', p: {}, help: 'Mucho volumen y poco avance: lectura del Lector VPA.', need: 'v' },
+      { id: 'pausa', k: V, fam: 3, mk: 'pausa', name: 'El precio se queda quieto', p: { n: 3, atr: 1 }, f: [['n', 'Velas', 2, 20, 1], ['atr', 'Rango máximo (ATR)', 0.2, 5, 0.1]],
+        lab: function (p, c) { return 'El precio se queda quieto ' + c.val(p.n) + ' velas, en ' + c.val(p.atr) + ' ATR'; },
+        help: 'Varias velas seguidas caben en un rango chico. Dispara cuando la pausa se completa.', need: 'v' },
+      { id: 'fvg', k: V, fam: 3, mk: 'fv', name: 'FVG nuevo', p: { a: 0.3 }, f: [['a', 'Hueco mínimo (ATR)', 0, 5, 0.1]], lab: function (p, c) { return 'FVG nuevo de ' + c.val(p.a) + ' ATR'; }, help: 'Tres velas dejan un hueco sin negociar. Se conoce al cerrar la tercera.', need: 'v' },
+      { id: 'imp', k: V, fam: 3, mk: 'im', name: 'Impulso', p: { a: 2, n: 3 }, f: [['a', 'Avance (ATR)', 0.2, 20, 0.1], ['n', 'Velas', 1, 50, 1]], lab: function (p, c) { return 'Impulso de ' + c.val(p.a) + ' ATR en ' + c.val(p.n) + ' velas'; }, help: 'El precio avanza varios ATR en pocas velas.', need: 'v' },
+      { id: 'bx', k: V, fam: 3, name: 'Ruptura de caja', p: { h: 5.5 }, f: [['h', 'Alto máximo de la caja (ATR)', 0.5, 50, 0.5]], help: 'Primer cierre fuera de una caja del detector de rangos.', need: 'v' },
+      { id: 'rf', k: V, fam: 3, name: 'Flecha de volumen', p: { x: 2 }, f: [['x', 'Veces el volumen de su hora', 1.2, 20, 0.1]], help: 'Una vela con varias veces el volumen normal de su hora, a favor del tramo.', need: 'v' },
+      { id: 'ex', k: V, fam: 4, mk: 'of_EX', name: 'Agotamiento en el extremo', p: {}, help: 'Exhaustion print: el volumen se agota en el extremo de la vela.', need: 's' },
+      { id: 'st', k: V, fam: 4, mk: 'of_ST', name: 'Desequilibrios apilados', p: { n: 3 }, f: [['n', 'Niveles seguidos', 2, 10, 1]],
+        lab: function (p, c, side) { return 'Desequilibrios apilados' + sideWord(side, ' de venta', ' de compra', ''); },
+        help: 'Stacked imbalance: varios niveles seguidos con desequilibrio del mismo lado.', need: 's' },
+      { id: 'db', k: V, fam: 4, mk: 'of_DB', name: 'Ruptura de delta', p: {},
+        lab: function (p, c, side) { return 'Ruptura de delta' + sideWord(side, ' a la baja', ' al alza', ''); },
+        help: 'Delta breakout: el delta de la vela rompe el de las anteriores.', need: 's' },
+      { id: 'rl', k: V, fam: 4, mk: 'of_RL', name: 'Absorción en un nivel', p: {}, help: 'Mucho volumen agresivo en un precio que no avanza.', need: 's' },
+      { id: 'dd', k: V, fam: 4, mk: 'of_DD', name: 'Divergencia de delta', p: {}, help: 'El precio hace un extremo nuevo y el delta no lo acompaña.', need: 's' },
+      { id: 'liq', k: V, fam: 4, name: 'Barrido de liquidaciones', p: {}, help: 'El precio cruza de lado a lado una zona de liquidaciones.', need: 'l' },
+      { id: 'dentro', k: E, fam: 5, name: 'El precio está en la zona', p: {}, help: 'El cierre queda dentro de una zona de la capa de zona.', need: 'v' },
+      { id: 'llega', k: V, fam: 5, name: 'El precio llega a la zona', p: {}, help: 'Primera vela que toca la zona.', need: 'v' },
+      { id: 'rech', k: V, fam: 5, name: 'Rechazo en la zona', p: {}, help: 'Una vela toca la zona y cierra de vuelta, fuera de ella.', need: 'v' },
+      { id: 'rompe', k: V, fam: 5, name: 'Cierre más allá de la zona', p: {}, help: 'Una vela cierra al otro lado de la zona.', need: 'v' }
+    ];
+    return this._defs;
+  }
+
+  def(id) {
+    var d = this.defs();
+    for (var i = 0; i < d.length; i++) { if (d[i].id === id) return d[i]; }
+    return null;
+  }
+
+  kinds() {
+    return {
+      liq: { name: 'Zonas de liquidaciones', all: 'Todas las zonas de liquidaciones cerca del precio', need: 'l', p: { d: 30 }, f: [['d', 'Días hacia atrás', 5, 60, 5]], help: 'Franjas donde se liquidó mucho dinero en los últimos 30 días.' },
+      sr: { name: 'Soportes y resistencias', all: 'Todos los soportes y resistencias por swings', need: 'v', p: { sw: 5 }, f: [['sw', 'Velas por lado del swing', 2, 20, 1]], help: 'Máximos y mínimos de swing que ningún cierre superó.' },
+      ob: { name: 'Order blocks', all: 'Todos los order blocks de 1 hora', need: 'v', p: { sw: 5 }, f: [['sw', 'Velas del swing interno', 2, 50, 1]], help: 'La vela que deja una ruptura de estructura. Vale hasta que un cierre la atraviesa.' },
+      fvg: { name: 'FVG abiertos', all: 'Todos los FVG abiertos de 1 hora', need: 'v', p: { a: 0.3 }, f: [['a', 'Hueco mínimo (ATR)', 0, 5, 0.1]], help: 'Un hueco entre tres velas que el precio todavía no llenó entero.' },
+      val: { name: 'Valor del día anterior', all: 'El valor y el POC del día anterior', need: 's', p: { h: 24, va: 70 }, f: [['h', 'Horas de la sesión', 4, 168, 4], ['va', 'Área de valor (%)', 40, 95, 5]], help: 'El área de valor y el POC de la sesión ya cerrada, con volumen real.' }
+    };
+  }
+
+  zlist() {
+    if (this._zl) return this._zl;
+    this._zl = [
+      { id: 'ob1', kind: 'ob', info: 'Order block alcista · 55,100.0 a 58,086.4 · nació el 21 nov a las 13:00 · ya tocado', rng: '55,100.0 a 58,086.4' },
+      { id: 'ob2', kind: 'ob', info: 'Order block bajista · 60,723.0 a 61,750.0 · nació el 24 nov a las 02:00 · ya tocado', rng: '60,723.0 a 61,750.0' },
+      { id: 'ob3', kind: 'ob', info: 'Order block bajista · 59,840.0 a 60,259.1 · nació el 25 nov a las 02:00 · ya tocado', rng: '59,840.0 a 60,259.1' },
+      { id: 'ob4', kind: 'ob', info: 'Order block bajista · 63,663.7 a 64,067.7 · nació el 19 nov a las 21:00 · ya tocado', rng: '63,663.7 a 64,067.7' },
+      { id: 'fv1', kind: 'fvg', info: 'FVG alcista abierto · 56,476.8 a 57,700.0 · del 21 nov a las 07:00 · 1.22 ATR', rng: '56,476.8 a 57,700.0' },
+      { id: 'fv2', kind: 'fvg', info: 'FVG bajista abierto · 62,221.4 a 62,582.4 · del 23 nov a las 17:00 · 0.44 ATR', rng: '62,221.4 a 62,582.4' },
+      { id: 'fv3', kind: 'fvg', info: 'FVG bajista abierto · 60,380.0 a 61,038.0 · del 24 nov a las 03:00 · 0.91 ATR', rng: '60,380.0 a 61,038.0' },
+      { id: 'fv4', kind: 'fvg', info: 'FVG alcista abierto · 58,982.8 a 59,450.9 · del 25 nov a las 18:00 · 0.66 ATR', rng: '58,982.8 a 59,450.9' },
+      { id: 'va', kind: 'val', info: 'Valor del 24 nov · del VAL 59,694.3 al VAH 60,473.9 · volumen real', rng: '59,694.3 a 60,473.9' },
+      { id: 'poc', kind: 'val', info: 'POC del 24 nov · 59,986.7 · volumen real', rng: 'POC 59,986.7' },
+      { id: 'lq1', kind: 'liq', info: 'Zona de liquidaciones · 57,920.2 a 58,106.3 · 67.9 M USD de largos y 5.6 M de cortos en 30 días', rng: '57,920.2 a 58,106.3' },
+      { id: 'lq2', kind: 'liq', info: 'Zona de liquidaciones · 61,331.0 a 61,517.0 · 37.4 M USD de largos y 12.8 M de cortos en 30 días', rng: '61,331.0 a 61,517.0' },
+      { id: 'lq3', kind: 'liq', info: 'Zona de liquidaciones · 63,253.4 a 63,439.4 · 26.0 M USD de largos y 14.6 M de cortos en 30 días', rng: '63,253.4 a 63,439.4' },
+      { id: 'r1', kind: 'sr', info: 'Resistencia · 64,572.5 · máximo del 23 nov a las 14:00 que ningún cierre superó', rng: '64,572.5' },
+      { id: 'r2', kind: 'sr', info: 'Resistencia · 64,067.7 · máximo del 19 nov a las 11:00 que ningún cierre superó', rng: '64,067.7' },
+      { id: 'r3', kind: 'sr', info: 'Resistencia · 61,667.7 · máximo del 24 nov a la 01:00 que ningún cierre superó', rng: '61,667.7' },
+      { id: 'r4', kind: 'sr', info: 'Resistencia · 60,666.5 · máximo del 24 nov a las 14:00 que ningún cierre superó', rng: '60,666.5' },
+      { id: 'r5', kind: 'sr', info: 'Resistencia · 60,259.1 · máximo del 24 nov a las 18:00 que ningún cierre superó', rng: '60,259.1' },
+      { id: 's1', kind: 'sr', info: 'Soporte · 57,257.0 · mínimo del 25 nov a las 14:00 que ningún cierre perforó', rng: '57,257.0' },
+      { id: 's2', kind: 'sr', info: 'Soporte · 55,100.0 · mínimo del 21 nov a las 06:00 que ningún cierre perforó', rng: '55,100.0' }
+    ];
+    return this._zl;
+  }
+
+  data() {
+    if (this._data) return this._data;
+    this._data = {
+      marks: {
+        c_ema20: [[13.8,63.2,1],[25.4,51.3,-1],[30.4,53.3,1],[45.4,41.6,-1],[46.3,41.1,1],[57.9,31.6,-1],[97.9,58.0,1]],
+        b_ema20: [[12.9,63.5,-1],[27.1,52.0,-1],[31.2,51.8,1],[53.8,37.2,1],[54.6,34.7,1],[58.8,31.9,-1],[59.6,32.4,-1],[62.9,33.6,-1],[64.6,34.2,-1],[75.4,42.8,-1],[76.2,43.7,-1]],
+        c_ema50: [[14.6,47.9,1],[16.2,47.8,-1],[18.8,47.8,1],[24.6,47.4,-1],[31.2,48.9,1],[64.6,37.3,-1],[98.8,51.8,1]],
+        b_ema50: [[17.1,47.9,-1],[17.9,47.9,-1],[19.6,47.7,1],[22.1,47.5,1],[22.9,47.4,1],[25.4,47.7,-1],[30.4,49.4,-1],[45.4,44.2,1],[59.6,37.5,1],[60.4,37.5,1],[61.3,37.4,1],[62.1,37.4,1],[62.9,37.3,1],[63.7,37.3,1],[97.9,51.8,-1],[99.6,51.7,1]],
+        c_ema200: [[54.6,19.6,1],[55.4,19.6,-1]],
+        b_ema200: [[56.2,19.6,-1],[57.1,19.7,-1]],
+        c_lips: [[11.3,72.5,1],[25.4,48.1,-1],[30.4,52.2,1],[45.4,40.1,-1],[46.3,39.3,1],[53.8,35.3,-1],[54.6,35.3,1],[57.9,29.1,-1],[75.4,46.1,1],[76.2,45.8,-1],[97.9,61.9,1]],
+        b_lips: [[9.6,65.7,-1],[10.4,70.1,-1],[24.6,48.3,1],[38.8,42.9,1],[39.6,41.8,1],[40.4,41.2,1],[44.6,40.6,1],[52.9,35.9,1],[64.6,33.2,-1],[73.8,43.8,-1],[74.6,45.4,-1],[78.8,46.4,-1],[82.1,48.7,-1],[82.9,49.3,-1],[90.4,54.3,-1],[91.3,54.9,-1],[97.1,59.8,-1]],
+        c_teeth: [[13.8,65.6,1],[25.4,52.2,-1],[31.2,51.2,1],[45.4,42.4,-1],[46.3,42.0,1],[58.8,34.8,-1],[97.9,56.8,1]],
+        b_teeth: [[12.9,65.4,-1],[30.4,50.7,-1],[53.8,37.7,1],[54.6,37.4,1],[57.9,36.4,1],[59.6,32.1,-1]],
+        c_jaw: [[14.6,54.5,1],[26.2,54.8,-1],[30.4,51.8,1],[62.1,35.4,-1],[98.8,52.5,1]],
+        b_jaw: [[27.1,54.0,-1],[31.2,51.5,1],[59.6,38.5,1],[61.3,37.3,1],[62.9,34.0,-1],[64.6,33.2,-1],[97.9,52.0,-1]],
+        x_ema20_ema50: [[35.4,47.1,1],[69.6,39.0,-1]],
+        x_ema20_ema200: [],
+        x_ema20_lips: [[1.2,44.2,1],[7.9,59.5,-1],[8.8,60.3,1],[21.3,53.0,-1],[31.2,51.8,1],[35.4,47.1,-1],[54.6,34.7,1],[57.9,31.6,-1],[68.8,38.4,1]],
+        x_ema20_teeth: [[12.9,63.5,1],[26.2,51.7,-1],[32.1,50.7,1],[59.6,32.4,-1],[98.8,57.4,1]],
+        x_ema20_jaw: [[17.1,57.8,1],[28.7,53.2,-1],[32.1,50.7,1],[63.7,33.8,-1]],
+        x_ema50_ema200: [],
+        x_ema50_lips: [[26.2,48.0,-1],[28.7,49.0,1],[35.4,47.3,-1],[68.8,38.7,1]],
+        x_ema50_teeth: [[40.4,45.7,-1],[75.4,40.8,1]],
+        x_ema50_jaw: [[12.9,47.6,1],[61.3,37.4,-1],[97.9,51.8,1]],
+        x_ema200_lips: [],
+        x_ema200_teeth: [],
+        x_ema200_jaw: [],
+        x_lips_teeth: [[17.1,64.4,1],[29.6,50.6,-1],[33.8,51.6,1],[62.1,30.3,-1]],
+        x_lips_jaw: [[18.8,57.7,1],[30.4,52.2,-1],[33.8,51.6,1],[64.6,33.2,-1]],
+        x_teeth_jaw: [[20.4,59.8,1],[32.1,52.1,-1],[35.4,51.9,1],[69.6,34.9,-1]],
+        fv: [[6.3,61.1,-1],[7.1,71.5,-1],[9.6,77.3,1],[15.4,52.1,1],[26.2,50.7,-1],[31.2,54.4,1],[32.1,43.3,1],[55.4,28.7,1],[57.9,24.7,-1],[66.2,41.5,-1],[98.8,56.3,1]],
+        im: [[6.3,81.2,-1],[10.4,70.5,1],[14.6,43.4,1],[31.2,37.6,1],[54.6,10.5,1],[56.2,20.1,1],[57.1,26.6,-1]],
+        pausa: [[3.8,58.4,0],[12.1,69.2,0],[17.9,48.1,0],[36.2,40.0,0],[40.4,39.8,0],[53.8,35.7,0],[62.1,36.4,0],[68.8,44.1,0],[81.3,49.9,0],[82.9,50.5,0],[88.8,56.4,0]],
+        qa: [],
+        vh: [[0.4,60.8,-1],[1.2,66.7,1],[6.3,62.6,-1],[7.1,80.1,-1],[7.9,83.4,-1],[8.8,97.0,1],[9.6,62.1,-1],[10.4,67.2,-1],[12.9,69.9,1],[13.8,67.2,1],[14.6,60.6,1],[27.9,55.4,-1],[30.4,57.9,1],[31.2,52.2,1],[32.1,35.9,-1],[33.8,32.3,-1],[46.3,42.9,1],[54.6,38.2,1],[55.4,3.2,-1],[57.9,26.5,-1],[59.6,31.2,-1],[65.4,37.7,-1],[66.2,54.4,1],[72.1,48.0,-1],[72.9,53.6,1],[89.6,54.7,-1],[90.4,61.5,1],[92.9,59.5,-1],[94.6,59.4,-1],[97.1,67.6,1],[97.9,64.1,1]],
+        hm: [[66.2,54.4,1]],
+        of_EX: [[2.9,55.8,-1],[11.3,71.0,1],[12.9,69.9,1],[14.6,60.6,1],[25.4,46.9,-1],[27.9,55.4,-1],[33.8,32.3,-1],[42.9,41.0,1],[57.9,26.5,-1],[87.1,54.6,-1],[87.9,55.6,-1]],
+        of_ST: [[6.3,62.6,-1],[8.8,97.0,1],[14.6,60.6,1],[31.2,52.2,1],[46.3,42.9,1],[54.6,38.2,1],[97.9,64.1,1]],
+        of_DB: [[6.3,62.6,-1],[13.8,67.2,1],[14.6,60.6,1],[16.2,43.8,-1],[25.4,46.9,-1],[27.9,55.4,-1],[31.2,52.2,1],[77.1,50.1,-1],[92.9,59.5,-1],[97.9,64.1,1]],
+        of_RL: [[6.3,62.6,-1],[7.1,80.1,-1],[15.4,38.9,-1],[30.4,57.9,1],[55.4,3.2,-1],[57.9,26.5,-1],[74.6,43.0,-1],[85.4,55.1,-1],[97.1,67.6,1]],
+        of_DD: [[8.8,97.0,1],[9.6,62.1,-1],[15.4,38.9,-1],[22.9,49.1,1],[51.2,29.4,-1],[55.4,3.2,-1],[63.7,38.5,1],[77.9,56.1,1]]
+      },
+      side: { ema20: [49, 71], ema50: [51, 69], ema200: [1, 119], lips: [52, 68], teeth: [49, 71], jaw: [54, 66] },
+      order: [0, 79], awake: [43, 57], sleep: 20,
+      tramo: { 3: [14, 26], 4: [9, 12], 5: [1, 5], 6: [0, 3], 8: [0, 0], 10: [0, 0] },
+      far: {
+        ema20: { 1: [20, 30], 2: [2, 5], 3: [1, 3], 4: [0, 0], 5: [0, 0], 6: [0, 0], 8: [0, 0] },
+        ema50: { 1: [26, 52], 2: [3, 26], 3: [1, 11], 4: [1, 4], 5: [0, 3], 6: [0, 0], 8: [0, 0] },
+        ema200: { 1: [1, 116], 2: [0, 114], 3: [0, 97], 4: [0, 65], 5: [0, 41], 6: [0, 27], 8: [0, 7] },
+        lips: { 1: [25, 28], 2: [6, 5], 3: [1, 3], 4: [0, 0], 5: [0, 0], 6: [0, 0], 8: [0, 0] },
+        teeth: { 1: [34, 43], 2: [11, 12], 3: [1, 4], 4: [1, 2], 5: [0, 0], 6: [0, 0], 8: [0, 0] },
+        jaw: { 1: [43, 56], 2: [12, 31], 3: [1, 11], 4: [1, 4], 5: [0, 3], 6: [0, 0], 8: [0, 0] }
+      }
+    };
+    return this._data;
+  }
+
+  init() {
+    var blk = function (uid, id, p) { return { uid: uid, id: id, p: p || {}, conv: null, cn: 5 }; };
+    return {
+      picked: null, sel: 'b2', flash: null, filter: 'all', open: 0, ran: false, side: 'short',
+      tf: { ctx: '60', zona: '60', gat: '60' },
+      ctx: { mode: 'all', min: 1, blocks: [blk('b1', 'tramo', { atr: 4, n: 24 }), blk('b2', 'lejos', { line: 'ema50', atr: 2 })] },
+      zRel: 'near', zHover: null, zAim: null,
+      zShow: { liq: true, sr: true, ob: false, fvg: false, val: false },
+      zPicks: [{ uid: 'z1', type: 'kind', kind: 'liq', p: { d: 30 } }, { uid: 'z2', type: 'kind', kind: 'sr', p: { sw: 5 } }],
+      gat: [
+        { mode: 'all', min: 1, win: 1, blocks: [blk('b3', 'hm', { wick: 2 })] },
+        { mode: 'all', min: 2, win: 5, blocks: [blk('b4', 'ex'), blk('b5', 'qa'), blk('b6', 'vh', { x: 2 })] },
+        { mode: 'all', min: 1, win: 1, blocks: [blk('b7', 'pausa', { n: 3, atr: 1 })] },
+        { mode: 'all', min: 1, win: 1, blocks: [blk('b8', 'st', { n: 3 }), blk('b9', 'db')] }
+      ],
+      links: [{ type: 'after', max: 5 }, { type: 'after', max: 10 }, { type: 'after', max: 5 }],
+      entry: 'market', stop: 'swing', target: 'vpfijo',
+      exits: { be: false, trail: false, time: false, opp: false }
+    };
+  }
+
+  st() { return Object.assign(this.init(), this.state || {}); }
+
+  kindOf(b) { return b.conv === 'recent' ? 'estado' : this.def(b.id).k; }
+
+  text(b, side) {
+    var d = this.def(b.id);
+    var t = d.lab ? d.lab(b.p, this, side) : d.name;
+    if (b.conv === 'recent') return t + ', en las últimas ' + this.val(b.cn) + ' velas';
+    if (b.conv === 'during') return 'Se cumple: ' + this.low(t);
+    return t;
+  }
+
+  fit(target, kind) {
+    if (target === 'zona') return { ok: 0, why: 'No encaja: las zonas no salen de la lista. Se eligen en el gráfico, con el mouse.' };
+    if (target === 'ctx') {
+      if (kind === 'estado') return { ok: 1 };
+      return { ok: 2, conv: 'recent', how: 'Un evento entra aquí como «ocurrió en las últimas 5 velas».' };
+    }
+    if (kind === 'evento') return { ok: 1 };
+    return { ok: 2, conv: 'during', how: 'Un estado entra aquí como «se cumple en esas velas».' };
+  }
+
+  place(target) {
+    var s = this.st();
+    var d = s.picked ? this.def(s.picked) : null;
+    if (!d) return;
+    var fit = this.fit(target, d.k);
+    if (!fit.ok) { this.setState({ picked: null, flash: { at: target, text: fit.why } }); return; }
+    var uid = 'u' + Date.now().toString(36);
+    var item = { uid: uid, id: d.id, p: Object.assign({}, d.p), conv: fit.conv || null, cn: 5 };
+    var patch = { picked: null, sel: uid, ran: false, zAim: null, flash: fit.conv ? { at: target, text: 'Entró con un ajuste. ' + fit.how } : null };
+    if (target === 'ctx') {
+      patch.ctx = Object.assign({}, s.ctx, { blocks: s.ctx.blocks.concat([item]) });
+    } else {
+      var gi = Number(target.slice(1));
+      patch.gat = s.gat.map(function (g, i) { return i === gi ? Object.assign({}, g, { blocks: g.blocks.concat([item]) }) : g; });
+    }
+    this.setState(patch);
+  }
+
+  edit(s, uid, fn) {
+    var apply = function (list) {
+      var out = [];
+      list.forEach(function (b) {
+        if (b.uid !== uid) { out.push(b); return; }
+        var r = fn(b);
+        if (r) out.push(r);
+      });
+      return out;
+    };
+    return { ctx: Object.assign({}, s.ctx, { blocks: apply(s.ctx.blocks) }), gat: s.gat.map(function (g) { return Object.assign({}, g, { blocks: apply(g.blocks) }); }) };
+  }
+
+  renderVals() {
+    var self = this, s = this.st(), defs = this.defs(), D = this.data(), K = this.kinds(), Z = this.zlist();
+    var set = function (patch) { self.setState(patch); };
+    var picked = s.picked ? this.def(s.picked) : null;
+    var side = s.side;
+    var sideDir = side === 'short' ? -1 : side === 'long' ? 1 : 0;
+    var txt = function (b) { return self.text(b, side); };
+
+    var fam = function (i) {
+      var items = defs.filter(function (d) { return d.fam === i && (s.filter === 'all' || s.filter === d.k); }).map(function (d) {
+        return {
+          kind: d.k, name: d.name, on: s.picked === d.id ? 'on' : '',
+          pick: function () { set({ picked: s.picked === d.id ? null : d.id, flash: null, zAim: null }); },
+          drag: function (e) {
+            try { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'copy'; } catch (err) { }
+            setTimeout(function () { set({ picked: d.id, flash: null, zAim: null }); }, 0);
+          },
+          dragEnd: function () { set({ picked: null }); }
+        };
+      });
+      return { show: items.length > 0, open: s.filter !== 'all' || s.open === i, count: String(items.length), items: items,
+        toggle: function () { set({ open: s.open === i ? -1 : i }); } };
+    };
+    var kset = function (k) { return function () { set({ filter: s.filter === k ? 'all' : k }); }; };
+    var kf = { e: s.filter === 'estado', v: s.filter === 'evento', eCls: s.filter === 'estado' ? 'on' : '', vCls: s.filter === 'evento' ? 'on' : '', setE: kset('estado'), setV: kset('evento') };
+
+    var bvm = function (b) {
+      return {
+        kind: self.kindOf(b), text: txt(b), sel: s.sel === b.uid ? 'sel' : '',
+        select: function () { set({ sel: b.uid, zAim: null }); },
+        remove: function () { var patch = self.edit(s, b.uid, function () { return null; }); patch.sel = s.sel === b.uid ? null : s.sel; patch.flash = null; patch.ran = false; set(patch); }
+      };
+    };
+    var noteAt = function (id) { return s.flash && s.flash.at === id ? s.flash.text : ''; };
+    var setTf = function (id) { return function (e) { var v = e.target.value; var t = Object.assign({}, s.tf); t[id] = v; set({ tf: t, ran: false }); }; };
+
+    var cfit = picked ? this.fit('ctx', picked.k) : null;
+    var cnote = noteAt('ctx');
+    var ctx = {
+      tf: s.tf.ctx, setTf: setTf('ctx'), mode: s.ctx.mode, minShow: s.ctx.mode === 'min', min: s.ctx.min, of: 'de ' + s.ctx.blocks.length,
+      setMode: function (e) { set({ ctx: Object.assign({}, s.ctx, { mode: e.target.value }), ran: false }); },
+      setMin: function (e) { set({ ctx: Object.assign({}, s.ctx, { min: e.target.value }), ran: false }); },
+      blocks: s.ctx.blocks.map(bvm), cls: cfit ? (cfit.ok === 1 ? 'fit' : 'conv') : '',
+      idle: !picked && s.ctx.blocks.length === 0, showPut: !!cfit,
+      putText: cfit && cfit.ok === 2 ? 'Poner aquí con un ajuste' : 'Poner aquí', putCls: cfit && cfit.ok === 2 ? 'c2' : '',
+      showHow: !!cfit && cfit.ok === 2, how: cfit && cfit.how ? cfit.how : '', hasNote: !!cnote, note: cnote,
+      put: function () { self.place('ctx'); }, drop: function (e) { e.preventDefault(); self.place('ctx'); }
+    };
+
+    var kindOn = {}, oneOn = {};
+    s.zPicks.forEach(function (p) { if (p.type === 'kind') kindOn[p.kind] = true; else oneOn[p.id] = true; });
+    var byId = {}, zc = {}, zk = {}, zh = {}, chosen = 0;
+    Z.forEach(function (z) {
+      byId[z.id] = z;
+      var on = !!kindOn[z.kind] || !!oneOn[z.id];
+      if (on) chosen++;
+      zc[z.id] = !(on || s.zShow[z.kind]) ? 'off' : (on ? 'on' : '') + (s.zAim === z.id ? ' aim' : '');
+      zk[z.id] = function () { set({ zAim: s.zAim === z.id ? null : z.id, picked: null }); };
+      zh[z.id] = function () { set({ zHover: z.id }); };
+    });
+    zh.out = function () { set({ zHover: null }); };
+    var tset = function (k) { return function () { var v = Object.assign({}, s.zShow); v[k] = !v[k]; set({ zShow: v }); }; };
+    var zt = { liq: !!s.zShow.liq, sr: !!s.zShow.sr, ob: !!s.zShow.ob, fvg: !!s.zShow.fvg, val: !!s.zShow.val,
+      liqCls: s.zShow.liq ? 'on' : '', srCls: s.zShow.sr ? 'on' : '', obCls: s.zShow.ob ? 'on' : '', fvgCls: s.zShow.fvg ? 'on' : '', valCls: s.zShow.val ? 'on' : '',
+      setLiq: tset('liq'), setSr: tset('sr'), setOb: tset('ob'), setFvg: tset('fvg'), setVal: tset('val') };
+    var kindName = function (kind) {
+      if (kind === 'sr') return side === 'short' ? 'Resistencias' : side === 'long' ? 'Soportes' : 'Soportes y resistencias';
+      return K[kind].name;
+    };
+    var pickText = function (p) { return p.type === 'kind' ? kindName(p.kind) : 'Zona fija ' + byId[p.id].rng; };
+    var znote = noteAt('zona');
+    var zfit = picked ? this.fit('zona', picked.k) : null;
+    var zona = {
+      tf: s.tf.zona, setTf: setTf('zona'), rel: s.zRel, setRel: function (e) { set({ zRel: e.target.value, ran: false }); },
+      stat: chosen + (chosen === 1 ? ' zona elegida en esta vista' : ' zonas elegidas en esta vista'),
+      picks: s.zPicks.map(function (p, i) {
+        return { text: pickText(p), join: i > 0, sel: s.sel === p.uid ? 'sel' : '',
+          select: function () { set({ sel: p.uid, zAim: null }); },
+          remove: function () { set({ zPicks: s.zPicks.filter(function (x) { return x.uid !== p.uid; }), sel: s.sel === p.uid ? null : s.sel, ran: false }); } };
+      }),
+      cls: zfit ? 'no' : '', idle: !picked, showNo: !!zfit, why: zfit ? zfit.why : '', hasNote: !!znote, note: znote,
+      drop: function (e) { e.preventDefault(); self.place('zona'); }
+    };
+
+    var grp = function (i) {
+      var g = s.gat[i];
+      if (!g) return { show: false, blocks: [] };
+      var id = 'g' + i;
+      var fit = picked ? self.fit(id, picked.k) : null;
+      var note = noteAt(id);
+      var upd = function (patch) { set({ gat: s.gat.map(function (x, k) { return k === i ? Object.assign({}, x, patch) : x; }), ran: false }); };
+      return {
+        show: true, mode: g.mode, minShow: g.mode === 'min', min: g.min, of: 'de ' + g.blocks.length,
+        win: g.win, winText: Number(g.win) === 1 ? 'vela: la misma' : 'velas, en cualquier orden',
+        blocks: g.blocks.map(bvm), cls: fit ? (fit.ok === 1 ? 'fit' : 'conv') : '',
+        idle: !picked && g.blocks.length === 0, showPut: !!fit,
+        putText: fit && fit.ok === 2 ? 'Poner aquí con un ajuste' : 'Poner aquí', putCls: fit && fit.ok === 2 ? 'c2' : '',
+        showHow: !!fit && fit.ok === 2, how: fit && fit.how ? fit.how : '', hasNote: !!note, note: note,
+        setMode: function (e) { upd({ mode: e.target.value }); },
+        setMin: function (e) { upd({ min: e.target.value }); },
+        setWin: function (e) { upd({ win: e.target.value }); },
+        canRemove: s.gat.length > 1 && !picked,
+        remove: function () { set({ gat: s.gat.filter(function (x, k) { return k !== i; }), flash: null, ran: false }); },
+        put: function () { self.place(id); }, drop: function (e) { e.preventDefault(); self.place(id); }
+      };
+    };
+    var lnk = function (i) {
+      var l = s.links[i] || { type: 'after', max: 5 };
+      var upd = function (patch) { var ls = s.links.slice(); while (ls.length <= i) ls.push({ type: 'after', max: 5 }); ls[i] = Object.assign({}, l, patch); set({ links: ls, ran: false }); };
+      return { show: s.gat.length > i + 1, type: l.type, max: l.max, maxShow: l.type !== 'any',
+        setType: function (e) { upd({ type: e.target.value }); }, setMax: function (e) { upd({ max: e.target.value }); } };
+    };
+    var gat = { tf: s.tf.gat, setTf: setTf('gat'), canAdd: s.gat.length < 4 && !picked,
+      add: function () { set({ gat: s.gat.concat([{ mode: 'all', min: 1, win: 1, blocks: [] }]), ran: false }); } };
+
+    var found = null, where = null;
+    s.ctx.blocks.forEach(function (b) { if (b.uid === s.sel) { found = b; where = 'ctx'; } });
+    s.gat.forEach(function (g, i) { g.blocks.forEach(function (b) { if (b.uid === s.sel) { found = b; where = i; } }); });
+    var zsel = null;
+    s.zPicks.forEach(function (p) { if (p.uid === s.sel) zsel = p; });
+
+    var show = { ema20: '', ema50: '', ema200: '', lips: '', teeth: '', jaw: '' };
+    var marks = [], preview = 'Elige un bloque o una zona para verlo sobre las velas.';
+    var mk = function (list, flip) {
+      var out = [];
+      (list || []).forEach(function (m) {
+        var d = flip ? -m[2] : m[2];
+        if (sideDir && d && d !== sideDir) return;
+        out.push({ x: m[0], y: m[1], cls: d > 0 ? 'up' : d < 0 ? 'dn' : 'nt' });
+      });
+      return out;
+    };
+    var times = function (n) { return n === 1 ? '1 vez' : n + ' veces'; };
+    var countText = function (list) {
+      if (!list.length) return 'No ocurrió en estas 120 velas.';
+      if (sideDir || list[0].cls === 'nt') return 'Ocurrió ' + times(list.length) + ' en estas 120 velas.';
+      var up = list.filter(function (m) { return m.cls === 'up'; }).length;
+      return 'Ocurrió ' + times(list.length) + ' en estas 120 velas: ' + up + ' para un largo y ' + (list.length - up) + ' para un corto.';
+    };
+    var stateText = function (pair) {
+      if (sideDir > 0) return 'Se cumple en ' + pair[0] + ' de estas 120 velas.';
+      if (sideDir < 0) return 'Se cumple en ' + pair[1] + ' de estas 120 velas.';
+      return 'En estas 120 velas se cumple en ' + pair[0] + ' para un largo y en ' + pair[1] + ' para un corto.';
+    };
+    var gridAt = function (grid, value) {
+      var best = null;
+      Object.keys(grid).forEach(function (k) { if (Number(k) <= Number(value) && (best === null || Number(k) > Number(best))) best = k; });
+      return best === null ? Object.keys(grid)[0] : best;
+    };
+    var order = ['ema20', 'ema50', 'ema200', 'lips', 'teeth', 'jaw'];
+    if (found) {
+      var fd = this.def(found.id), fp = found.p;
+      if (fd.t === 'side') { show[fp.line] = 'on'; preview = stateText(D.side[fp.line]); }
+      else if (fd.t === 'lejos') {
+        show[fp.line] = 'on';
+        var fk = gridAt(D.far[fp.line], fp.atr), fpair = D.far[fp.line][fk];
+        preview = 'Con ' + fk + ' ATR: ' + self.low(stateText([fpair[1], fpair[0]]));
+      }
+      else if (fd.t === 'tramo') {
+        var tk = gridAt(D.tramo, fp.atr), tpair = D.tramo[tk];
+        preview = 'Con ' + tk + ' ATR en 24 velas: ' + self.low(stateText([tpair[1], tpair[0]]));
+      }
+      else if (fd.t === 'order') { show.ema20 = show.ema50 = show.ema200 = 'on'; preview = stateText(D.order); }
+      else if (fd.t === 'awake') { show.lips = show.teeth = show.jaw = 'on'; preview = stateText(D.awake); }
+      else if (fd.t === 'sleep') { show.lips = show.teeth = show.jaw = 'on'; preview = 'Dormido en ' + D.sleep + ' de estas 120 velas.'; }
+      else if (fd.t === 'cross') { show[fp.line] = 'on'; marks = mk(D.marks['c_' + fp.line], fp.dir === 'contra'); preview = countText(marks); }
+      else if (fd.t === 'bounce') { show[fp.line] = 'on'; marks = mk(D.marks['b_' + fp.line], false); preview = countText(marks); }
+      else if (fd.t === 'xline') {
+        show[fp.a] = 'on'; show[fp.b] = 'on';
+        if (fp.a === fp.b) { preview = 'Elige dos líneas distintas.'; }
+        else {
+          var ia = order.indexOf(fp.a), ib = order.indexOf(fp.b);
+          var key = ia < ib ? 'x_' + fp.a + '_' + fp.b : 'x_' + fp.b + '_' + fp.a;
+          marks = mk(D.marks[key], (ia > ib) !== (fp.dir === 'contra'));
+          preview = countText(marks);
+        }
+      }
+      else if (fd.mk) { marks = mk(D.marks[fd.mk], false); preview = countText(marks) + ' Detectado con los valores de fábrica.'; }
+      else { preview = 'En la app, el gráfico marcaría dónde ocurre este bloque.'; }
+    } else if (zsel) {
+      if (zsel.type === 'kind') {
+        var nk = Z.filter(function (z) { return z.kind === zsel.kind; }).length;
+        preview = 'En esta vista hay ' + nk + (nk === 1 ? ' zona' : ' zonas') + ' de este tipo, resaltadas.';
+      } else { preview = byId[zsel.id].info; }
+    }
+    var aimZ = s.zAim ? byId[s.zAim] : null;
+    var hoverZ = s.zHover ? byId[s.zHover] : null;
+    var ch = { ema20: show.ema20, ema50: show.ema50, ema200: show.ema200, lips: show.lips, teeth: show.teeth, jaw: show.jaw, marks: marks,
+      info: hoverZ ? hoverZ.info : aimZ ? aimZ.info : preview };
+
+    var noop = function () { };
+    var aim = { has: !!aimZ, kindTitle: '', rng: '', pickKind: noop, pickOne: noop, cancel: noop };
+    if (aimZ) {
+      aim.kindTitle = K[aimZ.kind].all;
+      aim.rng = aimZ.rng;
+      aim.pickKind = function () {
+        var have = s.zPicks.filter(function (p) { return p.type === 'kind' && p.kind === aimZ.kind; })[0];
+        if (have) { set({ zAim: null, sel: have.uid }); return; }
+        var uid = 'z' + Date.now().toString(36);
+        set({ zPicks: s.zPicks.concat([{ uid: uid, type: 'kind', kind: aimZ.kind, p: Object.assign({}, K[aimZ.kind].p) }]), zAim: null, sel: uid, ran: false });
+      };
+      aim.pickOne = function () {
+        var have = s.zPicks.filter(function (p) { return p.type === 'one' && p.id === aimZ.id; })[0];
+        if (have) { set({ zAim: null, sel: have.uid }); return; }
+        var uid = 'z' + Date.now().toString(36);
+        set({ zPicks: s.zPicks.concat([{ uid: uid, type: 'one', id: aimZ.id, kind: aimZ.kind, p: {} }]), zAim: null, sel: uid, ran: false });
+      };
+      aim.cancel = function () { set({ zAim: null }); };
+    }
+
+    var needText = {
+      v: 'Datos: solo velas. Corre en las 50 monedas del probador.',
+      o: 'Datos: velas, OI y funding de Bybit. Corre en las 50 monedas del probador.',
+      s: 'Datos: almacén de trades. Corre solo en las monedas que lo tienen.',
+      l: 'Datos: liquidaciones. Corre solo en las 7 monedas que las tienen.'
+    };
+    var kindTexts = { estado: 'Estado: se cumple o no en cada vela', evento: 'Evento: ocurre en una vela', zona: 'Zona: un área de precio que dura' };
+    var insp = { has: false };
+    if (found && !aimZ) {
+      var idf = this.def(found.id);
+      var setP = function (key, isConv) {
+        return function (e) {
+          var v = e.target.value;
+          var patch = self.edit(s, found.uid, function (x) {
+            var c = Object.assign({}, x);
+            if (isConv) { c.cn = v; } else { c.p = Object.assign({}, x.p); c.p[key] = v; }
+            return c;
+          });
+          patch.ran = false;
+          set(patch);
+        };
+      };
+      var nums = (idf.f || []).map(function (f) { return { label: f[1], value: found.p[f[0]], min: f[2], max: f[3], step: f[4], set: setP(f[0], false) }; });
+      if (found.conv === 'recent') nums.push({ label: 'Velas hacia atrás', value: found.cn, min: 1, max: 50, step: 1, set: setP('cn', true) });
+      var convTexts = { recent: 'Es un evento puesto en el contexto: cuenta si ocurrió en las últimas velas.', during: 'Es un estado puesto en un paso del gatillo: cuenta si se cumple en esas velas.' };
+      var move = function (dir) {
+        return function () {
+          var list = where === 'ctx' ? s.ctx.blocks.slice() : s.gat[where].blocks.slice(), i = -1;
+          list.forEach(function (x, n) { if (x.uid === found.uid) i = n; });
+          var j = i + dir;
+          if (i < 0 || j < 0 || j >= list.length) return;
+          var t = list[i]; list[i] = list[j]; list[j] = t;
+          if (where === 'ctx') set({ ctx: Object.assign({}, s.ctx, { blocks: list }), ran: false });
+          else set({ gat: s.gat.map(function (g, k) { return k === where ? Object.assign({}, g, { blocks: list }) : g; }), ran: false });
+        };
+      };
+      insp = {
+        has: true, title: txt(found), kindText: kindTexts[self.kindOf(found)], help: idf.help,
+        hasConv: !!found.conv, convText: found.conv ? convTexts[found.conv] : '',
+        lineSels: (idf.ls || []).map(function (f) { return { label: f[1], value: found.p[f[0]], set: setP(f[0], false) }; }),
+        dirSels: (idf.ds || []).map(function (f) { return { label: f[1], value: found.p[f[0]], set: setP(f[0], false) }; }),
+        nums: nums, need: needText[idf.need], canMove: true, left: move(-1), right: move(1)
+      };
+    } else if (zsel && !aimZ) {
+      var zkind = K[zsel.kind];
+      var setZ = function (key) {
+        return function (e) {
+          var v = e.target.value;
+          set({ zPicks: s.zPicks.map(function (p) { if (p.uid !== zsel.uid) return p; var c = Object.assign({}, p); c.p = Object.assign({}, p.p); c.p[key] = v; return c; }), ran: false });
+        };
+      };
+      insp = {
+        has: true, title: pickText(zsel), kindText: kindTexts.zona,
+        help: zsel.type === 'kind' ? zkind.help : 'Solo esta zona, con sus precios reales. En la app podrías mover sus bordes en el gráfico.',
+        hasConv: false, convText: '', lineSels: [], dirSels: [],
+        nums: zsel.type === 'kind' ? zkind.f.map(function (f) { return { label: f[1], value: zsel.p[f[0]], min: f[2], max: f[3], step: f[4], set: setZ(f[0]) }; }) : [],
+        need: zsel.type === 'kind' ? needText[zkind.need] : 'Es una zona fija: no tiene regla, así que no se puede probar en el histórico.',
+        canMove: false, left: function () { }, right: function () { }
+      };
+    }
+
+    var exitDefs = [['be', 'Stop a la entrada en 1.5R', 'stop a la entrada en 1.5R'], ['trail', 'Trailing del stop a 3 ATR', 'trailing del stop a 3 ATR'], ['time', 'Cierre a las 96 velas', 'cierre a las 96 velas'], ['opp', 'Señal contraria', 'señal contraria']];
+    var exits = exitDefs.map(function (x) {
+      var on = !!s.exits[x[0]];
+      return { text: x[1], on: on, cls: on ? 'on' : '', toggle: function () { var ex = Object.assign({}, s.exits); ex[x[0]] = !on; set({ exits: ex, ran: false }); } };
+    });
+
+    var tfName = { '1440': '1 día', '240': '4 horas', '60': '1 hora', '30': '30 minutos', '15': '15 minutos', '5': '5 minutos' };
+    var listAnd = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; };
+    var listOr = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' o ' + a[a.length - 1]; };
+    var lows = function (list) { return list.map(function (b) { return self.low(txt(b)); }); };
+    var parts = [];
+    var c = lows(s.ctx.blocks);
+    if (c.length) {
+      var ctext = c.length === 1 ? c[0] : s.ctx.mode === 'any' ? listOr(c) : s.ctx.mode === 'min' ? 'al menos ' + s.ctx.min + ' de: ' + listAnd(c) : listAnd(c);
+      parts.push('En ' + tfName[s.tf.ctx] + ', ' + ctext + '.');
+    }
+    var relText = { near: 'se acerca a menos de 0.5 ATR de', 'in': 'está dentro de', after: 'tocó en las últimas 10 velas', free: '' };
+    if (s.zPicks.length) {
+      var zt2 = listOr(s.zPicks.map(function (p) { return self.low(pickText(p)); }));
+      if (s.zRel === 'free') parts.push('Zonas, en ' + tfName[s.tf.zona] + ': ' + zt2 + '.');
+      else parts.push('El precio ' + relText[s.zRel] + ' una zona de ' + tfName[s.tf.zona] + ': ' + zt2 + '.');
+    }
+    var gtext = function (g) {
+      var t = lows(g.blocks);
+      if (!t.length) return '';
+      if (t.length === 1) return t[0];
+      var w = Number(g.win) > 1 ? ', en ' + g.win + ' velas y en cualquier orden' : ', en la misma vela';
+      if (g.mode === 'any') return listOr(t);
+      if (g.mode === 'min') return 'se juntan al menos ' + g.min + ' de: ' + listAnd(t) + w;
+      return 'se juntan ' + listAnd(t) + w;
+    };
+    var steps = [];
+    s.gat.forEach(function (g, i) {
+      var t = gtext(g);
+      if (!t) return;
+      if (!steps.length) { steps.push(t); return; }
+      var l = s.links[i - 1] || { type: 'after', max: 5 };
+      var head = l.type === 'any' ? 'y además, en cualquier orden, ' : (l.type === 'same' ? 'al tiempo o después' : 'después') + ', hasta ' + l.max + ' velas, ';
+      steps.push(head + t);
+    });
+    if (steps.length) parts.push('En ' + tfName[s.tf.gat] + ': ' + steps.join('; ') + '.');
+    var entryText = { market: 'Entra a mercado en la vela siguiente', limit: 'Entra con una limit en el borde cercano de la zona', stop: 'Entra con una orden stop a favor' };
+    var swingWord = side === 'short' ? 'swing high anterior' : side === 'long' ? 'swing low anterior' : 'swing anterior';
+    var stopText = { swing: 'con el stop en el ' + swingWord, zona: 'con el stop detrás de la zona, más 0.1 ATR', atr: 'con el stop a 1.5 ATR', vela: 'con el stop en el extremo de la vela del gatillo' };
+    var targetText = { vpfijo: ' y el objetivo en el POC del VP fijo que dibujaste', tramo: ' y el objetivo en el POC del tramo anterior', sesion: ' y el objetivo en el POC de la sesión anterior', r3: ' y el objetivo a 3R', none: ', sin objetivo' };
+    parts.push(entryText[s.entry] + ', ' + stopText[s.stop] + targetText[s.target] + '.');
+    var onExits = exitDefs.filter(function (x) { return !!s.exits[x[0]]; }).map(function (x) { return x[2]; });
+    if (onExits.length) parts.push('Sale antes si ocurre: ' + listOr(onExits) + '.');
+    else if (s.target === 'none') parts.push('Sin otra salida, cierra a las 96 velas.');
+    var sideLead = side === 'short' ? 'Solo cortos. ' : side === 'long' ? 'Solo largos. ' : 'Largos y cortos, en espejo. ';
+
+    var needs = {};
+    s.ctx.blocks.forEach(function (b) { needs[self.def(b.id).need] = true; });
+    s.gat.forEach(function (g) { g.blocks.forEach(function (b) { needs[self.def(b.id).need] = true; }); });
+    var fixedZone = false;
+    s.zPicks.forEach(function (p) { if (p.type === 'one') fixedZone = true; else needs[K[p.kind].need] = true; });
+    var preflight = fixedZone ? 'Tiene una zona fija: no se puede probar en el histórico, solo seguir en vivo.'
+      : s.target === 'vpfijo' ? 'El objetivo sale de un perfil que dibujas tú: así solo se puede seguir en vivo. Para probarla en el histórico, usa el POC del tramo anterior, que se calcula solo.'
+      : needs.s ? 'Por los bloques de order flow, corre solo en las monedas con almacén de trades.'
+      : needs.l ? 'Por las liquidaciones, corre solo en las 7 monedas que las tienen.'
+      : 'Con estos bloques corre en las 50 monedas del probador.';
+
+    var zoneEvents = ['llega', 'rech', 'rompe', 'dentro'];
+    var usesZone = s.zRel !== 'free' || s.entry === 'limit' || s.stop === 'zona';
+    s.ctx.blocks.forEach(function (b) { if (zoneEvents.indexOf(b.id) >= 0) usesZone = true; });
+    s.gat.forEach(function (g) { g.blocks.forEach(function (b) { if (zoneEvents.indexOf(b.id) >= 0) usesZone = true; }); });
+    var warnText = '';
+    if (!(Number(s.tf.ctx) >= Number(s.tf.zona) && Number(s.tf.zona) >= Number(s.tf.gat))) warnText = 'Las capas van del marco mayor al menor. Revisa los marcos.';
+    else if (usesZone && !s.zPicks.length) warnText = 'La estrategia usa la zona y la capa de zona está vacía: elige una en el gráfico.';
+    else if (!steps.length) warnText = 'Falta el gatillo: sin un evento no hay señal.';
+
+    return {
+      f0: fam(0), f1: fam(1), f2: fam(2), f3: fam(3), f4: fam(4), f5: fam(5), kf: kf,
+      side: side, setSide: function (e) { set({ side: e.target.value, ran: false }); },
+      pick: { has: !!picked, none: !picked, name: picked ? picked.name : '', cancel: function () { set({ picked: null }); } },
+      ctx: ctx, zona: zona, gat: gat, g0: grp(0), g1: grp(1), g2: grp(2), g3: grp(3), l0: lnk(0), l1: lnk(1), l2: lnk(2),
+      zt: zt, zc: zc, zk: zk, zh: zh, ch: ch, aim: aim, insp: insp,
+      entry: s.entry, setEntry: function (e) { set({ entry: e.target.value, ran: false }); },
+      stop: s.stop, setStop: function (e) { set({ stop: e.target.value, ran: false }); },
+      target: s.target, setTarget: function (e) { set({ target: e.target.value, ran: false }); },
+      exits: exits, phrase: sideLead + parts.join(' '), preflight: preflight,
+      warn: { has: !!warnText, text: warnText },
+      ran: !!s.ran, ranText: warnText ? 'Antes de probar hay que resolver el aviso.' : 'En la app, aquí correría la fase 1 y se abriría «Probar», con los trades y su gráfico.',
+      run: function () { set({ ran: true }); },
+      over: function (e) { e.preventDefault(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ficha rápida de la simulación manual</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E4FD8}a:hover{color:#133A9E}
+</style>
+</helmet>
+<div style="width: 1123px; height: 794px; box-sizing: border-box; padding: 44px 48px; background: #FFFFFF; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #131722; display: flex; flex-direction: column; gap: 22px">
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #131722; padding-bottom: 12px">
+    <div>
+      <div style="font-size: 13px; font-weight: 700; color: #1E4FD8; letter-spacing: 0.06em">FICHA RÁPIDA · APP 1</div>
+      <h1 style="margin: 4px 0 0; font-size: 30px; font-weight: 700">La simulación manual en una hoja</h1>
+    </div>
+    <span style="font-size: 13px; color: #5D606B">Versión 03/12/2026</span>
+  </div>
+
+  <div style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 700">Moverse en el tiempo</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.4">
+        <div><b>Reproducir / Pausa</b><br><span style="color: #434651">De 1x a 50000x.</span></div>
+        <div><b>Una vela más</b><br><span style="color: #434651">Hasta el cierre de la vela y pausa.</span></div>
+        <div><b>Fecha al azar y oculta</b><br><span style="color: #434651">Precio como índice cerca de 100.</span></div>
+        <div><b>Doble clic en una vela</b><br><span style="color: #434651">Con Order Flow, la acerca para leer el footprint.</span></div>
+        <div><b>2.º gráfico</b><br><span style="color: #434651">Otra pestaña que sigue la hora.</span></div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 700">Qué significa cada color</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.4">
+        <div style="display: flex; gap: 12px; align-items: center"><span style="width: 28px; height: 18px; border-radius: 3px; background: #089981; flex-shrink: 0"></span>Alcista, largo, objetivo</div>
+        <div style="display: flex; gap: 12px; align-items: center"><span style="width: 28px; height: 18px; border-radius: 3px; background: #F23645; flex-shrink: 0"></span>Bajista, corto, stop</div>
+        <div style="display: flex; gap: 12px; align-items: center"><span style="width: 28px; height: 18px; border-radius: 3px; background: #1E4FD8; flex-shrink: 0"></span>POC, selección, tu marca</div>
+        <div style="display: flex; gap: 12px; align-items: center"><span style="width: 28px; height: 28px; border-radius: 14px; background: #1E4FD8; color: #FFF; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0">1</span>Nivel elegido para el análisis</div>
+        <div style="display: flex; gap: 12px; align-items: center"><span style="width: 28px; height: 18px; border-radius: 3px; border: 2px dashed #5D606B; box-sizing: border-box; flex-shrink: 0"></span>Punteado: aún no se sabe</div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px; background: #FDECEE; border-radius: 12px; padding: 20px">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 700; color: #A3162A">Cinco reglas que no se rompen</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.4; color: #3D0E16">
+        <div>1 · Toda orden lleva stop.</div>
+        <div>2 · Mismo riesgo por trade: compara en R.</div>
+        <div>3 · La fase 3 se mira una sola vez.</div>
+        <div>4 · Los Elementos OF ayudan a leer; no son señales.</div>
+        <div>5 · Si gana, pregunta: ¿más que el azar?</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 32px; font-size: 14px; color: #434651; border-top: 1px solid #E0E3EB; padding-top: 12px">
+    <span><b style="color: #131722">App 1</b> · backend 9000 · página 5173</span>
+    <span><b style="color: #131722">Suite</b> · 13000 · 13001</span>
+    <span><b style="color: #131722">Bot</b> · 5000</span>
+    <span style="margin-left: auto">Ayuda completa: centro de ayuda › Problemas</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1123,"height":794}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

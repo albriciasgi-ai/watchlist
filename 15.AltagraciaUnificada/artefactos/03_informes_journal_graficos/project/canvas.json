@@ -1,0 +1,60 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-03T20:00:00Z"
+ },
+ "title": "Informes del journal más gráficos · 3 prototipos",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 1500,
+   "title": "A · Respuestas primero"
+  },
+  "Viaje.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 2500,
+   "title": "B · El viaje del trade"
+  },
+  "Semaforo.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 1240,
+   "title": "C · Semáforo por estrategia",
+   "is_interactive": true
+  },
+  "Combinado.dc.html": {
+   "x": 0,
+   "y": 1620,
+   "w": 1280,
+   "h": 2900,
+   "title": "D · A + B + C, más bonito",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Viaje.dc.html",
+  "Semaforo.dc.html",
+  "Combinado.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "Informes del journal · 3 prototipos con tus datos de los últimos 30 días",
+   "kind": "title1",
+   "maxW": 4000
+  }
+ },
+ "designSystems": []
+}

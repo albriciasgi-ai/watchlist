@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Panel · Detectores</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<aside aria-label="Panel de la Watchlist, pestaña Detectores" style="width: 380px; height: 768px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px 12px; border-bottom: 1px solid #E4E5E5">
+<div role="tablist" aria-label="Panel" style="display: flex; gap: 2px; padding: 3px; background: #F5F6F8; border-radius: 8px; font-size: 12px">
+<a href="Main.dc.html" role="tab" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; color: #5F6670; text-decoration: none">Mercado</a>
+<a href="Panel-Scanner.dc.html" role="tab" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; color: #5F6670; text-decoration: none">Scanner <b style="font-size: 10px; color: #1F4FE0">23</b></a>
+<span role="tab" aria-selected="true" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; background: #FFFFFF; color: #1F2328; font-weight: 600; box-shadow: 0 1px 2px rgba(31, 35, 40, 0.10)">Detectores <b style="font-size: 10px; color: #8A4100">5</b></span>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; overflow: hidden">
+<div style="font-size: 11px; color: #5F6670; line-height: 1.4">Lo que el servidor detecta solo, al cierre de cada vela. Ninguno envía órdenes: anotan para la central de confluencia.</div>
+
+<section style="border: 1px solid #E4E5E5; border-radius: 8px; overflow: hidden">
+<div style="padding: 9px 11px; display: flex; align-items: center; gap: 8px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #7B1FA2"></span>
+<b style="font-size: 12.5px">Swing del servidor</b>
+<span style="flex: 1"></span>
+<span style="font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69">VIGILANDO</span>
+<button type="button" role="switch" aria-checked="true" aria-label="Swing del servidor" style="position: relative; width: 32px; height: 18px; border-radius: 9px; border: 0; padding: 0; background: #089981"><span style="position: absolute; top: 2px; left: 16px; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></button>
+</div>
+<div style="padding: 0 11px 8px; display: flex; gap: 6px; flex-wrap: wrap; font-size: 10.5px">
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">1m</span>
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">11 monedas</span>
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">hoy 412 señales</span>
+<span style="padding: 1px 7px; border-radius: 4px; background: #EAEFFF; color: #1F4FE0">vigilar en 15m</span>
+</div>
+<div style="border-top: 1px solid #F0F1F3">
+<sc-for list="{{swing}}" as="e" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 38px 46px minmax(0, 1fr) 64px; gap: 6px; align-items: center; padding: 5px 11px; font-size: 11.5px; border-bottom: 1px solid #F5F6F8">
+<span style="color: #8A9099">{{e.t}}</span><b>{{e.sym}}</b>
+<sc-if value="{{e.high}}" hint-placeholder-val="{{ true }}"><span style="color: #C2172C">▼ swing alto</span></sc-if>
+<sc-if value="{{e.low}}" hint-placeholder-val="{{ false }}"><span style="color: #067D69">▲ swing bajo</span></sc-if>
+<span style="text-align: right">{{e.price}}</span>
+</div>
+</sc-for>
+</div>
+<a href="Main.dc.html" style="display: block; padding: 6px 11px; font-size: 11px; text-decoration: none">Ver todas y sus monedas ›</a>
+</section>
+
+<section style="border: 1px solid #E4E5E5; border-radius: 8px; overflow: hidden">
+<div style="padding: 9px 11px; display: flex; align-items: center; gap: 8px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #2962FF"></span>
+<b style="font-size: 12.5px">Sabios de Williams y SMC</b>
+<span style="flex: 1"></span>
+<span style="font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69">VIGILANDO</span>
+<button type="button" role="switch" aria-checked="true" aria-label="Sabios de Williams y SMC" style="position: relative; width: 32px; height: 18px; border-radius: 9px; border: 0; padding: 0; background: #089981"><span style="position: absolute; top: 2px; left: 16px; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></button>
+</div>
+<div style="padding: 0 11px 8px; display: flex; gap: 6px; flex-wrap: wrap; font-size: 10.5px">
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">4h</span>
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">todas (20)</span>
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">hoy 3</span>
+</div>
+<div style="border-top: 1px solid #F0F1F3; display: grid; grid-template-columns: 38px 46px minmax(0, 1fr); gap: 6px; align-items: center; padding: 5px 11px; font-size: 11.5px">
+<span style="color: #8A9099">16:00</span><b>AVAX</b><span>BOS bajista, estructura mayor · 6.41</span>
+</div>
+</section>
+
+<section style="border: 1px solid #E4E5E5; border-radius: 8px; overflow: hidden">
+<div style="padding: 9px 11px; display: flex; align-items: center; gap: 8px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #F57C00"></span>
+<b style="font-size: 12.5px">DX en vivo</b>
+<span style="flex: 1"></span>
+<span style="font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69">REGISTRANDO</span>
+<button type="button" role="switch" aria-checked="true" aria-label="DX en vivo" style="position: relative; width: 32px; height: 18px; border-radius: 9px; border: 0; padding: 0; background: #089981"><span style="position: absolute; top: 2px; left: 16px; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></button>
+</div>
+<div style="padding: 0 11px 9px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<div style="padding: 6px 8px; border-radius: 6px; background: #F7F8FA; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 10px; color: #5F6670">Trades</span><b style="font-size: 13px">88</b></div>
+<div style="padding: 6px 8px; border-radius: 6px; background: #F7F8FA; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 10px; color: #5F6670">R por trade</span><b style="font-size: 13px; color: #C2172C">−0.04</b></div>
+<div style="padding: 6px 8px; border-radius: 6px; background: #F7F8FA; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 10px; color: #5F6670">Esperando</span><b style="font-size: 13px">14</b></div>
+</div>
+</section>
+
+<section style="border: 1px solid #E4E5E5; border-radius: 8px; overflow: hidden">
+<div style="padding: 9px 11px; display: flex; align-items: center; gap: 8px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #00796B"></span>
+<b style="font-size: 12.5px">Reglas en vivo</b>
+<span style="font-size: 11px; color: #5F6670">Impulso, FVG nuevo, B1</span>
+<span style="flex: 1"></span>
+<button type="button" role="switch" aria-checked="true" aria-label="Reglas en vivo" style="position: relative; width: 32px; height: 18px; border-radius: 9px; border: 0; padding: 0; background: #089981"><span style="position: absolute; top: 2px; left: 16px; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF"></span></button>
+</div>
+<div style="padding: 0 11px 9px; display: flex; gap: 6px; flex-wrap: wrap; font-size: 10.5px">
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">4h · 50 monedas</span>
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">2 abiertas</span>
+<span style="padding: 1px 7px; border-radius: 4px; background: #F2F3F5; color: #3B4048">próxima lectura a los 3 meses</span>
+</div>
+</section>
+
+<span style="flex: 1"></span>
+<a href="Main.dc.html" style="font-size: 11px; text-decoration: none">Las estrategias armadas están en Semáforos ›</a>
+</div>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":380,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const swing = [
+      { t: '20:31', sym: 'BTC', high: true, price: '60,235.0' },
+      { t: '20:29', sym: 'SOL', high: false, price: '71.21' },
+      { t: '20:15', sym: 'ETH', high: true, price: '1,663.9' },
+    ].map(e => ({ ...e, low: !e.high }));
+    return { swing };
+  }
+}
+</script>
+</body>
+</html>
