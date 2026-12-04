@@ -19,6 +19,8 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 **Después, el mismo día** («siguen abriéndose ventanas negras»): la suite que corría era la de la versión anterior y «Reiniciar» de la bandeja reinicia solo la ventana. Ahora la app, al abrirse, reinicia sola la suite y App 1 lanzados sin consola por la versión anterior; el bot solo se marca (↻). «Reiniciar» pasa a «Reiniciar la ventana (los servidores siguen)». `run_checks.cjs` suma 1 (31).
 
+**Y después:** un «EBUSY … suite.log» en la página de estado, porque la ventana se reinició mientras la suite arrancaba y la nueva intentó lanzar otra. Ahora, si el registro está ocupado, espera el arranque en curso, y el pid se guarda al lanzar. `run_checks.cjs` suma 1 (32).
+
 ---
 
 ### App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe

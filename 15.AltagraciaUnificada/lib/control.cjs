@@ -33,6 +33,8 @@ class Control {
       p.held = !!this.settings.held[name];
       p.on('held', () => this.setHeld(name, p.held));
       p.on('launched', () => this.rememberPid(name));
+      p.on('spawned', () => this.rememberPid(name));
+      p.on('adopt', () => { this.adopt(name).catch(() => {}); });
     }
   }
 

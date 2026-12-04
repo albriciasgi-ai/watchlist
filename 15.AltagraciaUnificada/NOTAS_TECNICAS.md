@@ -164,3 +164,15 @@ Juntarlas en una sola página queda para después, si hace falta.
 **Probado:**
 - `run_checks.cjs`: 31 de 31, con una prueba que lanza un proceso como la versión anterior y lo reconoce;
 - en la app de prueba, una suite lanzada a la manera vieja, con su pid guardado: al abrir la app se reinició sola y quedó colgando del `cmd` del lanzador.
+
+## Un segundo arranque mientras el primero arranca (03/12)
+
+**Visto en su PC:** «error · EBUSY: resource busy or locked, open …suite.log» en la página de estado.
+
+**Causa:** la app empezó a reiniciar la suite (la de la versión anterior) y, 3 s después, se reinició la ventana desde el menú. La ventana nueva no vio responder a la suite que arrancaba, intentó lanzar otra y encontró el registro abierto por el `cmd` de la primera (`>>` lo abre sin dejar escribir a otros). 17 s después la primera respondió y la app la usó.
+
+**Cambio** (`lib/procs.cjs`, `lib/control.cjs`):
+- antes de lanzar suelto se prueba abrir el registro; si está ocupado (`EBUSY`), hay otro arranque en curso y se espera a que responda (`waitOther`) en lugar de lanzar otro;
+- el pid se guarda al lanzar (`spawned`), no al responder; uno que responde tras la espera se reconoce (`adopt`).
+
+**Probado:** `run_checks.cjs`, 32 de 32. La prueba nueva lanza un segundo arranque 1.5 s después del primero, que tarda 4 s: espera, no lanza otro, y el pid queda guardado.

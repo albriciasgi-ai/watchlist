@@ -401,6 +401,24 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     await ctl2.stop('app1', { ask: false, hold: false });
   });
 
+  await check('un segundo arranque mientras el primero arranca: espera, no lanza otro', async () => {
+    const sysproc = require('../lib/sysproc.cjs');
+    const p = fakeProc(15925, 'app1', { orphan: true, detached: true, delay: 4 });
+    const q = fakeProc(15925, 'app1', { orphan: true, detached: true, delay: 4 });
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj11.json') });
+    const first = p.ensure();
+    await wait(1500); // el primero arranca (escucha a los 4 s) y tiene su registro abierto
+    const second = await q.ensure();
+    assert.strictEqual(second, true);
+    assert.match(q.detail, /ya corría/);
+    assert.strictEqual(q.orphanPid, null, 'no lanzo otro');
+    assert.strictEqual(await first, true);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(TMP, 'aj11.json'), 'utf-8')).pids.a > 0, 'el pid quedo guardado');
+    const chain = await sysproc.portChain(15925);
+    assert.strictEqual(chain[0].ppid, p.orphanPid);
+    await ctl.stop('a', { ask: false, hold: false });
+  });
+
   await check('confirmacion del bot: posiciones, sin stop y ordenes', async () => {
     const fb = { positions: [{ symbol: 'BTCUSDT', side: 'Sell', size: 0.01, stopLoss: 90000 }, { symbol: 'ETHUSDT', side: 'Buy', size: 1, stopLoss: null }], orders: [{}, {}] };
     const c = spawnOutside(15920, 'bot', { FAKE_BOT: JSON.stringify(fb) });
