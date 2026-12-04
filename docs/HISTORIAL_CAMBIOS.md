@@ -3,6 +3,22 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Indicador Contexto OI (Respaldo y Liquidaciones)
+
+**Pedido:** un indicador con el open interest, el delta y el volumen, con dos modos: movimientos con respaldo (OI subiendo, delta a favor y volumen creciendo como filtro) y liquidaciones (caída brusca del OI con delta y volumen grandes, normalmente barriendo un swing). Primero 3 prototipos; eligió el C con el histograma de A, y después pidió poder apagar la barra y el histograma por separado, con los colores del histograma iguales a los de la barra (prototipo E, https://claude.ai/artifact/SjjFAcWRaPvibyYjnKar6S).
+
+**Cambios:**
+1. **`indicators/oiContext.js`** (nuevo): el cálculo de los dos modos, sin mirar al futuro (OI al cierre de cada vela, swings confirmados).
+2. **`indicators/OIContextIndicator.js`** (nuevo): panel con barra de confluencia e histograma del cambio del OI, los dos con los mismos colores (verde, rojo, tenue, gris y ámbar) y cada uno con su interruptor; sobre el precio, la tarjeta «Contexto ahora» con ✓/✗ del OI, el delta y el volumen, y las liquidaciones numeradas (el mismo número en el precio, el histograma y la tarjeta).
+3. **`OIContextSettings.jsx`** (nuevo): ajustes de los dos modos y de lo que se dibuja, por moneda.
+4. **Registrado** en la simulación de App 1, el 2.º gráfico, el backtesting global y el gráfico de la suite (y por eso en la app 15).
+5. **Manual:** `app1/ind-oi.md` con la sección del Contexto OI, `app1/indicadores.md` y un síntoma más en el diagnóstico.
+
+**IMPORTANTE:**
+- Probado en una copia aislada de App 1 (BTC 15m, 09-10/10/2025, a 1366x768): tarjeta, números, panel y los interruptores, sin errores en la consola. Sin probar en la suite en vivo ni dentro de la app 15 (usa el mismo código).
+- No está medido: es contexto, no una señal. Sin Order Flow encendido el delta es el estimado (lo dice la tarjeta). En la prueba salieron 5 liquidaciones en día y medio, ninguna en un swing intacto: los umbrales de fábrica pueden necesitar ajuste.
+- Falta lo que el prototipo mostraba como salida (Semáforos, bloque de la cocina, aviso por Telegram, medida del journal).
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
 
 **Pedido:** «enviar mensajes a telegram y a un correo electrónico cada que se abra una posición, ya sea de manera manual, semiautomática o automática»; el correo con la información del trade y Telegram con la orden y la imagen del journal. Y revisar qué tipos de órdenes manda la app a Bybit.

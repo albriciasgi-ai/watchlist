@@ -21,6 +21,7 @@ import OrderFlowElementsSettings from '@app1/components/OrderFlowElementsSetting
 import OrderFlowSetupsSettings from '@app1/components/OrderFlowSetupsSettings';
 import VPPeriodicSettings from '@app1/components/VPPeriodicSettings';
 import ResponseVolumeSettings from '@app1/components/ResponseVolumeSettings';
+import OIContextSettings from '@app1/components/OIContextSettings';
 import VPASettings from '@app1/components/VPASettings';
 import WilliamsSettings from '@app1/components/WilliamsSettings';
 import SMCSettings from '@app1/components/SMCSettings';
@@ -110,7 +111,7 @@ function closeFrame(start, end, preferred) {
 }
 
 const DEFAULT_STATES = {
-  'Volume Delta': true, 'Volume Profile': false, 'CVD': false, 'Open Interest': false, 'OI-Volume Confluence': false,
+  'Volume Delta': true, 'Volume Profile': false, 'CVD': false, 'Open Interest': false, 'OI-Volume Confluence': false, 'Contexto OI': false,
   'Order Flow': true, 'FVG': false, 'EMA': false, 'VP Periodic': false, 'Volumen de Respuesta': false, 'Lector VPA': false, 'Liquidaciones': false,
   'Liquidaciones Hyperliquid': false,
   'Elementos OF': false, 'VWAP': false, 'Range Detection': false, 'Rangos horizontales': false, 'Rejection Patterns': false, 'Double Top/Bottom': false,
@@ -120,13 +121,13 @@ const DEFAULT_STATES = {
 };
 const WITH_SETTINGS = new Set([
   'Volume Profile', 'Range Detection', 'Rejection Patterns', 'Support & Resistance', 'S&R v2', 'VWAP', 'Double Top/Bottom',
-  'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'EMA', 'VP Periodic', 'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF',
+  'Swing Detector', 'OI-Volume Confluence', 'Contexto OI', 'Order Flow', 'FVG', 'EMA', 'VP Periodic', 'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF',
   'Rangos horizontales', 'Estructura SMC', ...WILLIAMS_NAMES,
 ]);
 // Acciones de EE. UU. (30/11/2026, docs/PLAN_ACCIONES_SUITE.md, fase 2): sin interés abierto, liquidaciones ni
 // Hyperliquid (son de los futuros), y el Swing del servidor todavía no las vigila. Con una acción a la vista no se
 // ofrecen ni se encienden; lo elegido para cripto queda igual
-const STOCK_HIDDEN = ['Open Interest', 'OI-Volume Confluence', 'Liquidaciones', 'Liquidaciones Hyperliquid', 'Swing Detector'];
+const STOCK_HIDDEN = ['Open Interest', 'OI-Volume Confluence', 'Contexto OI', 'Liquidaciones', 'Liquidaciones Hyperliquid', 'Swing Detector'];
 const STOCK_OFF = Object.fromEntries(STOCK_HIDDEN.map(name => [name, false]));
 const DEFAULT_VP_CONFIG = {
   mode: 'dynamic', rowCount: 100, valueAreaPercent: 70, hideWhenFixedRanges: false, showPOC: true, showVAH: true, showVAL: true,
@@ -1268,6 +1269,15 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
             symbol={symbol}
             indicator={current.getResponseVolumeIndicator()}
             onApply={(settings) => applyToAll(m => m.getResponseVolumeIndicator().updateConfig(settings))}
+            onClose={closeSettings}
+          />
+        );
+      case 'Contexto OI':
+        return (
+          <OIContextSettings
+            symbol={symbol}
+            indicator={current.getOIContextIndicator()}
+            onApply={(settings) => applyToAll(m => m.getOIContextIndicator().updateConfig(settings))}
             onClose={closeSettings}
           />
         );

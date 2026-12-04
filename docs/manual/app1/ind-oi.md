@@ -3,7 +3,7 @@ id: app1.ind-oi
 app: app1
 pantalla: app1:manual/indicadores
 tipo: referencia
-titulo: Interés abierto (Open Interest y OI-Volume Confluence)
+titulo: Interés abierto (Open Interest, OI-Volume Confluence y Contexto OI)
 capitulo: 04 · Indicadores
 orden: 8
 actualizado: 2026-12-04
@@ -12,6 +12,9 @@ archivos:
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/OpenInterestIndicator.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/OIVolumeConfluenceIndicator.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/OIVolumeConfluenceSettings.jsx
+  - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/OIContextIndicator.js
+  - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/oiContext.js
+  - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/OIContextSettings.jsx
   - 1.Altagracia_Crypto_Backtester/Backtester/backend/oi_store.py
 ---
 
@@ -49,8 +52,44 @@ Pone el delta del volumen y el cambio del OI en la misma escala (z-score de las 
 
 > [nota] Los ajustes de la confluencia no se guardan: al recargar la página vuelven los de fábrica.
 
+## Contexto OI: respaldo y liquidaciones
+
+Un indicador aparte (apagado de fábrica) que lee el OI, el delta y el volumen para dos preguntas: ¿el movimiento tiene
+posiciones nuevas detrás? y ¿alguien acaba de ser sacado a la fuerza en un swing?
+
+- **Respaldo (verde o rojo):** en las últimas **6** velas el OI sube (más de **0.1 %**, con pendiente positiva), la suma
+  del delta va hacia el mismo lado que el precio y el volumen medio de las **3** últimas velas supera en **5 %** al de las 3
+  anteriores. Verde si el delta es positivo, rojo si es negativo. **Tenue:** OI y delta a favor pero sin el volumen.
+  **Gris:** sin respaldo.
+- **Liquidación (ámbar, numerada):** en una vela el OI cae más de **3** veces su cambio medio de las **20** anteriores, el
+  delta pasa de **2** veces su media y el volumen de **2.5** veces la suya. Delta positivo: se liquidan cortos, lectura
+  bajista. Negativo: se liquidan largos, lectura alcista. Si la mecha llega a un swing que nadie había superado (de
+  **5** velas a cada lado, hasta **150** velas atrás, con **0.15 %** de margen), dice cuál; sin swing cerca, el número sale tenue.
+
+Lo que dibuja:
+
+1. **Panel «Contexto OI»** con dos partes que se encienden y apagan por separado en sus ajustes: la **barra de
+   confluencia** (el estado de cada vela) y el **histograma** del cambio del OI por vela. Las dos usan los mismos colores.
+   Con las dos apagadas el panel desaparece y el precio gana ese alto.
+2. **Tarjeta «Contexto ahora»** arriba a la izquierda del precio: el estado de la última vela cerrada a la vista
+   («Respaldo alcista · 3/3») y por qué, con ✓ o ✗ en el OI, el delta y el volumen; debajo, las dos últimas liquidaciones
+   a la vista («1. Liq. de largos · barrió el swing bajo · hace 5 velas»).
+3. **Números ámbar** en las velas de liquidación: el mismo número en el precio, en el histograma y en la tarjeta.
+
+En sus ajustes (⚙️ en la lista) se cambian los umbrales de los dos modos y lo que se dibuja. Valen para todos los
+marcos de la moneda y se guardan en el navegador. Cada vela entra con su lectura en «Incluir en el análisis», y las
+liquidaciones se pueden elegir como marcas.
+
+> [cuidado] Todavía no está medido: es contexto, no una señal. El delta es el real solo con **Order Flow** encendido y
+> footprints en todas las velas de la ventana; si no, es el estimado (el volumen con el signo del color de la vela) y la
+> tarjeta dice «(estimado)». Una vela de barrido con mecha larga puede salir con el signo al revés: para el modo de
+> liquidaciones conviene tener el Order Flow encendido.
+
 ## Errores comunes
 
+- **El Contexto OI está encendido pero no veo su panel:** apagaste la barra de confluencia y el histograma en sus ajustes; enciende al menos uno.
+- **La tarjeta dice «Sin datos de OI para estas velas»:** la fecha está fuera del OI guardado de la moneda.
+- **En 1m o 5m casi no salen liquidaciones:** el OI viene cada 5 minutos; la caída dentro de la vela no se ve.
 - **«Requiere Volume Delta y Open Interest activos»** en el panel de la confluencia: enciende los dos.
 - **«Sin datos de OI para este periodo (Bybit no tiene datos tan antiguos)»:** la fecha es anterior al primer dato. Si dice «Datos de OI disponibles desde: …», avanza hasta esa fecha.
 - **El OI se ve plano al final:** la fecha es posterior al último dato guardado de esa moneda.
@@ -61,6 +100,7 @@ Pone el delta del volumen y el cambio del OI en la misma escala (z-score de las 
 - **BTC** lee el OI de 5 minutos de `OrderFlowData/oi/BTCUSDT_5min.csv` (desde agosto de 2020). 15m, 1h y 4h toman el dato del inicio de cada vela, como los entrega Bybit. Sin ese archivo, la moneda usa el OI que se bajó con sus velas.
 - El delta que usa la confluencia es el de Volume Delta: real si la moneda tiene almacén, estimado por el color de la vela si no.
 - Los dos indicadores solo reciben las velas a la vista: no ven el futuro.
+- **Contexto OI** usa el OI **al cierre** de cada vela (el dato de 5 minutos en la hora de cierre; si la vela sigue abierta, el último conocido) y no el del inicio, como el panel Open Interest. Un swing cuenta desde que cierra la última vela de su derecha. Calcula solo las velas a la vista con la historia que piden sus ventanas.
 - El OI de 5 minutos de Bybit y Binance que usa el backtesting global es otra serie (`OrderFlowData/oi/5m/`); este gráfico no la usa.
 
 > [cuidado] El OI es una ayuda de lectura. Las reglas de Byko probadas con él en el backtesting global (trampa de absorción con el salto del OI, purga de OI, ruptura tras acumulación con el OI sostenido) no le ganaron al azar; la purga de OI perdió como el azar en 1 hora.
@@ -70,3 +110,5 @@ Pone el delta del volumen y el cambio del OI en la misma escala (z-score de las 
 - Confluencia: verde los dos suben, rojo los dos bajan; z de 1.5 o más.
 - Requiere Volume Delta y Open Interest encendidos.
 - Los ajustes de la confluencia no se guardan.
+- Contexto OI: verde o rojo con OI, delta y volumen a favor; ámbar numerado, liquidación en un swing.
+- Barra de confluencia e histograma se apagan por separado; la tarjeta dice el estado de ahora.

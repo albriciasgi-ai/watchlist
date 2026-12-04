@@ -35,6 +35,7 @@
     "preguntas": [
       { "pregunta": "¿El indicador dice que no tiene datos de esa fecha o de esa moneda?", "pista": "Lo dice sobre el gráfico o en su panel. Liquidaciones, por ejemplo, empieza en julio de 2021 y solo en las monedas con datos de Coinalyze.", "malo": "si", "causa": "La fecha o la moneda quedan fuera de lo que tiene ese indicador.", "hacer": "Elige una fecha dentro de su cobertura, u otra moneda." },
       { "pregunta": "¿Necesita velas a su derecha para confirmarse (Swing, fractales, Double Top/Bottom)?", "pista": "Esos indicadores aparecen unas velas después, cuando ya se pueden conocer.", "malo": "si", "causa": "Todavía no se puede conocer: la app no muestra el futuro.", "hacer": "Avanza unas velas con «Una vela más»." },
+      { "pregunta": "¿Es el Contexto OI y no ves su panel?", "pista": "Su panel tiene dos partes: la barra de confluencia y el histograma.", "malo": "si", "causa": "Las dos partes están apagadas en sus ajustes; el panel desaparece y solo quedan la tarjeta y los números.", "hacer": "Abre sus ajustes (⚙️ en la lista) y enciende la barra de confluencia, el histograma o los dos." },
       { "pregunta": "¿Recargaste la página después de cambiar sus ajustes?", "pista": "", "malo": "no", "causa": "El gráfico sigue con lo calculado antes.", "hacer": "Recarga la página: los ajustes quedan guardados." }
     ]
   },

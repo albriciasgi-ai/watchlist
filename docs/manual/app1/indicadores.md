@@ -13,6 +13,7 @@ archivos:
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/IndicatorManager.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/panelLayout.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/MiniChart.jsx
+  - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/backtesting/ChartIndicatorSettings.jsx
 ---
 
 El botón **Indicadores** del encabezado abre la lista de todo lo que se puede dibujar sobre el gráfico de la simulación.
@@ -54,7 +55,7 @@ Si el gráfico del marco todavía no terminó de cargar, sale: «Error: El gráf
 | Williams y SMC | Alligator, Fractales, Tres sabios, Zonas de Williams, AO, AC, Gator, MFI, Estructura SMC | [Williams y SMC](pagina:app1.ind-williams-smc) |
 | VPA | Lector VPA, Volumen de Respuesta | [VPA y Volumen de Respuesta](pagina:app1.ind-vpa) |
 | Liquidaciones | Liquidaciones | [Liquidaciones](pagina:app1.ind-liquidaciones) |
-| Interés abierto | Open Interest, OI-Volume Confluence | [Interés abierto](pagina:app1.ind-oi) |
+| Interés abierto | Open Interest, OI-Volume Confluence, Contexto OI | [Interés abierto](pagina:app1.ind-oi) |
 | Order flow | Order Flow (footprints), Elementos OF | [Footprints](pagina:app1.of-footprints) y [Elementos OF](pagina:app1.of-elementos) |
 
 ## Los paneles de abajo
@@ -64,7 +65,7 @@ Si el gráfico del marco todavía no terminó de cargar, sale: «Error: El gráf
 2. **▲ ▼ de un panel:** lo sube o lo baja entre los demás. El volumen queda siempre fijo bajo el precio.
 3. **El borde de arriba de cada panel** (aquí el del CVD): arrástralo para darle más o menos alto. El precio cede o recibe la diferencia.
 
-Los indicadores con panel propio son Volume Delta, CVD, Open Interest, OI-Volume Confluence, Lector VPA, Volumen de Respuesta, AO, AC, Gator, MFI y la tabla de la vela de Elementos OF. Los demás se dibujan sobre las velas.
+Los indicadores con panel propio son Volume Delta, CVD, Open Interest, OI-Volume Confluence, Contexto OI, Lector VPA, Volumen de Respuesta, AO, AC, Gator, MFI y la tabla de la vela de Elementos OF. Los demás se dibujan sobre las velas.
 
 ## Errores comunes
 

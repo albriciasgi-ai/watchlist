@@ -17,6 +17,7 @@ import OrderFlowElementsSettings from '../OrderFlowElementsSettings';
 import OrderFlowSetupsSettings from '../OrderFlowSetupsSettings';
 import VPPeriodicSettings from '../VPPeriodicSettings';
 import ResponseVolumeSettings from '../ResponseVolumeSettings';
+import OIContextSettings from '../OIContextSettings';
 import VPASettings from '../VPASettings';
 import WilliamsSettings from '../WilliamsSettings';
 import SMCSettings from '../SMCSettings';
@@ -30,7 +31,7 @@ import { WILLIAMS_NAMES } from '../indicators/williams.js';
 // Indicadores con modal de ajustes
 export const WITH_SETTINGS = new Set([
   'Volume Profile', 'Range Detection', 'Rejection Patterns', 'Support & Resistance', 'S&R v2', 'VWAP',
-  'Double Top/Bottom', 'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'EMA', 'VP Periodic',
+  'Double Top/Bottom', 'Swing Detector', 'OI-Volume Confluence', 'Contexto OI', 'Order Flow', 'FVG', 'EMA', 'VP Periodic',
   'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF', 'Rangos horizontales', 'Estructura SMC', 'Alligator', 'Fractales', 'Tres sabios', 'Zonas de Williams', 'AO', 'AC', 'Gator', 'MFI'
 ]);
 
@@ -268,6 +269,15 @@ const ChartIndicatorSettings = ({
           symbol={symbol}
           indicator={current.getResponseVolumeIndicator()}
           onApply={(settings) => applyHere(m => m.getResponseVolumeIndicator().updateConfig(settings))}
+          onClose={close}
+        />
+      );
+    case 'Contexto OI':
+      return (
+        <OIContextSettings
+          symbol={symbol}
+          indicator={current.getOIContextIndicator()}
+          onApply={(settings) => applyHere(m => m.getOIContextIndicator().updateConfig(settings))}
           onClose={close}
         />
       );

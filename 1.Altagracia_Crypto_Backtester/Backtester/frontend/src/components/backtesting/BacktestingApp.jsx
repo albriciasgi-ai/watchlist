@@ -32,6 +32,7 @@ import OrderFlowElementsSettings from '../OrderFlowElementsSettings';
 import OrderFlowSetupsSettings from '../OrderFlowSetupsSettings';
 import VPPeriodicSettings from '../VPPeriodicSettings';
 import ResponseVolumeSettings from '../ResponseVolumeSettings';
+import OIContextSettings from '../OIContextSettings';
 import VPASettings from '../VPASettings';
 import DrawingToolbar from '../drawing/DrawingToolbar';
 import DrawingSidebar from '../drawing/DrawingSidebar'; // 🎯 OPTIMIZACIÓN UI: Sidebar vertical
@@ -108,6 +109,7 @@ const BacktestingApp = () => {
       "CVD": false,
       "Open Interest": true, // Habilitado en todos los timeframes (backend usa intervalo OI adaptativo)
       "OI-Volume Confluence": true, // 🎯 Confluencia OI-Volumen (muestra cuando movimientos son fuertes/débiles)
+      "Contexto OI": false, // Respaldo (OI, delta y volumen) y liquidaciones en swings (04/12)
       "Order Flow": false, // 🎯 Order Flow con Footprints (overlays + sidebar)
       "FVG": false, // Fair value gaps abiertos
       "EMA": false, // Medias móviles exponenciales, varias a la vez
@@ -233,6 +235,7 @@ const BacktestingApp = () => {
   const [showHorizontalRangesSettings, setShowHorizontalRangesSettings] = useState(false);
   const [showVPPeriodicSettings, setShowVPPeriodicSettings] = useState(false);
   const [showResponseVolumeSettings, setShowResponseVolumeSettings] = useState(false);
+  const [showOIContextSettings, setShowOIContextSettings] = useState(false);
   const [showVPASettings, setShowVPASettings] = useState(false);
   const [showLiquidationsSettings, setShowLiquidationsSettings] = useState(false);
   const [showOFElementsSettings, setShowOFElementsSettings] = useState(false);
@@ -2358,6 +2361,7 @@ const BacktestingApp = () => {
     setShowHorizontalRangesSettings(false);
     setShowVPPeriodicSettings(false);
     setShowResponseVolumeSettings(false);
+    setShowOIContextSettings(false);
     setShowVPASettings(false);
     setShowLiquidationsSettings(false);
     setShowOFElementsSettings(false);
@@ -3268,6 +3272,7 @@ const BacktestingApp = () => {
                     'Rangos horizontales': () => setShowHorizontalRangesSettings(true),
                     'VP Periodic': () => setShowVPPeriodicSettings(true),
                     'Volumen de Respuesta': () => setShowResponseVolumeSettings(true),
+                    'Contexto OI': () => setShowOIContextSettings(true),
                     'Lector VPA': () => setShowVPASettings(true),
                     'Liquidaciones': () => setShowLiquidationsSettings(true),
                     'Elementos OF': () => setShowOFElementsSettings(true),
@@ -4033,6 +4038,15 @@ const BacktestingApp = () => {
           indicator={indicatorManagerRef.current.getResponseVolumeIndicator()}
           onApply={(settings) => applyToAllTimeframes(manager => manager.getResponseVolumeIndicator().updateConfig(settings))}
           onClose={() => setShowResponseVolumeSettings(false)}
+        />
+      )}
+
+      {showOIContextSettings && indicatorManagerRef.current && (
+        <OIContextSettings
+          symbol={symbol}
+          indicator={indicatorManagerRef.current.getOIContextIndicator()}
+          onApply={(settings) => applyToAllTimeframes(manager => manager.getOIContextIndicator().updateConfig(settings))}
+          onClose={() => setShowOIContextSettings(false)}
         />
       )}
 
