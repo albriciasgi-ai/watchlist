@@ -10,7 +10,7 @@ import { atrOf } from './williams.js';
 import { DAY_MS, activeSource, binWidthFor, buildZones, money, pickZones, windowRange } from './liquidationZones.js';
 import { pickBands } from '../hlLiquidations.js';
 import { TF_MS } from '../backtesting/replayClock.js';
-import { isBlind, volumeText } from '../backtesting/blindClock.js';
+import { isBlind, maskDate, priceText, volumeText } from '../backtesting/blindClock.js';
 import { alignY, crispWidth } from '../chartPixels.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 
@@ -171,9 +171,12 @@ class OIContextIndicator extends IndicatorBase {
     this._placeLiqs(rows, out, knownUntil, live);
     this.readings = new Map();
     this.order = [];
+    this.rows = rows;
+    this.rowIndex = new Map();
     rows.forEach((row, i) => {
       this.readings.set(row.timestamp, { ...out[i], inProgress: row.inProgress, high: row.high, low: row.low });
       this.order.push(row.timestamp);
+      this.rowIndex.set(row.timestamp, i);
     });
     this.hasOI = rows.some(row => Number.isFinite(row.oi));
   }
@@ -345,6 +348,7 @@ class OIContextIndicator extends IndicatorBase {
 
   renderOverlay(ctx, bounds, visibleCandles, allCandles, priceContext = null) {
     this.marks = [];
+    this.badges = []; // Círculos dibujados en este cuadro, para abrir su detalle con un clic
     if (!visibleCandles?.length) return;
     this.oiIndicator?._loadVisibleRange?.(visibleCandles);
     const knownUntil = priceContext?.knownUntil ?? Date.now();
@@ -372,6 +376,7 @@ class OIContextIndicator extends IndicatorBase {
         const above = reading.liq.side === 'cortos';
         const y = priceContext.priceToY(above ? reading.high : reading.low) + (above ? -r - 5 : r + 5);
         this._badge(ctx, x, y, r, String(k + 1), colors, reading.liq.zone || reading.liq.smc || reading.liq.swing ? 1 : 0.55, reading.liq.hits >= 2);
+        this.badges.push({ x, y, r: r + 4, timestamp, n: k + 1 });
         const id = candleItemId(this.name, `Liquidación de ${reading.liq.side}`, timestamp, null, this.interval);
         this.marks.push({ id, source: this.name, kind: `Liquidación de ${reading.liq.side}`, price: above ? reading.high : reading.low, time: timestamp, mark: true, x, y, r: r + 2 });
       });
@@ -461,6 +466,92 @@ class OIContextIndicator extends IndicatorBase {
       label(`${numbers.join(', ')} · ${smc.dir > 0 ? 'EQH' : 'EQL'} del SMC`, smcEnd, smc.dir > 0 ? y - 2 : y + 14);
     }
     ctx.restore();
+  }
+
+  // ---------- detalle de una señal al hacer clic en su círculo (04/12) ----------
+
+  /** El detalle de la señal bajo el clic, o null. Lo pide el gráfico antes de abrir el menú de niveles */
+  detailAt(x, y) {
+    if (!this.enabled || !this.badges?.length) return null;
+    const hit = this.badges.find(b => Math.hypot(b.x - x, b.y - y) <= b.r);
+    return hit ? this.signalDetail(hit.timestamp, hit.n) : null;
+  }
+
+  _timeText(timestamp) {
+    if (isBlind()) return maskDate(timestamp);
+    const d = new Date(timestamp - 5 * 3600000); // Hora de Colombia, como el resto de la app
+    const two = (v) => String(v).padStart(2, '0');
+    return `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+  }
+
+  _stateShort(reading) {
+    if (!reading) return '–';
+    if (reading.liq) return `Liq. ${reading.liq.side}`;
+    if (reading.state) return reading.state > 0 ? 'Respaldo ↑' : 'Respaldo ↓';
+    if (reading.weak) return reading.weak > 0 ? 'Tenue ↑' : 'Tenue ↓';
+    return 'Sin respaldo';
+  }
+
+  /** Título, renglones y la tabla de las velas alrededor (5 antes y hasta 5 después, solo las ya conocidas) */
+  signalDetail(timestamp, n) {
+    const reading = this.readings.get(timestamp);
+    const i = this.rowIndex?.get(timestamp);
+    const liq = reading?.liq;
+    if (!liq || i === undefined) return null;
+    const rows = this.rows;
+    const c = this.config;
+    const lines = [];
+    lines.push(`${this._timeText(timestamp)} · se liquidaron ${liq.side} · lectura ${liq.bias > 0 ? 'alcista' : 'bajista'}`);
+    lines.push(this.liqDetail(liq));
+    if (liq.zone) {
+      const z = liq.zone;
+      const where = `de ${priceText(z.low, 1)} a ${priceText(z.high, 1)}`;
+      lines.push(z.kind === 'hl'
+        ? `Zona: franja de ${z.side === 'long' ? 'largos' : 'cortos'} ${money(z.usd)} de ${this.zoneSource(z)}, ${where}${z.wallets ? ` · ${z.wallets} cuentas` : ''}`
+        : `Zona: ${money(z.usd)} liquidados en ${z.lookbackDays} d según ${this.zoneSource(z)}, ${where}`);
+    } else if (c.liqAtZone) lines.push('Zona: la mecha no tocó ninguna zona de liquidaciones');
+    if (liq.smc) lines.push(`SMC: barrió ${liq.smc.dir > 0 ? 'EQH' : 'EQL'} en ${priceText(liq.smc.level, 1)}${liq.smc.reclaimed ? ' y cerró de vuelta' : ''} (iguales del ${this._timeText(liq.smc.first)} y el ${this._timeText(liq.smc.second)})`);
+    else if (c.liqAtSmc) lines.push('SMC: no barrió unos iguales en esta vela ni en la anterior');
+    if (liq.swing) lines.push(`Swing ${liq.swing.kind} en ${priceText(liq.swing.price, 1)} (${this._timeText(liq.swing.timestamp)}): ${liq.swing.swept ? 'la mecha lo pasó' : 'la mecha llegó'}`);
+    const checks = liqChecks(liq, c).map(k => `${{ zone: 'zona', smc: 'SMC', swing: 'swing' }[k.key]} ${k.ok ? '✓' : '✗'}`);
+    if (checks.length) lines.push(`Condiciones (${c.liqCombine === 'all' ? 'todas' : 'cualquiera'}): ${checks.join(' · ')}`);
+
+    // Velas alrededor: cambio, volumen contra la media de las 20 antes de la señal, delta, cambio del OI y estado
+    const ref = rows.slice(Math.max(0, i - 20), i).map(r => r.volume);
+    const refVol = ref.length ? ref.reduce((a, b) => a + b, 0) / ref.length : 0;
+    const from = Math.max(0, i - 5);
+    const to = Math.min(rows.length - 1, i + 5);
+    const table = [];
+    let real = true;
+    for (let k = from; k <= to; k++) {
+      const row = rows[k];
+      const r = this.readings.get(row.timestamp);
+      const delta = Number.isFinite(row.realDelta) ? row.realDelta : row.estDelta;
+      if (!Number.isFinite(row.realDelta)) real = false;
+      const prev = k > 0 ? rows[k - 1].oi : null;
+      const doi = Number.isFinite(row.oi) && Number.isFinite(prev) && prev ? (row.oi - prev) / prev * 100 : null;
+      table.push({
+        current: k === i,
+        cells: [
+          k === i ? `${n}` : (k < i ? `−${i - k}` : `+${k - i}`),
+          this._timeText(row.timestamp),
+          `${row.close >= row.open ? '+' : ''}${((row.close - row.open) / row.open * 100).toFixed(2)}%`,
+          refVol > 0 ? `${(row.volume / refVol).toFixed(1)}×` : '–',
+          volumeText(delta, true),
+          doi === null ? '–' : `${doi >= 0 ? '+' : ''}${doi.toFixed(2)}%`,
+          this._stateShort(r) + (row.inProgress ? ' (abierta)' : '')
+        ]
+      });
+    }
+    const after = to - i;
+    return {
+      title: `${n}. Liquidación de ${liq.side}`,
+      color: LIQ_COLOR,
+      lines,
+      columns: ['Vela', 'Hora', 'Cambio', 'Vol.', `Delta${real ? '' : '*'}`, 'OI', 'Estado'],
+      rows: table,
+      note: `${after < 5 ? `Solo ${after} vela${after === 1 ? '' : 's'} después: las demás todavía no se conocen o no están a la vista. ` : ''}Vol.: veces la media de las 20 velas antes de la señal.${real ? '' : ' *Delta estimado (volumen con el signo del color de la vela): enciende Order Flow para el real.'}`
+    };
   }
 
   /** Círculo ámbar con su número; con dos condiciones o más (zona y barrido del SMC, por ejemplo), un aro marcado */

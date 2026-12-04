@@ -563,7 +563,13 @@ vela o la anterior. Condiciones: `liqAtZone`, `liqAtSmc`, `liqAtSwing` con `liqC
 MarginPad…), `birth` y `lookbackDays`. `_drawSources()` dibuja, para cada señal a la vista y antes de los números, la zona
 (desde `birth`, a lo sumo 300 velas, hasta 12 velas después de la señal) o la franja de Hyperliquid, y el nivel de los
 iguales del SMC desde su primer pivote; ajuste `showZones`. Varias señales en la misma zona o los mismos iguales se dibujan
-una vez, con sus números juntos («7, 8 · Liquidaciones (Coinalyze) · 61.9M en 30 d»). Con fecha oculta (`isBlind()`) no se nombra la fuente. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
+una vez, con sus números juntos («7, 8 · Liquidaciones (Coinalyze) · 61.9M en 30 d»).
+
+**Detalle con un clic (04/12):** el indicador guarda los círculos de cada cuadro (`badges`); `detailAt(x, y)` devuelve
+`signalDetail()` (título, renglones, columnas y filas de las velas alrededor, nota). `IndicatorManager.signalDetailAt()`
+pregunta a los indicadores encendidos con `detailAt`, y `MiniChart.handleChartClick` lo muestra en un globo
+(`signalDetail`, con la clase `level-menu`) antes de abrir el menú de niveles; su botón abre ese menú en el mismo punto.
+Las velas son las de `this.rows` (las calculadas, hasta la última a la vista): nunca después de la hora simulada. Con fecha oculta (`isBlind()`) no se nombra la fuente. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
 confirmado antes de la vela, sin superar después, al que la mecha llega con `swingTolPct` de margen.
 
 Probado el 04/12 en una copia aislada (backend 9350, página 9351, receta de `docs/guias/indicadores/LEEME.md`) con BTC 15m

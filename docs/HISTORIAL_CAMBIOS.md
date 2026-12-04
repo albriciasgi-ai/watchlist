@@ -3,6 +3,15 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, el Detalle de una Señal con un Clic
+
+**Pedido:** «que podamos hacer click sobre uno de los círculos y nos muestre un mensaje con la información de esa señal y las velas alrededor».
+
+**Cambios:**
+1. **`OIContextIndicator.js`:** guarda dónde dibujó cada círculo y arma su detalle (`detailAt`, `signalDetail`): hora, lado y lectura, OI/delta/volumen, la zona con su fuente y precios, el barrido del SMC o el swing, las condiciones cumplidas, y una tabla de 5 velas antes y hasta 5 después (cambio, volumen contra la media, delta, cambio del OI, estado). Solo velas ya conocidas.
+2. **`IndicatorManager.signalDetailAt()`** y **`MiniChart.jsx`:** el clic en un círculo abre el globo en vez del menú de niveles; su botón «Incluir en el análisis…» abre ese menú. Sirve en App 1, el 2.º gráfico, el backtesting global, la suite y la app 15.
+3. **Manual** y notas técnicas al día.
+
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, de Dónde Sale Cada Señal Ámbar
 
 **Pedido:** «en el modo de liquidación sería bueno que diga cuál es la fuente de liquidaciones (cuál indicador) y que dibuje la zona horizontal que está mandando el indicador».

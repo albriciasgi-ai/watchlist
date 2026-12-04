@@ -16,6 +16,7 @@ archivos:
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/oiContext.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/OIContextSettings.jsx
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/smcStructure.js
+  - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/MiniChart.jsx
   - 1.Altagracia_Crypto_Backtester/Backtester/backend/oi_store.py
 ---
 
@@ -90,6 +91,11 @@ Lo que dibuja:
 4. **La zona que mandó**, punteada en ámbar: la de Liquidaciones desde que nació (o la franja de Hyperliquid) hasta unas
    velas después de la señal, con su etiqueta («4 · Liquidaciones (Coinalyze) · 65.8M en 30 d»), y la línea de los
    iguales del SMC que barrió, desde su primer pivote («4 · EQL del SMC»). Se apaga en «Sobre el precio».
+5. **Clic en un número ámbar:** abre su detalle. Arriba, la hora, el lado y la lectura; la caída del OI, el delta y el
+   volumen; la zona (monto, días, fuente y precios), el barrido del SMC o el swing, y qué condiciones cumplió. Debajo,
+   una tabla de las **5 velas antes** y **hasta 5 después** (solo las ya conocidas y a la vista): su cambio, el volumen
+   en veces la media de las 20 velas antes de la señal, el delta, el cambio del OI y el estado. «Incluir en el
+   análisis…» abre el menú de siempre de ese punto. Con fecha oculta, las horas salen como «Día 3 14:30».
 
 En sus ajustes (⚙️ en la lista) se cambian los umbrales de los dos modos y lo que se dibuja. Valen para todos los
 marcos de la moneda y se guardan en el navegador. Cada vela entra con su lectura en «Incluir en el análisis», y las
