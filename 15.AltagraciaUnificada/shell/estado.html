@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Estado</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; padding: 24px 32px; gap: 14px; }
+  h1 { font-size: 16px; margin: 0; }
+  p.lead { margin: 0; color: var(--muted); }
+  .steps { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+  .step { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .step .what { font-weight: 600; min-width: 170px; }
+  .step .detail { flex: 1; color: var(--muted); overflow-wrap: anywhere; }
+  .step .detail.bad { color: var(--bad); }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  details { max-width: 1100px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
+  pre { margin: 0; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; font: 11px Consolas, monospace; white-space: pre-wrap; overflow: auto; max-height: 50vh; }
+</style>
+</head>
+<body>
+  <h1 id="title">Preparando…</h1>
+  <p class="lead" id="lead"></p>
+  <div class="steps" id="steps"></div>
+  <details id="logbox"><summary>Salida del armado de las páginas</summary><pre id="log"></pre></details>
+  <script src="comun.js"></script>
+  <script src="estado.js"></script>
+</body>
+</html>

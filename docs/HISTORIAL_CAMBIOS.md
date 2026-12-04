@@ -3,6 +3,34 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Todo se Maneja desde la App, con los Procesos Sueltos
+
+**Pedido:** «que todo se controle desde la app 15 (los servidores y el bot) aunque sean independientes»; después, «con el servidor de la suite desprendido, con todas las medidas de seguridad necesarias y que todo quede centralizado en la app 15». Antes, el mismo día: las pestañas de la suite no tenían cómo volver al Backtester.
+
+**Cambios** (solo `15.AltagraciaUnificada/`):
+1. **Un clic en el punto de cada proceso abre su menú:**
+   - lanzar, reiniciar y detener;
+   - su registro, dentro de la app;
+   - «Al salir de la app»: dejarlo corriendo o cerrarlo.
+2. **También los que lanzó otro** (la app vieja, un `.bat`): se encuentran por su puerto y solo se cierran si se reconocen (un Python con su script).
+3. **Procesos sueltos:** la suite, App 1 y el bot se lanzan sin padre vivo. Si la app se traba, se cae o se cierra con «Finalizar tarea», siguen.
+4. **Seguridad:**
+   - detener pide confirmación;
+   - la del bot dice sus posiciones, sus órdenes y cuáles no tienen stop, y con alguna sin stop pide una segunda;
+   - un proceso detenido a mano queda así hasta «Lanzar», también al reabrir la app;
+   - «Cerrarlo al salir» vale solo para lo que lanzó la app.
+5. **Al abrir la app,** un servidor de la suite con código viejo se reinicia solo (como su app de escritorio). El bot con código viejo solo se marca (↻).
+6. **Las pestañas 2 a 5 de la suite** llevan la misma barra; «Backtester» y Ctrl+2 traen la ventana principal con App 1.
+7. **Pruebas:** `tests/run_checks.cjs` (28).
+
+**IMPORTANTE:**
+- **De fábrica al salir:** la suite y el bot siguen; App 1 se cierra.
+- **Probado en puertos aparte, con capturas:** la suite y App 1 siguieron tras cerrar la app con «Finalizar árbol». Detener, lanzar, reiniciar y el reinicio por código viejo, también.
+- **Sin probar:** con los procesos reales del usuario y con el bot real.
+
+**Ver:** `15.AltagraciaUnificada/CLAUDE.md` y `NOTAS_TECNICAS.md`
+
+---
 
 ### Altagracia Trading Suite - 4 Diciembre 2026: Manual de la Suite, el Día a Día (fase 2, tanda 1)
 
@@ -39,6 +67,32 @@ Las entradas nuevas van arriba, con el mismo formato.
 - **Visto** en una copia aislada de la página, sin servidor: el estado guardado en la ayuda vuelve al gráfico, y el centro se cierra con × y con Esc. Sin ver en Electron.
 
 ---
+
+### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: App 1, la Suite y el Bot en una Sola App de Electron
+
+**Pedido:** tras evaluar la fusión de App 1, la suite y el bot (dificultad media), «arranquemos con la implementación. Que sea una nueva app en otra carpeta y hazlo completamente autónomo y ve haciendo pruebas en cada etapa del proceso».
+
+**Cambios** (solo la carpeta nueva `15.AltagraciaUnificada/`; App 1, la suite y el bot no cambian):
+1. **Una ventana con una barra:**
+   - «Tiempo real» (la página de la suite) y «Backtester» (la de App 1, con la Simulación manual y el Backtesting global), cada una en su origen y su proceso;
+   - a la derecha, el estado de los tres procesos.
+2. **Los procesos:** cada uno se usa si ya corre o se lanza sin ventana.
+   - Se relanzan si se caen.
+   - Al salir se cierran la suite y App 1 propias; el bot sigue, porque protege las posiciones.
+3. **La página de App 1** se arma con su código (`build_app1.mjs`) y llama a su backend por un puente local (9002).
+4. **Las ventanas de las páginas:** las pestañas 2 a 5 de la suite, el 2.º gráfico, el probador y el Observador aparte. Bandeja y sin el freno en segundo plano.
+5. **Pruebas:** `tests/run_checks.cjs` (19), la integración real y la app en Electron con capturas.
+
+**IMPORTANTE:**
+- Se abre con `15.AltagraciaUnificada/INICIAR.bat`.
+- **Probado** en puertos aparte (suite 13500, App 1 9450, bot falso), con la app del usuario abierta y sin tocarla: los dos módulos, el Backtesting global de BTC 15m, las ventanas, el relevo de procesos caídos y la salida.
+- **Sin probar:** con los procesos reales del usuario, lanzar el bot de verdad y la bandeja con el mouse.
+- Los ajustes que App 1 guardaba en el navegador (localhost:9001) no pasan solos: la app es otro origen.
+
+**Ver:** `15.AltagraciaUnificada/CLAUDE.md` y `NOTAS_TECNICAS.md`
+
+---
+
 
 ### Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
 

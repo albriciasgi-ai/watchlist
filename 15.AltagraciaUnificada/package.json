@@ -1,0 +1,15 @@
+{
+  "name": "altagracia-unificada",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Altagracia en una sola app: la suite en tiempo real, el Backtester de App 1 y el bot, en Electron",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check main.cjs && node --check preload.cjs && node tests/run_checks.cjs",
+    "build:app1": "node build_app1.mjs"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}

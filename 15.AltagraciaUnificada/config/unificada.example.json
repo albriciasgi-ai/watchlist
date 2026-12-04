@@ -1,0 +1,18 @@
+{
+  "_nota": "Copia este archivo como unificada.json solo si hace falta cambiar algo. Sin el, valen estos valores de fabrica. La suite usa su propio config/suite.json (puerto, Python y bot).",
+  "app1": {
+    "port": 9000,
+    "web_port": 9002,
+    "python": "..\\1.Altagracia_Crypto_Backtester\\Backtester\\backend\\.venv\\Scripts\\python.exe",
+    "reload": true,
+    "launch": true
+  },
+  "bot": {
+    "url": "http://127.0.0.1:5000",
+    "python": "..\\3.TradingBot_Python\\backend\\.venv\\Scripts\\python.exe",
+    "launch": true
+  },
+  "suite": {
+    "launch": true
+  }
+}

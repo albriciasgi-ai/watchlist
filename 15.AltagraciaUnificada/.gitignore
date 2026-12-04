@@ -1,0 +1,4 @@
+node_modules/
+data/
+app1-web/dist/
+config/unificada.json
