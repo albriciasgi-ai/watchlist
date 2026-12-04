@@ -33,6 +33,8 @@ class Control {
       p.held = !!this.settings.held[name];
       p.on('held', () => this.setHeld(name, p.held));
       p.on('launched', () => this.rememberPid(name));
+      p.on('spawned', () => this.rememberPid(name));
+      p.on('adopt', () => { this.adopt(name).catch(() => {}); });
     }
   }
 
@@ -80,10 +82,15 @@ class Control {
     const p = this.svc[name];
     if (!p || p.state !== 'en linea' || p.owned) return null;
     const t = await this.sys.resolveTarget(p.port, p.match);
-    if (t.root && this.settings.pids[name] === t.root.pid) {
+    // Lo guardado es el pid del cmd que envuelve al proceso (lib/lanzador.cjs): el proceso es su hijo
+    const saved = this.settings.pids[name];
+    if (t.root && saved && (saved === t.root.pid || saved === t.root.ppid)) {
       p.owned = true;
-      p.orphanPid = t.root.pid;
-      p.set('en linea', 'lanzado por esta app (en una sesión anterior)');
+      p.orphanPid = saved;
+      // Lanzado por la primera version (03/12), sin consola: sin el cmd del lanzador como padre. Sus auxiliares
+      // abren ventanas negras: main.cjs lo reinicia
+      p.legacy = !(t.parent && /^cmd\.exe$/i.test(t.parent.name || ''));
+      p.set('en linea', p.legacy ? 'lanzado por esta app sin consola (versión anterior): conviene reiniciarlo' : 'lanzado por esta app (en una sesión anterior)');
     }
     return t.root;
   }

@@ -312,11 +312,13 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     assert.strictEqual(p.owned, true);
     assert.ok(p.orphanPid > 0);
     const chain = await sysproc.portChain(15921);
-    assert.strictEqual(chain[0].pid, p.orphanPid);
-    assert.notStrictEqual(chain[0].ppid, process.pid, 'su padre no es esta app');
-    assert.ok(!chain[1] || chain[1].pid !== process.pid, 'el padre (el lanzador) ya no existe');
+    // El proceso cuelga del cmd que lo envuelve (su pid es el guardado), y ese cmd no cuelga de esta app
+    assert.strictEqual(chain[0].ppid, p.orphanPid);
+    assert.match(chain[1].name, /^cmd\.exe$/i);
+    assert.ok(!chain[2] || chain[2].pid !== process.pid, 'no cuelga de esta app');
+    assert.notStrictEqual(chain[1].ppid, process.pid);
     // Se cae: la vigilancia lo relanza
-    process.kill(p.orphanPid);
+    process.kill(chain[0].pid);
     await wait(500);
     await p.poll();
     for (let i = 0; i < 40 && p.state !== 'en linea'; i += 1) await wait(250);
@@ -353,6 +355,68 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     process.kill(other.pid);
     await ctl2.onQuit();
     assert.strictEqual(await upAt(15922), false, 'el propio se cierra');
+  });
+
+  await check('sin ventanas negras: consola oculta, tambien para sus auxiliares', async () => {
+    const py = 'C:/Python314/python.exe';
+    if (process.platform !== 'win32' || !fs.existsSync(py)) return;
+    const { launchOrphan } = require('../lib/lanzador.cjs');
+    const out = path.join(TMP, 'consola.json');
+    await launchOrphan({ cmd: py, args: [path.join(__dirname, 'consola.py'), out], cwd: TMP, log: path.join(TMP, 'consola.log'), env: {} });
+    for (let i = 0; i < 60 && !(fs.existsSync(out) && fs.statSync(out).size); i += 1) await wait(250);
+    await wait(200);
+    const r = JSON.parse(fs.readFileSync(out, 'utf-8'));
+    assert.deepStrictEqual(r.propio, { consola: true, visible: false });
+    assert.deepStrictEqual(r.auxiliar, { consola: true, visible: false }, 'el auxiliar no abre ventana');
+  });
+
+  await check('la linea de cmd: entorno con set y variables peligrosas fuera', () => {
+    const { cmdLine } = require('../lib/lanzador.cjs');
+    const r = cmdLine({ cmd: 'C:/py/python.exe', args: ['-B', 'C:/a b/main.py'], log: 'C:/x/s.log', env: { SUITE_PORT: '13000', MALA: 'a&b', OTRA: '50%' } });
+    assert.strictEqual(r.line, 'cmd.exe /d /s /c "set "SUITE_PORT=13000" & "C:/py/python.exe" "-B" "C:/a b/main.py" >> "C:/x/s.log" 2>&1"');
+    assert.deepStrictEqual(r.skipped, ['MALA', 'OTRA']);
+  });
+
+  await check('lo lanzado sin consola por la version anterior se reconoce como tal', async () => {
+    // Como la primera version: desprendido, sin el cmd del lanzador como padre, con su pid guardado
+    const old = spawnOutside(15924);
+    await untilUp(15924);
+    fs.writeFileSync(path.join(TMP, 'aj10.json'), JSON.stringify({ pids: { app1: old.pid } }));
+    const p = fakeProc(15924, 'app1', { orphan: true, detached: true });
+    const ctl = new Control({ svc: { app1: p }, settingsFile: path.join(TMP, 'aj10.json') });
+    await p.ensure();
+    await ctl.adopt('app1');
+    assert.strictEqual(p.owned, true);
+    assert.strictEqual(p.legacy, true);
+    const r = await ctl.restart('app1', { ask: false });
+    assert.ok(r.ok, r.why);
+    assert.strictEqual(p.legacy, false);
+    // Ahora cuelga del cmd del lanzador: otra sesion ya no lo ve como de la version anterior
+    const q = fakeProc(15924, 'app1', { orphan: true, detached: true });
+    const ctl2 = new Control({ svc: { app1: q }, settingsFile: path.join(TMP, 'aj10.json') });
+    await q.ensure();
+    await ctl2.adopt('app1');
+    assert.strictEqual(q.owned, true);
+    assert.strictEqual(q.legacy, false);
+    await ctl2.stop('app1', { ask: false, hold: false });
+  });
+
+  await check('un segundo arranque mientras el primero arranca: espera, no lanza otro', async () => {
+    const sysproc = require('../lib/sysproc.cjs');
+    const p = fakeProc(15925, 'app1', { orphan: true, detached: true, delay: 4 });
+    const q = fakeProc(15925, 'app1', { orphan: true, detached: true, delay: 4 });
+    const ctl = new Control({ svc: { a: p }, settingsFile: path.join(TMP, 'aj11.json') });
+    const first = p.ensure();
+    await wait(1500); // el primero arranca (escucha a los 4 s) y tiene su registro abierto
+    const second = await q.ensure();
+    assert.strictEqual(second, true);
+    assert.match(q.detail, /ya corría/);
+    assert.strictEqual(q.orphanPid, null, 'no lanzo otro');
+    assert.strictEqual(await first, true);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(TMP, 'aj11.json'), 'utf-8')).pids.a > 0, 'el pid quedo guardado');
+    const chain = await sysproc.portChain(15925);
+    assert.strictEqual(chain[0].ppid, p.orphanPid);
+    await ctl.stop('a', { ask: false, hold: false });
   });
 
   await check('confirmacion del bot: posiciones, sin stop y ordenes', async () => {

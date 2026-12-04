@@ -222,6 +222,7 @@ const MiniChart = forwardRef(({
   getTradeBands = null, // Lo que una regla vio en el trade elegido (probador): franjas, nivel y marca. Ver tradeBands() en ruleTester.js
   getPositionLines = null, // Posiciones y órdenes reales (suite en vivo), ver positionLines.js. App 1 no lo pasa
   liveRedrawMs = null, // En vivo: a lo sumo un dibujo por precio cada tantos ms (Watchlist de la suite). Sin él, uno por cuadro
+  minimalButtons = false, // 04/12: sobre el grafico solo «VP fijo» (la suite; App 1 sigue con todos). Sin pantalla completa: se ve mejor en el modo normal
   viewOnly = false, // Solo para mirar (Watchlist de la suite): los dibujos se ven pero no se eligen, mueven, editan ni borran, y un clic no abre el menú de niveles. El arrastre mueve las velas y la rueda acerca
   onPositionAction = null, // { type: 'close' | 'cancel' | 'move' | 'remove', line, field, price }: lo decide quien da los datos
   chosenStyle = 'labels', // Lo elegido para el análisis: 'labels' (etiqueta morada) o 'numbers', un número pequeño con su etiqueta al pasar el mouse
@@ -302,6 +303,9 @@ const MiniChart = forwardRef(({
   const [showFollowButton, setShowFollowButton] = useState(false);  // 🎯 NUEVO: Mostrar botón Follow cuando hay paneo manual
   const [chartRectangles, setChartRectangles] = useState([]);
   const pendingVPFixedFromRectRef = useRef(false);
+  // VP fijo con dos clics (04/12): { first: hora del primer clic o null }. vpPick dice en la pantalla que clic falta
+  const vpTwoClickRef = useRef(null);
+  const [vpPick, setVpPick] = useState(null);
 
   // 🎯 NUEVO: Array de límites de trades (para dibujar líneas verticales permanentes)
   // 🔧 FIX: Cambiar de single trade a array para acumular todos los trades
@@ -345,6 +349,13 @@ const MiniChart = forwardRef(({
         saveDrawings();
         drawChart(candlesRef.current, lastPriceRef.current, null, null);
         console.log(`[${symbol}] Shape deleted with Delete key`);
+      }
+
+      // Escape: cancelar el VP fijo con dos clics
+      if (e.key === 'Escape' && vpTwoClickRef.current) {
+        vpTwoClickRef.current = null;
+        setVpPick(null);
+        drawChart(candlesRef.current, lastPriceRef.current, null, null);
       }
 
       // Escape: cancelar medición
@@ -1807,6 +1818,23 @@ const MiniChart = forwardRef(({
         // Guardar en ref para que los eventos de mouse lo usen
         scaleConverterRef.current = scaleConverter;
 
+        // VP fijo con dos clics: la linea del primer punto mientras falta el segundo
+        const vpFirst = vpTwoClickRef.current?.first;
+        if (vpFirst != null && scaleConverter.timeToX) {
+          const vx = scaleConverter.timeToX(vpFirst);
+          if (Number.isFinite(vx)) {
+            ctx.save();
+            ctx.strokeStyle = '#607D8B';
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(Math.round(vx) + 0.5, marginTop);
+            ctx.lineTo(Math.round(vx) + 0.5, marginTop + priceChartHeight);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
         if (scaleConverter) {
           drawingManagerRef.current.hidden = getHiddenShapesRef.current?.() || null;
           drawingManagerRef.current.render(ctx, scaleConverter);
@@ -3229,6 +3257,26 @@ const MiniChart = forwardRef(({
     // 🎯 NUEVO: Usar el scaleConverter guardado del último render
     const scaleConverter = scaleConverterRef.current;
 
+    // VP fijo con dos clics: el primero marca el inicio y el segundo el final; el perfil se crea entre esas velas
+    if (e.button === 0 && vpTwoClickRef.current && scaleConverter?.xToTime) {
+      const t = scaleConverter.xToTime(x);
+      if (Number.isFinite(t)) {
+        const first = vpTwoClickRef.current.first;
+        if (first === null) {
+          vpTwoClickRef.current = { first: t };
+          setVpPick('end');
+          drawChart(candlesRef.current, lastPriceRef.current, x, y);
+        } else {
+          vpTwoClickRef.current = null;
+          setVpPick(null);
+          if (t !== first) handleCreateFixedRangeProfile(Math.min(first, t), Math.max(first, t));
+          else drawChart(candlesRef.current, lastPriceRef.current, x, y);
+        }
+      }
+      dragStateRef.current = { isDragging: false, potentialDrag: false };
+      return;
+    }
+
     // Posiciones reales (suite), solo con el cursor: × cierra o cancela al soltar; la etiqueta de SL o TP se arrastra
     if (e.button === 0 && onPositionAction && (!drawingManagerRef.current || drawingManagerRef.current.currentTool === 'select')) {
       const hit = hitPositionTarget(positionTargetsRef.current, x, y);
@@ -3595,6 +3643,12 @@ const MiniChart = forwardRef(({
       indicatorManagerRef.current.saveFixedRangeProfilesToStorage();
       drawChart(candlesRef.current, lastPriceRef.current, mousePos?.x, mousePos?.y);
     }
+  };
+
+  const handleStartTwoClicks = () => {
+    setShowFixedRangeManager(false);
+    vpTwoClickRef.current = { first: null };
+    setVpPick('start');
   };
 
   const handleStartDrawRectangle = () => {
@@ -4194,6 +4248,19 @@ const MiniChart = forwardRef(({
           maxWidth: '450px',
           justifyContent: 'flex-end'
         }}>
+          {minimalButtons && (
+            <>
+              <button
+                className="fixed-range-manager-btn"
+                onClick={() => setShowFixedRangeManager(!showFixedRangeManager)}
+                title="VP fijo: dos clics en el gráfico o un rectángulo"
+                style={{ background: '#607D8B', color: 'white', border: 'none', padding: '4px 8px', borderRadius: '3px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}
+              >
+                {isNewTheme() ? 'VP fijo' : '📊'}
+              </button>
+            </>
+          )}
+          {!minimalButtons && (<>
           <button
             className="zoom-presets-config-btn"
             onClick={() => setShowPresetsConfig(true)}
@@ -4448,7 +4515,18 @@ const MiniChart = forwardRef(({
           >
             {isNewTheme() ? 'VP fijo' : '📊'}
           </button>
+          </>)}
         </div>
+
+        {vpPick && (
+          <div style={{
+            position: 'absolute', top: '30px', left: '50%', transform: 'translateX(-50%)', zIndex: 1001,
+            background: '#607D8B', color: 'white', padding: '5px 12px', borderRadius: '4px', fontSize: '12px',
+            pointerEvents: 'none', boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+          }}>
+            VP fijo: {vpPick === 'start' ? 'clic donde empieza el rango' : 'clic donde termina el rango'} · Esc cancela
+          </div>
+        )}
 
         {/* 🎯 FIX: Canvas con eventos - renderizado DESPUÉS de botones */}
         <canvas
@@ -4723,6 +4801,7 @@ const MiniChart = forwardRef(({
               onConfigureProfile={handleConfigureFixedRangeProfile}
               chartRectangles={chartRectangles}
               onStartDrawRectangle={handleStartDrawRectangle}
+              onStartTwoClicks={handleStartTwoClicks}
             />
           </div>
         </div>

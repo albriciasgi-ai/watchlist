@@ -62,6 +62,17 @@ El gráfico de App 1 con velas de ahora: los mismos indicadores y dibujos, más 
 
 > [nota] Las letras de las herramientas (P, S, T…) solo aparecen en el título del botón: en la suite no funcionan como atajo. Elige la herramienta con un clic.
 
+## VP fijo
+
+Sobre el gráfico, arriba a la derecha, queda solo el botón **VP fijo** (04/12/2026; la pantalla completa salió: se ve mejor en el modo normal). Los ajustes de los indicadores (VWAP, S&R, Rechazos…) se abren con su engranaje en **Indicadores**.
+
+**Un perfil de volumen entre dos puntos, sin dibujar un rectángulo:**
+1. Pulsa **VP fijo** y luego **Marcar dos puntos**.
+2. Haz clic donde empieza el rango y otro donde termina. Arriba se lee qué clic falta; tras el primero queda una línea punteada.
+3. El perfil aparece entre esas dos velas, con su POC y su área de valor. **Esc** cancela.
+
+En **VP fijo** sigue la lista de perfiles (activar, configurar o borrar cada uno), y **+ Nuevo Rango** con fechas o con un rectángulo.
+
 ## Tus posiciones sobre el gráfico
 
 Si el bot tiene una posición u orden en esta moneda, se dibuja sola:

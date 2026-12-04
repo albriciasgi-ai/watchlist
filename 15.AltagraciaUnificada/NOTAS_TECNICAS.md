@@ -131,3 +131,69 @@ Juntarlas en una sola página queda para después, si hace falta.
 **Sin probar:**
 - Con los procesos reales del usuario; el bot real (detener o reiniciar).
 - El menú nativo con el mouse: se probó por un gancho de prueba que llama a lo mismo.
+
+## Sin ventanas negras: consola oculta para los procesos sueltos (03/12)
+
+**Pedido:** «se están abriendo con cierta frecuencia ventanas de terminal sin ningún mensaje, todo en negro».
+
+**Causa:** la primera versión lanzaba los procesos sueltos desprendidos (`DETACHED_PROCESS`), sin consola. La suite lanza auxiliares de consola (la bajada de la nube cada minuto, el grabador...) y, sin consola propia, Windows le abría una nueva y visible a cada uno. Con la app de escritorio de la suite no pasaba: la suite tenía una consola oculta y sus auxiliares la heredaban.
+
+**Cambio** (`lib/lanzador.cjs`):
+- los procesos sueltos los crea WMI (`Win32_Process.Create` con `ShowWindow = 0`) como `cmd /d /s /c "set … & "python" … >> "registro" 2>&1"`;
+- quedan sin padre vivo, fuera del grupo de la app, y con una consola oculta que heredan sus auxiliares;
+- el entorno de un proceso de WMI es el del usuario, así que se pasan con `set` las variables del proceso, `PYTHON*` y `SUITE_*`. Una con `" % & | < > ^` no se pasa, y se anota;
+- el pid guardado es el del `cmd` que lo envuelve: `adopt` reconoce el proceso si ese pid es él o su padre.
+
+**Probado:**
+- `tests/consola.py` comparó las dos formas. Desprendido: el proceso sin consola y su auxiliar con una **visible** (las ventanas negras). Con WMI: los dos con consola oculta. Esta prueba abrió una ventana negra unos segundos en la pantalla del usuario.
+- `run_checks.cjs`: 30 de 30.
+- La app de prueba: la suite arrancó en su puerto de prueba con su configuración, pasada con `set`. Al salir no quedó ningún `cmd`.
+
+## Lo lanzado sin consola por la versión anterior se reinicia solo (03/12)
+
+**Pedido:** «siguen abriéndose ventanas negras», tras subir la consola oculta.
+
+**Causa:** en su PC, la suite que corría era la que había lanzado la versión anterior, a las 21:51, sin consola. El usuario usó «Reiniciar» de la bandeja, que reinicia solo la ventana: los servidores siguen a propósito. App 1 y el bot sí estaban ya con la forma nueva (WMI, 22:13 y 22:16).
+
+**Cambio:**
+- `sysproc.resolveTarget` da también el padre vivo del proceso reconocido;
+- `control.adopt` marca `legacy` a uno propio (su pid guardado) cuyo padre no es el `cmd` del lanzador;
+- al abrir la app, la suite y App 1 `legacy` se reinician solos, con un aviso en la bandeja. El bot no: se marca (↻) y su menú lo dice;
+- en la bandeja y el menú, «Reiniciar» pasa a «Reiniciar la ventana (los servidores siguen)».
+
+**Probado:**
+- `run_checks.cjs`: 31 de 31, con una prueba que lanza un proceso como la versión anterior y lo reconoce;
+- en la app de prueba, una suite lanzada a la manera vieja, con su pid guardado: al abrir la app se reinició sola y quedó colgando del `cmd` del lanzador.
+
+## Un segundo arranque mientras el primero arranca (03/12)
+
+**Visto en su PC:** «error · EBUSY: resource busy or locked, open …suite.log» en la página de estado.
+
+**Causa:** la app empezó a reiniciar la suite (la de la versión anterior) y, 3 s después, se reinició la ventana desde el menú. La ventana nueva no vio responder a la suite que arrancaba, intentó lanzar otra y encontró el registro abierto por el `cmd` de la primera (`>>` lo abre sin dejar escribir a otros). 17 s después la primera respondió y la app la usó.
+
+**Cambio** (`lib/procs.cjs`, `lib/control.cjs`):
+- antes de lanzar suelto se prueba abrir el registro; si está ocupado (`EBUSY`), hay otro arranque en curso y se espera a que responda (`waitOther`) en lugar de lanzar otro;
+- el pid se guarda al lanzar (`spawned`), no al responder; uno que responde tras la espera se reconoce (`adopt`).
+
+**Probado:** `run_checks.cjs`, 32 de 32. La prueba nueva lanza un segundo arranque 1.5 s después del primero, que tarda 4 s: espera, no lanza otro, y el pid queda guardado.
+
+## Una sola fila arriba (03/12)
+
+**Pedido:** subir la barra de la app (los módulos y los tres procesos) a la fila de los menús «Altagracia» y «Ver», para agrandar el gráfico.
+
+**Cambio:**
+- la fila de menús de Windows se esconde (`setMenuBarVisibility(false)`, también en las pestañas). Alt la muestra y los atajos siguen;
+- «Altagracia» y «Ver» son botones al inicio de la barra que abren esos mismos menús bajo el botón (`uni:appmenu`);
+- la barra pasa de 40 a 36 px.
+
+**Probado:** a 1366×768, la página pasa de 663 a 693 px de alto. Los dos botones abren su menú.
+
+## Sin barra de título: una fila de 32 px plegada en un menú (04/12)
+
+**Pedido:** que la fila de la barra (y la de título de Windows) «se colapse y se muestre como un drop down menú», y más alto el gráfico.
+
+**Cambio:**
+- las ventanas van sin barra de título (`titleBarStyle: 'hidden'`, `titleBarOverlay`). Windows dibuja sus botones encima de la barra, que se arrastra para mover la ventana (`-webkit-app-region: drag`);
+- la barra es una fila de 32 px: **☰ Altagracia ▾** (un menú con Tiempo real, Backtester, Procesos ▸ con el menú de cada uno, Altagracia ▸ y Ver ▸), el nombre del módulo a la vista y los tres puntos de estado (un clic abre el menú de cada proceso).
+
+**Probado** a 1366×768: la página de la suite pasa de 693 a 736 px de alto.

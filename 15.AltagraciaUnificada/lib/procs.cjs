@@ -13,6 +13,7 @@ const { EventEmitter } = require('events');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { launchOrphan } = require('./lanzador.cjs');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -78,7 +79,7 @@ class Proc extends EventEmitter {
    */
   constructor(o) {
     super();
-    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, launchable: true, held: false, orphan: false, orphanPid: null, port: 0, match: () => false, env: {} }, o);
+    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, launchable: true, held: false, legacy: false, orphan: false, orphanPid: null, port: 0, match: () => false, env: {} }, o);
     this.logFile = path.join(this.logDir, `${this.name}.log`);
     this.state = 'desconocido';
     this.detail = '';
@@ -138,34 +139,58 @@ class Proc extends EventEmitter {
 
   /**
    * Lanzado por lib/lanzador.cjs: el proceso queda sin padre vivo, fuera del arbol de la app («Finalizar tarea» sobre
-   * la app no lo cierra). No hay objeto del hijo: se sigue por su pid y por su puerto.
+   * la app no lo cierra), con una consola oculta. No hay objeto del hijo: se sigue por su pid (el del cmd que lo
+   * envuelve) y por su puerto.
    */
   async spawnOrphan() {
     if (path.isAbsolute(this.cmd) && !fs.existsSync(this.cmd)) {
       throw new Error(`No existe ${this.cmd}. Ponlo en config/unificada.json.`);
     }
     fs.mkdirSync(this.logDir, { recursive: true });
+    // Registro ocupado: otro arranque de este proceso lo tiene abierto (03/12: la ventana se reinicio mientras la
+    // suite arrancaba y la nueva intento lanzar otra). start() lo espera en lugar de lanzar otro
+    try {
+      fs.closeSync(fs.openSync(this.logFile, 'a'));
+    } catch (e) {
+      if (e.code === 'EBUSY' || e.code === 'EPERM') {
+        const err = new Error('su registro esta ocupado: otro arranque en curso');
+        err.code = 'LOG_BUSY';
+        throw err;
+      }
+      throw e;
+    }
     rotate(this.logFile);
     fs.appendFileSync(this.logFile, `
 ===== ${new Date().toISOString()} lanzado por la app unificada: ${this.cmd} ${this.args.join(' ')} =====
 `);
-    const payload = Buffer.from(JSON.stringify({ cmd: this.cmd, args: this.args, cwd: this.cwd, log: this.logFile })).toString('base64');
-    const out = await new Promise((resolve) => {
-      let text = '';
-      const l = spawn(process.execPath, [path.join(__dirname, 'lanzador.cjs'), payload], {
-        windowsHide: true,
-        detached: true,
-        env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', ...this.env, ELECTRON_RUN_AS_NODE: '1' },
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-      l.stdout.on('data', (d) => { text += d; });
-      l.on('error', (e) => resolve({ error: e.message }));
-      l.on('close', () => { try { resolve(JSON.parse(text)); } catch { resolve({ error: `el lanzador no respondio (${text.slice(0, 200)})` }); } });
-    });
-    if (out.error || !out.pid) throw new Error(`No se pudo lanzar: ${out.error || 'sin pid'}`);
+    let out;
+    try {
+      out = await launchOrphan({ cmd: this.cmd, args: this.args, cwd: this.cwd, log: this.logFile, env: this.env });
+    } catch (e) {
+      throw new Error(`No se pudo lanzar: ${e.message}`);
+    }
+    if (out.skipped && out.skipped.length) this.emit('log', `${this.label}: variables no pasadas (caracteres especiales): ${out.skipped.join(', ')}`);
     this.orphanPid = out.pid;
     this.owned = true;
+    this.legacy = false;
+    this.emit('spawned'); // el pid se guarda ya: un reinicio de la ventana mientras arranca lo reconoce como propio
     return { pid: out.pid };
+  }
+
+  /** Otro arranque de este proceso esta en curso: se espera a que responda, sin lanzar otro. */
+  async waitOther() {
+    this.set('arrancando', 'otro arranque en curso: se espera');
+    const deadline = Date.now() + this.startTimeoutMs;
+    while (Date.now() < deadline && !this.quitting) {
+      if ((await this.check(5000)).ok) {
+        this.set('en linea', 'ya corría: se usa sin tocarlo');
+        this.emit('adopt');
+        return true;
+      }
+      await wait(1000);
+    }
+    if (!this.quitting) this.set('error', `no respondió el arranque en curso; mira ${this.logFile}`);
+    return false;
   }
 
   alive(pid) {
@@ -218,6 +243,7 @@ class Proc extends EventEmitter {
     try {
       child = this.orphan ? await this.spawnOrphan() : this.spawnChild();
     } catch (e) {
+      if (e.code === 'LOG_BUSY') return this.waitOther();
       this.set('error', e.message);
       return false;
     }

@@ -13,7 +13,7 @@
  *
  * Configuracion: config/unificada.json (ver unificada.example.json) y variables UNI_*; la suite usa la suya.
  */
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, powerSaveBlocker, shell, dialog, ipcMain } = require('electron');
+const { nativeTheme, app, BaseWindow, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, powerSaveBlocker, shell, dialog, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -34,7 +34,7 @@ if (process.env.UNI_PROFILE) app.setPath('userData', process.env.UNI_PROFILE);
 const CFG = loadConfig();
 const APP_NAME = 'Altagracia';
 const ICON = fs.existsSync(path.join(__dirname, 'icon.ico')) ? path.join(__dirname, 'icon.ico') : path.join(CFG.suite.dir, 'desktop', 'icon.ico');
-const BAR_HEIGHT = 40;
+const BAR_HEIGHT = 32; // 04/12: la barra es tambien la barra de titulo (titleBarOverlay)
 const LOG_DIR = path.join(CFG.dataDir, 'registros');
 const APP_LOG = path.join(LOG_DIR, 'app.log');
 const WEB_PREFS = { backgroundThrottling: false, contextIsolation: true, nodeIntegration: false, sandbox: true };
@@ -53,6 +53,16 @@ if (process.platform === 'win32') app.setAppUserModelId('Altagracia.Unificada');
 function testPos() {
   const pos = (process.env.UNI_WINDOW_POS || '').split(',').map(Number);
   return pos.length === 2 && pos.every(Number.isFinite) ? { x: pos[0], y: pos[1] } : {};
+}
+
+// Sin la barra de titulo de Windows (04/12): la barra de la app ocupa su lugar y Windows pone encima sus botones de
+// minimizar, maximizar y cerrar. La barra se arrastra para mover la ventana (shell/barra.html)
+function titleBar() {
+  const dark = nativeTheme.shouldUseDarkColors;
+  return {
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: dark ? '#1e222d' : '#ffffff', symbolColor: dark ? '#d1d4dc' : '#1f2328', height: BAR_HEIGHT - 1 },
+  };
 }
 
 // ---------- estado ----------
@@ -156,8 +166,10 @@ function setActive(name) {
 function createWindow(visible = true) {
   win = new BaseWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600, title: APP_NAME, icon: ICON,
-    backgroundColor: '#ffffff', show: false,
+    backgroundColor: '#ffffff', show: false, autoHideMenuBar: true, ...titleBar(),
   });
+  // Sin la fila de menus de Windows: «Altagracia» y «Ver» van en la barra de la app (Alt la muestra)
+  win.setMenuBarVisibility(false);
   const preload = path.join(__dirname, 'preload.cjs');
   views = {
     bar: new WebContentsView({ webPreferences: { ...WEB_PREFS, preload } }),
@@ -209,8 +221,9 @@ const tabWindows = new Map();
 function extraWindow(n, url) {
   const w = new BaseWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600, title: `${APP_NAME} · Tiempo real · pestaña ${n}`,
-    icon: ICON, show: false, backgroundColor: '#ffffff', ...testPos(),
+    icon: ICON, show: false, backgroundColor: '#ffffff', autoHideMenuBar: true, ...titleBar(), ...testPos(),
   });
+  w.setMenuBarVisibility(false);
   const bar = new WebContentsView({ webPreferences: { ...WEB_PREFS, preload: path.join(__dirname, 'preload.cjs') } });
   const page = new WebContentsView({ webPreferences: { ...WEB_PREFS } });
   w.contentView.addChildView(page);
@@ -320,6 +333,18 @@ ipcMain.handle('uni:readLog', (_e, name) => readLog(name));
 ipcMain.on('uni:openLogFile', (_e, name) => openLog(name));
 ipcMain.on('uni:reload', (_e, name) => reloadModule(name));
 ipcMain.on('uni:extra', () => openSuiteExtra());
+ipcMain.on('uni:mainmenu', (e, x, y) => {
+  const fromTab = views && e.sender !== views.bar.webContents;
+  const owner = BaseWindow.getAllWindows().find((w) => w.contentView.children.some((v) => v.webContents === e.sender));
+  Menu.buildFromTemplate(mainMenuItems(fromTab)).popup({ window: owner, x: Math.round(x), y: Math.round(y) });
+});
+// Los menus «Altagracia» y «Ver», abiertos desde sus botones en la barra
+ipcMain.on('uni:appmenu', (e, label, x, y) => {
+  const item = Menu.getApplicationMenu() && Menu.getApplicationMenu().items.find((i) => i.label === label);
+  if (!item || !item.submenu) return;
+  const owner = BaseWindow.getAllWindows().find((w) => w.contentView.children.some((v) => v.webContents === e.sender));
+  item.submenu.popup({ window: owner, x: Math.round(x), y: Math.round(y) });
+});
 // Solo en pruebas (perfil propio): salir como con «Salir» de la bandeja
 if (process.env.UNI_PROFILE) {
   ipcMain.on('uni:quit-test', () => quitForReal());
@@ -396,8 +421,13 @@ async function runAction(name, action) {
 }
 
 function procMenu(name) {
+  const items = procMenuItems(name);
+  if (items) Menu.buildFromTemplate(items).popup();
+}
+
+function procMenuItems(name) {
   const p = svc[name];
-  if (!p) return;
+  if (!p) return null;
   const on = p.state === 'en linea';
   const working = busy.has(name) || ['arrancando', 'buscando', 'deteniendo'].includes(p.state);
   const exit = control.settings.onExit[name];
@@ -405,7 +435,8 @@ function procMenu(name) {
   const items = [
     { label: `${p.label}: ${p.state === 'en linea' ? 'en línea' : p.state}`, enabled: false },
     ...(who ? [{ label: who.length > 90 ? `${who.slice(0, 87)}…` : who, enabled: false }] : []),
-    ...(codeOld[name] ? [{ label: name === 'bot' ? 'Tiene código nuevo: reinícialo cuando convenga' : 'Tiene código nuevo: reinícialo', enabled: false }] : []),
+    ...(p.legacy ? [{ label: 'Lanzado sin consola (versión anterior): sus auxiliares abren ventanas negras. Reinícialo', enabled: false }] : []),
+    ...(codeOld[name] && !p.legacy ? [{ label: name === 'bot' ? 'Tiene código nuevo: reinícialo cuando convenga' : 'Tiene código nuevo: reinícialo', enabled: false }] : []),
     { type: 'separator' },
     { label: 'Lanzar', enabled: !on && !working && p.launchable, click: () => runAction(name, 'lanzar') },
     { label: 'Reiniciar…', enabled: on && !working && p.launchable, click: () => runAction(name, 'reiniciar') },
@@ -417,7 +448,23 @@ function procMenu(name) {
     { label: '   Dejarlo corriendo', type: 'radio', checked: exit !== 'cerrar', click: () => { control.setOnExit(name, 'dejar'); push(); } },
     { label: name === 'bot' ? '   Cerrarlo si lo lanzó esta app (preguntará antes)' : '   Cerrarlo si lo lanzó esta app', type: 'radio', checked: exit === 'cerrar', click: () => { control.setOnExit(name, 'cerrar'); push(); } },
   ];
-  Menu.buildFromTemplate(items).popup();
+  return items;
+}
+
+// El menu «Altagracia ▾» de la barra (04/12: la fila se pliega en el): el modulo, los procesos y los menus de la app
+function mainMenuItems(fromTab) {
+  const app = Menu.getApplicationMenu();
+  const sub = (label) => { const it = app && app.items.find((i) => i.label === label); return it ? it.submenu : null; };
+  const stateTxt = (p) => (p.state === 'en linea' ? 'en línea' : p.state);
+  return [
+    { label: fromTab ? 'Tiempo real (esta pestaña)' : 'Tiempo real', type: 'radio', checked: fromTab || active === 'suite', accelerator: 'CmdOrCtrl+1', click: () => { if (!fromTab) setActive('suite'); } },
+    { label: 'Backtester', type: 'radio', checked: !fromTab && active === 'app1', accelerator: 'CmdOrCtrl+2', click: () => { setActive('app1'); showMain(); } },
+    { type: 'separator' },
+    { label: 'Procesos', submenu: ['suite', 'app1', 'bot'].map((n) => ({ label: `${svc[n].label}: ${stateTxt(svc[n])}`, submenu: procMenuItems(n) })) },
+    { type: 'separator' },
+    ...(sub('Altagracia') ? [{ label: 'Altagracia', submenu: sub('Altagracia') }] : []),
+    ...(sub('Ver') ? [{ label: 'Ver', submenu: sub('Ver') }] : []),
+  ];
 }
 
 // Codigo que usa cada proceso: si el que corre arranco antes, tiene codigo viejo
@@ -544,17 +591,32 @@ async function start() {
     (async () => {
       if (!(await buildPage('suite'))) return;
       // Como la app de escritorio de la suite: un servidor que corre con codigo viejo se reinicia al abrir la app
-      if (await svc.suite.ensure() && !svc.suite.owned && (await control.adopt('suite'), true) && await refreshCodeOld('suite')) {
-        trayBalloon('El servidor de la suite tenía código viejo: se reinicia.');
-        await runAction('suite', 'reiniciar-sin-preguntar');
+      if (await svc.suite.ensure() && !svc.suite.owned) {
+        await control.adopt('suite');
+        const old = await refreshCodeOld('suite');
+        if (old || svc.suite.legacy) {
+          trayBalloon(old ? 'El servidor de la suite tenía código viejo: se reinicia.' : 'El servidor de la suite se reinicia con su consola oculta (sin ventanas negras).');
+          await runAction('suite', 'reiniciar-sin-preguntar');
+        }
       }
     })(),
     (async () => {
       const ok = await buildPage('app1');
-      if (await svc.app1.ensure()) await control.adopt('app1');
+      if (await svc.app1.ensure()) {
+        await control.adopt('app1');
+        if (svc.app1.legacy) {
+          trayBalloon('El backend de App 1 se reinicia con su consola oculta (sin ventanas negras).');
+          await runAction('app1', 'reiniciar-sin-preguntar');
+        }
+      }
       if (ok) await startWeb();
     })(),
-    svc.bot.ensure().then(async (ok) => { if (ok) { await control.adopt('bot'); await refreshCodeOld('bot'); } }),
+    svc.bot.ensure().then(async (ok) => {
+      if (!ok) return;
+      await control.adopt('bot');
+      await refreshCodeOld('bot');
+      if (svc.bot.legacy) codeOld.bot = true; // el bot no se reinicia solo: se marca (↻) y su menu lo dice
+    }),
   ]);
   pollTimer = setInterval(() => { for (const p of Object.values(svc)) p.poll().catch(() => {}); }, 10000);
 }
@@ -590,7 +652,7 @@ function createTray() {
     { label: 'Backtester', click: () => { setActive('app1'); showMain(); } },
     { label: 'Nueva ventana de la suite', click: openSuiteExtra },
     { label: 'Registros', submenu: logsMenu() },
-    { label: 'Reiniciar', click: () => restartApp('pedido desde la bandeja') },
+    { label: 'Reiniciar la ventana (los servidores siguen)', click: () => restartApp('pedido desde la bandeja') },
     { type: 'separator' },
     { label: 'Salir', click: quitForReal },
   ]));
@@ -614,7 +676,7 @@ function createMenu() {
         { type: 'separator' },
         { label: 'Registros', submenu: logsMenu() },
         { label: 'Ocultar en la bandeja', click: () => win && win.hide() },
-        { label: 'Reiniciar', click: () => restartApp('pedido desde el menu') },
+        { label: 'Reiniciar la ventana (los servidores siguen)', click: () => restartApp('pedido desde el menu') },
         { type: 'separator' },
         { label: 'Salir', accelerator: 'CmdOrCtrl+Q', click: quitForReal },
       ],

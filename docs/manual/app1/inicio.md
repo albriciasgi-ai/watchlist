@@ -49,6 +49,15 @@ El menú de inicio elige entre practicar a mano (simulación manual) o probar un
 - **Simulación manual:** el reloj avanza a la velocidad que elijas y solo ves lo ocurrido hasta la hora simulada. Cada orden queda en el Observador con sus imágenes y sus medidas. Ver [El encabezado de la simulación](pagina:app1.encabezado) y [El panel de trading](pagina:app1.trading).
 - **Backtesting global:** prueba una regla (elementos de order flow, stop y salida) sobre todo el histórico, en tres fases de fechas fijas, contra entradas al azar. Cada trade se ve en el gráfico y queda en el informe. También muestra tus órdenes manuales de cualquier sesión.
 
+## Pasar tus ajustes a otro navegador o a la app unificada
+
+Lo que App 1 guarda en el navegador (el estilo, los dibujos, los indicadores, los ajustes de la simulación) es de esa dirección. Para llevarlo a otra, por ejemplo a la app unificada (carpeta 15):
+
+1. En el menú de inicio de donde lo tienes, pulsa **Exportar** (junto a «Ajustes guardados aquí»). Se guarda un archivo `app1-ajustes-AAAA-MM-DD.json`.
+2. En el menú de inicio de la otra, pulsa **Importar** y elige ese archivo. Pregunta antes y recarga la página.
+
+> [nota] Reemplaza los ajustes con el mismo nombre; los demás quedan. Las sesiones, el Observador y las estrategias están en el backend: no hace falta pasarlos.
+
 ## Tres reglas de la casa
 
 - **Nada del futuro:** indicadores, órdenes y filas de la cocina solo usan lo que ya ocurrió en la hora simulada.

@@ -22,6 +22,78 @@ Las entradas nuevas van arriba, con el mismo formato.
 - **Sin captura** (la copia no tenía esos datos: una búsqueda guardada, una sesión de revisión, hallazgos de Seguimiento, la cocina con una estrategia armada): 13 capturas, que quedaron como lista sin imagen; varias capturas quedaron con menos números. Se rehacen con `capturar.cjs` cuando haya datos.
 - **Lo que los agentes encontraron distinto en el código** (sin tocar): la barra espaciadora no reproduce en App 1 (solo Alt+C); las letras de la barra de dibujo no eligen herramienta en ninguna de las dos apps; el aviso del panel de la Suite nombra «Sincronizar precisión» (hoy «Leer otra vez»); App 1 dice «inicia hace ~1 año» y empieza unos 180 días atrás; el cuadro «Orden Creada» calcula sin comisiones; textos en inglés en los modales de S&R, Rejection y DTB; Mapa de liquidez, Activos y Seguimiento sin botón «?».
 - **Visto** el tour en la Cabina, el panel con varias capturas y una hoja de cada PDF, a 1366×768. Sin ver en Electron ni en Oscuro.
+### App 1 + Altagracia unificada - 4 Diciembre 2026: Pasar los Ajustes de App 1 a la App 15, y la Medición en 5m
+
+**Pedido:** «súbelo y sigue» (el paso 1 de la fusión: los ajustes de App 1 del navegador a la app 15); y un fallo: al medir con el mouse en 5m, el tiempo cuadraba pero las velas se contaban como de 15 minutos.
+
+**Cambios:**
+1. **Exportar e Importar** en el menú de inicio de App 1 (`settingsTransfer.js`):
+   - «Exportar» guarda todo lo que App 1 tiene en el navegador (estilo, dibujos, indicadores, ajustes de la simulación) en `app1-ajustes-AAAA-MM-DD.json`;
+   - «Importar» lo lee en otra dirección, como la app 15: pregunta antes y recarga. Lo de igual nombre se reemplaza; lo demás queda.
+2. **La medición** (`MeasurementTool.js`, `MeasurementShape.js`) conoce los marcos de la suite («5m», «1h»…). Antes, con uno que no conocía, contaba velas de 15 minutos.
+3. **Manual:** `app1/inicio.md`, al día. Pruebas: `tests/settingstransfer.test.mjs` (4).
+
+**IMPORTANTE:**
+- **Para pasarlos:**
+  1. abre App 1 en tu navegador de siempre (localhost:9001) y pulsa **Exportar** en su menú de inicio;
+  2. en la app 15, en Backtester, pulsa **Importar** y elige el archivo.
+- Las sesiones, el Observador y las estrategias ya están en el backend.
+- **Visto en la app de prueba:** los dos botones en el menú de inicio. La importación entre dos direcciones, solo con las pruebas.
+
+---
+
+### Altagracia unificada + Suite + App 1 - 4 Diciembre 2026: Más Gráfico, y el VP Fijo con Dos Clics
+
+**Pedido:** quitar los botones de arriba a la derecha del gráfico de la suite menos pantalla completa y «VP fijo»; un VP fijo con dos puntos del gráfico, sin dibujar el rectángulo, en vivo y en el backtester (manual y global); y la fila de arriba de la app 15 plegada en un menú, con el gráfico más alto.
+
+**Cambios:**
+1. **Suite** (`ChartView.jsx`): sobre el gráfico solo pantalla completa y «VP fijo». `MiniChart` de App 1 suma `minimalButtons`, que App 1 no pasa: allá siguen todos los botones.
+2. **VP fijo con dos clics** (`MiniChart.jsx` y `FixedRangeProfilesManager.jsx` de App 1, que usan la suite y las dos ventanas de App 1):
+   - «Marcar dos puntos» en el gestor de «VP fijo»;
+   - un clic marca el inicio (queda una línea punteada) y otro el final, y el perfil se crea entre esas velas, sin rectángulo;
+   - arriba se lee qué clic falta, y Esc cancela.
+3. **App 15:** sin la barra de título de Windows. Queda una sola fila de 32 px con **☰ Altagracia ▾** (módulos, procesos y los menús), el módulo a la vista y los tres puntos de estado.
+4. **Manual:** `suite/grafico.md` y `app1/simulacion-encabezado.md`, al día.
+
+**IMPORTANTE:**
+- **Medido a 1366×768:** la página de la suite pasa de 693 a 736 px de alto.
+- **Probado en la app de prueba:** un VP fijo con dos clics en la suite en vivo y en el backtesting global de App 1, los dos con volumen real.
+- **Sin probar:** la Simulación manual (usa el mismo gráfico).
+- La app 15 se carga reiniciando la ventana desde la bandeja; arma sola las dos páginas.
+
+**Después:** también sale el botón de pantalla completa («no aporta mucho, se ve mejor en el modo normal»): sobre el gráfico de la suite queda solo «VP fijo».
+
+---
+
+### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Sin Ventanas Negras
+
+**Pedido:** «se están abriendo con cierta frecuencia ventanas de terminal sin ningún mensaje, todo en negro».
+
+**Causa:** los procesos sueltos de la app 15 se lanzaban sin consola. La suite lanza auxiliares (la bajada de la nube cada minuto, el grabador), y Windows le abría a cada uno una consola nueva y visible.
+
+**Cambio** (`15.AltagraciaUnificada/lib/lanzador.cjs`): los procesos sueltos los crea WMI con una consola oculta, que heredan sus auxiliares. Siguen sin padre vivo y fuera del grupo de la app. `tests/run_checks.cjs` suma 2 (30).
+
+**IMPORTANTE:**
+- La suite y App 1 que ya corrían, lanzadas por la versión anterior, siguen abriendo ventanas hasta reiniciarlas una vez desde su menú en la barra («Reiniciar…»).
+- **Probado** comparando las dos formas con un programa de prueba, y la app de prueba en puertos aparte.
+
+**Ver:** `15.AltagraciaUnificada/NOTAS_TECNICAS.md`, «Sin ventanas negras»
+
+**Después, el mismo día** («siguen abriéndose ventanas negras»): la suite que corría era la de la versión anterior y «Reiniciar» de la bandeja reinicia solo la ventana. Ahora la app, al abrirse, reinicia sola la suite y App 1 lanzados sin consola por la versión anterior; el bot solo se marca (↻). «Reiniciar» pasa a «Reiniciar la ventana (los servidores siguen)». `run_checks.cjs` suma 1 (31).
+
+**Y después:** un «EBUSY … suite.log» en la página de estado, porque la ventana se reinició mientras la suite arrancaba y la nueva intentó lanzar otra. Ahora, si el registro está ocupado, espera el arranque en curso, y el pid se guarda al lanzar. `run_checks.cjs` suma 1 (32).
+
+---
+
+### App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe
+
+**Pedido:** en la app unificada, el menú de inicio de la Simulación manual no cabía en la pantalla y no se podía pulsar el botón para comenzar.
+
+**Causa:** la pantalla de inicio va dentro de un contenedor de alto fijo sin desplazamiento, con 100 px de margen arriba. A 1366×768, con la barra de la app, el botón quedaba 65 px bajo el borde.
+
+**Cambio** (`backtesting_styles.css`): solo la pantalla de inicio se desplaza si no cabe, y con 820 px de alto o menos su margen de arriba baja a 24 px. La simulación sigue sin desplazamiento externo. Vale también en el navegador.
+
+**IMPORTANTE:** probado en la app unificada a 1366×768: la Simulación manual mide 793 px en 663 visibles y el botón se alcanza al bajar. La app unificada vuelve a armar la página de App 1 al abrirse; en el navegador basta recargar.
 
 ---
 

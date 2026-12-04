@@ -14,6 +14,7 @@ const FixedRangeProfilesManager = ({
   onConfigureProfile,
   chartRectangles = [],
   onStartDrawRectangle,
+  onStartTwoClicks, // 04/12: el rango con dos clics en el grafico, sin dibujar un rectangulo
 }) => {
   const [showModal, setShowModal] = useState(false);
   const [startDate, setStartDate] = useState("");
@@ -105,6 +106,16 @@ const FixedRangeProfilesManager = ({
     <div className="fixed-range-profiles-manager">
       <div className="manager-header">
         <h4>VP Fixed Ranges ({symbol})</h4>
+        {onStartTwoClicks && (
+          <button
+            className="create-profile-btn"
+            onClick={onStartTwoClicks}
+            title="Un clic donde empieza el rango y otro donde termina. Esc cancela"
+            style={{ marginLeft: 'auto', marginRight: '6px' }}
+          >
+            Marcar dos puntos
+          </button>
+        )}
         <button
           className="create-profile-btn"
           onClick={() => setShowModal(true)}
@@ -156,7 +167,7 @@ const FixedRangeProfilesManager = ({
 
       {profiles.length === 0 && (
         <p className="no-profiles-message" style={{ color: '#666' }}>
-          No hay perfiles de rango fijo. Haz clic en "+ Nuevo Rango" para crear uno.
+          No hay perfiles de rango fijo. Usa «Marcar dos puntos» (dos clics en el gráfico) o "+ Nuevo Rango".
         </p>
       )}
 

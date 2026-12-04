@@ -1,3 +1,4 @@
+import { downloadSettings, pickAndImport } from './settingsTransfer.js';
 import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import TimeController from './TimeController';
 import MiniChart from '../MiniChart';
@@ -2736,6 +2737,16 @@ const BacktestingApp = () => {
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #ccc', background: '#fff', color: '#333', cursor: 'pointer', fontSize: '13px' }}>
               <HelpIcon size={15} /><span>Ayuda: manual y problemas</span>
             </HelpButton>
+          </div>
+          {/* Pasar los ajustes de este navegador a otro, o a la app unificada (04/12/2026) */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginBottom: '8px', fontSize: '12px', color: '#666', alignItems: 'center' }}>
+            <span>Ajustes guardados aquí:</span>
+            <button type="button" onClick={() => { const n = downloadSettings(); window.alert(`Se exportaron ${n} ajustes. Impórtalos con «Importar» en la otra app.`); }}
+              title="Guarda en un archivo el estilo, los dibujos, los indicadores y los ajustes de la simulación de este navegador"
+              style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #ccc', background: '#fff', color: '#333', cursor: 'pointer', fontSize: '12px' }}>Exportar</button>
+            <button type="button" onClick={pickAndImport}
+              title="Lee un archivo exportado desde App 1 en otro navegador o en la app unificada"
+              style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #ccc', background: '#fff', color: '#333', cursor: 'pointer', fontSize: '12px' }}>Importar</button>
           </div>
           <p className="subtitle" style={{ fontSize: '13px' }}>
             {globalMode

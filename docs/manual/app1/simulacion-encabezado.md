@@ -91,3 +91,12 @@ El botón 🔄 (a la izquierda de 2.º gráfico) pregunta «¿Actualizar datos h
 - «Una vela más»: hasta el cierre de la vela y pausa.
 - T panel, F gráfico grande, D barra de dibujo.
 - Las sesiones están en el navegador: exporta las que importan.
+- El número de cada marco: tus órdenes en él.
+
+## VP fijo con dos puntos
+
+El botón **VP fijo** de arriba a la derecha del gráfico (en la simulación manual y en el backtesting global) trae **Marcar dos puntos** (04/12/2026):
+
+1. Pulsa **VP fijo** y luego **Marcar dos puntos**.
+2. Haz clic donde empieza el rango y otro donde termina, sin dibujar un rectángulo.
+3. El perfil de volumen aparece entre esas dos velas. **Esc** cancela.
