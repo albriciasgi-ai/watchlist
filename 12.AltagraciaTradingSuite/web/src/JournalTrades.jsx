@@ -2,7 +2,7 @@
 // búsqueda en notas y estrategias, y la ficha del trade a la derecha (antes, el detalle iba debajo de una tabla de 14
 // columnas). La ficha trae su recorrido en R, su línea de tiempo con las imágenes, la lectura de la regla, las medidas y
 // las notas. «Ver en el gráfico» y el análisis post-trade siguen como antes.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { roleLabel } from '@app1/components/indicators/analysisLevels.js';
 import { closeReason } from './journalStats.js';
 import { SHEET_DEFAULT, SHEET_KEY, clampSheet, excursion, listGroups, matchesQuery, tradeTimeline } from './journalView.js';
@@ -58,7 +58,8 @@ function RBar({ r }) {
 const MARK_PILL = { excluded: 'FUERA', archived: 'ARCHIVADO' };
 const MARK_TITLE = { excluded: 'Excluido: no cuenta en las cifras, los informes ni el seguimiento', archived: 'Archivado: no cuenta en nada y solo sale con el filtro «Archivados»' };
 
-function TradeRow({ t, position, selected, picking, picked, now, onClick }) {
+function TradeRow({ t, position, selected, picking, picked, now, onRow }) {
+  const onClick = () => onRow(t.trade_id);
   const live = liveOf(t, position);
   const at = t.opened_at && !t.pre_existing ? t.opened_at : t.closed_at;
   const images = (t.images || []).length;
@@ -85,6 +86,10 @@ function TradeRow({ t, position, selected, picking, picked, now, onClick }) {
     </div>
   );
 }
+
+// Al elegir trades (04/12/2026, «muy lento»): una fila o la ficha solo se vuelven a dibujar si cambió lo suyo; antes,
+// cada clic redibujaba la lista entera y la ficha abierta (50 a 80 ms con 300 trades)
+const TradeRowMemo = React.memo(TradeRow);
 
 const LIST_FILTERS = [['all', 'Todos'], ['open', 'Abiertos'], ['win', 'Ganadores'], ['loss', 'Perdedores']];
 // Los apartados (04/12/2026): «Excluidos» y «Archivados» salen solo si hay alguno
@@ -251,6 +256,8 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
   );
 }
 
+const TradeSheetMemo = React.memo(TradeSheet);
+
 export default function JournalTrades({
   trades, live, now, selectedId, onSelect, dayFilter, onClearDay, onShowTrade, measures, readings, catalog, busy, onRemoveImage, onSaveNote, focusScroll,
   onMark = null,
@@ -334,8 +341,21 @@ export default function JournalTrades({
   // Lo elegido que sigue a la vista (al cambiar un filtro, lo oculto no se aparta sin verlo)
   const visibleIds = groups.flatMap(g => g.trades.map(t => t.trade_id));
   const pickedShown = visibleIds.filter(id => picked.has(id));
-  const pickedTrades = trades.filter(t => pickedShown.includes(t.trade_id));
-  const togglePick = (id) => setPicked((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const pickedTrades = pickedShown.length ? (() => { const ids = new Set(pickedShown); return trades.filter(t => ids.has(t.trade_id)); })() : [];
+  const togglePick = useCallback((id) => setPicked((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; }), []);
+  // Lo último de cada prop, para que las funciones que reciben las filas y la ficha no cambien en cada dibujo
+  const latest = useRef({});
+  latest.current = { picking, selectedId, selected, onSelect, onRemoveImage, onSaveNote, onMark, onShowTrade };
+  const onRow = useCallback((id) => {
+    const l = latest.current;
+    if (l.picking) togglePick(id);
+    else l.onSelect(id === l.selectedId ? null : id);
+  }, [togglePick]);
+  const sheetClose = useCallback(() => latest.current.onSelect(null), []);
+  const sheetShow = useCallback((t) => latest.current.onShowTrade?.(t), []);
+  const sheetRemove = useCallback((img) => latest.current.onRemoveImage(latest.current.selected, img), []);
+  const sheetNote = useCallback((text) => latest.current.onSaveNote(latest.current.selected, text), []);
+  const sheetMark = useCallback((ids, state) => latest.current.onMark?.(ids, state), []);
   const stopPicking = () => { setPicking(false); setPicked(new Set()); };
   const mark = async (state) => {
     if (!onMark || !pickedShown.length) return;
@@ -400,9 +420,8 @@ export default function JournalTrades({
                 )}
               </div>
               {g.trades.map(t => (
-                <TradeRow key={t.trade_id} t={t} position={positionOf(t)} now={now} selected={t.trade_id === selectedId}
-                  picking={picking} picked={picked.has(t.trade_id)}
-                  onClick={() => (picking ? togglePick(t.trade_id) : onSelect(t.trade_id === selectedId ? null : t.trade_id))} />
+                <TradeRowMemo key={t.trade_id} t={t} position={positionOf(t)} now={now} selected={t.trade_id === selectedId}
+                  picking={picking} picked={picked.has(t.trade_id)} onRow={onRow} />
               ))}
             </React.Fragment>
           ))}
@@ -420,9 +439,9 @@ export default function JournalTrades({
         <span style={{ width: 2, borderRadius: 1, background: dragging || hot ? 'var(--ux-accent)' : 'transparent' }} />
       </div>
       {selected ? (
-        <TradeSheet t={selected} position={positionOf(selected)} measures={measures[selected.trade_id]} reading={readings[selected.trade_id]} catalog={catalog}
-          busy={busy} onClose={() => onSelect(null)} onShowTrade={onShowTrade} onRemoveImage={(img) => onRemoveImage(selected, img)} onSaveNote={(text) => onSaveNote(selected, text)}
-          onMark={onMark} width={width} />
+        <TradeSheetMemo t={selected} position={positionOf(selected)} measures={measures[selected.trade_id]} reading={readings[selected.trade_id]} catalog={catalog}
+          busy={busy} onClose={sheetClose} onShowTrade={onShowTrade ? sheetShow : null} onRemoveImage={sheetRemove} onSaveNote={sheetNote}
+          onMark={onMark ? sheetMark : null} width={width} />
       ) : (
         <aside className="ux-card ux-sheet ux-sheet-empty" style={{ width }}>
           <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí, empezando por su radiografía: las 7 señales a favor o en contra, el veredicto y la salida. También el recorrido, las imágenes, la estrategia, las medidas y las notas. El seguimiento de todos los trades está en Informes." />

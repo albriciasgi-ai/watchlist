@@ -102,6 +102,7 @@ En la ficha de un excluido o archivado, **Devolver a los análisis** hace lo mis
 
 - La radiografía la arma el servidor (`/api/journal/xray/<id>`): cada señal es el promedio de tanh(valor × peso) de sus medidas, de −1 a +1; cuenta a favor por encima de 0.15.
 - Las imágenes y lo elegido para el análisis viven en el servidor de la suite (`data/journal`); el trade, en el bot.
+- Al excluir, archivar, devolver o borrar, la lista cambia en el acto y se guarda detrás; si el servidor no lo guarda, sale un aviso y la lista vuelve a como estaba.
 - Las marcas de los trades apartados van en `data/journal/marks.json`, por número de trade (Bybit, Alpaca y entrenamiento). La ruta del journal sin `marked=1` ya los deja fuera, salvo los abiertos.
 
 [ficha]

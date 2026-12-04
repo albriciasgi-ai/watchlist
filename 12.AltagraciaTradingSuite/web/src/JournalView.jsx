@@ -127,11 +127,17 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, tab, source, period.id, period.days, markRev]);
 
+  // Marcas de trades apartados (04/12/2026): se ven al instante en la página y se guardan detrás, de a una. Una lectura
+  // que empezó antes de que se guardara la última no se usa: traería la lista sin ella
+  const markGen = useRef(0);
+  const markChain = useRef(Promise.resolve());
   const read = useCallback(async () => {
     try {
       const asked = source;
+      const gen = markGen.current;
       const d = await getJson(SOURCE_URL[source](period.days));
       if (sourceRef.current !== asked) return;   // la respuesta de la otra fuente, pedida antes del cambio
+      if (markGen.current !== gen) return;       // una marca nueva mientras se leía: la próxima lectura ya la trae
       setData(d);
       setError(null);
     } catch (e) {
@@ -253,8 +259,10 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
   };
   // Apartar trades de prueba (04/12/2026, pedido del usuario): excluirlos de los análisis, archivarlos o borrarlos del
   // journal; state vacío los devuelve. Devuelve true si se guardó
+  // Rápido aunque el servidor esté ocupado (pedido del usuario, 04/12): la lista cambia al instante y se guarda detrás;
+  // si no se guarda, avisa y vuelve a leer lo que de verdad hay
   const markTrades = async (ids, state) => {
-    if (busy || !ids.length) return false;
+    if (!ids.length) return false;
     const n = ids.length;
     const what = `${n} trade${n === 1 ? '' : 's'}`;
     if (state === 'deleted') {
@@ -265,21 +273,29 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
       });
       if (!ok) return false;
     }
-    setBusy(true);
-    try {
-      const r = await postJson('/api/journal/marks', { trade_ids: ids, state: state || '' });
-      notify({ tone: 'ok', title: `${what} ${MARK_DONE[state || '']}.`, text: r.changed === n ? undefined : `${r.changed} cambiaron; los demás ya estaban así.` });
-      if (state && ids.includes(selectedId) && state !== 'excluded') setSelectedId(null);
-      setReport(null);
-      setMarkRev(v => v + 1);   // el informe nuevo se vuelve a pedir sin ellos
-      await read();
-      return true;
-    } catch (e) {
-      notify({ tone: 'bad', title: 'No se guardó.', text: e.message });
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    const chosen = new Set(ids);
+    markGen.current += 1;
+    setData(d => d && {
+      ...d,
+      trades: (d.trades || []).flatMap((t) => {
+        if (!chosen.has(t.trade_id)) return [t];
+        if (state === 'deleted') return [];
+        const { mark, ...rest } = t;
+        return [state ? { ...rest, mark: state } : rest];
+      }),
+    });
+    if (state && ids.includes(selectedId) && state !== 'excluded') setSelectedId(null);
+    setReport(null);
+    notify({ tone: 'ok', title: `${what} ${MARK_DONE[state || '']}.` });
+    const save = () => postJson('/api/journal/marks', { trade_ids: ids, state: state || '' })
+      .catch((e) => notify({ tone: 'bad', title: 'No se guardó en el servidor: la lista vuelve a como estaba.', text: e.message }))
+      .finally(() => {
+        markGen.current += 1;
+        setMarkRev(v => v + 1);   // el informe nuevo se vuelve a pedir sin ellos
+        read();
+      });
+    markChain.current = markChain.current.then(save, save);
+    return true;
   };
   const saveNote = async (trade, text) => {
     setBusy(true);

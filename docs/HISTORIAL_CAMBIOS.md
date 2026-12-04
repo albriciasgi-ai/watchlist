@@ -18,6 +18,20 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Con BTC 15m real (dos meses): la liquidación del lado contrario a un largo, 83 veces sin condiciones, 16 en zona, 8 con SMC.
 - Diferencias con el gráfico: las zonas de liquidaciones son las de la apertura de cada vela (en la simulación, solo en las últimas 1,300 velas), el delta es el estimado salvo «real», y Hyperliquid no cuenta.
 - Probado en la pantalla de la cocina (copia aislada, BTC 15m al 11/10/2025): la familia aparece en el buscador, «Liquidación OI» en el paso 1 se cumple 15 veces y su fila marca las velas del desplome. Sin probar en la central en vivo de la suite; el OI en vivo (Bybit) no se probó contra la red.
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
+
+**Pedido:** «el proceso de borrado o de selección, etc es muy lento. Cómo lo podemos acelerar?»
+
+**Diagnóstico:** el bot da el journal en 0.01 s y la ruta de la suite en 0.02 s cuando está libre, pero el registro de la suite muestra al servidor entero parado a ratos (`/api/suite/status` de 10 a 20 s), junto al seguimiento de Informes de 365 días y las velas del gráfico. Marcar esperaba esa cola dos veces (guardar y volver a leer). Además, cada clic al elegir redibujaba la lista entera y la ficha abierta.
+
+**Cambios** (`12.AltagraciaTradingSuite/web/src`):
+1. **`JournalView.jsx`:** la marca se ve al instante y se guarda detrás, de a una; una lectura vieja no la deshace; si no se guarda, avisa y la lista vuelve a como está en el servidor.
+2. **`JournalTrades.jsx`:** filas y ficha con `React.memo`: un clic redibuja solo su fila (300 trades con la ficha abierta: de 32 ms a 3 ms).
+3. Notas técnicas y manual al día.
+
+**IMPORTANTE:**
+- Probado con un servidor aislado que tarda 6 s en cada pedido: la lista cambia en el mismo clic y el servidor queda igual después.
+- Las paradas del servidor siguen: afectan a todo (la barra, la cabina, el gráfico), no solo al journal.
 
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, el Detalle de una Señal con un Clic
 
@@ -171,6 +185,18 @@ Las entradas nuevas van arriba, con el mismo formato.
 **IMPORTANTE:**
 - Las fórmulas de ejemplo de la guía se revisaron con `kitchen_formula.check`. El esquema del chat no es una captura de claude.ai.
 - **Visto** el PDF hoja por hoja. Sin capturas en la simulación manual ni en Electron de la app 15 (la cocina es la misma).
+
+### Guías de indicadores - 4 Diciembre 2026: Guía del Contexto OI
+
+**Pedido:** «tenemos un nuevo indicador que funciona con el open interest, el volume delta y las liquidaciones. Quiero que hagas un manual como los que hicimos esta mañana».
+
+**Cambios:**
+1. **`docs/guias/indicadores/pdf/GUIA_CONTEXTO_OI.pdf`** (12 páginas, de `contexto-oi/guia.md`): qué responde, el modo respaldo y el modo liquidación con la regla de `oiContext.js` y un esquema de los dos, las condiciones de zona, SMC y swing, la tarjeta, las señales numeradas con su zona, el detalle con un clic, los ajustes, lo que falta medir y las trampas.
+2. **Capturas** de la copia aislada (BTC 15m del 10/10/2025 y 1h del 5/3/2026), con `capturas_trio.py`; el detalle con un clic simulado sobre la señal 7. Esquema con `esquemas_contexto_oi.py`.
+
+**IMPORTANTE:**
+- El Contexto OI toma el OI al cierre de cada vela: no tiene la vela de atraso del panel Open Interest (la guía lo explica).
+- Sin medir: la guía lo dice.
 
 ### Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
 

@@ -70,6 +70,11 @@ GUIDES = {
         ("zonas.png", "2026-03-05", "1h", ["Zonas de Williams"], {}, None),
         ("ajustes-alligator.png", "2026-03-05", "1h", ["Alligator"], {}, "Alligator"),
     ],
+    "contexto-oi": [
+        ("vista.png", "2025-10-11", "15m", ["Contexto OI", "Order Flow"], {"Contexto OI": 170}, None),
+        ("respaldo.png", "2026-03-05", "1h", ["Contexto OI", "Order Flow"], {"Contexto OI": 170}, None),
+        ("ajustes.png", "2025-10-11", "15m", ["Contexto OI"], {}, "Contexto OI"),
+    ],
     "liquidaciones": [
         ("caida.png", "2025-10-11", "1h", ["Liquidaciones"], {}, None),
         ("normal.png", "2026-03-05", "1h", ["Liquidaciones"], {}, None),
@@ -77,6 +82,14 @@ GUIDES = {
         ("ajustes.png", "2026-03-05", "1h", ["Liquidaciones"], {}, "Liquidaciones"),
     ],
 }
+
+
+# Clic simulado en un punto del lienzo (el número de una señal del Contexto OI): mousedown, mouseup y click en el mismo
+# lugar, como un clic sin arrastrar. Las coordenadas salen de mirar la captura «vista.png» (04/12/2026)
+CLICK = ("(() => {{ const c = [...document.querySelectorAll('canvas')].find(x => x.getBoundingClientRect().width > 500); "
+         "const o = {{ bubbles: true, cancelable: true, clientX: {x}, clientY: {y}, button: 0 }}; "
+         "for (const t of ['mousedown', 'mouseup', 'click']) c.dispatchEvent(new MouseEvent(t, o)); return true; }})()")
+EXTRA = {("contexto-oi", "detalle.png"): ("vista.png", [{"js": CLICK.format(x=1047, y=338)}, {"esperar": 1500}])}
 
 
 def main():
@@ -88,6 +101,10 @@ def main():
             if gear:
                 item["alto"] = 1000
             lista["capturas"].append(item)
+        for (f, name), (base, extra) in EXTRA.items():
+            if f == folder:
+                src = next(c for c in lista["capturas"] if c["archivo"] == base)
+                lista["capturas"].append({**src, "archivo": name, "pasos": src["pasos"] + extra})
         out = ROOT / folder / "img" / "LISTA.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(lista, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
