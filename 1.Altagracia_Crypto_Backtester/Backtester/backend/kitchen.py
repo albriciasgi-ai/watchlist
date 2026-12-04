@@ -34,6 +34,8 @@ import kitchen_formula as kf
 import liq_store
 import liq_sweeps
 import of_elements as oe
+import oi_context
+import oi_history
 import rule_tester as rt
 import smc
 import vp_sessions
@@ -78,7 +80,12 @@ PAGE_MARKS = 4000         # Marcas por serie
 # en que la fórmula dice sí; como evento, en la vela en que pasa de no a sí
 FORMULA_IDS = ("fx", "fxe")
 FORMULA_EVENT_IDS = ("fxe",)
-STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "mercado", "vpam", "fx") + FLOW_STATE_IDS + PAGE_STATE_IDS
+# El indicador Contexto OI (04/12, oi_context.py): la vela con respaldo (estado), la primera vela con respaldo y la
+# liquidación del lado contrario al trade, en una zona de liquidaciones, en unos iguales del SMC o en un swing (eventos)
+OIC_STATE_IDS = ("oir",)
+OIC_EVENT_IDS = ("oin", "oil")
+OIC_IDS = OIC_STATE_IDS + OIC_EVENT_IDS
+STATE_IDS = ("side", "lejos", "order", "awake", "sleep", "tramo", "pausa", "mercado", "vpam", "fx") + FLOW_STATE_IDS + PAGE_STATE_IDS + OIC_STATE_IDS
 # Eventos de las líneas: ocurren en una vela
 LINE_EVENT_IDS = ("cross", "bounce", "xline")
 # Eventos de la capa de zona: el precio llega a una de sus zonas, o la toca y cierra de vuelta
@@ -141,6 +148,11 @@ FLOW_STALE_S = 300        # Un bloque al que le faltan velas se detecta otra vez
 STORE_CHECK_S = 60        # Cada cuánto se vuelve a mirar si la moneda tiene almacén
 LIVE = False              # El order flow lee también los días en vivo (nube y PC). Solo lo enciende la suite: App 1 no
 LIVE_MIN_DAYS = 3         # Con LIVE, una moneda sin almacén oficial sirve con estos días grabados en vivo
+# El OI de 5 minutos en vivo para el Contexto OI (04/12): (moneda, desde, hasta en ms) -> (tiempos, valores) o None. Lo pone
+# la suite: el archivo de oi_history solo se pone al día al arrancar el backend de App 1, y sin esto las últimas velas
+# quedarían sin OI
+OI_LIVE = None
+OI_LIVE_BARS = 400        # Velas del final en que se completa el OI que falta con lo de Bybit en vivo
 
 # Parámetros que la cocina deja cambiar en un evento del probador. Un número: (clave de la regla, campo, de fábrica,
 # mínimo, máximo). Una opción: (clave de la regla, campo, [opciones]), con la de fábrica primero; "si" y "no" son un
@@ -253,6 +265,14 @@ BLOCK_PARAMS = {
     "pcruza": {},
     "pgiro": {},
 }
+# Contexto OI: los ajustes del indicador (sus nombres en oi_context.DEFAULTS, salvo src: el delta estimado, como el panel de
+# volumen, o el real del almacén de trades). Los del respaldo los usan los tres; los de la liquidación, solo «oil»
+_OIC_BACK = {"n": (6, 3, 30), "rise": (0.1, 0.0, 5.0), "vb": (3, 2, 10), "vr": (1.05, 1.0, 3.0), "vol": ["si", "no"], "src": ["est", "real"]}
+BLOCK_PARAMS["oir"] = {**_OIC_BACK, "weak": ["no", "si"]}
+BLOCK_PARAMS["oin"] = dict(_OIC_BACK)
+BLOCK_PARAMS["oil"] = {"ref": (20, 10, 100), "oix": (3.0, 1.5, 10.0), "dx": (2.0, 1.0, 10.0), "vx": (2.5, 1.0, 10.0),
+                       "zona": ["si", "no"], "smc": ["si", "no"], "swing": ["no", "si"], "comb": ["any", "all"],
+                       "tol": (0.1, 0.0, 1.0), "sb": (5, 2, 15), "sl": (150, 20, 500), "stol": (0.15, 0.0, 2.0), "src": ["est", "real"]}
 ORDER_LINES = ("e20", "e50", "e200")
 
 _lock = threading.Lock()
@@ -314,7 +334,7 @@ def clean_block(raw, place):
         return None
     bid = str(raw.get("id") or "")
     is_state = bid in STATE_IDS
-    if not is_state and bid not in LINE_EVENT_IDS and bid not in ZONE_EVENT_IDS and bid not in EVENT_CODES and bid not in PAGE_EVENT_IDS and bid not in FORMULA_EVENT_IDS:
+    if not is_state and bid not in LINE_EVENT_IDS and bid not in ZONE_EVENT_IDS and bid not in EVENT_CODES and bid not in PAGE_EVENT_IDS and bid not in FORMULA_EVENT_IDS and bid not in OIC_EVENT_IDS:
         return None
     given = raw.get("p") if isinstance(raw.get("p"), dict) else {}
     p = {}
@@ -463,7 +483,8 @@ def clean_session(raw):
 def block_flow(block):
     """Si el bloque sale del almacén de trades: un Elemento OF, el delta o el CVD reales, o una casilla de la tabla de la vela."""
     return (block["id"] in OF_CODES or block["id"] in FLOW_STATE_IDS or (block["id"] in PAGE_IDS and block["p"].get("s") in OF_TABLE)
-            or (block["id"] in FORMULA_IDS and kf.uses_flow(block["p"].get("f"))))
+            or (block["id"] in FORMULA_IDS and kf.uses_flow(block["p"].get("f")))
+            or (block["id"] in OIC_IDS and block["p"].get("src") == "real"))
 
 
 def uses_page(block):
@@ -1510,6 +1531,11 @@ class Facts:
             return out
         if bid == "fx":
             return self.formula(p.get("f"), d)
+        if bid == "oir":
+            got = self.oi_context(p)
+            if got is None:
+                return out
+            return (got["state"] == d) | ((got["weak"] == d) if p.get("weak") == "si" else False)
         if bid == "vpam":
             meter = self.meter()
             ok = np.isfinite(meter)
@@ -1540,6 +1566,105 @@ class Facts:
                     share = np.abs(value) / flow["vol"] * 100 if bid == "delta" else np.abs(value) * 100
                 out &= np.isfinite(share) & (np.where(np.isfinite(share), share, 0.0) >= least)
             return out
+        return out
+
+    # ---------- Contexto OI (04/12)
+    def oi_context(self, p):
+        """Lo que calcula el indicador Contexto OI en estas velas, con los ajustes del bloque (oi_context.compute), o None
+        sin OI al cierre de la moneda. Con src = real, el delta real del almacén donde lo hay (y el estimado en las
+        ventanas a las que les falta alguna vela, como el indicador)."""
+        cfg = {"window": int(p.get("n", 6)), "oiRisePct": float(p.get("rise", 0.1)), "volBars": int(p.get("vb", 3)),
+               "volRise": float(p.get("vr", 1.05)), "requireVolume": p.get("vol", "si") == "si"}
+        if "ref" in p:
+            cfg.update({"liqRef": int(p["ref"]), "liqOiX": float(p["oix"]), "liqDeltaX": float(p["dx"]), "liqVolX": float(p["vx"]),
+                        "swingBars": int(p["sb"]), "swingLookback": int(p["sl"]), "swingTolPct": float(p["stol"])})
+        real = None
+        if p.get("src") == "real":
+            flow = self.flow()
+            real = flow["delta"] if flow.get("state") == "ready" else None
+        key = ("oic", json.dumps(cfg, sort_keys=True), p.get("src"))
+        if key not in self._lines:
+            if "oi" not in self._lines:
+                self._lines["oi"] = self.oi_close()
+            oi = self._lines["oi"]
+            self._lines[key] = None if oi is None else oi_context.compute(self.O, self.H, self.L, self.C, self.Vol, oi, real, cfg)
+        return self._lines[key]
+
+    def oi_close(self):
+        """El OI conocido al cierre de cada vela (NaN donde no hay), o None si la moneda no tiene ninguno: el de 5 minutos
+        de Bybit (oi_history.at_close: cada dato vale 5 minutos después de su marca), lo que le falte del OI viejo del
+        probador (flow_filters.oi_at_close) y, en vivo (OI_LIVE, la suite), las últimas velas con lo que da Bybit."""
+        oi = np.array(oi_history.at_close(self.symbol, self.bars, self.tf, "bybit", "oi"), dtype=float)   # Una copia: se completa aquí
+        if np.isnan(oi).any():
+            old = flow_filters.oi_at_close(self.symbol, self.bars, self.tf)
+            if old is not None:
+                oi = np.where(np.isnan(oi), np.asarray(old, dtype=float), oi)
+        tail = max(0, self.n - OI_LIVE_BARS)
+        if OI_LIVE is not None and self.n and np.isnan(oi[tail:]).any():
+            first = tail + int(np.flatnonzero(np.isnan(oi[tail:]))[0])
+            try:
+                got = OI_LIVE(self.symbol, self.bars[first]["t"] - 3 * oi_history.STEP_MS, self.bars[-1]["t"] + self.tf_ms)
+            except Exception:
+                got = None
+            if got is not None and len(got[0]):
+                times, values = np.asarray(got[0], dtype=np.int64), np.asarray(got[1], dtype=float)
+                seen = np.array([b["t"] for b in self.bars[first:]], dtype=np.int64) + self.tf_ms - oi_history.LAG_MS
+                k = np.searchsorted(times, seen, side="right") - 1
+                ok = k >= 0
+                live = np.full(len(seen), np.nan)
+                live[ok] = values[k[ok]]
+                age = seen - np.where(ok, times[np.clip(k, 0, None)], 0)
+                live[age > 2 * max(oi_history.STEP_MS, self.tf_ms)] = np.nan
+                part = oi[first:]
+                oi[first:] = np.where(np.isnan(part), live, part)
+        return None if np.isnan(oi).all() else oi
+
+    def oi_event(self, bid, p, d):
+        """«oin»: la primera vela con respaldo de ese lado. «oil»: una liquidación con lectura de ese lado (largos
+        liquidados: lectura alcista, para un largo), donde la piden sus condiciones: con la mecha en una zona de
+        liquidaciones de esa vela (las del indicador, con `tol` % de margen), barriendo en esa vela o la anterior unos
+        iguales del SMC del lado liquidado (con los ajustes de la sesión), o un swing. `comb`: cualquiera o todas."""
+        out = np.zeros(self.n, dtype=bool)
+        got = self.oi_context(p)
+        if got is None:
+            return out
+        if bid == "oin":
+            now = got["state"] == d
+            out[:] = now
+            out[1:] &= ~now[:-1]
+            return out
+        checks = [k for k in ("zona", "smc", "swing") if p.get(k) == "si"]
+        sweeps = {}
+        if "smc" in checks:
+            cfg = {**smc.DEFAULTS, **{k: v for k, v in (self.session.get("smc") or {}).items() if k in ("eqLength", "eqThreshold")}}
+            for eq in smc.compute(self.O, self.H, self.L, self.C, cfg)["equals"]:
+                if eq["swept"] is not None:
+                    sweeps.setdefault(eq["swept"], eq)
+        zones = self.zones("liq") if "zona" in checks else []
+        bounds = self._bounds(zones) if zones else None
+        for i in np.flatnonzero(got["liq"] == d):
+            ok = {}
+            if "zona" in checks and bounds is None:
+                ok["zona"] = False   # Sin zonas de liquidaciones en estas velas (o sin datos de la moneda)
+            elif "zona" in checks:
+                tol = (self.H[i] + self.L[i]) / 2 * float(p["tol"]) / 100
+                hit = False
+                starts, ends, lows, highs = bounds
+                for k in np.flatnonzero((starts <= i) & (ends >= i) & (lows <= self.H[i] + tol) & (highs >= self.L[i] - tol)):
+                    z = zones[k]
+                    lo = float(z["lo"] if np.isscalar(z["lo"]) else z["lo"][i - z["a"]])
+                    hi = float(z["hi"] if np.isscalar(z["hi"]) else z["hi"][i - z["a"]])
+                    if self.H[i] >= lo - tol and self.L[i] <= hi + tol:
+                        hit = True
+                        break
+                ok["zona"] = hit
+            if "smc" in checks:
+                # Cortos liquidados (lectura bajista, d = -1): unos iguales de arriba (EQH, dir 1); largos: de abajo
+                ok["smc"] = any(sweeps.get(k) is not None and sweeps[k]["dir"] == -d for k in (i, i - 1))
+            if "swing" in checks:
+                ok["swing"] = got["swings"].get(i) is not None
+            if not checks or (all if p.get("comb") == "all" else any)(ok[k] for k in checks):
+                out[i] = True
         return out
 
     def formula(self, text, d):
@@ -1704,6 +1829,8 @@ class Facts:
                 out[1:] &= ~now[:-1]
             elif bid in ("pgrande", "pcruza", "pgiro"):
                 out = self.series_event(bid, p, d)
+            elif bid in OIC_EVENT_IDS:
+                out = self.oi_event(bid, p, d)
             elif bid in PAGE_EVENT_IDS:
                 # Una marca de un indicador del gráfico, en la vela con que se conoce
                 out = np.zeros(self.n, dtype=bool)
@@ -1923,6 +2050,20 @@ class Facts:
             for t, way in rows:
                 if t == self.bars[i]["t"]:
                     events.append({"id": "pmark", "p": {"s": name}, "d": way, "late": 0})
+        # El Contexto OI (04/12), con los ajustes de fábrica de sus bloques: el respaldo de la vela, y si en ella nace el
+        # respaldo o hay una liquidación en una zona o en unos iguales del SMC
+        defaults = lambda bid: {k: (v if isinstance(v, str) else v[0] if isinstance(v, list) else v[0]) for k, v in BLOCK_PARAMS[bid].items()}
+        back = defaults("oir")
+        got = self.oi_context(back)
+        if got is not None:
+            if got["state"][i]:
+                states.append({"id": "oir", "p": back, "d": int(got["state"][i])})
+                if i == 0 or got["state"][i - 1] != got["state"][i]:
+                    events.append({"id": "oin", "p": defaults("oin"), "d": int(got["state"][i]), "late": 0})
+            liq_p = defaults("oil")
+            for way in (1, -1):
+                if self.oi_event("oil", liq_p, way)[i]:
+                    events.append({"id": "oil", "p": liq_p, "d": way, "late": 0})
         seen = set()
         for code in EVENT_CODES:
             for at, known, way in self.events_of(code):
@@ -2427,7 +2568,7 @@ def catalog():
             out["f"] = {"text": True, "maxLen": kf.MAX_LEN}
         return out
     return {"states": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in STATE_IDS],
-            "events": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in LINE_EVENT_IDS + ZONE_EVENT_IDS + PAGE_EVENT_IDS + FORMULA_EVENT_IDS + EVENT_CODES],
+            "events": [{"id": bid, "sided": bid not in NEUTRAL, "p": fields(bid)} for bid in LINE_EVENT_IDS + ZONE_EVENT_IDS + PAGE_EVENT_IDS + FORMULA_EVENT_IDS + OIC_EVENT_IDS + EVENT_CODES],
             # El bloque por fórmula: sus series y funciones (kitchen_formula.py)
             "formula": {"ids": list(FORMULA_IDS), "series": sorted(kf.SERIES), "funcs": sorted(kf.FUNCS), "maxLen": kf.MAX_LEN},
             # Lo que manda la página de sus indicadores: series, marcas y líneas ("p:<clave>")

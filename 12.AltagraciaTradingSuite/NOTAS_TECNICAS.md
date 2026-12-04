@@ -1576,6 +1576,12 @@ Paso 1 del plan `docs/PLAN_SCANNER.md` (raíz del repositorio), pedido por el us
 
 ## Central de estrategias en vivo (28/11)
 
+**El Contexto OI en la central (04/12):** los bloques «oir», «oin» y «oil» de la cocina leen el OI de 5 minutos de
+`oi_history`, que App 1 pone al día solo al arrancar su backend. `main.py` pone `kitchen.OI_LIVE = _kitchen_oi_live`:
+pide a Bybit (`/v5/market/open-interest`, 5min, hasta 8 páginas de 200) el tramo que falta al final, desde el hilo de la
+cocina, y lo guarda 60 s por moneda. Sin probar contra la red. Ver `1.Altagracia_Crypto_Backtester/Backtester/NOTAS_TECNICAS.md`,
+«CONTEXTO OI».
+
 Pedido del usuario (`docs/PLAN_CENTRAL_ESTRATEGIAS.md`, «Etapa 3 adelantada»): llevar la cocina de App 1 a la suite, con el servidor evaluando y la página dibujando, un solo motor, estrategias por moneda y por lista, las mismas filas de colores, una pestaña de semáforos y una semiautomática que vale hasta que él la quite. Pasos 1 a 4 (28/11) y el 5, la automática con la capa «Salida», el 02/12 (abajo, «La automática»).
 
 **Ninguna estrategia ha pasado las tres fases del probador de App 1.** La semiautomática viene apagada, el origen `CENTRAL` viene bloqueado en el bot y nada se probó con dinero real ni contra Bybit.
@@ -2744,6 +2750,16 @@ Pedido del usuario: en el debug se abren trades solo para probar la app; elegirl
   - `/api/bot/journal`, `/api/stocks/exec/journal` y `/api/stocks/sim/journal`: sin `marked`, `keep="open"`: sin los apartados, salvo los abiertos (son posiciones de verdad: la cabina y las imágenes de cierre de `ChartView` necesitan su origen y su SL). Con `marked=1` (solo la página del Journal), `keep="listed"`: todos menos los borrados, con `mark`.
   - `journal_routes.trades(days, keep="none")`: informe, tabla de medidas y todo el seguimiento (`journal_insights`) sin ningún apartado. `trade_by_id` usa `"listed"` (la ficha de un excluido sigue con medidas, regla y radiografía) y la radiografía en vivo `"open"`.
 - **Página:** `JournalView` separa `listed` (con marcas, para la lista) de `all` (sin ellas: Resumen, Días, Informes, filtros de cifras). `JournalTrades`: «Seleccionar» con su barra (Excluir, Archivar, Devolver, Borrar… con confirmación), filtros «Excluidos» y «Archivados» si hay alguno, filas atenuadas con «FUERA»/«ARCHIVADO», y «Devolver a los análisis» en la ficha. `listGroups` suma el día sin los apartados (`total.apart`).
+- **Rápido aunque el servidor esté ocupado** (04/12, «el proceso de borrado o de selección es muy lento»). El log mostraba al servidor entero parado a ratos (`/api/suite/status` de 10 a 20 s, junto al seguimiento de 365 días y las velas del gráfico); el bot responde en 0.01 s. Por eso:
+  - `markTrades` cambia `data` al instante y guarda detrás (`markChain`, de a una, sin `busy`); al terminar vuelve a leer. `markGen` descarta una lectura empezada antes de la última marca. Si el POST falla, avisa y la lectura deja la lista como está en el servidor.
+  - `TradeRow` y `TradeSheet` van con `React.memo` y funciones estables (`latest`, `onRow`): un clic redibuja solo su fila. Medido con 300 trades y la ficha abierta: de 32 ms a 3 ms por clic.
+  - Probado con un servidor aislado que tarda 6 s en cada pedido del journal: la lista cambia en el mismo clic y el servidor queda igual 15 s después.
+- **En firme o de prueba al enviar** (04/12, «Podemos dejar una opción de los tickets para que se pueda escoger si son trades de prueba o en firmes?»):
+  - **Ticket** (`clean_ticket`, campo `test`) y **automática** (`set_automatic`, `test` en su item, también al leer `auto.json`): `KitchenAuto.on_signal` pone `test` en la acción enviada y llama `on_test(order_id, order_link_id)`; `main.py` lo conecta a `JOURNAL.note_test_order`, que agrega una línea a `data/journal/test_orders.jsonl`. Vale para las acciones (el número de la orden del simulador o de Alpaca).
+  - **Panel de trading** (`TradingPanel.jsx`): fila «Trade» con «En firme / De prueba» en el cuadro de confirmar, recordada en `localStorage` (`suite_trade_test`); `ChartView.handleDecision` manda `test: true` en la decisión, y `clean_context` la guarda.
+  - **Journal:** `JournalStore.is_test` (la decisión con `test`, o `open_order_id`, `open_order_link_id` o `trade_id` en el registro) pone `test` en el trade, y `apply_marks` lo trata como `excluded` salvo una marca explícita. `counted` (estado nuevo, solo guardado) es un trade de prueba devuelto: cuenta. La página manda `counted` al devolver uno de prueba, muestra «PRUEBA» y el filtro «De prueba», y en la ficha «Sacarlo otra vez».
+  - Sin la opción: el panel de acciones (`StockTradingPanel.jsx`).
+  - Pruebas: 3 nuevas en `journal_checks.py` (117) y 4 en `kitchen_auto_checks.py` (101). Probado en el navegador con el bot falso: el cuadro de confirmar con «Trade», la decisión guardada con `test`, el filtro, «Devolver» (queda `counted`) y borrar todos los de prueba.
 - **Sin tocar:** la puerta móvil (`mobile_gate.py`), los avisos (`trade_notify.py`) y `mobile_events.py` leen el journal del bot directo y siguen viendo todos los trades.
 - **Pruebas:** `tests/journal_checks.py` (8 nuevas, 114 de 114). Probado en el navegador con un servidor aislado y un bot falso: excluir, archivar, borrar y devolver; Resumen y la barra «Hoy» sin los apartados.
 

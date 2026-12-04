@@ -13,7 +13,7 @@ import { decideWord, plural, realGroups, strategyCards, workRank } from './journ
 import { rWord } from './journalInsights.js';
 import { LIVE_TFS, accountShort, automaticOf, chosenGaps, exitTicket, ticketText } from './central.js';
 import { armPlan, coinsText } from './centralBoard.js';
-import { BotGapsNote, DayBars, TicketForm, blankTicket, confirmAutomatic, confirmTicket, saveAutomatic, saveTicket, ticketProblem } from './CentralParts.jsx';
+import { BotGapsNote, DayBars, TestChoice, TicketForm, blankTicket, confirmAutomatic, confirmTicket, saveAutomatic, saveTicket, ticketProblem } from './CentralParts.jsx';
 import { accountInfo, clockText, dayMonth, priceText, shortDate } from './ux.js';
 import { bookAccount } from './botBook.js';
 import { confirmAction, notify } from './uxDialogs.jsx';
@@ -169,13 +169,14 @@ function StrategyCard({ card, health, tickets, automatic, suiteCount, real = fal
 function ArmPanel({ card, arm, tickets, automatic, suiteSymbols, autoOn, real = false, bot = null, onClose, onDone, onBotChanged, onOpenKitchen }) {
   const { item } = card;
   const wasAuto = !!(arm && automaticOf(automatic, arm.id));
+  const wasAutoTest = !!(arm && automaticOf(automatic, arm.id)?.test);
   const [form, setForm] = useState(() => {
     const v = arm?.v ?? card.last;
     const tf = arm?.tf ?? (LIVE_TFS.includes(item.tf) ? item.tf : '15m');
     const scope = !arm ? 'one' : arm.symbols === 'all' ? 'all' : arm.symbols.length === 1 && arm.symbols[0] === item.symbol ? 'one' : 'pick';
     const doc = docOf(item, v);
     return { v, tf, scope, coins: arm && arm.symbols !== 'all' ? arm.symbols : [item.symbol], ticketOn: false, ticket: blankTicket(doc?.exit, doc?.side), replace: true,
-      autoOn: wasAuto };
+      autoOn: wasAuto, autoTest: wasAutoTest };
   });
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -193,6 +194,8 @@ function ArmPanel({ card, arm, tickets, automatic, suiteSymbols, autoOn, real = 
   const sameArm = !!arm && !changed;
   const autoTurnOn = form.autoOn && !form.ticketOn && !(wasAuto && sameArm);
   const autoTurnOff = !form.autoOn && wasAuto && sameArm;
+  // Solo cambió «en firme» o «de prueba» de la automática que ya estaba (04/12): se guarda sin volver a pedir la palabra
+  const autoTestChanged = form.autoOn && !form.ticketOn && wasAuto && sameArm && wasAutoTest !== !!form.autoTest;
   const exitText = exitWords(doc);
   const problem = form.scope === 'pick' && !form.coins.length ? 'Elige al menos una moneda.'
     : form.ticketOn ? ticketProblem(form.ticket) : null;
@@ -234,10 +237,11 @@ function ArmPanel({ card, arm, tickets, automatic, suiteSymbols, autoOn, real = 
         }
       }
       let autoText = '';
-      if (autoTurnOn || autoTurnOff) {
+      if (autoTurnOn || autoTurnOff || autoTestChanged) {
         try {
-          await saveAutomatic(id, autoTurnOn);
-          autoText = autoTurnOn ? 'Automática encendida: sus señales salen solas con la salida de la versión.' : 'Automática apagada.';
+          await saveAutomatic(id, autoTurnOn || autoTestChanged, form.autoTest);
+          autoText = autoTestChanged ? `Automática: sus trades ahora son ${form.autoTest ? 'de prueba' : 'en firme'}.`
+            : autoTurnOn ? `Automática encendida: sus señales salen solas con la salida de la versión${form.autoTest ? ', como trades de prueba' : ''}.` : 'Automática apagada.';
         } catch (error) {
           failed.push(`la automática: ${error.message}`);
         }
@@ -342,6 +346,7 @@ function ArmPanel({ card, arm, tickets, automatic, suiteSymbols, autoOn, real = 
                 ? `Cada señal, en cualquiera de sus monedas, envía sola una orden con la salida de la versión ${form.v}: ${exitText}. Una moneda con ticket sigue con su ticket. ${accountShort(real)}`
                 : `Sin ticket por moneda: cada señal sale con la salida que guardaste en la cocina, la misma que juzga el backtesting global. ${accountShort(real)}`}
             </span>
+            {form.autoOn && !form.ticketOn && <TestChoice value={!!form.autoTest} onChange={v => set({ autoTest: v })} />}
           </div>
         </div>
         <div className="ux-arm-step"><span className="ux-step-no">6</span>

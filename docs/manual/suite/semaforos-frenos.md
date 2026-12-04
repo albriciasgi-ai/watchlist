@@ -42,6 +42,7 @@ En los dos últimos, la orden sale **solo con la semiautomática encendida** (3)
 1. En el tablero (menú ⋯ de una fila, o el detalle del mapa), **Poner un ticket…**
 2. Llena:
    - **Opera:** Largos y cortos, Solo largos o Solo cortos;
+   - **Sus trades:** En firme o **De prueba** (desde el 04/12). Los de prueba salen con «PRUEBA» en el journal y no cuentan en los análisis;
    - **Tamaño:** Por riesgo (lo que se pierde en el stop, con comisiones) o Monto fijo;
    - **Stop:** a N ATR de la entrada, detrás de la vela de la señal, en el borde lejano de la zona o en el swing anterior, con su **aire** en ATR;
    - **Objetivo** en R.
@@ -50,6 +51,8 @@ En los dos últimos, la orden sale **solo con la semiautomática encendida** (3)
 De fábrica parte de la salida guardada de la versión; si no hay, de 10 USDT de riesgo, stop a 1.5 ATR, aire 0.1 y objetivo 2R.
 
 > [nota] El stop nunca queda a menos de 0.25 ATR de la entrada. Si no hay zona o swing, el stop vuelve a ATR. El riesgo incluye la comisión de entrada y de salida (0.055 % por lado).
+
+> [dinero] Un ticket «De prueba» manda órdenes de verdad, igual que uno en firme. Solo cambia cómo las anota el journal.
 
 ## Encender la semiautomática
 

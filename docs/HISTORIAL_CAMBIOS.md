@@ -23,6 +23,63 @@ Las entradas nuevas van arriba, con el mismo formato.
 - El régimen de 365 días tarda más la primera vez (71 s en la prueba). Después lo guarda 30 minutos.
 - El trabajo de fondo sigue gastando ~1 núcleo. Si las paradas vuelven, hay que bajar ese gasto (DX, `coin_history`).
 - No cambia ninguna pantalla: no hubo que poner al día los manuales.
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Trades en Firme o de Prueba desde el Ticket y el Panel
+
+**Pedido:** «Podemos dejar una opción de los tickets para que se pueda escoger si son trades de prueba o en firmes? así es más fácil seleccionar luego cuáles se deben borrar».
+
+**Cambios** (`12.AltagraciaTradingSuite`):
+1. **Ticket y automática de la central:** «Sus trades: En firme / De prueba». Cada orden de prueba que sale queda anotada por su número (`data/journal/test_orders.jsonl`).
+2. **Panel de trading:** fila «Trade» en el cuadro de confirmar, que se recuerda; la decisión lleva `test`.
+3. **Journal:** los de prueba salen con «PRUEBA», no cuentan en los análisis desde el principio y tienen su filtro «De prueba» para borrarlos juntos. «Devolver» los hace contar sin quitarles la marca.
+4. Manual (Trades, panel de trading, Semáforos), notas técnicas y 7 pruebas nuevas.
+
+**IMPORTANTE:**
+- Una orden de prueba es de verdad: va a la cuenta activa del bot como cualquiera.
+- Los trades de antes no se marcan solos: se apartan a mano como hasta ahora.
+- El panel de acciones no tiene la opción.
+
+### App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI de la Cocina ya no Traba la App
+
+**Pedido:** «hice una estrategia en la cocina de la app en vivo y parece que quedó bien pero al pasar al backtester, armarla y pedir a la app que la use, se crashea».
+
+**Causa:** la estrategia (BTC 5m, gatillo «Nace el respaldo OI») hacía que el motor de la cocina recalculara el Contexto OI vela por vela en Python: 7.6 s en las 48,000 velas de un pedido. El armado en la simulación lo repite con cada vela nueva (8 a 10 s por vela) y la central de la suite, en cada moneda: el registro de la app 15 muestra el servidor de la suite «caído (sigue vivo pero no responde)» a las 14:20.
+
+**Cambios:**
+1. **`oi_context.compute`** con ventanas de numpy: 0.05 s en 48,000 velas (antes 7.6 s). Cada vela nueva del armado cuesta ahora 0.6 a 0.8 s en total. Misma regla: la paridad con el gráfico sigue exacta.
+2. **Prueba** de tiempo (menos de 1 s en 48,000 velas) en `tests/test_oi_context.py`. Notas técnicas.
+
+**IMPORTANTE:**
+- No se vio el fallo en la pantalla del usuario: la causa sale de los registros de la app 15 y de medir su estrategia en el motor.
+
+### App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI en la Cocina
+
+**Pedido:** «incluir este nuevo indicador en la cocina tanto en el modo en vivo como en los dos de backtesting, con bloques para armar estrategias basadas en él».
+
+**Cambios:**
+1. **`backend/oi_context.py`** (nuevo): la regla del indicador en Python, igual a la del gráfico (prueba de paridad por node con 3 juegos de ajustes).
+2. **`kitchen.py`:** tres bloques en la familia «Contexto OI: respaldo y liquidaciones»: «Respaldo OI» (estado), «Nace el respaldo OI» y «Liquidación OI» (eventos), con los ajustes del indicador; la liquidación con sus condiciones (zona de liquidaciones, iguales del SMC, swing; cualquiera o todas). La tarjeta de la vela los ofrece. Sirven en la simulación manual, el backtesting global y la central en vivo (mismo motor).
+3. **OI:** el de 5 minutos de Bybit al cierre de cada vela; en la suite, las últimas velas se completan con Bybit en vivo (`kitchen.OI_LIVE` en `server/main.py`).
+4. **Página:** los bloques en `kitchenCatalog.js`; el kit para Sonnet se volvió a escribir.
+5. **Pruebas:** `tests/test_oi_context.py` (7) y las de la cocina siguen pasando. Manual (`cocina.md`, `ind-oi.md`) y notas técnicas.
+
+**IMPORTANTE:**
+- Con BTC 15m real (dos meses): la liquidación del lado contrario a un largo, 83 veces sin condiciones, 16 en zona, 8 con SMC.
+- Diferencias con el gráfico: las zonas de liquidaciones son las de la apertura de cada vela (en la simulación, solo en las últimas 1,300 velas), el delta es el estimado salvo «real», y Hyperliquid no cuenta.
+- Probado en la pantalla de la cocina (copia aislada, BTC 15m al 11/10/2025): la familia aparece en el buscador, «Liquidación OI» en el paso 1 se cumple 15 veces y su fila marca las velas del desplome. Sin probar en la central en vivo de la suite; el OI en vivo (Bybit) no se probó contra la red.
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
+
+**Pedido:** «el proceso de borrado o de selección, etc es muy lento. Cómo lo podemos acelerar?»
+
+**Diagnóstico:** el bot da el journal en 0.01 s y la ruta de la suite en 0.02 s cuando está libre, pero el registro de la suite muestra al servidor entero parado a ratos (`/api/suite/status` de 10 a 20 s), junto al seguimiento de Informes de 365 días y las velas del gráfico. Marcar esperaba esa cola dos veces (guardar y volver a leer). Además, cada clic al elegir redibujaba la lista entera y la ficha abierta.
+
+**Cambios** (`12.AltagraciaTradingSuite/web/src`):
+1. **`JournalView.jsx`:** la marca se ve al instante y se guarda detrás, de a una; una lectura vieja no la deshace; si no se guarda, avisa y la lista vuelve a como está en el servidor.
+2. **`JournalTrades.jsx`:** filas y ficha con `React.memo`: un clic redibuja solo su fila (300 trades con la ficha abierta: de 32 ms a 3 ms).
+3. Notas técnicas y manual al día.
+
+**IMPORTANTE:**
+- Probado con un servidor aislado que tarda 6 s en cada pedido: la lista cambia en el mismo clic y el servidor queda igual después.
+- Las paradas del servidor siguen: afectan a todo (la barra, la cabina, el gráfico), no solo al journal.
 
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, el Detalle de una Señal con un Clic
 

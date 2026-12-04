@@ -176,6 +176,18 @@ Donde un bloque pide una línea: `e9` = EMA 9; `e20` = EMA 20; `e50` = EMA 50; `
 - **`zrech`** · evento · Rechazo en la zona
   Una vela toca una de las zonas de la capa de zona y cierra fuera de ella, del lado del trade: por debajo en un corto, por encima en un largo.
 
+### Contexto OI: respaldo y liquidaciones
+
+- **`oir`** · estado · Respaldo OI (verde o rojo del Contexto OI)
+  La vela es verde (respaldo alcista) o roja (respaldo bajista) en el Contexto OI: en las últimas N velas el OI al cierre sube, la suma del delta va con el precio y el volumen de las últimas velas crece. Con «a favor», del lado del trade.
+  Campos: `dir`: `favor` (a favor del trade, de fábrica) o `contra` · `vol` (Pide el volumen creciendo): `si` = sí; `no` = no · `src` (Delta): `est` = estimado, como el panel de volumen; `real` = real, del almacén de trades · `weak` (Cuenta también la vela tenue (OI y delta sin el volumen)): `no` = no; `si` = sí · `n` (Velas que se miran): de 3 a 30 · `rise` (Subida mínima del OI (%)): de 0 a 5 · `vb` (Velas del filtro de volumen): de 2 a 10 · `vr` (Volumen creciendo desde (veces)): de 1 a 3. De fábrica: `{"n":6,"rise":0.1,"vb":3,"vr":1.05,"vol":"si","src":"est","weak":"no","dir":"favor"}`.
+- **`oin`** · evento · Nace el respaldo OI
+  La primera vela de un tramo con respaldo en el Contexto OI (la anterior no lo tenía de ese lado).
+  Campos: `dir`: `favor` (a favor del trade, de fábrica) o `contra` · `vol` (Pide el volumen creciendo): `si` = sí; `no` = no · `src` (Delta): `est` = estimado, como el panel de volumen; `real` = real, del almacén de trades · `n` (Velas que se miran): de 3 a 30 · `rise` (Subida mínima del OI (%)): de 0 a 5 · `vb` (Velas del filtro de volumen): de 2 a 10 · `vr` (Volumen creciendo desde (veces)): de 1 a 3. De fábrica: `{"n":6,"rise":0.1,"vb":3,"vr":1.05,"vol":"si","src":"est","dir":"favor"}`.
+- **`oil`** · evento · Liquidación OI (círculo ámbar del Contexto OI)
+  El OI cae de golpe con un delta y un volumen grandes: se cerraron posiciones a la fuerza. Delta negativo: se liquidaron largos y la lectura es alcista; positivo, cortos y bajista. Con «a favor», la liquidación del lado contrario al trade. Cuenta donde lo piden las condiciones marcadas: la mecha en una zona del indicador Liquidaciones (las de esa vela), barriendo en esa vela o la anterior unos iguales del SMC del lado liquidado (con tus ajustes del SMC), o un swing que nadie había superado. En vivo no usa Hyperliquid.
+  Campos: `dir`: `favor` (a favor del trade, de fábrica) o `contra` · `zona` (En una zona de liquidaciones): `si` = sí; `no` = no · `smc` (Barriendo iguales del SMC): `si` = sí; `no` = no · `swing` (Barriendo un swing): `no` = no; `si` = sí · `comb` (Combinar las marcadas): `any` = cualquiera; `all` = todas a la vez · `src` (Delta): `est` = estimado, como el panel de volumen; `real` = real, del almacén de trades · `ref` (Velas de referencia): de 10 a 100 · `oix` (Caída del OI desde (veces su cambio medio)): de 1.5 a 10 · `dx` (Delta desde (veces su media)): de 1 a 10 · `vx` (Volumen desde (veces su media)): de 1 a 10 · `tol` (Margen para tocar la zona (%)): de 0 a 1 · `sb` (Velas a cada lado de un swing): de 2 a 15 · `sl` (Swings de hasta (velas atrás)): de 20 a 500 · `stol` (La mecha llega al swing desde (%)): de 0 a 2. De fábrica: `{"ref":20,"oix":3,"dx":2,"vx":2.5,"zona":"si","smc":"si","swing":"no","comb":"any","tol":0.1,"sb":5,"sl":150,"stol":0.15,"src":"est","dir":"favor"}`.
+
 ### Order flow, con trades reales
 
 - **`delta`** · estado · Delta de la vela · con trades reales: solo en monedas con almacén de trades

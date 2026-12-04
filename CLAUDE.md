@@ -70,6 +70,10 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 ### Últimos cambios
 
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no se Para con el Trabajo de Fondo
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Trades en Firme o de Prueba desde el Ticket y el Panel
+- App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI de la Cocina ya no Traba la App
+- App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI en la Cocina
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, el Detalle de una Señal con un Clic
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar los Trades de Prueba del Journal
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, de Dónde Sale Cada Señal Ámbar
@@ -80,7 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Lector VPA sin Histograma y Ancho por Volumen más Notorio
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
-- Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
-- App 1 (y la app 15) - 4 Diciembre 2026: Guía en PDF de las Reglas con Sonnet
-- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
-- Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB

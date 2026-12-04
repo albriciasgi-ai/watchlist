@@ -17,6 +17,7 @@ archivos:
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/OIContextSettings.jsx
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/indicators/smcStructure.js
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/MiniChart.jsx
+  - 1.Altagracia_Crypto_Backtester/Backtester/backend/oi_context.py
   - 1.Altagracia_Crypto_Backtester/Backtester/backend/oi_store.py
 ---
 
@@ -106,8 +107,29 @@ liquidaciones se pueden elegir como marcas.
 > tarjeta dice «(estimado)». Una vela de barrido con mecha larga puede salir con el signo al revés: para el modo de
 > liquidaciones conviene tener el Order Flow encendido.
 
+## En la cocina
+
+La familia **«Contexto OI: respaldo y liquidaciones»** tiene tres bloques, con la misma regla del indicador y sus mismos
+ajustes, en la simulación manual, en el backtesting global y en vivo en la suite:
+
+- **Respaldo OI** (estado): la vela es verde o roja; «a favor» es verde en un largo y roja en un corto. Puede contar
+  también la vela tenue.
+- **Nace el respaldo OI** (evento): la primera vela con respaldo de ese lado.
+- **Liquidación OI** (evento): un círculo ámbar; «a favor» es la liquidación del lado contrario al trade (largos
+  liquidados para un largo). Con sus condiciones: zona de liquidaciones, iguales del SMC y swing, con «cualquiera» o «todas».
+
+No hace falta tener el indicador encendido: la cocina lo calcula sola. Diferencias con el gráfico:
+
+- **El OI** es el de 5 minutos de Bybit al cierre de cada vela (cada dato cuenta 5 minutos después de su marca). En vivo,
+  las últimas velas lo toman de Bybit.
+- **El delta** es el estimado (el del panel de volumen), salvo que el bloque pida «real»: entonces espera el almacén de trades.
+- **Las zonas de liquidaciones** son las que mostraba el indicador al **abrir** cada vela (en el gráfico, a su cierre), y
+  en la simulación manual solo en las últimas 1,300 velas. **Hyperliquid no cuenta** en la cocina.
+- Un clic en una vela de la cocina ofrece estos bloques cuando se cumplen en ella.
+
 ## Errores comunes
 
+- **Un bloque del Contexto OI de la cocina no se cumple nunca:** la moneda no tiene OI de 5 minutos guardado en esas fechas, o el bloque pide el delta real y la moneda no tiene almacén de trades.
 - **El Contexto OI está encendido pero no veo su panel:** apagaste la barra de confluencia y el histograma en sus ajustes; enciende al menos uno.
 - **La tarjeta dice «Sin datos de OI para estas velas»:** la fecha está fuera del OI guardado de la moneda.
 - **No sale ninguna señal ámbar:** de fábrica necesita una zona de liquidaciones o un barrido de iguales del SMC. Liquidaciones solo tiene datos desde julio de 2021 y en las monedas con Coinalyze. Marca también el swing, o ninguna condición, en los ajustes.

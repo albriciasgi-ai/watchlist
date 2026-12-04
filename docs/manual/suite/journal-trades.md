@@ -19,13 +19,13 @@ archivos:
 La lista de trades del periodo, agrupada por día, y la ficha de cada uno: qué pasó, con qué imágenes, qué leía la estrategia y si la entrada era buena aparte del resultado.
 
 [marcas]
-1. **Herramientas:** Todos, Abiertos, Ganadores y Perdedores (y Excluidos y Archivados si hay alguno); los dos lados o uno; «Con imágenes», «Sin SL», la búsqueda en notas y estrategias, y **Seleccionar** para apartar trades de prueba.
+1. **Herramientas:** Todos, Abiertos, Ganadores y Perdedores (y De prueba, Excluidos y Archivados si hay alguno); los dos lados o uno; «Con imágenes», «Sin SL», la búsqueda en notas y estrategias, y **Seleccionar** para apartar trades de prueba.
 2. **Los grupos:** primero «Abiertos ahora», después cada día con su P&L, sus trades, cuántos ganan y su R.
 3. **El trade elegido:** hora, moneda, lado, origen, entrada → salida, P&L, R, duración y cuántas imágenes.
 4. **La ficha:** moneda, lado, origen, P&L, R, duración y cómo cerró («cerró por TP», «por SL», «liquidación», «a mano»). «Ver en el gráfico» lo abre con sus líneas.
 5. **Las partes de la ficha:** Radiografía, Resumen, Imágenes, Estrategia, Regla del laboratorio, Medidas y Notas.
 
-Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, **SIN STOP** (abierto sin SL), «sin R», «antes» (ya estaba abierto al empezar el journal), **FUERA** (excluido de los análisis) y **ARCHIVADO**. Las filas apartadas salen atenuadas.
+Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, **SIN STOP** (abierto sin SL), «sin R», «antes» (ya estaba abierto al empezar el journal), **FUERA** (excluido de los análisis), **PRUEBA** (de prueba) y **ARCHIVADO**. Las filas apartadas salen atenuadas.
 
 ## Revisar un trade
 
@@ -53,6 +53,14 @@ Los trades abiertos solo para probar la app no deben contar. Desde el 04/12:
 «No cuenta» quiere decir: fuera del Resumen, los Días, los Informes y el seguimiento, la barra de arriba («Hoy»), la Cabina del bot y los Semáforos. El total de cada día en la lista dice «N apartados, sin contar».
 
 En la ficha de un excluido o archivado, **Devolver a los análisis** hace lo mismo sin entrar a elegir.
+
+### Los trades de prueba
+
+Desde el 04/12 se elige al enviar la orden si es **En firme** o **De prueba**: en el cuadro de confirmar del [panel de trading](pagina:suite.panel-trading) (fila «Trade») y en el ticket o la automática de una estrategia de la central ([Semáforos](pagina:suite.semaforos-frenos)).
+
+- Un trade de prueba sale con **PRUEBA** y no cuenta en los análisis desde el principio.
+- Para borrarlos juntos: filtro **De prueba** › **Seleccionar** › **Todos los de la lista** › **Borrar…**
+- Si uno sí debe contar, **Devolver**: sigue con «PRUEBA», pero cuenta. En su ficha, **Sacarlo otra vez** lo vuelve a apartar.
 
 > [cuidado] Borrar no toca el bot ni Bybit: lo que pasó en la cuenta sigue ahí, y el bot lo vuelve a traer al sincronizar. Por eso el journal guarda la marca y no deja devolver un borrado desde la app. Si dudas, archiva.
 
@@ -102,6 +110,8 @@ En la ficha de un excluido o archivado, **Devolver a los análisis** hace lo mis
 
 - La radiografía la arma el servidor (`/api/journal/xray/<id>`): cada señal es el promedio de tanh(valor × peso) de sus medidas, de −1 a +1; cuenta a favor por encima de 0.15.
 - Las imágenes y lo elegido para el análisis viven en el servidor de la suite (`data/journal`); el trade, en el bot.
+- Al excluir, archivar, devolver o borrar, la lista cambia en el acto y se guarda detrás; si el servidor no lo guarda, sale un aviso y la lista vuelve a como estaba.
+- Lo de prueba: la decisión del panel lleva `test`, y la central anota el número de cada orden de prueba en `data/journal/test_orders.jsonl`. Un trade de prueba cuenta como excluido, salvo con la marca `counted` (devuelto).
 - Las marcas de los trades apartados van en `data/journal/marks.json`, por número de trade (Bybit, Alpaca y entrenamiento). La ruta del journal sin `marked=1` ya los deja fuera, salvo los abiertos.
 
 [ficha]
@@ -112,3 +122,4 @@ En la ficha de un excluido o archivado, **Devolver a los análisis** hace lo mis
 - Regla: cuántas de 8 partes y si la lectura es parcial.
 - Medidas: la barra del balance y lo que más empuja en contra.
 - Seleccionar: excluir, archivar o borrar los trades de prueba.
+- De prueba: se elige al enviar; filtro «De prueba» para borrarlos juntos.

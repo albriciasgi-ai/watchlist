@@ -15,6 +15,7 @@ export const BLOCK_FAMILIES = [
   { id: 'estructura', name: 'Estructura' },
   { id: 'williams', name: 'Williams' },
   { id: 'zonas', name: 'Zonas: lo que hace el precio en la capa de zona' },
+  { id: 'oictx', name: 'Contexto OI: respaldo y liquidaciones' },
   { id: 'of', name: 'Order flow, con trades reales' },
   { id: 'perfil', name: 'Perfil de la sesión anterior, con trades reales' },
   { id: 'formula', name: 'Fórmula escrita a mano' }
@@ -208,6 +209,16 @@ function word(p, side, up, down, favor, against, any = '') {
   return ((side === 'long') === withTrade) ? up : down;
 }
 
+// Un sí o no, con el de fábrica primero (antes de BLOCKS: los bloques del Contexto OI los usan)
+const YES_NO = [['si', 'sí'], ['no', 'no']];
+const NO_YES = [['no', 'no'], ['si', 'sí']];
+// Contexto OI (04/12): los ajustes del respaldo, comunes a sus tres bloques, y de dónde sale el delta
+const OIC_SRC = ['src', 'Delta', [['est', 'estimado, como el panel de volumen'], ['real', 'real, del almacén de trades']]];
+const OIC_BACK_FIELDS = [['n', 'Velas que se miran', 3, 30, 1], ['rise', 'Subida mínima del OI (%)', 0, 5, 0.05],
+  ['vb', 'Velas del filtro de volumen', 2, 10, 1], ['vr', 'Volumen creciendo desde (veces)', 1, 3, 0.05]];
+const OIC_BACK_SELECTS = [['vol', 'Pide el volumen creciendo', [['si', 'sí'], ['no', 'no']]], OIC_SRC];
+const oicBackText = (p) => (Number(p.n) !== 6 ? ` en ${num(p.n)} velas` : '') + (p.vol === 'no' ? ', sin pedir el volumen' : '') + (p.src === 'real' ? ', delta real' : '');
+
 // Estados y eventos de las líneas, con su texto. `sided`: tiene lado (a favor o en contra del trade).
 // lines: selectores de línea [campo, rótulo]. fields: números [campo, rótulo, mínimo, máximo, paso]
 const BLOCKS = [
@@ -323,6 +334,32 @@ const BLOCKS = [
     text: (p, side) => `${PAGE_MARKS[p.s]?.[0] || 'Marca del gráfico'}${word(p, side, ', alcista', ', bajista', ', a favor', ', en contra')}`,
     help: 'Una marca del indicador, con tus ajustes, en la vela con que se conoce. El indicador tiene que estar encendido.' },
   // Escritos a mano (04/12): la fórmula decide. `texts`: campos de texto [campo, rótulo]
+  // El indicador Contexto OI (04/12, backend/oi_context.py): la misma regla que el gráfico, con el OI al cierre de cada vela
+  { id: 'oir', kind: STATE, fam: 'oictx', name: 'Respaldo OI (verde o rojo del Contexto OI)', shown: 'Contexto OI',
+    p: { n: 6, rise: 0.1, vb: 3, vr: 1.05, vol: 'si', src: 'est', weak: 'no', dir: 'favor' }, sided: true,
+    fields: OIC_BACK_FIELDS, selectsAfter: [...OIC_BACK_SELECTS, ['weak', 'Cuenta también la vela tenue (OI y delta sin el volumen)', NO_YES]],
+    text: (p, side) => `Respaldo OI ${word(p, side, 'alcista', 'bajista', 'a favor', 'en contra')}${oicBackText(p)}${p.weak === 'si' ? ', o tenue' : ''}`,
+    help: 'La vela es verde (respaldo alcista) o roja (respaldo bajista) en el Contexto OI: en las últimas N velas el OI al cierre sube, la suma del delta va con el precio y el volumen de las últimas velas crece. Con «a favor», del lado del trade.' },
+  { id: 'oin', kind: EVENT, fam: 'oictx', name: 'Nace el respaldo OI', shown: 'Contexto OI',
+    p: { n: 6, rise: 0.1, vb: 3, vr: 1.05, vol: 'si', src: 'est', dir: 'favor' }, sided: true,
+    fields: OIC_BACK_FIELDS, selectsAfter: OIC_BACK_SELECTS,
+    text: (p, side) => `Nace el respaldo OI ${word(p, side, 'alcista', 'bajista', 'a favor', 'en contra')}${oicBackText(p)}`,
+    help: 'La primera vela de un tramo con respaldo en el Contexto OI (la anterior no lo tenía de ese lado).' },
+  { id: 'oil', kind: EVENT, fam: 'oictx', name: 'Liquidación OI (círculo ámbar del Contexto OI)', shown: 'Contexto OI',
+    p: { ref: 20, oix: 3, dx: 2, vx: 2.5, zona: 'si', smc: 'si', swing: 'no', comb: 'any', tol: 0.1, sb: 5, sl: 150, stol: 0.15, src: 'est', dir: 'favor' }, sided: true,
+    fields: [['ref', 'Velas de referencia', 10, 100, 1], ['oix', 'Caída del OI desde (veces su cambio medio)', 1.5, 10, 0.5],
+      ['dx', 'Delta desde (veces su media)', 1, 10, 0.5], ['vx', 'Volumen desde (veces su media)', 1, 10, 0.5],
+      ['tol', 'Margen para tocar la zona (%)', 0, 1, 0.05], ['sb', 'Velas a cada lado de un swing', 2, 15, 1],
+      ['sl', 'Swings de hasta (velas atrás)', 20, 500, 10], ['stol', 'La mecha llega al swing desde (%)', 0, 2, 0.05]],
+    selects: [['zona', 'En una zona de liquidaciones', YES_NO], ['smc', 'Barriendo iguales del SMC', YES_NO], ['swing', 'Barriendo un swing', NO_YES],
+      ['comb', 'Combinar las marcadas', [['any', 'cualquiera'], ['all', 'todas a la vez']]]],
+    selectsAfter: [OIC_SRC],
+    text: (p, side) => {
+      const where = [p.zona === 'si' && 'zona de liquidaciones', p.smc === 'si' && 'iguales del SMC', p.swing === 'si' && 'swing'].filter(Boolean);
+      const how = where.length ? ` en ${where.join(p.comb === 'all' ? ' y ' : ' o ')}` : '';
+      return `Liquidación OI ${word(p, side, 'de largos (lectura alcista)', 'de cortos (lectura bajista)', 'a favor', 'en contra')}${how}`;
+    },
+    help: 'El OI cae de golpe con un delta y un volumen grandes: se cerraron posiciones a la fuerza. Delta negativo: se liquidaron largos y la lectura es alcista; positivo, cortos y bajista. Con «a favor», la liquidación del lado contrario al trade. Cuenta donde lo piden las condiciones marcadas: la mecha en una zona del indicador Liquidaciones (las de esa vela), barriendo en esa vela o la anterior unos iguales del SMC del lado liquidado (con tus ajustes del SMC), o un swing que nadie había superado. En vivo no usa Hyperliquid.' },
   { id: 'fx', kind: STATE, fam: 'formula', name: 'Fórmula: se cumple mientras dice sí', p: { f: 'cierre > ema(cierre, 50)', dir: 'favor' }, sided: true, formula: true,
     texts: [['f', 'Fórmula']],
     text: (p, side) => `Fórmula: ${shortFormula(p.f)}${word(p, side, ' · lado 1', ' · lado −1', '', ' · lado al revés')}`,
@@ -342,8 +379,6 @@ const BLOCKS = [
 
 // Campos de los elementos de VPA, Williams y SMC (27/11, pedido del usuario): los de su regla en el probador, con los
 // mismos rangos (kitchen.py, EVENT_PARAMS). Una prueba del motor compara las dos listas campo por campo
-const YES_NO = [['si', 'sí'], ['no', 'no']];
-const NO_YES = [['no', 'no'], ['si', 'sí']];
 const Q_FIRE = ['fire', 'Grado mínimo del elemento (0.1 a 1)', 0.1, 1, 0.05];
 const Q_LEG = ['legAtr', 'Tramo: con cuántos ATR gira', 0.5, 10, 0.5];
 const Q_RANGE = ['rangeBars', 'Velas del rango que se rompe', 5, 200, 1];
