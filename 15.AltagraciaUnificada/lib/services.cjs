@@ -10,7 +10,7 @@
  */
 const path = require('path');
 const { Proc } = require('./procs.cjs');
-const { matchers } = require('./sysproc.cjs');
+const { matchers, logHolders } = require('./sysproc.cjs');
 
 function makeServices(cfg) {
   const logDir = path.join(cfg.dataDir, 'registros');
@@ -29,6 +29,8 @@ function makeServices(cfg) {
     detached: true,
     orphan: true, // por lib/lanzador.cjs: fuera del arbol de la app
     relaunchForeign: true, // otra app que lo tenia (la de escritorio de la suite) se cerro: se toma el relevo
+    findHolders: logHolders,
+    deafRestart: true, // vivo pero sin responder al abrir la app: se cierra y se lanza (04/12)
     logDir,
   });
   const app1 = new Proc({
@@ -45,6 +47,8 @@ function makeServices(cfg) {
     detached: true,
     orphan: true, // por lib/lanzador.cjs: fuera del arbol de la app
     relaunchForeign: true,
+    findHolders: logHolders,
+    deafRestart: true,
     logDir,
   });
   const bot = new Proc({
@@ -62,6 +66,7 @@ function makeServices(cfg) {
     detached: true,
     orphan: true, // por lib/lanzador.cjs: fuera del arbol de la app
     startTimeoutMs: 90000,
+    findHolders: logHolders, // el bot vivo que no responde se dice enseguida, pero no se cierra solo
     logDir,
   });
   return { suite, app1, bot };

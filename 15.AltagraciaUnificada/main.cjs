@@ -19,7 +19,7 @@ const path = require('path');
 
 const { loadConfig } = require('./lib/config.cjs');
 const { makeServices } = require('./lib/services.cjs');
-const { ensureSuitePage, ensureApp1Page, newest } = require('./lib/build.cjs');
+const { ensureSuitePage, ensureApp1Page, newest, pageState } = require('./lib/build.cjs');
 const { startApp1Web } = require('./lib/app1web.cjs');
 const { Control } = require('./lib/control.cjs');
 const { confirmText } = require('./lib/confirm.cjs');
@@ -83,6 +83,7 @@ let quitting = false;
 let trayHintShown = false;
 let codeAtStart = 0;
 let pollTimer = null;
+let app1Touched = false; // el usuario ya entro al Backtester: su pagina no se recarga sola (perderia lo que hace)
 
 const origins = () => [CFG.suite.origin, CFG.app1.webOrigin];
 const originOf = (url) => { try { return new URL(url).origin; } catch { return ''; } };
@@ -157,6 +158,7 @@ function syncViews() {
 function setActive(name) {
   if (name !== 'suite' && name !== 'app1') return;
   active = name;
+  if (name === 'app1' && loaded.app1) app1Touched = true;
   dlog(`modulo: ${name}`);
   push();
   const v = views && views[loaded[name] || ready(name) ? name : 'status'];
@@ -181,6 +183,8 @@ function createWindow(visible = true) {
   views.bar.webContents.loadFile(path.join(__dirname, 'shell', 'barra.html'));
   views.status.webContents.loadFile(path.join(__dirname, 'shell', 'estado.html'));
   for (const v of [views.bar, views.status]) v.webContents.on('did-finish-load', push);
+  // Lo que el usuario hace en el Backtester: su pagina nueva, armada por detras, ya no se recarga sola
+  views.app1.webContents.on('before-input-event', () => { if (loaded.app1) app1Touched = true; });
   // Pruebas: la ventana fuera de la pantalla del usuario (UNI_WINDOW_POS=x,y)
   const tp = testPos();
   if ('x' in tp) win.setBounds({ ...tp, width: 1366, height: 768 });
@@ -531,17 +535,54 @@ function openLogViewer(name) {
 }
 
 // ---------- arranque ----------
-async function buildPage(name) {
-  pages[name] = 'armando';
+async function buildPage(name, { staged = false } = {}) {
+  if (!staged) pages[name] = 'armando';
   pageMsg[name] = '';
   push();
   const fn = name === 'suite' ? ensureSuitePage : ensureApp1Page;
-  const r = await fn(CFG, addLog, (m) => { pageMsg[name] = m; dlog(m); push(); });
+  const r = await fn(CFG, addLog, (m) => { pageMsg[name] = m; dlog(m); push(); }, { staged });
   pages[name] = r.ok ? 'lista' : 'error';
   pageMsg[name] = r.ok ? (r.warn || (r.built ? 'armada ahora' : 'al día')) : r.error;
   dlog(`pagina ${name}: ${pages[name]} (${pageMsg[name]})`);
   push();
   return r.ok;
+}
+
+/**
+ * La pagina de cada modulo al abrir la app (04/12). Si ya hay una armada, se muestra enseguida y, si su codigo es mas
+ * nuevo, la nueva se arma por detras (las dos en fila, para no quitarle la maquina al arranque de los procesos). Antes
+ * se esperaba el armado (de 15 a 40 s) cada vez que llegaba codigo nuevo a main. Solo la primera vez se espera.
+ */
+const pendingBuilds = [];
+function preparePage(name) {
+  const st = pageState(CFG, name);
+  if (!st.built) return buildPage(name);
+  pages[name] = 'lista';
+  pageMsg[name] = st.stale ? 'la anterior; la nueva se arma por detrás' : 'al día';
+  dlog(`pagina ${name}: lista (${pageMsg[name]})`);
+  if (st.stale) pendingBuilds.push(name);
+  push();
+  return Promise.resolve(true);
+}
+
+async function buildPendingPages() {
+  for (const name of pendingBuilds.splice(0)) {
+    if (quitting) return;
+    const t0 = Date.now();
+    const okBefore = pages[name] === 'lista';
+    const built = await buildPage(name, { staged: true }) && pageMsg[name] === 'armada ahora';
+    if (!built || !okBefore || quitting) continue;
+    dlog(`pagina ${name}: la nueva quedo en ${Math.round((Date.now() - t0) / 1000)} s`);
+    if (name === 'suite') {
+      // Como cuando vuelve su servidor: la suite se recarga sola (sus pestanas tambien)
+      reloadModule('suite');
+      for (const t of tabWindows.values()) { try { if (t.page && !t.page.webContents.isDestroyed()) t.page.webContents.reload(); } catch { /* cerrada */ } }
+    } else if (loaded.app1 && !app1Touched) {
+      reloadModule('app1');
+    } else if (loaded.app1) {
+      trayBalloon('La página nueva del Backtester está lista: se verá al recargarlo (Ver › Recargar o Ctrl+R).');
+    }
+  }
 }
 
 async function startWeb() {
@@ -587,10 +628,11 @@ async function start() {
     // escritorio. La de App 1 no: perderia la simulacion en curso, y sus pedidos siguientes ya llegan al backend
     if (name === 'suite') p.on('back', () => reloadModule('suite'));
   }
-  // Las dos paginas y los tres procesos a la vez; cada modulo aparece cuando lo suyo esta listo
+  // Las dos paginas y los tres procesos a la vez; cada modulo aparece cuando lo suyo esta listo. La pagina que ya
+  // estaba armada se usa enseguida y la nueva se arma por detras (buildPendingPages)
   await Promise.all([
     (async () => {
-      if (!(await buildPage('suite'))) return;
+      if (!(await preparePage('suite'))) return;
       // Como la app de escritorio de la suite: un servidor que corre con codigo viejo se reinicia al abrir la app
       if (await svc.suite.ensure() && !svc.suite.owned) {
         await control.adopt('suite');
@@ -602,14 +644,18 @@ async function start() {
       }
     })(),
     (async () => {
-      const ok = await buildPage('app1');
-      if (await svc.app1.ensure()) {
-        await control.adopt('app1');
-        if (svc.app1.legacy) {
-          trayBalloon('El backend de App 1 se reinicia con su consola oculta (sin ventanas negras).');
-          await runAction('app1', 'reiniciar-sin-preguntar');
-        }
-      }
+      // El backend de App 1 no necesita su pagina: se lanza mientras se prepara
+      const [ok] = await Promise.all([
+        preparePage('app1'),
+        svc.app1.ensure().then(async (up) => {
+          if (!up) return;
+          await control.adopt('app1');
+          if (svc.app1.legacy) {
+            trayBalloon('El backend de App 1 se reinicia con su consola oculta (sin ventanas negras).');
+            await runAction('app1', 'reiniciar-sin-preguntar');
+          }
+        }),
+      ]);
       if (ok) await startWeb();
     })(),
     svc.bot.ensure().then(async (ok) => {
@@ -619,6 +665,7 @@ async function start() {
       if (svc.bot.legacy) codeOld.bot = true; // el bot no se reinicia solo: se marca (↻) y su menu lo dice
     }),
   ]);
+  buildPendingPages().catch((e) => dlog(`armado por detras: ${e.message}`));
   pollTimer = setInterval(() => { for (const p of Object.values(svc)) p.poll().catch(() => {}); }, 10000);
 }
 

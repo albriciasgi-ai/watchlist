@@ -61,6 +61,29 @@ async function resolveTarget(port, match) {
   return { root: chain[i], owner, parent: chain[i + 1] || null, why: '' };
 }
 
+/**
+ * Los cmd del lanzador (lib/lanzador.cjs) que tienen abierto este registro (`>> "registro"`): el proceso que escribe
+ * en el. Sirve para reconocer uno lanzado por esta app que sigue vivo pero ya no responde (04/12: el servidor de la
+ * suite dejo de escuchar y la app espero 2 minutos su «arranque en curso»). [] si no hay ninguno o no se sabe.
+ * @returns {Promise<{pid:number, created:number, cmd:string}[]>}
+ */
+async function logHolders(logFile) {
+  if (process.platform !== 'win32' || !logFile) return [];
+  const needle = String(logFile).toLowerCase().replace(/'/g, "''");
+  const out = await ps(`
+$ErrorActionPreference = 'SilentlyContinue'
+$r = @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" -Property ProcessId,CommandLine,CreationDate | Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains('${needle}') } | ForEach-Object { [pscustomobject]@{ pid = [int]$_.ProcessId; cmd = $_.CommandLine; created = if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } else { 0 } } })
+ConvertTo-Json -InputObject $r -Compress -Depth 3
+`);
+  if (!out) return [];
+  try {
+    const j = JSON.parse(out);
+    return (Array.isArray(j) ? j : [j]).filter((h) => h && h.pid && h.pid !== process.pid);
+  } catch {
+    return [];
+  }
+}
+
 function killTree(pid) {
   return new Promise((resolve) => {
     execFile('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }, (err, stdout, stderr) => resolve({ ok: !err, out: String(stdout || stderr || '').trim() }));
@@ -77,4 +100,4 @@ const matchers = {
   bot: (p) => isPython(p) && cmdHas(p, 'main.py'),
 };
 
-module.exports = { portChain, resolveTarget, killTree, matchers, isPython };
+module.exports = { portChain, resolveTarget, logHolders, killTree, matchers, isPython };

@@ -3,6 +3,21 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Arranque Rápido con Código Nuevo, y el Servidor Vivo que no Responde
+
+**Pedido:** «el inicio de la app funcionaba bien pero en algunas ocasiones se está demorando»; tras el diagnóstico, «Sí, hazlo aquí».
+
+**Diagnóstico (su `app.log`):** dos causas. (1) Esperas de 2 minutos (03:21 y 03:25): el servidor de la suite seguía vivo pero ya no escuchaba (WinError 64, ya corregido con `accept_guard.py`); su `cmd` tenía el registro abierto y la app esperaba su «arranque en curso». (2) De 20 a 50 s cada vez que entraba código de la suite o de App 1 a main: se esperaba el armado de las páginas (15-40 s), luego el reinicio del servidor con código viejo, y el backend de App 1 esperaba a su página. Sin código nuevo, 3-4 s.
+
+**Cambios** (`15.AltagraciaUnificada`):
+1. **La página anterior se muestra enseguida** y la nueva se arma por detrás (`lib/build.cjs`: `pageState`, armado en `data/armando`, `publish` sin vaciar `dist`). Al terminar, la suite se recarga sola; App 1 solo si todavía no se ha usado, si no, aviso en la bandeja. Solo la primera vez se espera.
+2. **El backend de App 1 se lanza a la vez** que se prepara su página.
+3. **El servidor vivo que no responde se reconoce en segundos** (`sysproc.logHolders`: quién tiene abierto su registro y desde cuándo). La suite y App 1 lo cierran y se lanzan de nuevo; el bot se marca en rojo y «Reiniciar» lo resuelve. En la revisión cada 10 s, uno propio vivo que no responde pasa a «caído» tras 3 vueltas (antes seguía en verde).
+
+**IMPORTANTE:**
+- `run_checks.cjs` 36 de 36 (cuatro nuevas). Probado en la app de prueba con código nuevo: ver `NOTAS_TECNICAS.md`.
+- El bot del usuario corre desde el 03/12 22:13, sin `accept_guard.py`: conviene reiniciarlo sin posiciones abiertas.
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
 
 **Pedido:** «haz ahora una guía en pdf con un paso a paso sobre lo que debemos hacer con el tema de las notificaciones de telegram y correo, también con pasos a seguir para troubleshooting».
