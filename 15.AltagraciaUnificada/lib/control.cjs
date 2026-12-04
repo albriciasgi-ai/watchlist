@@ -80,9 +80,11 @@ class Control {
     const p = this.svc[name];
     if (!p || p.state !== 'en linea' || p.owned) return null;
     const t = await this.sys.resolveTarget(p.port, p.match);
-    if (t.root && this.settings.pids[name] === t.root.pid) {
+    // Lo guardado es el pid del cmd que envuelve al proceso (lib/lanzador.cjs): el proceso es su hijo
+    const saved = this.settings.pids[name];
+    if (t.root && saved && (saved === t.root.pid || saved === t.root.ppid)) {
       p.owned = true;
-      p.orphanPid = t.root.pid;
+      p.orphanPid = saved;
       p.set('en linea', 'lanzado por esta app (en una sesión anterior)');
     }
     return t.root;

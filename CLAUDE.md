@@ -68,6 +68,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Sin Ventanas Negras
 - Altagracia Trading Suite - 4 Diciembre 2026: Manual de la Suite, el Día a Día (fase 2, tanda 1)
 - App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe
 - Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Todo se Maneja desde la App, con los Procesos Sueltos
@@ -82,4 +83,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite + TradingBot - 3 Diciembre 2026: El Permiso de Real lo Comprueba el Bot, y el Tope del Día en Disco
 - App 1 - 3 Diciembre 2026: El Panel del Backtesting Global, Rehecho
 - Altagracia Trading Suite - 3 Diciembre 2026: Prueba a Fondo de la Suite y lo que Corrigió
-- App 1 - 3 Diciembre 2026: Guardar una Candidata de la Búsqueda como Estrategia Nueva

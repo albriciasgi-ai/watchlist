@@ -3,6 +3,22 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Sin Ventanas Negras
+
+**Pedido:** «se están abriendo con cierta frecuencia ventanas de terminal sin ningún mensaje, todo en negro».
+
+**Causa:** los procesos sueltos de la app 15 se lanzaban sin consola. La suite lanza auxiliares (la bajada de la nube cada minuto, el grabador), y Windows le abría a cada uno una consola nueva y visible.
+
+**Cambio** (`15.AltagraciaUnificada/lib/lanzador.cjs`): los procesos sueltos los crea WMI con una consola oculta, que heredan sus auxiliares. Siguen sin padre vivo y fuera del grupo de la app. `tests/run_checks.cjs` suma 2 (30).
+
+**IMPORTANTE:**
+- La suite y App 1 que ya corrían, lanzadas por la versión anterior, siguen abriendo ventanas hasta reiniciarlas una vez desde su menú en la barra («Reiniciar…»).
+- **Probado** comparando las dos formas con un programa de prueba, y la app de prueba en puertos aparte.
+
+**Ver:** `15.AltagraciaUnificada/NOTAS_TECNICAS.md`, «Sin ventanas negras»
+
+---
+
 ### App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe
 
 **Pedido:** en la app unificada, el menú de inicio de la Simulación manual no cabía en la pantalla y no se podía pulsar el botón para comenzar.

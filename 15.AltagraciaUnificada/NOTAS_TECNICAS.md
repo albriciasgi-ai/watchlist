@@ -131,3 +131,20 @@ Juntarlas en una sola página queda para después, si hace falta.
 **Sin probar:**
 - Con los procesos reales del usuario; el bot real (detener o reiniciar).
 - El menú nativo con el mouse: se probó por un gancho de prueba que llama a lo mismo.
+
+## Sin ventanas negras: consola oculta para los procesos sueltos (03/12)
+
+**Pedido:** «se están abriendo con cierta frecuencia ventanas de terminal sin ningún mensaje, todo en negro».
+
+**Causa:** la primera versión lanzaba los procesos sueltos desprendidos (`DETACHED_PROCESS`), sin consola. La suite lanza auxiliares de consola (la bajada de la nube cada minuto, el grabador...) y, sin consola propia, Windows le abría una nueva y visible a cada uno. Con la app de escritorio de la suite no pasaba: la suite tenía una consola oculta y sus auxiliares la heredaban.
+
+**Cambio** (`lib/lanzador.cjs`):
+- los procesos sueltos los crea WMI (`Win32_Process.Create` con `ShowWindow = 0`) como `cmd /d /s /c "set … & "python" … >> "registro" 2>&1"`;
+- quedan sin padre vivo, fuera del grupo de la app, y con una consola oculta que heredan sus auxiliares;
+- el entorno de un proceso de WMI es el del usuario, así que se pasan con `set` las variables del proceso, `PYTHON*` y `SUITE_*`. Una con `" % & | < > ^` no se pasa, y se anota;
+- el pid guardado es el del `cmd` que lo envuelve: `adopt` reconoce el proceso si ese pid es él o su padre.
+
+**Probado:**
+- `tests/consola.py` comparó las dos formas. Desprendido: el proceso sin consola y su auxiliar con una **visible** (las ventanas negras). Con WMI: los dos con consola oculta. Esta prueba abrió una ventana negra unos segundos en la pantalla del usuario.
+- `run_checks.cjs`: 30 de 30.
+- La app de prueba: la suite arrancó en su puerto de prueba con su configuración, pasada con `set`. Al salir no quedó ningún `cmd`.

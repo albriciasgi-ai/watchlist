@@ -312,11 +312,13 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     assert.strictEqual(p.owned, true);
     assert.ok(p.orphanPid > 0);
     const chain = await sysproc.portChain(15921);
-    assert.strictEqual(chain[0].pid, p.orphanPid);
-    assert.notStrictEqual(chain[0].ppid, process.pid, 'su padre no es esta app');
-    assert.ok(!chain[1] || chain[1].pid !== process.pid, 'el padre (el lanzador) ya no existe');
+    // El proceso cuelga del cmd que lo envuelve (su pid es el guardado), y ese cmd no cuelga de esta app
+    assert.strictEqual(chain[0].ppid, p.orphanPid);
+    assert.match(chain[1].name, /^cmd\.exe$/i);
+    assert.ok(!chain[2] || chain[2].pid !== process.pid, 'no cuelga de esta app');
+    assert.notStrictEqual(chain[1].ppid, process.pid);
     // Se cae: la vigilancia lo relanza
-    process.kill(p.orphanPid);
+    process.kill(chain[0].pid);
     await wait(500);
     await p.poll();
     for (let i = 0; i < 40 && p.state !== 'en linea'; i += 1) await wait(250);
@@ -353,6 +355,26 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     process.kill(other.pid);
     await ctl2.onQuit();
     assert.strictEqual(await upAt(15922), false, 'el propio se cierra');
+  });
+
+  await check('sin ventanas negras: consola oculta, tambien para sus auxiliares', async () => {
+    const py = 'C:/Python314/python.exe';
+    if (process.platform !== 'win32' || !fs.existsSync(py)) return;
+    const { launchOrphan } = require('../lib/lanzador.cjs');
+    const out = path.join(TMP, 'consola.json');
+    await launchOrphan({ cmd: py, args: [path.join(__dirname, 'consola.py'), out], cwd: TMP, log: path.join(TMP, 'consola.log'), env: {} });
+    for (let i = 0; i < 60 && !(fs.existsSync(out) && fs.statSync(out).size); i += 1) await wait(250);
+    await wait(200);
+    const r = JSON.parse(fs.readFileSync(out, 'utf-8'));
+    assert.deepStrictEqual(r.propio, { consola: true, visible: false });
+    assert.deepStrictEqual(r.auxiliar, { consola: true, visible: false }, 'el auxiliar no abre ventana');
+  });
+
+  await check('la linea de cmd: entorno con set y variables peligrosas fuera', () => {
+    const { cmdLine } = require('../lib/lanzador.cjs');
+    const r = cmdLine({ cmd: 'C:/py/python.exe', args: ['-B', 'C:/a b/main.py'], log: 'C:/x/s.log', env: { SUITE_PORT: '13000', MALA: 'a&b', OTRA: '50%' } });
+    assert.strictEqual(r.line, 'cmd.exe /d /s /c "set "SUITE_PORT=13000" & "C:/py/python.exe" "-B" "C:/a b/main.py" >> "C:/x/s.log" 2>&1"');
+    assert.deepStrictEqual(r.skipped, ['MALA', 'OTRA']);
   });
 
   await check('confirmacion del bot: posiciones, sin stop y ordenes', async () => {

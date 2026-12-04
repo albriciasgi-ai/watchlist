@@ -13,6 +13,7 @@ const { EventEmitter } = require('events');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const { launchOrphan } = require('./lanzador.cjs');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -138,7 +139,8 @@ class Proc extends EventEmitter {
 
   /**
    * Lanzado por lib/lanzador.cjs: el proceso queda sin padre vivo, fuera del arbol de la app («Finalizar tarea» sobre
-   * la app no lo cierra). No hay objeto del hijo: se sigue por su pid y por su puerto.
+   * la app no lo cierra), con una consola oculta. No hay objeto del hijo: se sigue por su pid (el del cmd que lo
+   * envuelve) y por su puerto.
    */
   async spawnOrphan() {
     if (path.isAbsolute(this.cmd) && !fs.existsSync(this.cmd)) {
@@ -149,20 +151,13 @@ class Proc extends EventEmitter {
     fs.appendFileSync(this.logFile, `
 ===== ${new Date().toISOString()} lanzado por la app unificada: ${this.cmd} ${this.args.join(' ')} =====
 `);
-    const payload = Buffer.from(JSON.stringify({ cmd: this.cmd, args: this.args, cwd: this.cwd, log: this.logFile })).toString('base64');
-    const out = await new Promise((resolve) => {
-      let text = '';
-      const l = spawn(process.execPath, [path.join(__dirname, 'lanzador.cjs'), payload], {
-        windowsHide: true,
-        detached: true,
-        env: { ...process.env, PYTHONUNBUFFERED: '1', PYTHONIOENCODING: 'utf-8', ...this.env, ELECTRON_RUN_AS_NODE: '1' },
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-      l.stdout.on('data', (d) => { text += d; });
-      l.on('error', (e) => resolve({ error: e.message }));
-      l.on('close', () => { try { resolve(JSON.parse(text)); } catch { resolve({ error: `el lanzador no respondio (${text.slice(0, 200)})` }); } });
-    });
-    if (out.error || !out.pid) throw new Error(`No se pudo lanzar: ${out.error || 'sin pid'}`);
+    let out;
+    try {
+      out = await launchOrphan({ cmd: this.cmd, args: this.args, cwd: this.cwd, log: this.logFile, env: this.env });
+    } catch (e) {
+      throw new Error(`No se pudo lanzar: ${e.message}`);
+    }
+    if (out.skipped && out.skipped.length) this.emit('log', `${this.label}: variables no pasadas (caracteres especiales): ${out.skipped.join(', ')}`);
     this.orphanPid = out.pid;
     this.owned = true;
     return { pid: out.pid };

@@ -17,7 +17,8 @@ evaluar la fusión: «que sea una nueva app en otra carpeta». **No copia ni cam
   `ui_theme`). Son orígenes nuevos: los ajustes que App 1 tenía en el navegador (localhost:9001) no pasan solos.
 - **Procesos** (`lib/services.cjs`, `lib/control.cjs`): todo se maneja desde aquí, pero cada uno es su propio proceso.
   - Cada uno se usa si ya responde o se lanza **suelto** (`lib/lanzador.cjs`): sin padre vivo, fuera del grupo de la
-    app. Si la app se traba, se cae o se cierra con «Finalizar tarea», la suite, App 1 y el bot siguen.
+    app, con una consola oculta (los crea WMI: `cmd /c` con su entorno y su salida al registro). Si la app se
+    traba, se cae o se cierra con «Finalizar tarea», la suite, App 1 y el bot siguen; sus auxiliares no abren ventanas.
   - Su salida va a `data/registros/<nombre>.log`. La app recuerda los pid que lanzó (`data/ajustes.json`), así los
     reconoce como suyos aunque se reinicie.
   - Los lanzados por otro (la app vieja, un `.bat`) se manejan igual: se encuentran por su puerto (`lib/sysproc.cjs`) y
@@ -55,9 +56,9 @@ nuevo la reinicia.
 
 ## Pruebas
 
-- `node tests/run_checks.cjs` (28): configuración, procesos (lanzar, usar uno que ya corre, puerto ocupado, relanzar,
+- `node tests/run_checks.cjs` (30): configuración, procesos (lanzar, usar uno que ya corre, puerto ocupado, relanzar,
   suelto), el control (detener, lanzar, reiniciar uno ajeno, no tocar lo desconocido, al salir, reconocer lo propio
-  tras reiniciar, la confirmación del bot) y la página de App 1. Puertos 15901 a 15923.
+  tras reiniciar, la confirmación del bot, la consola oculta) y la página de App 1. Puertos 15901 a 15923.
 - `node tests/integracion.cjs [--quedarse]`: la suite y App 1 reales en 13500 y 9450/9452, con un bot falso en 5450.
   La suite va con datos temporales y todo lo de fondo apagado.
 - `node tests/prueba_electron.cjs`: la app con perfil propio, fuera de la pantalla, con depuración en 9560
