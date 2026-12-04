@@ -1150,8 +1150,10 @@ export default function KitchenPanel({
   // El panel del backtesting global (03/12): la mesa dice qué estrategia y versión está abierta y si tiene cambios sin
   // guardar, y la barra de corrida de abajo corre con «Probar» de aquí (guarda la versión si cambió y la prueba)
   const newName = !!openItem && openItem.name !== (String(name || '').trim().slice(0, 60) || 'Estrategia sin nombre');
+  // settingsDiff es null cuando la versión no guardó sus ajustes (04/12: las de la cocina de la suite en vivo): cuenta como
+  // un cambio, como dice su aviso. Leer su largo dejaba la página en blanco al abrir una de ellas con ajustes en el gráfico
   const dirty = !openVersion || docCore(openVersion.doc) !== docCore(doc) || newName
-    || settingsDiff.length > 0;
+    || settingsDiff === null || settingsDiff.length > 0;
   const stateKey = JSON.stringify([savedAs.id, savedAs.version, name, dirty, newName, isBlank(doc), timeframe, openItem?.tf]);
   useEffect(() => {
     if (!global?.onState) return;

@@ -3,6 +3,19 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: La Cocina ya no Queda en Blanco al Abrir una Estrategia de la Suite
+
+**Pedido:** «en el backtester manual, al intentar abrir una estrategia hecha en la cocina del en vivo, se sigue crasheando la app».
+
+**Causa** (con la pila del error que ahora guarda la app 15): al abrir una versión guardada, la cocina compara sus ajustes de indicadores con los del gráfico. Las versiones hechas en la cocina de la suite en vivo no guardan esos ajustes: la comparación da `null` («no se sabe») y el panel le pedía su largo (`settingsDiff.length`): TypeError y la página en blanco. Pasa cuando la estrategia que se abre, o la que estaba en la cocina, lee ajustes del gráfico (el VWAP de «Prueba Shorts», por ejemplo). Venía del 03/12 (la mesa del backtesting global), no de los bloques del Contexto OI.
+
+**Cambios:**
+1. **`KitchenPanel.jsx`:** una versión sin ajustes guardados cuenta como cambiada (`settingsDiff === null`), como ya decía su aviso, en vez de leer su largo.
+2. **App 15:** la pila de un error de la página también va a `data/registros/app.log` (con ella se encontró).
+
+**IMPORTANTE:**
+- Reproducido en una copia aislada con la página armada de la app 15 del usuario: abrir «Prueba Shorts» la dejaba en blanco con el mismo error; con la corrección abre bien.
+
 ### Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Los Errores de la Página Quedan en el Registro
 
 **Pedido:** «en el backtester manual, al intentar abrir una estrategia hecha en la cocina del en vivo, se sigue crasheando la app» (pantalla en blanco).
