@@ -557,7 +557,13 @@ regla de iguales de `smcStructure.js` (pivotes de `legPivots`, ATR de 200 de `at
 filas calculadas, con los ajustes `equal` guardados del SMC de la moneda. Coincide con `computeSmc().equals` en 21 de 21
 barridos de 2,000 velas al azar. La candidata cuenta si el barrido del lado liquidado (EQH cortos, EQL largos) es de esa
 vela o la anterior. Condiciones: `liqAtZone`, `liqAtSmc`, `liqAtSwing` con `liqCombine` 'any'/'all' (`liqChecks`,
-`liqQualifies`); `liq.hits` ≥ 2 dibuja el aro. Sale `liqWhere`. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
+`liqQualifies`); `liq.hits` ≥ 2 dibuja el aro. Sale `liqWhere`.
+
+**La fuente y la zona a la vista (04/12):** la zona guarda `source` (el `label` de la fuente de liq_store: Coinalyze,
+MarginPad…), `birth` y `lookbackDays`. `_drawSources()` dibuja, para cada señal a la vista y antes de los números, la zona
+(desde `birth`, a lo sumo 300 velas, hasta 12 velas después de la señal) o la franja de Hyperliquid, y el nivel de los
+iguales del SMC desde su primer pivote; ajuste `showZones`. Varias señales en la misma zona o los mismos iguales se dibujan
+una vez, con sus números juntos («7, 8 · Liquidaciones (Coinalyze) · 61.9M en 30 d»). Con fecha oculta (`isBlind()`) no se nombra la fuente. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
 confirmado antes de la vela, sin superar después, al que la mecha llega con `swingTolPct` de margen.
 
 Probado el 04/12 en una copia aislada (backend 9350, página 9351, receta de `docs/guias/indicadores/LEEME.md`) con BTC 15m

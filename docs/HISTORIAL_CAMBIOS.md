@@ -3,6 +3,15 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, de Dónde Sale Cada Señal Ámbar
+
+**Pedido:** «en el modo de liquidación sería bueno que diga cuál es la fuente de liquidaciones (cuál indicador) y que dibuje la zona horizontal que está mandando el indicador».
+
+**Cambios:**
+1. **La tarjeta y la lectura de la vela** nombran el indicador y la fuente: «en zona 65.8M de Liquidaciones (Coinalyze)», «en franja de largos 30.9M de Liquidaciones Hyperliquid», «barrió EQL del SMC». Con fecha oculta, sin la fuente.
+2. **Sobre el precio** (`_drawSources()`): la zona que mandó, punteada en ámbar desde que nació hasta unas velas después de la señal, con su etiqueta («4 · Liquidaciones (Coinalyze) · 65.8M en 30 d»), y la línea de los iguales del SMC barridos. Ajuste «La zona, la franja de Hyperliquid o el nivel del SMC…» en «Sobre el precio».
+3. **Manual** y notas técnicas al día.
+
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, la Señal Ámbar en Zonas de Liquidaciones y Barridos del SMC
 
 **Pedido:** «es más útil cuando pinta de rojo o verde… el de liquidaciones no es tan efectivo»; combinarlo con el indicador de Liquidaciones y/o el de Hyperliquid para que la señal amarilla salga solo cuando el precio esté en una de esas zonas. Después: «combinémoslo de una vez con el SMC».

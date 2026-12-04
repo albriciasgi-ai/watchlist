@@ -54,6 +54,7 @@ const OIContextSettings = ({ symbol, indicator, onApply, onClose }) => {
             <h4>Sobre el precio</h4>
             {check('showCard', 'Tarjeta «Contexto ahora» (estado de la última vela cerrada y por qué)')}
             {check('showMarks', 'Números en las velas de liquidación')}
+            {check('showZones', 'La zona, la franja de Hyperliquid o el nivel del SMC que hizo salir cada número, con su fuente')}
           </div>
 
           <div className="settings-section">
