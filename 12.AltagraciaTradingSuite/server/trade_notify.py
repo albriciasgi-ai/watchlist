@@ -49,6 +49,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "email": {"enabled": False, "host": "smtp.gmail.com", "port": 587, "security": "starttls", "user": "", "password": "",
               "sender": "", "to": ""},
     "groups": {g: True for g in GROUPS},
+    # Que se avisa (04/12/2026: el cierre tambien, con el mismo formato que la apertura)
+    "events": {"open": True, "close": True},
 }
 
 
@@ -190,19 +192,127 @@ def telegram_text(trade: Dict[str, Any], group: str, info: Dict[str, Any], with_
     return "\n".join(lines)[:1024]
 
 
-def email_parts(trade: Dict[str, Any], group: str, info: Dict[str, Any]) -> Dict[str, str]:
-    side = "Long" if info["long"] else "Short"
-    subject = f"[Altagracia] Abierta: {side} {trade.get('symbol')} a {_price(info['entry'])} ({GROUP_NAMES[group].split(' (')[0]})"
+def _email_body(side: str, trade: Dict[str, Any], info: Dict[str, Any], what: str, color: str) -> Dict[str, str]:
     plain = "\n".join(f"{k}: {v}" for k, v in info["rows"])
     cells = "".join(
         f"<tr><td style='padding:4px 10px;color:#666;vertical-align:top'>{html.escape(k)}</td>"
         f"<td style='padding:4px 10px'>{html.escape(str(v)).replace(chr(10), '<br>')}</td></tr>" for k, v in info["rows"])
-    color = "#1a7f37" if info["long"] else "#c62828"
     body = (f"<div style='font-family:Segoe UI,Arial,sans-serif;font-size:14px'>"
-            f"<h2 style='color:{color};margin:0 0 8px'>{side} {html.escape(str(trade.get('symbol')))} · posición abierta</h2>"
+            f"<h2 style='color:{color};margin:0 0 8px'>{side} {html.escape(str(trade.get('symbol')))} · {what}</h2>"
             f"<table style='border-collapse:collapse'>{cells}</table>"
             f"<p style='color:#888;font-size:12px'>Aviso de la suite de Altagracia. La imagen del journal va adjunta si se tomó.</p></div>")
-    return {"subject": subject, "plain": plain, "html": body}
+    return {"plain": plain, "html": body}
+
+
+def email_parts(trade: Dict[str, Any], group: str, info: Dict[str, Any]) -> Dict[str, str]:
+    side = "Long" if info["long"] else "Short"
+    parts = _email_body(side, trade, info, "posición abierta", "#1a7f37" if info["long"] else "#c62828")
+    parts["subject"] = f"[Altagracia] Abierta: {side} {trade.get('symbol')} a {_price(info['entry'])} ({GROUP_NAMES[group].split(' (')[0]})"
+    return parts
+
+
+def _duration(minutes) -> str:
+    m = _num(minutes)
+    if m is None:
+        return "—"
+    if m < 60:
+        return f"{m:.0f} min"
+    h = m / 60
+    return f"{h:.1f} h" if h < 48 else f"{h / 24:.1f} días"
+
+
+def exit_reason(trade: Dict[str, Any]) -> str:
+    """Por donde salio: el stop, el objetivo u otra (a mano, un cierre parcial...). Por el precio de salida contra el SL
+    y el TP de la posicion (o los iniciales), con un margen de 0.15 % del precio."""
+    exit_, entry = _num(trade.get("exit")), _num(trade.get("entry"))
+    if exit_ is None or not entry:
+        return "—"
+    near = lambda level: level is not None and abs(exit_ - level) <= entry * 0.0015  # noqa: E731
+    for key, name in (("stop_loss", "Stop (SL)"), ("initial_stop_loss", "Stop (SL)"),
+                      ("take_profit", "Objetivo (TP)"), ("initial_take_profit", "Objetivo (TP)")):
+        if near(_num(trade.get(key))):
+            return name
+    return "Otra (a mano o fuera del SL y el TP)"
+
+
+def close_summary(trade: Dict[str, Any], group: str) -> Dict[str, Any]:
+    """Lo que se sabe del trade al cerrarse, con el mismo formato que al abrir."""
+    long_ = str(trade.get("side")).lower() in ("buy", "long")
+    entry, exit_ = _num(trade.get("entry")), _num(trade.get("exit"))
+    size = _num(trade.get("closed_qty")) or _num(trade.get("size"))
+    pnl, r = _num(trade.get("pnl")), _num(trade.get("r"))
+    approx = " (aproximado)" if trade.get("pnl_estimated") else ""
+    rows: List[tuple] = [
+        ("Moneda", f"{trade.get('symbol')} · {'Long (compra)' if long_ else 'Short (venta)'}"),
+        ("Origen", GROUP_NAMES[group] + (f" · {trade.get('origin')}" if group == "other" and trade.get("origin") else "")),
+    ]
+    if trade.get("pattern"):
+        rows.append(("Estrategia o patrón", str(trade["pattern"])))
+    account = " · ".join(str(x) for x in (trade.get("account"), trade.get("mode")) if x)
+    if account:
+        rows.append(("Cuenta", account))
+    result = "—" if pnl is None else f"{'+' if pnl >= 0 else ''}{_money(pnl)} USDT{approx}"
+    if r is not None:
+        result += f" · {'+' if r >= 0 else ''}{r:.2f} R"
+    rows += [
+        ("Resultado (neto)", result),
+        ("Salida por", exit_reason(trade)),
+        ("Abierta", _when(trade.get("opened_at"))),
+        ("Cerrada", _when(trade.get("closed_at"))),
+        ("Duración", _duration(trade.get("duration_min"))),
+        ("Entrada", _price(entry)),
+        ("Salida", _price(exit_)),
+    ]
+    if entry and exit_:
+        move = (exit_ - entry) / entry * 100 * (1 if long_ else -1)
+        rows.append(("Movimiento a favor", f"{'+' if move >= 0 else ''}{move:.2f}%"))
+    if size is not None:
+        rows.append(("Tamaño", f"{size:g}" + (f" · {_money(size * entry)} USDT" if entry else "")))
+    stop0, target0 = _num(trade.get("initial_stop_loss")), _num(trade.get("initial_take_profit"))
+    rows.append(("Stop inicial", _price(stop0) if stop0 else "sin stop"))
+    rows.append(("Objetivo inicial", _price(target0) if target0 else "sin TP"))
+    if _num(trade.get("risk")):
+        rows.append(("Riesgo inicial", f"{_money(trade['risk'])} USDT"))
+    closes = [c for c in (trade.get("closes") or []) if isinstance(c, dict)]
+    if len(closes) > 1:
+        rows.append(("Cierres", f"{len(closes)} partes"))
+    if (trade.get("decision") or {}).get("note"):
+        rows.append(("Nota", str(trade["decision"]["note"])))
+    rows.append(("Trade", str(trade.get("trade_id"))))
+    return {"rows": rows, "long": long_, "entry": entry, "exit": exit_, "pnl": pnl, "r": r, "approx": bool(approx)}
+
+
+def close_telegram_text(trade: Dict[str, Any], group: str, info: Dict[str, Any], with_image: bool) -> str:
+    e = html.escape
+    pnl, r = info["pnl"], info["r"]
+    head = f"{'🟢 LONG' if info['long'] else '🔴 SHORT'} <b>{e(str(trade.get('symbol')))}</b> · posición cerrada"
+    lines = [head]
+    if pnl is not None:
+        mark = "✅" if pnl >= 0 else "❌"
+        lines.append(f"{mark} Resultado: <b>{'+' if pnl >= 0 else ''}{_money(pnl)} USDT</b>"
+                     + (f" ({'+' if r >= 0 else ''}{r:.2f} R)" if r is not None else "") + (" ≈" if info["approx"] else ""))
+    lines.append(f"Origen: {e(GROUP_NAMES[group])}")
+    if trade.get("pattern"):
+        lines.append(f"Estrategia: {e(str(trade['pattern']))[:80]}")
+    account = " · ".join(str(x) for x in (trade.get("account"), trade.get("mode")) if x)
+    if account:
+        lines.append(f"Cuenta: {e(account)}")
+    lines.append(f"Entrada: {_price(info['entry'])} · Salida: <b>{_price(info['exit'])}</b>")
+    lines.append(f"Salida por: {e(exit_reason(trade))}")
+    lines.append(f"Duración: {_duration(trade.get('duration_min'))}")
+    lines.append(_when(trade.get("closed_at")))
+    if not with_image:
+        lines.append("<i>(sin imagen del journal)</i>")
+    return "\n".join(lines)[:1024]
+
+
+def close_email_parts(trade: Dict[str, Any], group: str, info: Dict[str, Any]) -> Dict[str, str]:
+    side = "Long" if info["long"] else "Short"
+    pnl, r = info["pnl"], info["r"]
+    result = "" if pnl is None else f" {'+' if pnl >= 0 else ''}{_money(pnl)} USDT" + (f" ({'+' if r >= 0 else ''}{r:.2f} R)" if r is not None else "")
+    parts = _email_body(side, trade, info, "posición cerrada", "#1a7f37" if (pnl or 0) >= 0 else "#c62828")
+    parts["subject"] = f"[Altagracia] Cerrada: {side} {trade.get('symbol')}{result} ({GROUP_NAMES[group].split(' (')[0]})"
+    return parts
 
 
 # ---------- envio ----------
@@ -218,7 +328,7 @@ class Sender:
                 text = text.replace(s, "***")
         return text[:300]
 
-    async def telegram(self, cfg: Dict[str, Any], text: str, image: Optional[bytes]) -> None:
+    async def telegram(self, cfg: Dict[str, Any], text: str, image: Optional[bytes], filename: str = "apertura.png") -> None:
         token, chat = cfg.get("token"), cfg.get("chat_id")
         if not token or not chat:
             raise ValueError("falta el token del bot de Telegram o el chat")
@@ -231,7 +341,7 @@ class Sender:
                 method = "sendPhoto" if len(image) <= TELEGRAM_PHOTO_MAX else "sendDocument"
                 field = "photo" if method == "sendPhoto" else "document"
                 r = await http.post(f"{base}/{method}", data={"chat_id": chat, "caption": text, "parse_mode": "HTML"},
-                                    files={field: ("apertura.png", image, "image/png")}, timeout=60)
+                                    files={field: (filename, image, "image/png")}, timeout=60)
             else:
                 r = await http.post(f"{base}/sendMessage", json={"chat_id": chat, "text": text, "parse_mode": "HTML",
                                                                  "disable_web_page_preview": True}, timeout=20)
@@ -244,7 +354,7 @@ class Sender:
         if r.status_code != 200 or not data.get("ok"):
             raise RuntimeError(f"Telegram respondio {r.status_code}: {str(data.get('description') or r.text)[:200]}".replace(token, "***"))
 
-    async def email(self, cfg: Dict[str, Any], parts: Dict[str, str], image: Optional[bytes]) -> None:
+    async def email(self, cfg: Dict[str, Any], parts: Dict[str, str], image: Optional[bytes], filename: str = "apertura.png") -> None:
         for key, name in (("host", "el servidor SMTP"), ("to", "el destinatario")):
             if not cfg.get(key):
                 raise ValueError(f"falta {name}")
@@ -264,7 +374,7 @@ class Sender:
         msg.set_content(parts["plain"])
         msg.add_alternative(parts["html"], subtype="html")
         if image:
-            msg.add_attachment(image, maintype="image", subtype="png", filename="apertura.png")
+            msg.add_attachment(image, maintype="image", subtype="png", filename=filename)
 
         password = cfg.get("password") or ""
         gmail = "gmail" in str(cfg.get("host") or "").lower()
@@ -319,7 +429,14 @@ class TradeNotifier:
         self.sender = sender or Sender(http_source)
         self.image_wait_s, self.image_step_s = image_wait_s, image_step_s
         self.config = self._load_config()
-        self.seen: Optional[Dict[str, int]] = self._load_json(self.state_file)
+        # Lo ya visto: aperturas y cierres. El archivo de antes del 04/12 (solo aperturas) toma los cierres como base
+        state = self._load_json(self.state_file)
+        if isinstance(state, dict) and isinstance(state.get("open"), dict):
+            self.seen: Optional[Dict[str, int]] = state["open"]
+            self.closed: Optional[Dict[str, int]] = state.get("closed") if isinstance(state.get("closed"), dict) else None
+        else:
+            self.seen, self.closed = (state if isinstance(state, dict) else None), None
+        self._open_jobs: Dict[str, asyncio.Task] = {}
         self.log: List[Dict[str, Any]] = []
         self._trades: Dict[str, Dict[str, Any]] = {}
         self._task: Optional[asyncio.Task] = None
@@ -353,7 +470,7 @@ class TradeNotifier:
         cfg = json.loads(json.dumps(DEFAULT_CONFIG))
         saved = self._load_json(self.config_file)
         if isinstance(saved, dict):
-            for part in ("telegram", "email", "groups"):
+            for part in ("telegram", "email", "groups", "events"):
                 if isinstance(saved.get(part), dict):
                     cfg[part].update({k: v for k, v in saved[part].items() if k in cfg[part]})
         return cfg
@@ -363,13 +480,13 @@ class TradeNotifier:
         t, m = dict(self.config["telegram"]), dict(self.config["email"])
         t["token_set"] = bool(t.pop("token"))
         m["password_set"] = bool(m.pop("password"))
-        return {"telegram": t, "email": m, "groups": dict(self.config["groups"])}
+        return {"telegram": t, "email": m, "groups": dict(self.config["groups"]), "events": dict(self.config["events"])}
 
     def save_config(self, body: Dict[str, Any]) -> Dict[str, Any]:
         """Cambia lo que trae el cuerpo. Un token o una clave vacios dejan el guardado; clear_token/clear_password lo
         borran."""
         cfg = json.loads(json.dumps(self.config))
-        t, m, g = body.get("telegram"), body.get("email"), body.get("groups")
+        t, m, g, ev = body.get("telegram"), body.get("email"), body.get("groups"), body.get("events")
         if isinstance(t, dict):
             if "enabled" in t:
                 cfg["telegram"]["enabled"] = bool(t["enabled"])
@@ -405,6 +522,10 @@ class TradeNotifier:
             for key in GROUPS:
                 if key in g:
                     cfg["groups"][key] = bool(g[key])
+        if isinstance(ev, dict):
+            for key in ("open", "close"):
+                if key in ev:
+                    cfg["events"][key] = bool(ev[key])
         if cfg["telegram"]["enabled"] and not (cfg["telegram"]["token"] and cfg["telegram"]["chat_id"]):
             raise ValueError("para encender Telegram faltan el token del bot y el chat")
         if cfg["email"]["enabled"] and not (cfg["email"]["host"] and cfg["email"]["to"]):
@@ -421,31 +542,35 @@ class TradeNotifier:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
     # ---------- una vuelta ----------
-    async def poll(self) -> List[str]:
-        """Lee el bot una vez y devuelve los trade_id que se abrieron desde la ultima vuelta (los anota como vistos)."""
+    async def poll(self) -> List[tuple]:
+        """Lee el bot una vez y devuelve lo nuevo desde la ultima vuelta: ("open", trade_id) y ("close", trade_id), ya
+        anotado como visto. La primera vez todo es linea de base."""
         data = await self.bot("GET", "/api/journal/trades", params={"days": 3})
         trades = {t["trade_id"]: t for t in (data.get("trades") or []) if isinstance(t, dict) and t.get("trade_id")}
         self._trades = trades
         self.last_ok, self.last_error = self.clock(), None
-        first = self.seen is None
+        first, first_closed = self.seen is None, self.closed is None
         if first:
             self.seen = {}
+        if first_closed:
+            self.closed = {}
         now = self.clock()
-        new = []
+        new: List[tuple] = []
         for tid, t in trades.items():
-            if tid in self.seen:
-                continue
-            self.seen[tid] = now
-            if first or t.get("pre_existing") or not t.get("opened_at"):
-                continue
-            if now - t["opened_at"] > FRESH_MS:
-                continue  # la suite estaba cerrada: ya paso
-            new.append(tid)
-        if len(self.seen) > KEEP_SEEN:
-            for tid in sorted(self.seen, key=self.seen.get)[: len(self.seen) - KEEP_SEEN]:
-                del self.seen[tid]
-        if first or new:
-            self._write(self.state_file, self.seen)
+            if tid not in self.seen:
+                self.seen[tid] = now
+                if not (first or t.get("pre_existing") or not t.get("opened_at") or now - t["opened_at"] > FRESH_MS):
+                    new.append(("open", tid))   # visto mas tarde (la suite estaba cerrada): ya paso
+            if t.get("status") == "closed" and tid not in self.closed:
+                self.closed[tid] = now
+                if not (first_closed or not t.get("closed_at") or now - t["closed_at"] > FRESH_MS):
+                    new.append(("close", tid))
+        for book in (self.seen, self.closed):
+            if len(book) > KEEP_SEEN:
+                for tid in sorted(book, key=book.get)[: len(book) - KEEP_SEEN]:
+                    del book[tid]
+        if first or first_closed or new:
+            self._write(self.state_file, {"open": self.seen, "closed": self.closed})
         return new
 
     def _reading(self, trade: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -462,9 +587,9 @@ class TradeNotifier:
             return None
         return self.journal.merge([json.loads(json.dumps(t))])[0]
 
-    def _image_bytes(self, trade: Dict[str, Any]) -> Optional[bytes]:
+    def _image_bytes(self, trade: Dict[str, Any], kinds=("open", "decision")) -> Optional[bytes]:
         images = trade.get("images") or []
-        pick = next((i for i in images if i.get("kind") == "open"), None) or next((i for i in images if i.get("kind") == "decision"), None)
+        pick = next((i for k in kinds for i in images if i.get("kind") == k), None)
         if not pick or "/" not in str(pick.get("image")):
             return None
         path = self.journal.image_path(*pick["image"].split("/", 1))
@@ -473,35 +598,26 @@ class TradeNotifier:
         except OSError:
             return None
 
-    async def handle(self, tid: str) -> Dict[str, Any]:
-        """Espera la imagen de apertura (el SL secuencial tambien llega en esos segundos) y manda los avisos."""
-        trade = self._merged(tid)
-        if trade is None:
-            return {}
-        group = group_of(trade, self._reading(trade))
-        cfg = self.config
-        channels = [c for c in ("telegram", "email") if cfg[c]["enabled"]]
-        if not channels or not cfg["groups"].get(group, True):
-            return {}
+    async def _wait_image(self, tid: str, trade: Dict[str, Any], kind: str) -> Dict[str, Any]:
         waited = 0.0
         while waited < self.image_wait_s:
-            if any(i.get("kind") == "open" for i in (trade.get("images") or [])):
+            if any(i.get("kind") == kind for i in (trade.get("images") or [])):
                 break
             await asyncio.sleep(self.image_step_s)
             waited += self.image_step_s
             trade = self._merged(tid) or trade
-        reading = self._reading(trade)
-        info = summary(trade, group, reading)
-        image = self._image_bytes(trade)
-        out = {"at": self.clock(), "trade_id": tid, "symbol": trade.get("symbol"), "side": trade.get("side"), "group": group,
-               "image": bool(image)}
+        return trade
+
+    async def _send(self, out: Dict[str, Any], channels: List[str], tg_text: str, mail: Dict[str, str], image) -> Dict[str, Any]:
+        cfg = self.config
         for channel in channels:
             for attempt in (1, 2):
                 try:
+                    name = "cierre.png" if out.get("event") == "close" else "apertura.png"
                     if channel == "telegram":
-                        await self.sender.telegram(cfg["telegram"], telegram_text(trade, group, info, bool(image)), image)
+                        await self.sender.telegram(cfg["telegram"], tg_text, image, name)
                     else:
-                        await self.sender.email(cfg["email"], email_parts(trade, group, info), image)
+                        await self.sender.email(cfg["email"], mail, image, name)
                     out[channel] = "enviado"
                     break
                 except Exception as e:
@@ -511,16 +627,64 @@ class TradeNotifier:
         self._record(out)
         return out
 
-    def _spawn(self, tid: str) -> None:
-        job = asyncio.create_task(self.handle(tid))
+    def _channels(self, trade: Dict[str, Any], group: str, event: str) -> List[str]:
+        cfg = self.config
+        if not cfg["events"].get(event, True) or not cfg["groups"].get(group, True):
+            return []
+        return [c for c in ("telegram", "email") if cfg[c]["enabled"]]
+
+    async def handle(self, tid: str) -> Dict[str, Any]:
+        """Apertura: espera la imagen de apertura (el SL secuencial tambien llega en esos segundos) y manda los avisos."""
+        trade = self._merged(tid)
+        if trade is None:
+            return {}
+        group = group_of(trade, self._reading(trade))
+        channels = self._channels(trade, group, "open")
+        if not channels:
+            return {}
+        trade = await self._wait_image(tid, trade, "open")
+        info = summary(trade, group, self._reading(trade))
+        image = self._image_bytes(trade, ("open", "decision"))
+        out = {"at": self.clock(), "event": "open", "trade_id": tid, "symbol": trade.get("symbol"), "side": trade.get("side"),
+               "group": group, "image": bool(image)}
+        return await self._send(out, channels, telegram_text(trade, group, info, bool(image)), email_parts(trade, group, info), image)
+
+    async def handle_close(self, tid: str) -> Dict[str, Any]:
+        """Cierre: despues del aviso de su apertura (si sigue en camino), espera la imagen de cierre y manda los avisos."""
+        opening = self._open_jobs.get(tid)
+        if opening is not None and not opening.done():
+            try:
+                await opening
+            except Exception:
+                pass
+        trade = self._merged(tid)
+        if trade is None:
+            return {}
+        group = group_of(trade, self._reading(trade))
+        channels = self._channels(trade, group, "close")
+        if not channels:
+            return {}
+        trade = await self._wait_image(tid, trade, "close")
+        info = close_summary(trade, group)
+        image = self._image_bytes(trade, ("close",))
+        out = {"at": self.clock(), "event": "close", "trade_id": tid, "symbol": trade.get("symbol"), "side": trade.get("side"),
+               "group": group, "image": bool(image), "pnl": info["pnl"], "r": info["r"]}
+        return await self._send(out, channels, close_telegram_text(trade, group, info, bool(image)),
+                                close_email_parts(trade, group, info), image)
+
+    def _spawn(self, kind: str, tid: str) -> None:
+        job = asyncio.create_task(self.handle(tid) if kind == "open" else self.handle_close(tid))
         self._jobs.add(job)
         job.add_done_callback(self._jobs.discard)
+        if kind == "open":
+            self._open_jobs[tid] = job
+            job.add_done_callback(lambda _j, t=tid: self._open_jobs.pop(t, None))
 
     async def _loop(self) -> None:
         while True:
             try:
-                for tid in await self.poll():
-                    self._spawn(tid)
+                for kind, tid in await self.poll():
+                    self._spawn(kind, tid)
             except asyncio.CancelledError:
                 raise
             except Exception as e:

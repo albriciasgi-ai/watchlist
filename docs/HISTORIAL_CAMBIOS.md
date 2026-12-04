@@ -18,6 +18,43 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Probado en una copia aislada de App 1 (BTC 15m, 09-10/10/2025, a 1366x768): tarjeta, números, panel y los interruptores, sin errores en la consola. Sin probar en la suite en vivo ni dentro de la app 15 (usa el mismo código).
 - No está medido: es contexto, no una señal. Sin Order Flow encendido el delta es el estimado (lo dice la tarjeta). En la prueba salieron 5 liquidaciones en día y medio, ninguna en un swing intacto: los umbrales de fábrica pueden necesitar ajuste.
 - Falta lo que el prototipo mostraba como salida (Semáforos, bloque de la cocina, aviso por Telegram, medida del journal).
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Cuadro de Confirmar Orden ya no se Corta
+
+**Pedido:** «en el panel de trading se nos queda cortado», con una captura del cuadro «Confirmar orden DEMO en Cuenta principal» cortado por los dos lados.
+
+**Cambios:**
+1. **Causa:** la barra lateral (`.backtesting-sidebar`) tiene `transform` para su animación, y eso encierra cualquier `position: fixed` de adentro en sus 340 px.
+2. **Arreglo:** el cuadro de confirmar de `TradingPanel.jsx` (criptos) y el de `StockTradingPanel.jsx` (acciones) se dibujan en el `body` con `createPortal`, centrados en la ventana. Sin cambios de estilo.
+
+**IMPORTANTE:**
+- Revisado con esbuild. La cocina ya usaba un portal para su cuadro emergente por lo mismo.
+
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
+
+**Pedido:** «haz ahora una guía en pdf con un paso a paso sobre lo que debemos hacer con el tema de las notificaciones de telegram y correo, también con pasos a seguir para troubleshooting».
+
+**Cambios:**
+1. **`docs/guias/GUIA_AVISOS_TELEGRAM_CORREO.pdf`** (11 hojas): cómo funciona y dónde está; Telegram paso a paso (@BotFather, escribirle al bot, chat id, prueba); el correo con Brevo (remitente verificado, SMTP key) o Gmail (contraseña de aplicación), y por qué Hotmail no sirve; qué se avisa y el registro; el mensaje y el correo al abrir y al cerrar; probar de punta a punta en Demo, y el diagnóstico en tablas (síntoma, por qué, qué hacer) para Telegram, correo, ninguno y «llega pero no cuadra», con dónde mirar.
+2. **`docs/guias/avisos-telegram-correo/`**: `guia.html`, `ejemplos.py` (el mensaje y los correos con las funciones del servidor), `capturar.cjs`, `pdf.cjs` y `LEEME.md`. Capturas de una suite aislada con datos de ejemplo (nada del usuario).
+3. **Arreglo encontrado al armarla:** el aviso de cierre adjuntaba la imagen como `apertura.png`; ahora `cierre.png` (42 de 42 pruebas).
+4. **Manual:** `suite/bot-config.md` remite a la guía.
+
+**IMPORTANTE:**
+- **Visto** el PDF hoja por hoja. El Telegram de cierre de ejemplo repite la imagen de apertura (lo dice la guía).
+- Las rutas de los menús de Brevo pueden cambiar; la guía da también las direcciones directas.
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Lector VPA sin Histograma y Ancho por Volumen más Notorio
+
+**Pedido:** «poder apagar el histograma (que no aparezca abajo en el canvas) desde el modal» y «poder filtrar el volumen usado para el cálculo del ancho de las velas» con «Velas con ancho por volumen».
+
+**Cambios:**
+1. **Histograma abajo del gráfico** (`show.panel`, encendido de fábrica): apagado, `VPAIndicator.getHeight()` da 0 y el panel no ocupa lugar; las marcas y el ancho de las velas siguen. Antes «Medidor en el panel» solo quitaba las barras y el panel quedaba vacío.
+2. **Escala del ancho** (sale con el ancho por volumen encendido): de / a veces lo normal de su hora, de fábrica 0.15 y 2 (la curva de antes). Con el primero o menos, la vela más angosta; con el segundo o más, llena su lugar; en medio crece (`volumeWidthFactor(rv, from, to)` en `vpa.js`, `widthFrom` y `widthTo` fuera de `params`). Primero fue un filtro que dejaba las velas bajo el umbral con el ancho de siempre; el usuario pidió cambiarlo porque así una vela floja «se vería como si tuviera buen volumen». Con «de 1 a 2», lo normal o menos queda angosto y solo se ensancha el buen volumen.
+3. **La más ancha** (de fábrica 1 vez su lugar, hasta 3): pedido después, «que llene un poco más» con volumen muy alto. Pasado el segundo valor de la escala la vela sigue creciendo hasta ese tope; `MiniChart` dibuja esas velas al final, encima de sus vecinas. Con 1.6 y la escala de fábrica, 5 veces el volumen normal llega a 1.6.
+4. **Manual:** `app1/ind-vpa.md` con las opciones y el error común del panel que no se iba.
+
+**IMPORTANTE:**
+- Es el modal de App 1 (`VPASettings.jsx`), el mismo que usan la suite y la app 15: vale en las tres.
+- Revisado con esbuild, la lógica con Node y `vpa.parity.test.mjs` pasa (con los casos de la escala; lo normal da ahora 0.697 en vez de 0.7). **Sin probar en pantalla**; la captura `app1-ind-vpa-ajustes.png` del manual no muestra las opciones nuevas.
 
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
 
@@ -32,6 +69,7 @@ Las entradas nuevas van arriba, con el mismo formato.
 6. **El correo:** con «ALTAGRACIA_BOT» de remitente, Gmail cortaba la conexión (SMTPServerDisconnected): se usaba como dirección de envío. Ahora un remitente sin @ es solo el nombre visible y el envío sale siempre del usuario (28 de 28 pruebas). Telegram ya se probó con una apertura manual real en Demo, con su imagen.
 7. **Seguía cortándose:** la clave guardada no era una contraseña de aplicación (11 caracteres, no 16 letras), y Gmail cortaba al iniciar sesión. El error dice ahora el paso (conectar, cifrar, iniciar sesión, enviar) y, con Gmail, pide la contraseña de aplicación; sus espacios se quitan solos (30 de 30 pruebas). La conexión a smtp.gmail.com por 587 y 465 se comprobó desde este PC.
 8. **Con Brevo:** Telegram llegó y el correo quedó «enviado» (Brevo lo aceptó) pero no apareció en Gmail: salía con remitente `…@smtp-brevo.com`, que no es un remitente verificado. «Remitente» acepta ahora «Nombre <correo>» para poner el verificado (31 de 31 pruebas). Hotmail personal no sirve por SMTP con clave (Microsoft pide OAuth).
+9. **El cierre también** (pedido: «también envíe un mensaje al cerrar cada trade, con el mismo formato»): resultado en USDT y R, salida, por dónde salió, duración y la imagen de cierre del journal; interruptores «Aperturas» y «Cierres» en la página. 41 de 41 pruebas; la página vista en la suite aislada.
 
 **IMPORTANTE:**
 - Sin probar con Telegram ni un correo reales: faltan el token del bot de Telegram y la contraseña de aplicación del correo del usuario. La captura del manual (`suite-bot-monedas.png`) no muestra la sección nueva.

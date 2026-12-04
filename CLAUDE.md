@@ -70,6 +70,9 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 ### Últimos cambios
 
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Indicador Contexto OI (Respaldo y Liquidaciones)
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Cuadro de Confirmar Orden ya no se Corta
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
+- App 1 + Suite + App 15 - 4 Diciembre 2026: Lector VPA sin Histograma y Ancho por Volumen más Notorio
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
 - Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
 - App 1 (y la app 15) - 4 Diciembre 2026: Guía en PDF de las Reglas con Sonnet
@@ -81,6 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
 - Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai
 - App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
-- App 1 + Altagracia unificada - 4 Diciembre 2026: Pasar los Ajustes de App 1 a la App 15, y la Medición en 5m
-- Altagracia unificada + Suite + App 1 - 4 Diciembre 2026: Más Gráfico, y el VP Fijo con Dos Clics
-- Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Sin Ventanas Negras

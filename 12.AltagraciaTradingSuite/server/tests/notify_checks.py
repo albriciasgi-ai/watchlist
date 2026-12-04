@@ -42,13 +42,13 @@ class FakeSender:
         self.sent = []
         self.fail = set()
 
-    async def telegram(self, cfg, text, image):
+    async def telegram(self, cfg, text, image, filename="apertura.png"):
         if "telegram" in self.fail:
             raise RuntimeError("caido")
-        self.sent.append(("telegram", text, image))
+        self.sent.append(("telegram", text, image, filename))
 
-    async def email(self, cfg, parts, image):
-        self.sent.append(("email", parts, image))
+    async def email(self, cfg, parts, image, filename="apertura.png"):
+        self.sent.append(("email", parts, image, filename))
 
 
 class FakeCentral:
@@ -109,7 +109,7 @@ async def main():
     # ---------- manual con imagen de apertura ----------
     TRADES.append(trade("m1", "MANUAL"))
     new = await n.poll()
-    check("detecta la apertura nueva", new == ["m1"], new)
+    check("detecta la apertura nueva", new == [("open", "m1")], new)
     path = journal.save_image("s1", PNG)
     journal.add_context({"kind": "decision", "symbol": "BTCUSDT", "side": "Buy", "at": NOW - 30_000, "note": "rebote en el POC",
                          "order": {"type": "Limit", "entry": 97000, "stop": 96000, "target": 99000, "risk": 10},
@@ -126,7 +126,7 @@ async def main():
     # ---------- automatica, sin imagen: sale el texto ----------
     sender.sent.clear()
     TRADES.append(trade("a1", "CENTRAL", symbol="SOLUSDT", side="Sell", pattern="Impulso v3", open_order_id="auto-1"))
-    check("detecta la automatica", await n.poll() == ["a1"])
+    check("detecta la automatica", await n.poll() == [("open", "a1")])
     out = await n.handle("a1")
     tg = [s for s in sender.sent if s[0] == "telegram"]
     em = [s for s in sender.sent if s[0] == "email"]
@@ -162,6 +162,61 @@ async def main():
     TRADES.append(trade("x1", "MANUAL", symbol="ADAUSDT"))
     await n.poll()
     check("sin canales no envia", await n.handle("x1") == {} and not sender.sent)
+
+    # ---------- cierres (04/12): mismo formato que la apertura ----------
+    n.save_config({"telegram": {"enabled": True}, "email": {"enabled": True}})
+    sender.sent.clear()
+    m1 = next(t for t in TRADES if t["trade_id"] == "m1")
+    m1.update(status="closed", exit=99000.0, pnl=19.5, r=1.95, closed_at=NOW + 30_000, duration_min=10.0,
+              initial_stop_loss=96000.0, initial_take_profit=99000.0, closed_qty=0.01, risk=10.0)
+    check("detecta el cierre", await n.poll() == [("close", "m1")])
+    check("un cierre se avisa una sola vez", await n.poll() == [])
+    shot = journal.save_image("s1", PNG + b"cierre")
+    journal.add_context({"kind": "close", "symbol": "BTCUSDT", "side": "Buy", "at": NOW + 30_500, "image": shot})
+    out = await n.handle_close("m1")
+    tg = [x for x in sender.sent if x[0] == "telegram"]
+    em = [x for x in sender.sent if x[0] == "email"]
+    check("cierre: Telegram con la imagen de cierre y el resultado", tg and tg[0][2] == PNG + b"cierre" and "posición cerrada" in tg[0][1]
+          and "+19.50 USDT" in tg[0][1] and "+1.95 R" in tg[0][1] and "Objetivo (TP)" in tg[0][1], tg and tg[0][1])
+    check("cierre: correo con asunto, salida y duración", em and em[0][1]["subject"].startswith("[Altagracia] Cerrada: Long BTCUSDT +19.50 USDT")
+          and "Salida: 99,000.00" in em[0][1]["plain"] and "Duración: 10 min" in em[0][1]["plain"] and em[0][2] == PNG + b"cierre",
+          em and em[0][1]["plain"])
+    check("cierre: la imagen se llama cierre.png", tg[0][3] == "cierre.png" and em[0][3] == "cierre.png")
+    check("cierre: anotado como cierre con su P&L", out["event"] == "close" and out["pnl"] == 19.5 and n.status()["sent"][0]["event"] == "close")
+
+    sender.sent.clear()
+    a1 = next(t for t in TRADES if t["trade_id"] == "a1")
+    a1.update(status="closed", exit=50.2, pnl=-1.0, r=-1.0, closed_at=NOW + 700_000, duration_min=95, stop_loss=50.2)
+    await n.poll()
+    out = await n.handle_close("a1")
+    tg = [x for x in sender.sent if x[0] == "telegram"]
+    check("cierre en pérdida sin imagen: por el stop, sin imagen", out["group"] == "auto" and tg and tg[0][2] is None
+          and "❌" in tg[0][1] and "Stop (SL)" in tg[0][1] and "1.6 h" in tg[0][1], tg and tg[0][1])
+
+    sender.sent.clear()
+    n.save_config({"events": {"close": False}})
+    x1 = next(t for t in TRADES if t["trade_id"] == "x1")
+    x1.update(status="closed", exit=1.0, pnl=0.1, closed_at=NOW + 800_000)
+    await n.poll()
+    check("con los cierres apagados no avisa el cierre", await n.handle_close("x1") == {} and not sender.sent)
+    n.save_config({"events": {"close": True}})
+
+    # abre y cierra entre dos lecturas: la apertura sale primero
+    sender.sent.clear()
+    TRADES.append(trade("q1", "MANUAL", symbol="DOGEUSDT", status="closed", exit=1.0, pnl=0.5, closed_at=NOW + 900_000))
+    new = await n.poll()
+    check("abre y cierra entre dos lecturas: apertura y cierre", new == [("open", "q1"), ("close", "q1")], new)
+    for kind, tid in new:
+        n._spawn(kind, tid)
+    await asyncio.gather(*list(n._jobs))
+    order = [("posición abierta" in x[1]) for x in sender.sent if x[0] == "telegram"]
+    check("la apertura se avisa antes que el cierre", order == [True, False], order)
+
+    # el archivo de antes (solo aperturas) toma los cierres como base: no avisa cierres viejos
+    (TMP / "notify2").mkdir()
+    (TMP / "notify2" / "seen.json").write_text(json.dumps({t["trade_id"]: NOW for t in TRADES}), encoding="utf-8")
+    n3 = trade_notify.TradeNotifier(TMP / "notify2", fake_bot, journal, sender=sender, clock=clock)
+    check("el estado viejo toma los cierres como base", await n3.poll() == [] and n3.closed and "m1" in n3.closed)
 
     # ---------- el Sender real contra un Telegram falso ----------
     calls = []

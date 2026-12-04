@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { onPick, readPick } from './ladderPick.js';
 import { FEE_TAKER, entryFeeFor, orderPreview, orderQuantity, priceAtPercent, AUTO_ENTRY_DISTANCE } from '@app1/components/backtesting/orderPlan.js';
 import AnalysisLevels from '@app1/components/backtesting/AnalysisLevels.jsx';
@@ -438,7 +439,8 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
         )}
       </div>
 
-      {confirm && (
+      {/* En el body (04/12): la barra lateral tiene transform y encerraba el cuadro fijo en sus 340 px */}
+      {confirm && createPortal((
         <div onClick={() => setConfirm(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 4000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div onClick={(e) => e.stopPropagation()} className="suite-confirm">
             <h3 style={{ marginTop: 0 }}>Confirmar orden {confirm.mode === 'live' || mode === 'LIVE' ? 'REAL' : mode}{accountName ? ` en ${accountName}` : ''}</h3>
@@ -472,7 +474,7 @@ export default function TradingPanel({ symbol, shapes, onClose, onDecision }) {
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }

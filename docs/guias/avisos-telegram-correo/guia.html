@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía: avisos por Telegram y correo</title>
+<style>
+@page { size: A4; margin: 14mm 14mm 16mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', Inter, system-ui, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1F2328; }
+h1 { font-size: 26pt; margin: 0 0 6mm; line-height: 1.1; }
+h2 { font-size: 16pt; margin: 0 0 3mm; }
+h3 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+p { margin: 0 0 2.2mm; }
+ul, ol { margin: 0 0 2.5mm; padding-left: 5mm; }
+li { margin-bottom: 1mm; }
+code { font-family: Consolas, 'Courier New', monospace; font-size: 9.3pt; background: #F3F5F8; padding: 0 1mm; border-radius: 1mm; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.kicker { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #2962FF; font-weight: 700; margin-bottom: 2mm; }
+.lead { font-size: 11.5pt; color: #3A4049; }
+.shot { display: block; width: 100%; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5; margin: 2mm 0 4mm; }
+.box { border-radius: 2mm; padding: 3mm 4mm; margin: 2mm 0 4mm; background: #F3F5F8; break-inside: avoid; }
+.box.warn { background: #FEF3DC; color: #6E4A00; }
+.box.tip { background: #E8F0FF; color: #1E3A8A; }
+.box.ok { background: #E6F4EA; color: #1E5631; }
+.small { font-size: 9pt; color: #5F6670; }
+table { border-collapse: collapse; width: 100%; font-size: 9.3pt; margin: 1mm 0 3mm; }
+th, td { text-align: left; padding: 1.3mm 2mm; border-bottom: .3mm solid #E4E5E5; vertical-align: top; }
+th { font-size: 8.5pt; color: #5F6670; text-transform: uppercase; letter-spacing: .04em; }
+tr { break-inside: avoid; }
+.cover { display: flex; flex-direction: column; justify-content: space-between; min-height: 262mm; }
+.toc li { margin-bottom: 1.5mm; }
+.flow { display: flex; align-items: stretch; gap: 2mm; margin: 4mm 0; }
+.flow .st { flex: 1; border-radius: 2mm; padding: 3mm; background: #F3F5F8; font-size: 9pt; }
+.flow .st b { display: block; font-size: 10pt; margin-bottom: 1mm; }
+.flow .st .n { display: inline-block; width: 6mm; height: 6mm; border-radius: 3mm; background: #2962FF; color: #fff; text-align: center; line-height: 6mm; font-weight: 700; font-size: 9pt; margin-bottom: 1.5mm; }
+.flow .ar { align-self: center; color: #8A9099; font-size: 14pt; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+.two > div { break-inside: avoid; }
+.two img { display: block; max-width: 100%; max-height: 200mm; margin: 0 auto 2mm; border-radius: 2mm; }
+.row { display: flex; gap: 6mm; align-items: flex-start; break-inside: avoid; }
+.row .txt { flex: 1; min-width: 0; }
+.steps { counter-reset: s; list-style: none; padding-left: 0; }
+.steps > li { counter-increment: s; position: relative; padding-left: 9mm; margin-bottom: 2.2mm; }
+.steps > li::before { content: counter(s); position: absolute; left: 0; top: .2mm; width: 6mm; height: 6mm; border-radius: 3mm; background: #2962FF; color: #fff; text-align: center; line-height: 6mm; font-weight: 700; font-size: 8.5pt; }
+.ts td:first-child { width: 33%; font-weight: 600; }
+.ts td:nth-child(2) { width: 30%; }
+.diagram { display: flex; align-items: center; gap: 2mm; margin: 3mm 0 4mm; font-size: 9pt; }
+.diagram .n { border-radius: 2mm; padding: 2.5mm 3mm; background: #F3F5F8; text-align: center; flex: 1; }
+.diagram .n b { display: block; font-size: 9.5pt; }
+.diagram .n.out { background: #E8F0FF; }
+.diagram .ar { color: #8A9099; font-size: 13pt; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <div>
+    <div class="kicker">Altagracia · Suite y app 15 · Bot › Configuración › Avisos</div>
+    <h1>Avisos por Telegram y correo</h1>
+    <p class="lead">Cada vez que el bot abre o cierra una posición, la suite te avisa: por Telegram, con la orden y la imagen del gráfico que toma el journal, y por correo, con todo lo que se sabe del trade y la imagen adjunta. Esta guía explica cómo dejarlo listo, cómo probarlo y qué hacer cuando algo no llega.</p>
+    <p class="small">4 de diciembre de 2026. Las pantallas son de una copia de prueba de la suite con datos de ejemplo; el mensaje y el correo de ejemplo se armaron con el mismo código que usa el servidor. En la app 15 se ve igual, en la pestaña Tiempo real.</p>
+  </div>
+
+  <div>
+    <h3>El recorrido, de un vistazo</h3>
+    <div class="flow">
+      <div class="st"><span class="n">1</span><b>Telegram</b>Crear el bot con @BotFather, escribirle, sacar tu chat id y pegarlos en la app.</div>
+      <div class="ar">→</div>
+      <div class="st"><span class="n">2</span><b>Correo</b>Brevo con un remitente verificado (o Gmail con una contraseña de aplicación).</div>
+      <div class="ar">→</div>
+      <div class="st"><span class="n">3</span><b>Qué se avisa</b>Aperturas, cierres y de qué origen: manual, semiautomática, automática u otras.</div>
+      <div class="ar">→</div>
+      <div class="st"><span class="n">4</span><b>Probar</b>«Enviar prueba» en cada canal y un trade pequeño en Demo.</div>
+    </div>
+  </div>
+
+  <div>
+    <h3>Contenido</h3>
+    <ol class="toc">
+      <li>Cómo funciona y dónde está</li>
+      <li>Telegram, paso a paso</li>
+      <li>El correo, paso a paso (Brevo o Gmail)</li>
+      <li>Qué se avisa y el registro de avisos</li>
+      <li>Lo que llega: Telegram y correo, al abrir y al cerrar</li>
+      <li>Probarlo de punta a punta</li>
+      <li>Cuando algo no llega: diagnóstico</li>
+      <li>Ficha rápida</li>
+    </ol>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">1 · Cómo funciona</div>
+  <h2>Quién avisa y cuándo</h2>
+  <p>Los avisos los manda el <b>servidor de la suite</b>, no la ventana. Cada 5 segundos lee el journal del bot; cuando ve una posición nueva o una que se cerró, espera la imagen del journal y manda los avisos.</p>
+  <div class="diagram">
+    <div class="n"><b>Bot</b>abre o cierra en Bybit</div><div class="ar">→</div>
+    <div class="n"><b>Journal del bot</b>anota el trade</div><div class="ar">→</div>
+    <div class="n"><b>Servidor de la suite</b>lo ve en ≤ 5 s</div><div class="ar">→</div>
+    <div class="n"><b>Página</b>toma la imagen (≤ 75 s)</div><div class="ar">→</div>
+    <div class="n out"><b>Telegram y correo</b></div>
+  </div>
+  <ul>
+    <li><b>Vale para toda posición del bot:</b> la del panel de trading y el ladder (manual), la de un ticket de la central (semiautomática), la de la automática y la de las alertas de otras apps (Watchlist, Analizador, Order Flow).</li>
+    <li><b>La imagen:</b> al abrir, la de apertura del journal (si no llega, la que se tomó al decidir la orden en el panel); al cerrar, la de cierre. La toma la página, también la de una moneda que no está a la vista. El aviso la espera hasta <b>75 s</b>; si no llega, sale solo con el texto y dice «sin imagen del journal».</li>
+    <li><b>Si un canal falla,</b> se reintenta una vez a los 10 s, y uno caído no frena al otro.</li>
+  </ul>
+  <div class="box warn"><b>Lo que necesita estar encendido.</b> Con la suite cerrada no hay quien avise: al volver, avisa solo lo que se abrió o cerró en los últimos <b>15 minutos</b>. Con la ventana de la app cerrada (la suite sigue en la bandeja) no hay imagen: el aviso sale con el texto. Deja la app 15 abierta o minimizada en la bandeja.</div>
+
+  <h3>Dónde está</h3>
+  <div class="row">
+    <img src="img/nav.png" style="width: 62mm; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5;">
+    <div class="txt">
+      <p><b>Bot › Configuración › «Avisos (Telegram y correo)»</b>, en la lista de la izquierda. En la app 15, en la pestaña <b>Tiempo real</b> (Ctrl+1).</p>
+      <p>Tiene cuatro partes, de arriba abajo: <b>Telegram</b>, <b>Correo electrónico</b>, <b>Qué se avisa</b> y <b>Últimos avisos</b>.</p>
+      <p class="small">Si no la ves, la página es de antes: cierra la app con Altagracia › Salir y ábrela otra vez.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">2 · Telegram</div>
+  <h2>Telegram, paso a paso</h2>
+  <p>Necesitas dos datos: el <b>token</b> de tu bot de Telegram (lo da @BotFather) y tu <b>chat id</b> (el número de tu chat). Son unos tres minutos y se hace una sola vez.</p>
+  <ol class="steps">
+    <li><b>Crea el bot.</b> En Telegram busca <b>@BotFather</b>, escríbele <code>/newbot</code>, dale un nombre (por ejemplo «Altagracia») y un usuario que termine en <code>bot</code>. Te responde con el <b>token</b>, algo como <code>123456789:AAH…</code>.</li>
+    <li><b>Escríbele a tu bot.</b> Abre el enlace que te dio BotFather (<code>t.me/…bot</code>), pulsa <b>Iniciar</b> y mándale cualquier mensaje. <i>Sin este paso tu bot no puede escribirte</i> (error «chat not found»).</li>
+    <li><b>Saca tu chat id.</b> Lo más fácil: escríbele a <b>@userinfobot</b> y te dice tu <b>Id</b> (un número como <code>123456789</code>). O abre en el navegador <code>https://api.telegram.org/bot&lt;TU_TOKEN&gt;/getUpdates</code> y busca <code>"chat":{"id":…</code>.</li>
+    <li><b>Pégalos en la app.</b> En <b>Avisos › Telegram</b>: el token en «Token del bot» y el número en «Chat id».</li>
+    <li><b>Enviar prueba.</b> Guarda lo escrito y manda «🧪 Prueba» con un trade de ejemplo. Te debe llegar en segundos.</li>
+    <li><b>Enciende el interruptor</b> de Telegram (queda <b>ENCENDIDO</b>).</li>
+  </ol>
+  <img class="shot" src="img/telegram.png">
+  <div class="box warn"><b>El token es como una clave:</b> con él cualquiera maneja tu bot. No lo compartas. Queda guardado solo en tu PC y la app no lo vuelve a mostrar («guardado · escribe otro para cambiarlo»). Si se filtró, en @BotFather escribe <code>/revoke</code>, elige tu bot y pega en la app el token nuevo.</div>
+</section>
+
+<section class="page">
+  <div class="kicker">3 · Correo</div>
+  <h2>El correo, paso a paso</h2>
+  <p>La app manda el correo por SMTP. Hay dos caminos que funcionan; <b>Hotmail / Outlook.com personales no sirven</b>: Microsoft ya no deja enviar desde programas con usuario y contraseña.</p>
+
+  <h3>Opción A · Brevo (la que quedó funcionando)</h3>
+  <ol class="steps">
+    <li>Crea una cuenta gratis en <b>brevo.com</b> (unos 300 correos al día).</li>
+    <li><b>Verifica el remitente:</b> tu nombre o ícono de cuenta (arriba a la derecha) › <b>Senders, Domains &amp; Dedicated IPs</b> › <b>Senders</b> › <b>Add sender</b> (o <code>app.brevo.com/senders/list</code>). Nombre y correo, por ejemplo <i>Altagracia</i> y tu Gmail; Brevo te manda un código o un enlace a ese correo. Debe quedar como verificado.</li>
+    <li><b>La clave SMTP:</b> en Brevo, <b>SMTP &amp; API</b> › pestaña SMTP: copia el <b>Login</b> (algo como <code>a1b2c3001@smtp-brevo.com</code>) y crea una <b>SMTP key</b>.</li>
+    <li><b>En la app:</b> servidor <code>smtp-relay.brevo.com</code>, puerto <code>587</code>, STARTTLS; usuario = el Login; contraseña = la SMTP key; «Enviar a» = donde quieres recibir.</li>
+    <li><b>Remitente:</b> <code>Altagracia &lt;tu-correo@gmail.com&gt;</code>, con el correo que verificaste en el paso 2, entre <code>&lt; &gt;</code>. <i>Sin esto el correo sale como <code>…@smtp-brevo.com</code> y no llega a Gmail.</i></li>
+    <li><b>Enviar prueba</b> y enciende el interruptor del correo.</li>
+  </ol>
+  <img class="shot" src="img/correo.png">
+
+  <h3>Opción B · Gmail directo</h3>
+  <ol class="steps">
+    <li>En la cuenta de Google que enviará: <b>Seguridad › Verificación en dos pasos</b> (actívala si no la tienes).</li>
+    <li><code>myaccount.google.com/apppasswords</code>: crea una <b>contraseña de aplicación</b> («Altagracia»). Son <b>16 letras</b>; los espacios no importan.</li>
+    <li>En la app: <code>smtp.gmail.com</code>, <code>587</code>, STARTTLS; usuario = ese Gmail; contraseña = las 16 letras. Remitente: solo un nombre (<code>Altagracia</code>) o vacío.</li>
+  </ol>
+  <div class="box"><b>La clave normal de Gmail no sirve:</b> Gmail corta la conexión o dice <code>535 Username and Password not accepted</code>. La app te lo recuerda en el error.</div>
+</section>
+
+<section class="page">
+  <div class="kicker">4 · Qué se avisa</div>
+  <h2>Qué se avisa y el registro de avisos</h2>
+  <div class="two">
+    <div>
+      <h3>Qué se avisa</h3>
+      <ul>
+        <li><b>Aperturas:</b> la orden con la imagen de apertura.</li>
+        <li><b>Cierres:</b> el resultado en USDT y en R, por dónde salió, la duración, con la imagen de cierre.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>De qué origen</h3>
+      <ul>
+        <li><b>Manual:</b> el panel de trading y el ladder.</li>
+        <li><b>Semiautomática:</b> un ticket de la central de estrategias.</li>
+        <li><b>Automática:</b> la automática de la central.</li>
+        <li><b>Otras alertas:</b> Watchlist, Analizador, Order Flow, o una posición abierta fuera del bot.</li>
+      </ul>
+    </div>
+  </div>
+  <img class="shot" src="img/que-se-avisa.png" style="width: 80%; margin-left: auto; margin-right: auto;">
+  <p class="small">Cada interruptor vale para los dos canales. Un cambio se guarda al momento.</p>
+  <h3>Últimos avisos: lo primero que hay que mirar</h3>
+  <p>Cada aviso con su hora, si fue apertura o cierre (con su resultado), si llevó imagen y qué pasó en cada canal: <b style="color:#1a7f37">enviado</b> o <b style="color:#c62828">falló: …</b> con el motivo y el paso en que falló.</p>
+  <img class="shot" src="img/ultimos.png">
+  <div class="box tip"><b>«enviado» quiere decir que Telegram o el servidor de correo lo aceptaron.</b> Si dice enviado y no lo ves, el problema está después: en Gmail (spam) o en Brevo (remitente sin verificar). Ver la sección 7.</div>
+</section>
+
+<section class="page">
+  <div class="kicker">5 · Lo que llega</div>
+  <h2>Telegram: al abrir y al cerrar</h2>
+  <p>La imagen del journal con el texto debajo. Al abrir: lado y moneda, origen, estrategia, cuenta, entrada y tamaño, SL y TP, riesgo y R:B. Al cerrar: ✅ o ❌ con el resultado neto en USDT y en R, la salida, por dónde salió (stop, objetivo u otra) y la duración.</p>
+  <div class="two">
+    <div><img src="img/tg-apertura.png" style="max-height: 175mm;"><p class="small" style="text-align:center">Apertura</p></div>
+    <div><img src="img/tg-cierre.png" style="max-height: 175mm;"><p class="small" style="text-align:center">Cierre (de verdad lleva la imagen de cierre; aquí se repite la de ejemplo)</p></div>
+  </div>
+  <p class="small">Un trade de ejemplo, un Long de SOLUSDT en Demo. «Estrategia: MANUAL_MARKET» es como el bot llama a una orden Market del panel.</p>
+</section>
+
+<section class="page">
+  <div class="kicker">5 · Lo que llega</div>
+  <h2>El correo: al abrir y al cerrar</h2>
+  <p>Una tabla con todo lo que se sabe del trade; la imagen va adjunta (<code>apertura.png</code> o <code>cierre.png</code>). Al abrir trae además la orden decidida en el panel, la nota, los niveles elegidos y, si salió de la central, la señal con su estrategia y su vela. Al cerrar, el stop y el objetivo iniciales, el riesgo y el movimiento a favor.</p>
+  <div class="two">
+    <div><img src="img/correo-apertura.png"></div>
+    <div><img src="img/correo-cierre.png"></div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">6 · Probar</div>
+  <h2>Probarlo de punta a punta</h2>
+  <ol class="steps">
+    <li><b>La suite al día.</b> Tras actualizar el código, cierra la app con <b>Altagracia › Salir</b> y ábrela otra vez (o clic en el servidor de la suite en la barra de arriba › <b>Reiniciar</b>; si muestra <b>↻</b>, corre con código viejo).</li>
+    <li><b>Enviar prueba</b> en Telegram y en el correo. Cada uno avisa en verde «… enviado» o en rojo «La prueba no salió.» con el motivo.</li>
+    <li><b>La cuenta en Demo.</b> La barra de arriba dice la cuenta activa del bot.</li>
+    <li><b>Abre un trade pequeño</b> desde el panel (Market, con stop y objetivo). En unos segundos (hasta 75 s si espera la imagen) llegan Telegram y el correo de apertura.</li>
+    <li><b>Ciérralo</b> (o deja que toque el SL o el TP). Llegan los avisos de cierre con el resultado.</li>
+    <li><b>Mira «Últimos avisos»:</b> dos líneas, Apertura y Cierre, con «con imagen · Telegram: enviado · Correo: enviado».</li>
+  </ol>
+  <div class="box ok"><b>Para la semiautomática y la automática</b> no hace falta otra configuración: deja un ticket o enciende la automática de una estrategia en Demo; el aviso dice «Origen: Semiautomática (ticket…)» o «Automática (central)» y trae la señal de la central.</div>
+  <div class="box"><b>El primer arranque no avisa lo de antes.</b> La primera vez que corre, toma lo que ya existe como punto de partida: solo avisa lo que se abra o cierre desde ese momento.</div>
+</section>
+
+<section class="page">
+  <div class="kicker">7 · Diagnóstico</div>
+  <h2>Cuando algo no llega</h2>
+  <h3>Primero, tres preguntas</h3>
+  <ol>
+    <li><b>¿Qué dice «Últimos avisos»?</b> Sin línea: la suite no vio el trade (sigue abajo). «falló: …»: el motivo está ahí. «enviado»: se perdió después.</li>
+    <li><b>¿«Enviar prueba» funciona?</b> Sí: la configuración está bien y el problema es del trade (origen apagado, suite cerrada…). No: el aviso rojo dice qué falta.</li>
+    <li><b>¿La suite corre con el código nuevo?</b> Si la barra de arriba muestra <b>↻</b> en el servidor de la suite, reinícialo.</li>
+  </ol>
+
+  <h3>Telegram</h3>
+  <table class="ts">
+    <tr><th>Lo que ves</th><th>Por qué</th><th>Qué hacer</th></tr>
+    <tr><td>«Enviar prueba» no hace nada (gris)</td><td>Falta el token o el chat id.</td><td>Escribe los dos; «Enviar prueba» los guarda antes de probar.</td></tr>
+    <tr><td>«Telegram respondio 401: Unauthorized»</td><td>El token está mal o fue revocado.</td><td>Copia otra vez el token de @BotFather (sin espacios) o crea uno con <code>/revoke</code>.</td></tr>
+    <tr><td>«Bad Request: chat not found»</td><td>Tu bot nunca recibió un mensaje tuyo, o el chat id está mal.</td><td>Abre tu bot, pulsa Iniciar, escríbele «hola» y revisa el número con @userinfobot.</td></tr>
+    <tr><td>«el token de Telegram tiene la forma 123456:ABC...»</td><td>Se pegó algo que no es el token (texto de más, espacios en medio).</td><td>Pega solo la línea del token.</td></tr>
+    <tr><td>Llega la prueba pero no los trades</td><td>El interruptor de Telegram está apagado, o ese origen o ese evento.</td><td>Revisa ENCENDIDO y «Qué se avisa».</td></tr>
+  </table>
+
+  <h3>Correo</h3>
+  <table class="ts">
+    <tr><th>Lo que ves</th><th>Por qué</th><th>Qué hacer</th></tr>
+    <tr><td>«al iniciar sesión: … 535 Username and Password not accepted» o «SMTPServerDisconnected» con Gmail</td><td>Se usó la clave normal de Gmail.</td><td>Crea una contraseña de aplicación de 16 letras (opción B).</td></tr>
+    <tr><td>«al iniciar sesión: … 535» con Brevo</td><td>La SMTP key o el Login están mal.</td><td>Copia el Login y crea una SMTP key nueva en Brevo › SMTP &amp; API.</td></tr>
+    <tr><td>Falla con una cuenta de Hotmail u Outlook.com</td><td>Microsoft no deja enviar con usuario y contraseña.</td><td>Usa Brevo o Gmail.</td></tr>
+    <tr><td>«al conectar: … timed out» o «getaddrinfo failed»</td><td>Servidor o puerto mal escritos, o sin internet; a veces un antivirus que vigila el correo.</td><td>Revisa: 587 con STARTTLS o 465 con SSL. Prueba el otro puerto.</td></tr>
+    <tr><td>«enviado», pero no aparece en Gmail</td><td>Gmail lo mandó a Spam, o Brevo lo bloqueó por remitente sin verificar.</td><td>Busca <code>Altagracia</code> en Spam y en «Todos». Pon en Remitente tu correo verificado: <code>Altagracia &lt;tu-correo@gmail.com&gt;</code>. Mira el estado en Brevo (abajo).</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="kicker">7 · Diagnóstico</div>
+  <h3>Ninguno de los dos llega</h3>
+  <table class="ts">
+    <tr><th>Lo que ves</th><th>Por qué</th><th>Qué hacer</th></tr>
+    <tr><td>El trade no aparece en «Últimos avisos»</td><td>La suite estaba cerrada, o lo vio más de 15 minutos después.</td><td>Deja la app abierta o en la bandeja. Lo pasado no se reenvía.</td></tr>
+    <tr><td>Arriba en Avisos dice «el bot no responde: …»</td><td>La suite no lee el journal del bot.</td><td>Revisa el bot en la barra de arriba (verde); lánzalo o reinícialo desde su menú.</td></tr>
+    <tr><td>La sección «Avisos» no aparece en Configuración</td><td>La página es de antes del 04/12.</td><td>Cierra la app (Altagracia › Salir) y ábrela: arma la página nueva.</td></tr>
+    <tr><td>Solo uno de los orígenes no avisa (p. ej. la automática)</td><td>Su interruptor está apagado en «De qué origen».</td><td>Enciéndelo.</td></tr>
+    <tr><td>Avisa al abrir pero no al cerrar</td><td>«Cierres» apagado, o el cierre fue más de 15 min antes de que la suite lo viera.</td><td>Enciende «Cierres».</td></tr>
+  </table>
+
+  <h3>Llega, pero algo no cuadra</h3>
+  <table class="ts">
+    <tr><th>Lo que ves</th><th>Por qué</th><th>Qué hacer</th></tr>
+    <tr><td>«(sin imagen del journal)»</td><td>La página no tomó la imagen en 75 s: la ventana estaba cerrada o el gráfico no tuvo velas a tiempo.</td><td>Deja la ventana de la app abierta (puede estar detrás de otras). La imagen queda igual en el journal si llega después.</td></tr>
+    <tr><td>«SL: ⚠️ SIN STOP» al abrir</td><td>El aviso salió antes de que Bybit confirmara el stop (método secuencial), o la posición de verdad no tiene stop.</td><td>Mira la posición en la Cabina del bot: si no tiene stop, pónselo.</td></tr>
+    <tr><td>«Salida por: Otra»</td><td>La salida no quedó a menos de 0.15 % del SL ni del TP: un cierre a mano, parcial o con deslizamiento.</td><td>Es informativo; el resultado en USDT y R sale del bot.</td></tr>
+    <tr><td>Resultado con «≈» o «(aproximado)»</td><td>El bot calculó el P&amp;L con su cierre de respaldo, no con el de Bybit.</td><td>Se corrige solo en el journal cuando llega el dato de Bybit; el aviso ya salió.</td></tr>
+  </table>
+
+  <h3>Dónde mirar</h3>
+  <ul>
+    <li><b>La app:</b> Avisos › Últimos avisos (los 20 últimos, con el motivo de cada fallo).</li>
+    <li><b>Brevo:</b> <b>Transactional › Email › Logs</b> (o <code>app-smtp.brevo.com/log</code>): cada correo dice <i>Delivered</i>, <i>Deferred</i>, <i>Blocked</i>, <i>Bounce</i> o <i>Spam</i>, con el motivo.</li>
+    <li><b>Telegram:</b> <code>api.telegram.org/bot&lt;TU_TOKEN&gt;/getUpdates</code> muestra si tu bot recibió tu mensaje (y tu chat id).</li>
+    <li><b>Gmail, para que no vuelva a Spam:</b> búsqueda › opciones › Asunto <code>[Altagracia]</code> › <b>Crear filtro</b> › <b>Nunca enviarlo a Spam</b>.</li>
+  </ul>
+</section>
+
+<section class="page">
+  <div class="kicker">8 · Ficha rápida</div>
+  <h2>Ficha rápida</h2>
+  <table>
+    <tr><th style="width:32%">Qué</th><th>Dato</th></tr>
+    <tr><td>Dónde</td><td>Bot › Configuración › Avisos (Telegram y correo). App 15: pestaña Tiempo real.</td></tr>
+    <tr><td>Telegram</td><td>Token de @BotFather + chat id (@userinfobot). Escribirle antes a tu bot.</td></tr>
+    <tr><td>Brevo</td><td><code>smtp-relay.brevo.com</code> · 587 · STARTTLS · usuario = Login · contraseña = SMTP key · Remitente <code>Nombre &lt;correo verificado&gt;</code>.</td></tr>
+    <tr><td>Gmail</td><td><code>smtp.gmail.com</code> · 587 · STARTTLS · contraseña de aplicación de 16 letras.</td></tr>
+    <tr><td>No sirve</td><td>Hotmail / Outlook.com personales; la clave normal de Gmail.</td></tr>
+    <tr><td>Cuándo avisa</td><td>Al abrir y al cerrar, en ≤ 5 s; espera la imagen hasta 75 s.</td></tr>
+    <tr><td>Qué necesita</td><td>La suite abierta (la app en la bandeja vale). La ventana abierta para la imagen.</td></tr>
+    <tr><td>Tras reiniciar</td><td>Avisa lo de los últimos 15 minutos; lo anterior no.</td></tr>
+    <tr><td>Reintentos</td><td>Uno por canal, a los 10 s. Un canal caído no frena al otro.</td></tr>
+    <tr><td>Primer chequeo</td><td>«Últimos avisos»: sin línea, «falló: …» o «enviado».</td></tr>
+    <tr><td>Secretos</td><td>El token y la contraseña quedan solo en este PC (<code>data/notify/config.json</code> de la suite); la página no los vuelve a mostrar.</td></tr>
+  </table>
+  <div class="box tip">El detalle técnico está en <code>12.AltagraciaTradingSuite/NOTAS_TECNICAS.md</code>, sección «Avisos de posiciones abiertas por Telegram y correo»; la página del manual, en <code>docs/manual/suite/bot-config.md</code>.</div>
+</section>
+
+</body>
+</html>
