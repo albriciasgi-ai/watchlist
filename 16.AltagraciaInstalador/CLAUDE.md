@@ -11,6 +11,8 @@ de Alpaca paper, principal de su propia cuenta. **No cambia la app 15 ni las app
 - `ARMAR.bat` (o `node armar.mjs`) arma `build/dist/Altagracia-Setup-<versión>.exe`: Python 3.14 con todos los paquetes
   (`requirements.txt`), las páginas ya armadas (la de la suite y la de App 1), Electron y el código. NSIS con desinstalador.
 - `EXPORTAR_DATOS.bat E:\Altagracia` arma `datos\` en un disco externo (unos 12 GB) y copia ahí el Setup.
+  Con monedas (`EXPORTAR_DATOS.bat F:\Altagracia BTCUSDT ETHUSDT`) copia solo el almacén de esas, más lo liviano y sin
+  las acciones (unos 5 GB con BTC y ETH): para una USB y por tandas, corriendo el mismo Setup otra vez en el otro PC.
 - En el PC nuevo: doble clic en el Setup.exe del disco. El asistente pide la carpeta del programa y la de datos,
   «Copiar la historia de mercado del disco», las claves (Bybit Demo, Alpaca paper, Coinalyze opcional) y las opciones
   (acceso directo, menú Inicio, abrir con Windows, tarea «App1 Liquidaciones»).

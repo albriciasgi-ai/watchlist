@@ -91,3 +91,19 @@ unos 8 GB. Nunca copia `coinalyze_key.txt` ni `*.lock`.
 - **El papel del PC** (principal o estación) del plan no se hizo: el otro PC es principal de su propia cuenta.
 - El Setup pesa 602 MB (Electron, Python con numpy y las velas del backtester).
 - Las páginas de la app 15 del Setup son las del momento del armado: un cambio de código pide un Setup nuevo.
+
+## 04/12/2026: exportar por monedas (para una USB)
+
+`EXPORTAR_DATOS.bat <destino> [MONEDA ...]`. Con monedas copia `store\<MONEDA>` y `flow\<MONEDA>` de esas (en mayúsculas
+aunque se escriban en minúsculas; una moneda sin almacén detiene todo con un aviso), más lo liviano (observer,
+strategies, liquidations, oi, funding, candles, onchain, tools, manifest) y las velas del backtester; **no** copia
+`alpaca`. Sin monedas, todo como antes. Medido: BTCUSDT 0.8 GB y ETHUSDT 0.9 GB (store + flow).
+
+Por tandas: en el otro PC, correr el mismo Setup otra vez con «Copiar la historia de mercado del disco»; `instalar.py`
+copia con robocopy `/XO` (lo que falta o es más nuevo), así que suma las monedas nuevas sin tocar lo demás. La suite
+pone al día sola (`official.py`) solo las monedas que ya tienen almacén: desde que una moneda llega, baja sus días
+oficiales que falten. Las que no tienen almacén solo tienen los 7 días de Northflank y lo grabado en vivo.
+
+Probado con la copia de prueba (con ETH y SOL falsos): `btcusdt ETHUSDT` copia solo esas dos y nada de alpaca ni la
+clave de Coinalyze; una segunda tanda `SOLUSDT` en la misma USB la suma; `XYZUSDT` sale con error 1; sin monedas copia
+todo, con alpaca.

@@ -3,6 +3,16 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB
+
+**Pedido:** llevar en una USB solo BTC y ETH para empezar, y después ir copiando las otras monedas hasta completar el almacén.
+
+**Cambios:**
+1. `EXPORTAR_DATOS.bat F:\Altagracia BTCUSDT ETHUSDT`: solo el almacén (store y flow) de esas monedas, más lo liviano y las velas del backtester, sin las acciones de Alpaca (unos 5 GB con BTC y ETH). Sin monedas, todo como antes.
+2. Por tandas: otras monedas a la USB y el mismo Setup otra vez en el otro PC; copia solo lo que falta y conserva claves y registros.
+
+**IMPORTANTE:** la suite pone al día sola solo las monedas que ya tienen almacén. Probado con la copia de prueba (4 casos).
+
 ### Altagracia unificada + instalador (carpeta 16) - 4 Diciembre 2026: Instalar Altagracia en Otro PC
 
 **Pedido:** el instalador profesional de la app 15 para otro PC (otra cuenta de Windows, sin OneDrive, otra cuenta Bybit Demo y otra de Alpaca paper), en una carpeta nueva, hecho de forma autónoma y probado en cada etapa.
