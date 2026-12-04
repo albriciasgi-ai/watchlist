@@ -4,6 +4,22 @@ Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no 
 Las entradas nuevas van arriba, con el mismo formato.
 
 
+### Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
+
+**Pedido:** al abrir el centro de ayuda la suite «entra en un loop»: no dejaba hacer nada más, y al cerrarlo volvía a abrirse. Además, la información del manual era «muy básica y no es útil»; el diagnóstico sí servía como guía.
+
+**Causa:** «Pestañas › Ayuda · Abrir aquí» abría el centro como un módulo de la pestaña, y la suite guarda el último módulo de cada pestaña: al cerrar la ventana y abrirla otra vez, volvía a la ayuda, con solo un «← Volver al gráfico» pequeño para salir.
+
+**Cambios:**
+1. **El centro de ayuda se abre encima** (`SuiteApp.jsx`), con × y Esc. Ya no es un módulo (`tabs.js`); una pestaña que lo tenía guardado vuelve al gráfico.
+2. **La página del panel de trading, rehecha como guía práctica:** mandar una orden paso a paso, qué revisar antes de confirmar, qué tipo de orden elegir, manejar una posición, qué significa cada aviso y errores comunes. Es el formato propuesto para la fase 2.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla.
+- **Visto** en una copia aislada de la página, sin servidor: el estado guardado en la ayuda vuelve al gráfico, y el centro se cierra con × y con Esc. Sin ver en Electron.
+
+---
+
 ### App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
 
 **Pedido:** manuales y tutoriales de App 1 y la suite, visuales, con todo y con solución de problemas. Vio un concepto y seis prototipos en un lienzo (https://claude.ai/artifact/1eBQmXra59vbHnxdKuTo13) y decidió:

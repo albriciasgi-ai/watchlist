@@ -238,8 +238,8 @@ const sideBtn = (t, on) => ({
 });
 
 /**
- * El centro de ayuda: el buscador, los capítulos de la app y el diagnóstico. asPage: ocupa su lugar en la app (el
- * módulo «Ayuda» de la Suite); si no, se abre encima de todo y se cierra con Esc.
+ * El centro de ayuda: el buscador, los capítulos de la app y el diagnóstico. asPage: ocupa su lugar en la página, sin
+ * botón de cerrar; si no, se abre encima de todo y se cierra con × o Esc.
  */
 export function HelpCenter({ app = 'app1', open = { kind: 'home' }, onClose, asPage = false, index = HELP }) {
   useUiTheme();
@@ -415,7 +415,7 @@ export function HelpPanel({ app, screen, onClose, onCenter, index = HELP }) {
 /**
  * El botón «?» con su panel y su centro. app: 'app1' o 'suite'. screen: la pantalla a la vista («suite:bot/cabina»).
  * className y children: el aspecto de los botones de esa barra. onOpenCenter: si se da, el centro lo abre la app (el
- * módulo «Ayuda» de la Suite); si no, se abre encima.
+ * centro de quien lo usa); si no, se abre encima.
  */
 export function HelpButton({ app, screen, className, style, children, onOpenCenter }) {
   const [panel, setPanel] = useState(false);

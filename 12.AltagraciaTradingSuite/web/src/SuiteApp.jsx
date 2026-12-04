@@ -12,17 +12,19 @@ import CoinsView from './CoinsView.jsx';
 import FollowView from './FollowView.jsx';
 import CentralView from './CentralView.jsx';
 import SuiteShell from './SuiteShell.jsx';
-import { HelpCenter } from '@app1/components/help/HelpUI.jsx'; // El centro de ayuda como módulo (03/12/2026)
+import { HelpCenter } from '@app1/components/help/HelpUI.jsx'; // El centro de ayuda, encima (03/12/2026)
 import { timeAgo } from './ux.js';
 import { UxLayer } from './uxDialogs.jsx';
-import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_STRATEGY, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
+import { MODULES, MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_STRATEGY, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
 import { useBotNotifications } from './botNotifications.js';
 import { useCentralNotifications } from './centralNotifications.js';
 
 const MODULE_KEY = `suite_module_${TAB}`;
 const loadModule = () => {
   try {
-    return localStorage.getItem(MODULE_KEY) || 'chart';
+    // La ayuda no es un módulo (04/12/2026): una pestaña que la guardó el 03/12 vuelve al gráfico
+    const saved = localStorage.getItem(MODULE_KEY);
+    return MODULES.includes(saved) ? saved : 'chart';
   } catch {
     return 'chart';
   }
@@ -73,6 +75,7 @@ export default function SuiteApp() {
   const [botTab, setBotTab] = useState(loadBotTab);
   const [botSection, setBotSection] = useState('monedas'); // la sección a la vista en Bot › Configuración
   const [showTheme, setShowTheme] = useState(false);
+  const [showHelp, setShowHelp] = useState(false); // el centro de ayuda, encima de lo que se ve (× o Esc lo cierran)
   const [focusTrade, setFocusTrade] = useState(null); // "Ver en el gráfico" desde el journal
   const [journalFocus, setJournalFocus] = useState(null); // "Volver al journal" desde el gráfico: el trade que se miraba
   const [focusSymbol, setFocusSymbol] = useState(START_FOCUS); // una moneda de la Watchlist o del scanner
@@ -104,6 +107,7 @@ export default function SuiteApp() {
   };
   // Desde el menú "Pestañas" o la barra común, para esta misma pestaña. opts.tab: la pestaña del Bot que se abre
   const openModule = (name, opts = null) => {
+    if (name === 'ayuda') { setShowHelp(true); return; }
     if (name === 'bot' && opts?.tab && BOT_TABS.some(([id]) => id === opts.tab)) chooseBotTab(opts.tab);
     if (name === 'bot' && opts?.section) setBotSection(opts.section);
     choose(name);
@@ -168,15 +172,6 @@ export default function SuiteApp() {
           onModule={openModule}
         />
       )}
-      {/* El centro de ayuda (03/12/2026): el manual y el diagnóstico, en toda la pestaña */}
-      {module === 'ayuda' && (
-        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ padding: '6px 12px' }}>
-            <button type="button" className="suite-btn" onClick={() => choose('chart')}>← Volver al gráfico</button>
-          </div>
-          <div style={{ flex: 1, minHeight: 0 }}><HelpCenter app="suite" asPage /></div>
-        </div>
-      )}
       {module === 'seguimiento' && (
         <FollowView
           active
@@ -213,6 +208,8 @@ export default function SuiteApp() {
         </div>
       )}
       {showTheme && <ThemeSettings onClose={() => setShowTheme(false)} />}
+      {/* El centro de ayuda (03/12/2026, encima desde el 04/12): no queda guardado como módulo de la pestaña */}
+      {showHelp && <HelpCenter app="suite" onClose={() => setShowHelp(false)} />}
       <UxLayer />
     </>
   );

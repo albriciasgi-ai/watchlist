@@ -282,7 +282,7 @@ Cada fase se prueba en una copia aislada a 1366×768 y queda en main como las de
 ## 11. Fase 1, hecha (03/12)
 
 - **El lector** (`1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/help/`): `helpMarkdown.js` (el Markdown propio, sin HTML), `helpIndex.js` (índice, búsqueda, páginas de una pantalla, diagnóstico, comprobaciones), `helpContent.js` (lee `docs/manual` al armar la página) y `HelpUI.jsx` (botón, panel y centro). La Suite lo importa con `@app1`.
-- **Las entradas:** «Ayuda» en el encabezado de la simulación manual y en la pantalla de inicio de App 1, «?» en la barra del backtesting global; en la Suite, en el encabezado del gráfico y en la barra común, y «Ayuda · Abrir aquí» en «Pestañas» (el módulo `ayuda`).
+- **Las entradas:** «Ayuda» en el encabezado de la simulación manual y en la pantalla de inicio de App 1, «?» en la barra del backtesting global; en la Suite, en el encabezado del gráfico y en la barra común, y «Ayuda · Abrir aquí» en «Pestañas», que abre el centro encima (el 04/12 dejó de ser un módulo: quedaba guardado como el de la pestaña y la Suite volvía a abrirlo sin salida clara).
 - **El contenido:** dos páginas de inicio, tres de referencia con su captura y sus números, y 20 síntomas (10 por app).
 - **Las pruebas:** `frontend/tests/help.test.mjs` (el lector y el manual real: sin problemas, cada pantalla existe, cada archivo existe, cada captura tiene sus números) y `docs/manual/revisar.py`.
 - **Visto** en copias aisladas a 1366×768, en Nítido y en Oscuro (la Suite).
