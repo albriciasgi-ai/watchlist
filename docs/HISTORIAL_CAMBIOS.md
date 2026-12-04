@@ -3,6 +3,21 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
+
+**Pedido:** «el proceso de borrado o de selección, etc es muy lento. Cómo lo podemos acelerar?»
+
+**Diagnóstico:** el bot da el journal en 0.01 s y la ruta de la suite en 0.02 s cuando está libre, pero el registro de la suite muestra al servidor entero parado a ratos (`/api/suite/status` de 10 a 20 s), junto al seguimiento de Informes de 365 días y las velas del gráfico. Marcar esperaba esa cola dos veces (guardar y volver a leer). Además, cada clic al elegir redibujaba la lista entera y la ficha abierta.
+
+**Cambios** (`12.AltagraciaTradingSuite/web/src`):
+1. **`JournalView.jsx`:** la marca se ve al instante y se guarda detrás, de a una; una lectura vieja no la deshace; si no se guarda, avisa y la lista vuelve a como está en el servidor.
+2. **`JournalTrades.jsx`:** filas y ficha con `React.memo`: un clic redibuja solo su fila (300 trades con la ficha abierta: de 32 ms a 3 ms).
+3. Notas técnicas y manual al día.
+
+**IMPORTANTE:**
+- Probado con un servidor aislado que tarda 6 s en cada pedido: la lista cambia en el mismo clic y el servidor queda igual después.
+- Las paradas del servidor siguen: afectan a todo (la barra, la cabina, el gráfico), no solo al journal.
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar los Trades de Prueba del Journal
 
 **Pedido:** «quiero que en el journal de la app 15 tengamos la opción de seleccionar trades para no tomar en cuenta en los análisis e incluso poder borrarlos del registro o archivarlos. Estamos haciendo debug y hay muchos trades que no se han abierto para comprar sino sólo por probar la app».
