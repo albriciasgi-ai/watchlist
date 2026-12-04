@@ -17,6 +17,15 @@ Las entradas nuevas van arriba, con el mismo formato.
 - Probado con un servidor de asyncio y un accept que falla con WinError 64: sin la protección, las conexiones siguientes no entran; con ella, sí.
 - Después, a pedido del usuario («Sí, en los dos»), el mismo `accept_guard.py` va en el bot (`3.TradingBot_Python/backend`, Python 3.13, lo instala antes de `uvicorn.run` con la etiqueta BOT) y en el backend de App 1 (Python 3.14, al cargar `main.py`, que también vale con `--reload`, etiqueta APP1). Cambiar otra versión de Python no ayudaba: la falla está en 3.13 y en 3.14. Probado con el Python de cada uno. Toma efecto al reiniciar cada proceso.
 
+### Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB
+
+**Pedido:** llevar en una USB solo BTC y ETH para empezar, y después ir copiando las otras monedas hasta completar el almacén.
+
+**Cambios:**
+1. `EXPORTAR_DATOS.bat F:\Altagracia BTCUSDT ETHUSDT`: solo el almacén (store y flow) de esas monedas, más lo liviano y las velas del backtester, sin las acciones de Alpaca (unos 5 GB con BTC y ETH). Sin monedas, todo como antes.
+2. Por tandas: otras monedas a la USB y el mismo Setup otra vez en el otro PC; copia solo lo que falta y conserva claves y registros.
+
+**IMPORTANTE:** la suite pone al día sola solo las monedas que ya tienen almacén. Probado con la copia de prueba (4 casos).
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
 
 **Pedido:** en la ficha del trade del journal, «Regla del laboratorio» y «Medidas» eran todo texto y no eran fáciles de entender; pidió un prototipo visual que cupiera en el panel. Tras verlo en el lienzo: «hagámoslo así pero que el rojo sea más suave, como en tonos pastel», y un PDF que explique cada aspecto con imágenes de lo construido.
