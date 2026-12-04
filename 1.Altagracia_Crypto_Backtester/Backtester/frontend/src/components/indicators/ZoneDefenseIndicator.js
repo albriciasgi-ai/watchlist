@@ -4,15 +4,17 @@
 // - En cada llegada del precio a una zona, un círculo con la letra del patrón en el borde por donde llegó:
 //   D defensa, A absorción (verde: aguantó con la liquidez); B barrido, R retiro y rebote (ámbar: aguantó, pero
 //   la perforó o se retiró la liquidez); X retiro y cruce, C consumida (rojo: la cruzó); … en curso.
-// - La última visita de cada zona lleva su etiqueta: cuánto quedó al llegar, lo negociado y la antigüedad.
-// - Las zonas a 2 ATR o menos del precio, antes de que llegue, dicen en el borde derecho lo que hay de su lado, contra
-//   hace 30 minutos, y su antigüedad.
+// - Al pasar el mouse por una letra, su detalle: cuánto quedó al llegar, lo negociado y la antigüedad.
+// - Las zonas a 2 ATR o menos del precio, antes de que llegue, llevan una marca chica en el borde derecho; al pasar el
+//   mouse, lo que hay de su lado, contra hace 30 minutos, y su antigüedad.
+// - 04/12/2026: antes las etiquetas estaban siempre a la vista y tapaban el gráfico (ver overlayHover.js).
 // App 1 no lo ofrece: no tiene libro grabado de sus fechas.
 import IndicatorBase from './IndicatorBase.js';
 import { API_BASE_URL } from '../../config.js';
 import { THEME } from '../uiTheme.js';
 import { visitStyle, visitLabel, statusLabel, lastVisits, summary } from '../zoneDefense.js';
 import { needsFetch } from '../sustainedLevels.js';
+import { legendChip, addTip, mouseIn } from './overlayHover.js';
 
 const FRAME_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000 };
 const REFRESH_MS = 60000;
@@ -102,24 +104,24 @@ export default class ZoneDefenseIndicator extends IndicatorBase {
     const font = THEME.font || 'Segoe UI, sans-serif';
     const { priceToY, timeToX } = priceContext;
     const d = this.data;
-    ctx.save();
-    // estado y leyenda, bajo los del mapa y los niveles
+    // Ficha corta en la fila de arriba; la explicación de las letras, al pasar el mouse (04/12/2026)
     const sum = summary(d?.visits);
-    let text = 'Defensa de zona · D defensa  A absorción  B barrido  R retiro y rebote  X retiro y cruce  C consumida';
-    if (sum.visits) text += ` · aguantaron ${sum.held} de ${sum.visits}`;
+    let text = sum.visits ? `Defensa ${sum.held}/${sum.visits}` : 'Defensa';
     if (this.error) text += ` · ${this.error}`;
     else if (this.loading && !this.loaded) text += ' · cargando…';
-    else if (d?.note) text += ` · ${d.note}`;
-    ctx.font = `12px ${font}`;
-    const tw = ctx.measureText(text).width + 12;
-    ctx.fillStyle = THEME.labelBg || 'rgba(255,255,255,0.85)';
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(bounds.x + 6, bounds.y + 48, Math.min(tw, bounds.width - 12), 18);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = THEME.textMuted || '#555';
+    const lines = [
+      'Defensa de zona',
+      'D defensa · A absorción: aguantó',
+      'B barrido · R retiro y rebote: aguantó a medias',
+      'X retiro y cruce · C consumida: la cruzó',
+      'Pasa el mouse por una letra o una zona para ver su detalle',
+    ];
+    if (sum.visits) lines.push(`Aguantaron ${sum.held} de ${sum.visits}`);
+    if (!this.error && d?.note) lines.push(d.note);
+    legendChip(ctx, bounds, priceContext, { text, full: lines });
+    ctx.save();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText(text, bounds.x + 12, bounds.y + 57);
     if (!d || !timeToX || !priceToY) { ctx.restore(); return; }
 
     ctx.beginPath();
@@ -133,8 +135,9 @@ export default class ZoneDefenseIndicator extends IndicatorBase {
     const x1 = timeToX(visibleCandles[n - 1].timestamp);
     const bar = n > 1 ? (x1 - x0) / (n - 1) : bounds.width / Math.max(1, n);
     const right = Math.min(x1 + bar / 2, bounds.x + bounds.width);
-    const labelled = lastVisits(d.visits);
-    const tags = [];
+    // Cada visita: su círculo con la letra; el detalle (cuánto quedó, lo negociado, la antigüedad), al pasar el mouse.
+    // Si dos quedan bajo el mouse, la más cercana.
+    let near = null;
     for (const v of d.visits || []) {
       if (v.at < first || v.at > lastTs) continue;
       const x = timeToX(v.at);   // ya ubica la hora dentro de su vela
@@ -156,49 +159,46 @@ export default class ZoneDefenseIndicator extends IndicatorBase {
       ctx.font = `700 9px ${font}`;
       ctx.textAlign = 'center';
       ctx.fillText(s.letter, xx, y + 0.5);
-      if (labelled.has(v)) tags.push({ x: xx, y: v.side === 'b' ? y + 14 : y - 14, away: v.side === 'b' ? 1 : -1, color, text: visitLabel(v) });
+      const m = priceContext.mouse;
+      if (m) {
+        const dist = Math.hypot(m.x - xx, m.y - y);
+        if (dist <= 10 && (!near || dist < near.dist)) near = { dist, v, x: xx, y, color };
+      }
     }
+    if (near) {
+      ctx.strokeStyle = near.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(near.x, near.y, 10, 0, Math.PI * 2);
+      ctx.stroke();
+      const [name, ...rest] = visitLabel(near.v).split(' · ');
+      const last = lastVisits(d.visits).has(near.v) ? [] : ['(visita anterior de esta zona)'];
+      addTip(priceContext, { x: near.x, y: near.y, color: near.color, lines: [name.charAt(0).toUpperCase() + name.slice(1), ...rest, ...last] });
+    }
+    // Zonas cerca del precio, antes de que llegue: una marca chica en el borde derecho, a su precio; lo que hay de su
+    // lado, contra hace 30 minutos, y su antigüedad, al pasar el mouse
     ctx.font = `600 10px ${font}`;
     ctx.textAlign = 'left';
-    // estado de las zonas cerca del precio, en el borde derecho, a su precio (primero: las etiquetas de las visitas
-    // se corren para no taparlo)
-    const taken = [];
     let lastY = -Infinity;
     const sts = [...(d.status || [])].map(st => ({ st, y: priceToY((st.lo + st.hi) / 2) })).sort((a, b) => a.y - b.y);
     for (const { st, y: y0 } of sts) {
       if (y0 < bounds.y || y0 > bounds.y + bounds.height) continue;
-      const y = Math.max(y0, lastY + 15);
+      const y = Math.max(y0, lastY + 13);
       lastY = y;
-      const txt = `zona ${st.label}: ${statusLabel(st)}`;
-      const w = ctx.measureText(txt).width + 10;
-      const x = right - w - 4;
-      taken.push({ x, y: y - 7, w, h: 14 });
-      ctx.globalAlpha = 0.95;
+      const short = `${String(st.label || 'zona').split(' ')[0]} ◂`;
+      const w = ctx.measureText(short).width + 8;
+      const x = right - w - 2;
+      const over = mouseIn(priceContext, x, y - 6, w, 12);
+      ctx.globalAlpha = over ? 1 : 0.8;
       ctx.fillStyle = halo;
-      ctx.fillRect(x, y - 7, w, 14);
+      ctx.fillRect(x, y - 6, w, 12);
       ctx.globalAlpha = 1;
       ctx.strokeStyle = THEME.accent || '#2962FF';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y - 6.5, w - 1, 13);
-      ctx.fillStyle = THEME.text || '#1F2328';
-      ctx.fillText(txt, x + 5, y);
-    }
-    const hits = (r) => taken.some(o => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y);
-    for (const tg of tags) {
-      const w = ctx.measureText(tg.text).width + 8;
-      const x = Math.max(bounds.x + 2, Math.min(tg.x - w / 2, right - w - 2));
-      let y = tg.y;
-      for (let k = 0; k < 4 && hits({ x, y: y - 7, w, h: 14 }); k++) y += tg.away * 15;
-      taken.push({ x, y: y - 7, w, h: 14 });
-      ctx.globalAlpha = 0.92;
-      ctx.fillStyle = halo;
-      ctx.fillRect(x, y - 7, w, 14);
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = tg.color;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y - 6.5, w - 1, 13);
-      ctx.fillStyle = tg.color;
-      ctx.fillText(tg.text, x + 4, y);
+      ctx.lineWidth = over ? 1.5 : 1;
+      ctx.strokeRect(x + 0.5, y - 5.5, w - 1, 11);
+      ctx.fillStyle = THEME.accent || '#2962FF';
+      ctx.fillText(short, x + 4, y);
+      if (over) addTip(priceContext, { x: x + w, y, color: THEME.accent || '#2962FF', lines: [`Zona ${st.label}`, ...statusLabel(st).split(' · ')] });
     }
     ctx.restore();
   }

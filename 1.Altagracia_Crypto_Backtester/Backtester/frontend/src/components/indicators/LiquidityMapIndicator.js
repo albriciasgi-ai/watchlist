@@ -13,6 +13,7 @@
 import IndicatorBase from './IndicatorBase.js';
 import { API_BASE_URL } from '../../config.js';
 import { THEME } from '../uiTheme.js';
+import { legendChip } from './overlayHover.js';
 import { LiquidityMapStore, visibleScale, buildImage, hexRgb, cutPercentile } from '../liquidityMap.js';
 
 const FRAME_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000 };
@@ -199,38 +200,18 @@ export default class LiquidityMapIndicator extends IndicatorBase {
   // Encima de todo: solo el estado (modo, cargando, sin libro o error)
   renderOverlay(ctx, bounds, visibleCandles, allCandles, priceContext) {
     if (!this.enabled || !visibleCandles?.length) return;
-    let text = this.config.mode === 'sostenida' ? `Mapa de liquidez · sostenida ${this.config.minutes} min` : 'Mapa de liquidez · toda';
+    // Ficha corta en la fila de arriba (04/12/2026); el nombre completo, al pasar el mouse
+    const full = this.config.mode === 'sostenida' ? `Mapa de liquidez · sostenida ${this.config.minutes} min` : 'Mapa de liquidez · toda';
+    let text = this.config.mode === 'sostenida' ? `Mapa ${this.config.minutes} min` : 'Mapa';
     const any = visibleCandles.some(c => this.store.column(c.timestamp));
     if (this.error) text += ` · ${this.error}`;
     else if (!any && this.loading) text += ' · cargando…';
-    else if (!any && this.store.coverage.size) text += ' · sin libro grabado en estas horas';
-    ctx.save();
-    ctx.font = `12px ${THEME.font || 'Segoe UI, sans-serif'}`;
-    const w = ctx.measureText(text).width + 12;
-    ctx.fillStyle = THEME.labelBg || 'rgba(255,255,255,0.85)';
-    ctx.globalAlpha = 0.85;
-    ctx.fillRect(bounds.x + 6, bounds.y + 6, w, 18);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = THEME.textMuted || '#555';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, bounds.x + 12, bounds.y + 15);
-    if (this.store.sides) {
-      // leyenda de los colores: ■ compra ■ venta
-      const c = this._sideColors();
-      let x = bounds.x + 6 + w + 6;
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = THEME.labelBg || 'rgba(255,255,255,0.85)';
-      const lw = ctx.measureText('compra  venta').width + 34;
-      ctx.fillRect(x, bounds.y + 6, lw, 18);
-      ctx.globalAlpha = 1;
-      for (const [rgb, label] of [[c.b, 'compra'], [c.a, 'venta']]) {
-        ctx.fillStyle = `rgb(${rgb.join(',')})`;
-        ctx.fillRect(x + 6, bounds.y + 10, 10, 10);
-        ctx.fillStyle = THEME.textMuted || '#555';
-        ctx.fillText(label, x + 20, bounds.y + 15);
-        x += 20 + ctx.measureText(label).width + 8;
-      }
-    }
-    ctx.restore();
+    else if (!any && this.store.coverage.size) text += ' · sin libro aquí';
+    const lines = [full];
+    if (!any && this.store.coverage.size && !this.error && !this.loading) lines.push('Sin libro grabado en estas horas');
+    // leyenda de los colores: ■ compra ■ venta
+    const c = this._sideColors();
+    const swatches = this.store.sides ? [[`rgb(${c.b.join(',')})`, 'compra'], [`rgb(${c.a.join(',')})`, 'venta']] : [];
+    legendChip(ctx, bounds, priceContext, { text, full: lines, swatches });
   }
 }
