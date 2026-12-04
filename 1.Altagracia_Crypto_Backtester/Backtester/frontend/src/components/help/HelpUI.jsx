@@ -69,12 +69,21 @@ const Num = ({ n, t, size = 22 }) => (
 /** La captura con sus números encima, en el lugar que dice su .marks.json */
 function Capture({ src, placed, alt, t }) {
   const [big, setBig] = useState(false);
+  const [failed, setFailed] = useState(false);
   const width = placed?.ancho || 1366;
   const height = placed?.alto || 768;
   const marks = placed?.marcas || [];
+  // Su lugar se reserva con su proporción (04/12/2026): si la imagen tarda o no carga, los números no se juntan en una
+  // línea, y si falla lo dice con su dirección
   const image = (
-    <div style={{ position: 'relative', width: '100%', lineHeight: 0 }}>
-      <img src={src} alt={alt} style={{ width: '100%', height: 'auto', borderRadius: 6, border: `1px solid ${t.line}` }} />
+    <div style={{ position: 'relative', width: '100%', aspectRatio: `${width} / ${height}`, lineHeight: 0, background: t.bg, borderRadius: 6 }}>
+      <img src={src} alt={alt} onError={() => setFailed(true)} onLoad={() => setFailed(false)}
+        style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', borderRadius: 6, border: `1px solid ${t.line}`, boxSizing: 'border-box' }} />
+      {failed && (
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, lineHeight: 1.5, fontSize: 13, color: t.muted, textAlign: 'center' }}>
+          No se pudo mostrar la captura ({src}). Recarga la página; si sigue, avisa con esta dirección.
+        </div>
+      )}
       {marks.map(mark => (
         <React.Fragment key={mark.n}>
           {mark.caja && (
