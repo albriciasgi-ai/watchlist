@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía: la regla del laboratorio y las medidas de cada trade</title>
+<style>
+@page { size: A4; margin: 14mm 14mm 16mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', Inter, system-ui, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1F2328; }
+h1 { font-size: 26pt; margin: 0 0 6mm; line-height: 1.1; }
+h2 { font-size: 16pt; margin: 0 0 3mm; color: #1F2328; }
+h3 { font-size: 12pt; margin: 4mm 0 1.5mm; }
+p { margin: 0 0 2.2mm; }
+ul { margin: 0 0 2.5mm; padding-left: 5mm; }
+li { margin-bottom: 1mm; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.kicker { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #2962FF; font-weight: 700; margin-bottom: 2mm; }
+.lead { font-size: 11.5pt; color: #3A4049; }
+.row { display: flex; gap: 7mm; align-items: flex-start; margin-bottom: 5mm; break-inside: avoid; }
+.row img { width: 92mm; flex-shrink: 0; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5; }
+.row .txt { flex: 1; min-width: 0; }
+.wide img { width: 100%; }
+img.full { width: 100%; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5; }
+.box { border-radius: 2mm; padding: 3mm 4mm; margin: 2mm 0 4mm; background: #F3F5F8; break-inside: avoid; }
+.box.warn { background: #FEF3DC; color: #6E4A00; }
+.box.tip { background: #E8F0FF; color: #1E3A8A; }
+.tag { display: inline-block; padding: 0 2mm; border-radius: 3mm; font-size: 9pt; font-weight: 600; }
+.up { background: #DDF1EC; color: #05705F; } .down { background: #FCE4E7; color: #B0162A; } .flat { background: #ECEDEF; color: #4A515B; } .odd { background: #FDF0D5; color: #6E4A00; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: 1mm 0 3mm; }
+th, td { text-align: left; padding: 1.2mm 2mm; border-bottom: .3mm solid #E4E5E5; vertical-align: top; }
+th { font-size: 8.5pt; color: #5F6670; text-transform: uppercase; letter-spacing: .04em; }
+.cover { display: flex; flex-direction: column; justify-content: space-between; min-height: 262mm; }
+.cover .art { display: flex; gap: 6mm; }
+.cover .art img { width: 50%; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5; }
+.toc li { margin-bottom: 1.5mm; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 7mm; }
+.grid2 > div { break-inside: avoid; }
+.grid2 img { width: 100%; border-radius: 2mm; box-shadow: 0 0 0 .3mm #E4E5E5; margin-bottom: 1.5mm; }
+.small { font-size: 9pt; color: #5F6670; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <div>
+    <div class="kicker">Altagracia · Journal de la suite (app 15)</div>
+    <h1>La regla del laboratorio y las medidas de cada trade</h1>
+    <p class="lead">Cómo leer, de un vistazo, las pestañas «Regla del laboratorio» y «Medidas» de la ficha del trade. Qué es cada pieza, de dónde sale su número y qué hacer con él.</p>
+    <p class="small">4 de diciembre de 2026. Las imágenes son las pestañas nuevas, con la lectura guardada de dos trades del journal: LPTUSDT largo y INJUSDT corto.</p>
+  </div>
+  <div class="art"><img src="img/regla-puntaje.png"><img src="img/medidas-balance.png"></div>
+  <div>
+    <h3>Contenido</h3>
+    <ol class="toc">
+      <li>Dónde están y qué cambió</li>
+      <li>La regla del laboratorio: el puntaje y sus 8 partes</li>
+      <li>Los tres marcos</li>
+      <li>Dónde entró: la entrada, la zona y los impulsos</li>
+      <li>Interés abierto y volumen</li>
+      <li>El lector VPA</li>
+      <li>El mismo panel en un corto</li>
+      <li>Las medidas: momentos, balance y colores</li>
+      <li>Cada grupo de medidas</li>
+      <li>Lo que esto no es</li>
+    </ol>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">1 · Dónde están</div>
+  <h2>Dos pestañas de la ficha, ahora en dibujos</h2>
+  <div class="row">
+    <img src="img/regla-completa.png" style="width: 96mm">
+    <div class="txt">
+      <p><b>Journal › Trades</b>, clic en un trade: a la derecha abre su ficha. Entre sus partes están <b>Regla del laboratorio</b> y <b>Medidas</b>.</p>
+      <p>Antes eran texto y una lista de 109 números. Ahora cada cosa tiene su dibujo, y lo que se lee igual en todas partes es el color:</p>
+      <ul>
+        <li><span class="tag up">verde</span> a favor del trade;</li>
+        <li><span class="tag down">rojo suave</span> en contra (en tono pastel, para que no grite);</li>
+        <li><span class="tag flat">gris</span> neutro o sin dirección;</li>
+        <li><span class="tag odd">ámbar</span> fuera de lo normal o un aviso.</li>
+      </ul>
+      <p>Todo se mira <b>desde el lado del trade</b>: en un largo, subir es a favor; en un corto, bajar es a favor. Por eso el mismo mercado puede salir verde en un trade y rojo en otro.</p>
+      <div class="box tip">La regla solo se ve con el trade <b>cerrado</b>, como en el Observador de App 1, para que no influya en la decisión. Las medidas se ven siempre.</div>
+      <p>Los cálculos no cambiaron: son los del Observador de App 1 (la regla) y los de la suite (las medidas). Solo cambió cómo se muestran.</p>
+      <p class="small">Al lado, la pestaña completa de un trade largo en LPTUSDT. Las páginas que siguen la explican pieza por pieza.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">2 · La regla del laboratorio</div>
+  <h2>El puntaje: cuántas partes de la regla tenía la entrada</h2>
+  <img class="full" src="img/regla-puntaje.png" style="width: 125mm; margin-bottom: 4mm">
+  <p>La regla del laboratorio es la del Observador de App 1: la misma lectura que hacías a mano, de 4 horas a 15 minutos. Tiene <b>8 partes</b>. El número grande dice cuántas cumplía la entrada en el minuto en que decidiste; la barra de 8 segmentos y la lista dicen cuáles.</p>
+  <table>
+    <tr><th>Parte</th><th>Se cumple cuando…</th></tr>
+    <tr><td><b>4h a favor</b></td><td>las últimas 30 velas de 4 horas fueron en la dirección del trade con eficiencia de 0.3 o más (ver «Los tres marcos»).</td></tr>
+    <tr><td><b>1h a favor</b></td><td>lo mismo con las últimas 48 velas de 1 hora.</td></tr>
+    <tr><td><b>Impulso en 4h, 1h y 15m</b></td><td>hay un movimiento con volumen a favor y todavía vigente en ese marco: recorrió 2 ATR o más, con velas de 1.5 veces su volumen promedio o más, y no tiene más de 60 velas.</td></tr>
+    <tr><td><b>Zona a ≤0.10%</b></td><td>la entrada quedó a 0.10% o menos de una zona del movimiento: un cluster de volumen de su perfil o un FVG de 15 minutos aún abierto.</td></tr>
+    <tr><td><b>OI creciendo</b></td><td>el interés abierto subió en las 3 horas de las últimas 4 y terminó más arriba que al empezar.</td></tr>
+    <tr><td><b>Volumen a favor</b></td><td>en las 48 velas de 1 hora, más de la mitad del volumen estuvo en velas a favor del trade.</td></tr>
+  </table>
+  <p>La frase al lado del número resume: 6 o más es «casi toda la regla», de 4 a 5 «a medias», y menos de 4 «casi contra la regla».</p>
+  <div class="box warn"><b>Lectura parcial.</b> La regla mira 45 días hacia atrás en los trades grabados de esa moneda. Si la moneda tiene menos, sale la franja ámbar con cuántos días había (aquí 22 de 45). Lo que no alcanzó a ver sale «sin dato» o «sin movimiento», y ese trade no entra en el informe de la regla.</div>
+</section>
+
+<section class="page">
+  <div class="kicker">3 · La regla del laboratorio</div>
+  <h2>Los tres marcos</h2>
+  <img class="full" src="img/regla-marcos.png" style="width: 125mm; margin-bottom: 4mm">
+  <p>Una fila por marco, de mayor a menor. Cada columna es una parte de la lectura:</p>
+  <h3>Contexto</h3>
+  <p><span class="tag up">Alcista</span> o <span class="tag down">Bajista</span> cuando el precio fue en una dirección con eficiencia de 0.3 o más; si no, <span class="tag flat">Consolidación</span>. El color dice si esa dirección es la del trade. 15 minutos no tiene contexto en la regla: dice «no lo mira».</p>
+  <h3>Eficiencia</h3>
+  <p>Qué tan recto fue el precio: lo que avanzó de punta a punta dividido por todo lo que recorrió vela a vela. 1 es una línea recta; cerca de 0 es ir y volver. En el ejemplo, 0.23 en 4h y 0.02 en 1h: los dos son consolidación.</p>
+  <h3>Volumen a favor</h3>
+  <p>Qué parte del volumen estuvo en velas a favor del trade (alcistas en un largo, bajistas en un corto). La raya blanca es el 50%: a la derecha, verde; a la izquierda, rojo suave. La parte «Volumen a favor» de la regla usa la fila de 1h.</p>
+  <h3>Impulso</h3>
+  <p>El movimiento con volumen vigente a favor que eligió la regla en ese marco (el de mejor puntaje), escrito como <b>veces su volumen normal · tamaño en ATR</b>. «2.2x · 4.0 ATR» es un movimiento de 4 ATR con velas de 2.2 veces el volumen promedio. «ninguno» quiere decir que no había uno a favor y vigente.</p>
+</section>
+
+<section class="page">
+  <div class="kicker">4 · La regla del laboratorio</div>
+  <h2>Dónde entró: la entrada, la zona y los impulsos</h2>
+  <img class="full" src="img/regla-donde.png" style="width: 125mm; margin-bottom: 4mm">
+  <p>Una regla de precio horizontal: a la izquierda el precio más bajo del dibujo, a la derecha el más alto. La <b>línea negra vertical es tu entrada</b>.</p>
+  <ul>
+    <li><b>Zona</b> (azul): la zona más cercana del lado del trade. Un <i>cluster de volumen</i> es un nudo del perfil del movimiento, entre el 20% y el 85% de su retroceso; un <i>FVG</i> es un hueco de 15 minutos que el movimiento dejó abierto. El marco de la zona va en su nombre.</li>
+    <li><b>Impulsos</b> (verde): de dónde a dónde fue el movimiento con volumen de cada marco. Ver la entrada dentro de los tres dice que entraste en medio de los impulsos, no en su extremo.</li>
+  </ul>
+  <p>Arriba a la derecha va la distancia de la entrada a la zona: en verde <b>«cerca»</b> si es de 0.10% o menos (la parte «Zona a ≤0.10%» de la regla), en ámbar <b>«lejos»</b> si no.</p>
+  <div class="box"><b>«Por azar, el X% de los precios cercanos queda igual de cerca».</b> Con muchas zonas en el gráfico, casi cualquier precio queda cerca de una. Ese porcentaje dice qué tan fácil era: con 100% (como aquí) estar cerca no dice nada; con 20%, estar cerca sí es una señal.</div>
+  <img class="full" src="img/regla-inj-donde.png" style="width: 125mm; margin-top: 2mm">
+  <p class="small">El mismo dibujo en el corto de INJUSDT: un solo impulso (el de 4h) y la zona a 0.97%, lejos.</p>
+</section>
+
+<section class="page">
+  <div class="kicker">5 · La regla del laboratorio</div>
+  <h2>Interés abierto y volumen</h2>
+  <img class="full" src="img/regla-oi-volumen.png" style="width: 125mm; margin-bottom: 4mm">
+  <h3>Interés abierto</h3>
+  <p>Cuatro barras: el OI promedio de cada una de las últimas 4 horas, de izquierda a derecha. La primera es gris (no tiene con qué compararse); las demás son verdes si subieron contra la anterior y rojo suave si bajaron. La altura está estirada entre el mínimo y el máximo para que el cambio se vea.</p>
+  <ul>
+    <li><span class="tag up">Creciendo</span> subió en las 3 horas y terminó arriba: cumple la parte «OI creciendo».</li>
+    <li><span class="tag down">Cayendo</span> bajó en las 3 horas y terminó abajo.</li>
+    <li><span class="tag flat">Mixto</span> cualquier otra cosa (aquí: bajó, subió, bajó).</li>
+  </ul>
+  <p>El porcentaje es el cambio de punta a punta. Cada dato de OI se usa 5 minutos después de su marca, como si lo hubieras visto en vivo.</p>
+  <h3>Volumen 15m</h3>
+  <p>El volumen de la última vela de 15 minutos antes de decidir, en veces su promedio. La raya es 1x (lo normal); la barra llega hasta 3x. Verde desde 1x, gris por debajo. 0.87x es una vela algo más floja que lo normal.</p>
+  <div class="box tip">El volumen de 15m no es una de las 8 partes: se muestra porque ayuda a leer el momento de la entrada.</div>
+</section>
+
+<section class="page">
+  <div class="kicker">6 · La regla del laboratorio</div>
+  <h2>El lector VPA</h2>
+  <img class="full" src="img/regla-vpa.png" style="width: 125mm; margin-bottom: 4mm">
+  <p>El medidor del lector VPA de App 1 (volumen y precio, de Coulling) en el marco de la orden, en 1 hora y en 4 horas. Va de <b>−2 bajista fuerte</b> a <b>+2 alcista fuerte</b>:</p>
+  <ul>
+    <li>el punto grande con su nombre es el <b>marco de la orden</b> (aquí 15m); los chicos, 1h y 4h (el de 4h no sale si no había lectura);</li>
+    <li>la franja del centro (entre −0.3 y +0.3) es «no se inclina»; desde ±1 es «fuerte»;</li>
+    <li>el color de cada punto dice si esa lectura va a favor o en contra <b>de tu trade</b>: en un largo le sirve la derecha, en un corto la izquierda.</li>
+  </ul>
+  <p>La pastilla de arriba resume el marco de la orden: <span class="tag up">A favor del trade</span>, <span class="tag down">En contra del trade</span> o <span class="tag flat">Neutro</span>.</p>
+  <p>Debajo salen, si los había, los <b>elementos VPA</b> de las 3 últimas velas (por ejemplo «QE alcista · hace 2 velas»), verdes a favor y rojos en contra, y lo que leyó la <b>última vela</b> (estrella, martillo, esfuerzo sin resultado…).</p>
+  <img class="full" src="img/regla-inj-vpa.png" style="width: 125mm; margin-top: 2mm">
+  <p class="small">En el corto de INJUSDT el medidor de 15m estaba en +0.84: alcista, en contra del corto. Hay un elemento QE alcista de hace 2 velas y una estrella en la última.</p>
+</section>
+
+<section class="page">
+  <div class="kicker">7 · La regla del laboratorio</div>
+  <h2>El mismo panel en un corto</h2>
+  <div class="row">
+    <img src="img/regla-inj-puntaje.png">
+    <div class="txt">
+      <p>INJUSDT corto: <b>1 de 8</b>. Solo cumplía el impulso de 4h. La frase lo dice: «va casi contra la regla».</p>
+      <p>Que la entrada vaya contra la regla no significa que el trade sea malo. Significa que no es el tipo de entrada que la regla describe, y el informe de la regla compara cómo le va a cada tipo.</p>
+    </div>
+  </div>
+  <div class="row">
+    <img src="img/regla-inj-marcos.png">
+    <div class="txt">
+      <p>En un corto, el «volumen a favor» es el de las velas <b>bajistas</b>. En 4h, el 43% del volumen estuvo en velas alcistas: el 57% a favor del corto, en verde. En 1h fue al revés.</p>
+      <p>El impulso de 4h que sale es uno bajista (a favor del corto). La regla solo elige impulsos a favor del trade.</p>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">8 · Las medidas</div>
+  <h2>Momentos, balance y colores</h2>
+  <img class="full" src="img/medidas-arriba.png" style="width: 125mm; margin-bottom: 3mm">
+  <h3>El momento</h3>
+  <p>Las medidas se toman al cierre de una vela de 15 minutos: <b>Al decidir</b> (la última antes de decidir), <b>Al abrirse</b> y <b>Al cerrarse</b> la posición. Si la apertura cae en la misma vela que la decisión, repite sus valores. El libro solo se mide al decidir. <b>Comparar</b> pone en cada celda el valor al decidir y, al lado, el del cierre.</p>
+  <h3>Balance del trade</h3>
+  <p>Cuenta las medidas que tienen dirección (las que dicen «a favor» del trade, unas 45). Cada una es <span class="tag up">a favor</span>, <span class="tag down">en contra</span> o <span class="tag flat">sin inclinarse</span> si es muy pequeña. La barra muestra la proporción; aquí 4 a favor, 7 sin inclinarse y 34 en contra.</p>
+  <h3>Lo que más empuja</h3>
+  <p>Las 4 medidas más fuertes de cada lado, con su marco delante («15m · Tramo a favor»). La barra es su fuerza de 0 a 1: el valor dividido por lo que es «bastante» para esa medida (tabla de abajo).</p>
+  <table>
+    <tr><th>Medida</th><th>«Bastante» (barra llena)</th></tr>
+    <tr><td>Dirección del precio, volumen a favor, presión del Volumen de Respuesta</td><td>0.3</td></tr>
+    <tr><td>Delta real, desequilibrio del libro</td><td>0.5</td></tr>
+    <tr><td>Distancias en ATR, en desviaciones o en %</td><td>1.5</td></tr>
+    <tr><td>Funding (bps)</td><td>2</td></tr>
+    <tr><td>Velas de agresión (de las últimas 10)</td><td>3</td></tr>
+    <tr><td>Los que valen −1, 0 o 1 (tramo, Alligator, zona de Williams, estructura SMC, régimen)</td><td>1, pero cuentan como máximo 0.8</td></tr>
+  </table>
+  <p class="small">Por debajo de 0.15 una medida queda «sin inclinarse». El tope de 0.8 de las que valen ±1 evita que tapen a las medidas continuas en «Lo que más empuja».</p>
+</section>
+
+<section class="page">
+  <div class="kicker">9 · Las medidas</div>
+  <h2>Cómo leer un grupo</h2>
+  <img class="full" src="img/medidas-leyenda.png" style="width: 125mm; margin-bottom: 3mm">
+  <div class="row">
+    <img src="img/grupo-contexto.png">
+    <div class="txt">
+      <p><b>Mapa por marco.</b> Los grupos que se miden en 15m, 1h y 4h salen como una tabla: una fila por medida y una columna por marco. El color de la celda dice la dirección y su intensidad, la fuerza.</p>
+      <p>El encabezado se pliega con un clic. A la derecha, un punto por medida a favor (verde) o en contra (rojo) y cuántas tienen valor (6/6).</p>
+    </div>
+  </div>
+  <div class="row">
+    <img src="img/grupo-perfil.png">
+    <div class="txt">
+      <p><b>Fichas.</b> Lo que no va por marco sale en fichas, con un dibujo según lo que es:</p>
+      <ul>
+        <li><b>posición</b> de 0 a 1: un punto sobre la barra;</li>
+        <li><b>con dirección</b>: una barra que sale del centro, a la derecha a favor y a la izquierda en contra;</li>
+        <li><b>veces lo normal</b>: una barra hasta 3x con la raya en 1x, ámbar desde 1.5x;</li>
+        <li><b>percentil</b>: una barra de 0 a 100, ámbar en los extremos (20 o menos, 80 o más);</li>
+        <li><b>parejas</b> (delante y detrás, a favor y en contra): una barra partida que muestra cuál pesa más.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="row">
+    <img src="img/comparar-ema.png">
+    <div class="txt">
+      <p><b>Comparar.</b> Cada celda se parte en dos: el valor al decidir y, a la derecha, el del cierre. Sirve para ver qué cambió mientras el trade estaba abierto; en el ejemplo, el precio se alejó de las EMA de 1h y 4h en contra del trade.</p>
+      <p>Pasa el mouse sobre una celda para ver su nombre completo y su valor; una vacía dice por qué («nada en tu entrada», «ningún FVG»).</p>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">10 · Las medidas</div>
+  <h2>Precio, tramo y volumen</h2>
+  <div class="grid2">
+    <div><img src="img/grupo-tramo.png"><b>Tramo.</b> «Tramo a favor»: 1 si el último tramo del precio va en la dirección del trade, −1 si va en contra. Su edad en velas, su tamaño en ATR y qué tan lejos está el precio de su extremo, en ATR. Un tramo largo y viejo, con el precio en su extremo, suele estar cansado.</div>
+    <div><img src="img/grupo-volumen.png"><b>Volumen.</b> El volumen de la última vela y el mayor de las últimas 5, en veces lo normal (ámbar desde 1.5x). «Velas de agresión a favor»: de las últimas 10, cuántas más velas fuertes hubo a favor que en contra.</div>
+    <div><img src="img/grupo-respuesta.png"><b>Volumen de Respuesta.</b> Tu concepto: la presión del volumen de respuesta a favor del trade, la tendencia contra la respuesta y cuántas velas pasaron desde el último equilibrio.</div>
+    <div><img src="img/grupo-volatilidad.png"><b>Volatilidad.</b> El ATR en % del precio y contra sus últimas 100 velas (1 = lo normal; ámbar desde 1.5). Mucha volatilidad pide stops más anchos.</div>
+    <div><img src="img/grupo-fvg.png"><b>FVG.</b> A cuántos ATR hay un FVG abierto detrás de la entrada (soporte del lado del stop) y delante (lo que puede frenar), y el tamaño del de detrás. «nada» quiere decir que no había ninguno.</div>
+    <div><img src="img/grupo-oi.png"><b>Open Interest.</b> El cambio del OI en 1, 4 y 24 horas en % y cuántas de las últimas 3 horas subió. No tiene dirección: un OI que sube con el precio a favor es bueno; con el precio en contra, no.</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">11 · Las medidas</div>
+  <h2>Libro, order flow y estructura</h2>
+  <div class="grid2">
+    <div><img src="img/grupo-libro.png"><b>Libro.</b> Solo al decidir. La liquidez a ±0.5% del precio en USD y su percentil contra las 24 horas previas; el desequilibrio a favor del trade (de −1 a 1); lo que esperaba en tu entrada, contra lo típico y cuánto persistió; el cambio de la liquidez entre entrada y stop; y, al llenarse, qué se retiró y qué se negoció en tu precio.</div>
+    <div>
+      <img src="img/grupo-williams-smc.png"><b>Williams y SMC.</b> En 1h y 4h: el Alligator (1 despierto a favor, −1 en contra, 0 dormido), la zona de Williams, el AO en ATR, la estructura mayor SMC, el lugar en su rango (0 en el extremo a favor) y la distancia al order block a favor más cercano.
+      <img src="img/grupo-orderflow.png" style="margin-top: 3mm"><b>Order flow.</b> El delta real (compras menos ventas agresivas) a favor del trade, en la última vela de 15m y en las últimas 4 horas.
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">12 · Las medidas</div>
+  <h2>Los testigos</h2>
+  <p>Medidas que no entran en ninguna estrategia: se guardan para que el informe diga, con el tiempo, si separan a las ganadoras de las perdedoras.</p>
+  <div class="grid2">
+    <div><img src="img/grupo-ema.png"><b>EMA.</b> Distancia del precio a las EMA 20, 50 y 200 en ATR, a favor del trade, y la pendiente de la EMA 50 en 5 velas.</div>
+    <div><img src="img/grupo-btc.png"><b>BTC.</b> El cambio de BTC en 4 y 24 horas y su distancia a la EMA 50 de 4h, a favor del trade: si BTC empuja hacia tu lado o en contra.</div>
+    <div><img src="img/grupo-elementos-of.png"><b>Elementos OF.</b> Cuántos elementos de order flow a favor y en contra hubo en las últimas 24 horas. La barra partida muestra qué lado pesa más.</div>
+    <div><img src="img/grupo-liquidaciones.png"><b>Liquidaciones.</b> Lo liquidado en 30 días a menos de 3% delante del trade (hacia el objetivo) y detrás (hacia el stop), en millones de USD.</div>
+    <div><img src="img/grupo-funding.png"><b>Funding.</b> El último funding de Bybit a favor del trade (positivo: el trade cobra) y su percentil contra los 90 anteriores.</div>
+    <div><img src="img/grupo-regimen.png"><b>Régimen y más.</b> Régimen de 4h (1 tendencia a favor, −1 en contra, 0 rango) y si la volatilidad de 4h es alta. Además salen VWAP (distancia en desviaciones de sus bandas), el medidor VPA por marco, Hyperliquid y la hora UTC.</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="kicker">13 · Para terminar</div>
+  <h2>Lo que esto no es</h2>
+  <ul>
+    <li><b>No es una regla probada.</b> Ni el puntaje ni el balance se probaron contra el azar. Son una lectura para preguntar («¿por qué entré con 34 medidas en contra?»), no para decidir solas.</li>
+    <li><b>Los colores dependen del lado.</b> El mismo mercado sale verde en un largo y rojo en un corto.</li>
+    <li><b>Un número aislado dice poco.</b> Lo que vale es repetirlo en muchos trades: para eso están Informes › «Qué distingue a las ganadoras» y «Lo que leía la regla del laboratorio», con las mismas medidas.</li>
+    <li><b>La regla necesita 45 días de trades grabados</b> de la moneda. Con menos, la lectura es parcial y queda fuera del informe de la regla.</li>
+  </ul>
+  <h3>Qué mirar en 20 segundos</h3>
+  <ol>
+    <li>Regla: el número (¿cuántas de 8?) y la franja ámbar (¿lectura completa?).</li>
+    <li>Regla: «Dónde entró», ¿estaba cerca de una zona o en medio de la nada?</li>
+    <li>Medidas: la barra del balance, ¿más verde o más rojo?</li>
+    <li>Medidas: «Lo que más empuja en contra», ¿lo viste al entrar?</li>
+    <li>Medidas › Comparar: ¿qué cambió hasta el cierre?</li>
+  </ol>
+  <div class="box tip">Dónde está en el código: <code>12.AltagraciaTradingSuite/web/src/JournalVisual.jsx</code> (los dibujos) y <code>JournalParts.jsx</code> (las pestañas). La regla la calcula <code>observer.py</code> de App 1; las medidas, <code>journal_measures.py</code> de la suite.</div>
+</section>
+
+</body>
+</html>

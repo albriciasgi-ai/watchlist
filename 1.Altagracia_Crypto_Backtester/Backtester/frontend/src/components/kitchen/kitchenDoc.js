@@ -111,11 +111,18 @@ export const setExit = (doc, patch) => ({ ...doc, exit: normalizeExit({ ...(doc.
 export function normalizeDoc(raw) {
   const base = blankDoc();
   if (!raw || typeof raw !== 'object') return base;
-  const block = (b) => (b && blockDef(b.id) ? { uid: b.uid || makeUid(), id: b.id, p: { ...blockDef(b.id).p, ...(b.p || {}) }, conv: b.conv || null, cn: Number(b.cn) || 5 } : null);
+  // conv sale de la capa, como en addBlock y en clean_block del motor: un evento en el contexto cuenta «si ocurrió hace
+  // poco» y un estado en un paso «si se cumple en esas velas». Así una estrategia pegada desde fuera (04/12) se lee igual
+  const block = (place) => (b) => {
+    const def = b && blockDef(b.id);
+    if (!def) return null;
+    const conv = place === 'ctx' ? (def.kind !== STATE ? 'recent' : null) : (def.kind === STATE ? 'during' : null);
+    return { uid: b.uid || makeUid(), id: b.id, p: { ...def.p, ...(b.p || {}) }, conv, cn: Number(b.cn) || 5 };
+  };
   const gat = (Array.isArray(raw.gat) ? raw.gat : []).slice(0, MAX_STEPS).map(step => ({
     mode: ['all', 'min', 'any'].includes(step?.mode) ? step.mode : 'all', min: Math.max(1, Number(step?.min) || 1),
     win: Math.max(1, Math.min(20, Number(step?.win) || 5)), src: Number.isFinite(step?.src) ? step.src : null,
-    blocks: (step?.blocks || []).map(block).filter(Boolean).slice(0, MAX_BLOCKS)
+    blocks: (step?.blocks || []).map(block('step')).filter(Boolean).slice(0, MAX_BLOCKS)
   }));
   if (!gat.length) gat.push(newStep());
   const links = [];
@@ -125,7 +132,7 @@ export function normalizeDoc(raw) {
   }
   return {
     side: ['long', 'short', 'both'].includes(raw.side) ? raw.side : 'short',
-    ctx: (raw.ctx || []).map(block).filter(Boolean).slice(0, MAX_BLOCKS), ctxWhen: raw.ctxWhen === 'last' ? 'last' : 'first',
+    ctx: (raw.ctx || []).map(block('ctx')).filter(Boolean).slice(0, MAX_BLOCKS), ctxWhen: raw.ctxWhen === 'last' ? 'last' : 'first',
     zone: normalizeZone(raw.zone), gat, links, exit: normalizeExit(raw.exit)
   };
 }

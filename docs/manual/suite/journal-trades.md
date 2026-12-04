@@ -13,6 +13,7 @@ archivos:
   - 12.AltagraciaTradingSuite/web/src/JournalXray.jsx
   - 12.AltagraciaTradingSuite/web/src/JournalStrategy.jsx
   - 12.AltagraciaTradingSuite/web/src/JournalParts.jsx
+  - 12.AltagraciaTradingSuite/web/src/JournalVisual.jsx
 ---
 
 La lista de trades del periodo, agrupada por día, y la ficha de cada uno: qué pasó, con qué imágenes, qué leía la estrategia y si la entrada era buena aparte del resultado.
@@ -51,8 +52,17 @@ Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, 
 ## Las otras partes de la ficha
 
 - **Estrategia:** en un trade de la central, lo que decía su estrategia en la vela de la señal (las capas, cada bloque y la tira de velas). En uno manual, las estrategias armadas en esa moneda al decidir.
-- **Regla del laboratorio:** la lectura al decidir, como en el Observador de App 1.
-- **Medidas:** cada medida en los tres momentos (al decidir, al abrirse, al cerrarse), incluidos 30 testigos en 9 grupos (EMA, VWAP, VPA, Elementos OF, liquidaciones, Hyperliquid, funding, BTC y régimen de 4h). Una vacía dice por qué («ningún FVG», «nada en tu entrada»).
+- **Regla del laboratorio:** la lectura al decidir, como en el Observador de App 1, en dibujos (desde el 04/12):
+  - **el puntaje:** «4 / 8 partes de la regla», con una barra de 8 segmentos y la lista ✓/× de cada parte; la franja ámbar «Lectura parcial» dice cuántos de los 45 días había grabados;
+  - **los tres marcos:** 4h, 1h y 15m con su contexto (Alcista, Bajista o Consolidación, en verde si va con el trade), su eficiencia, el volumen a favor (la raya es el 50%) y su impulso («2.2x · 4.0 ATR»);
+  - **dónde entró:** una regla de precio con tu entrada (línea negra), la zona y los impulsos; «cerca» en verde si quedó a 0.10% o menos, y lo que daría el azar;
+  - **interés abierto** (4 barras por hora), **volumen de 15m** contra 1x y el **lector VPA** de −2 a +2 con el punto de cada marco.
+- **Medidas:** cada medida en los tres momentos (al decidir, al abrirse, al cerrarse), incluidos 30 testigos en 9 grupos (EMA, VWAP, VPA, Elementos OF, liquidaciones, Hyperliquid, funding, BTC y régimen de 4h), en dibujos (desde el 04/12):
+  - **Balance del trade:** cuántas medidas con dirección van a favor, sin inclinarse y en contra, y las 4 que más empujan de cada lado;
+  - **cada grupo** se pliega con un clic; lo que se mide por marco sale como mapa de calor (verde a favor, rojo suave en contra, ámbar fuera de lo normal, gris sin dirección) y lo demás en fichas con su barra;
+  - **Comparar** pone en cada celda el valor al decidir junto al del cierre. Una vacía dice por qué al pasar el mouse («ningún FVG», «nada en tu entrada»).
+
+> [nota] La guía `docs/guias/GUIA_REGLA_Y_MEDIDAS.pdf` explica cada pieza de las dos pestañas con imágenes.
 
 ## Los avisos
 
@@ -76,3 +86,5 @@ Las marcas de una fila: «*» sin realizar (al precio marca), «≈» estimado, 
 - Veredicto: la entrada, aparte del resultado.
 - Notas: solo se agregan, hasta 4000 caracteres.
 - Imágenes: las toma la pestaña 1.
+- Regla: cuántas de 8 partes y si la lectura es parcial.
+- Medidas: la barra del balance y lo que más empuja en contra.
