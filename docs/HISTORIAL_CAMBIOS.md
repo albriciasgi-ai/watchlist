@@ -3,6 +3,18 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 - 3 Diciembre 2026: El Menú de Inicio se Desplaza si no Cabe
+
+**Pedido:** en la app unificada, el menú de inicio de la Simulación manual no cabía en la pantalla y no se podía pulsar el botón para comenzar.
+
+**Causa:** la pantalla de inicio va dentro de un contenedor de alto fijo sin desplazamiento, con 100 px de margen arriba. A 1366×768, con la barra de la app, el botón quedaba 65 px bajo el borde.
+
+**Cambio** (`backtesting_styles.css`): solo la pantalla de inicio se desplaza si no cabe, y con 820 px de alto o menos su margen de arriba baja a 24 px. La simulación sigue sin desplazamiento externo. Vale también en el navegador.
+
+**IMPORTANTE:** probado en la app unificada a 1366×768: la Simulación manual mide 793 px en 663 visibles y el botón se alcanza al bajar. La app unificada vuelve a armar la página de App 1 al abrirse; en el navegador basta recargar.
+
+---
+
 ### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Todo se Maneja desde la App, con los Procesos Sueltos
 
 **Pedido:** «que todo se controle desde la app 15 (los servidores y el bot) aunque sean independientes»; después, «con el servidor de la suite desprendido, con todas las medidas de seguridad necesarias y que todo quede centralizado en la app 15». Antes, el mismo día: las pestañas de la suite no tenían cómo volver al Backtester.

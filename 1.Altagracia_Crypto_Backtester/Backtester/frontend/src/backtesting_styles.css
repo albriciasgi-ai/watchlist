@@ -26,6 +26,18 @@
   border: 1px solid #e0e0e0;
 }
 
+/* La pantalla de inicio se desplaza si no cabe (03/12/2026: en 1366x768, dentro de la app unificada, el boton de
+   comenzar quedaba fuera de la pantalla y el contenedor no dejaba bajar). La simulacion sigue sin scroll externo */
+.backtesting-container:has(> .backtesting-setup) {
+  overflow-y: auto;
+}
+
+@media (max-height: 820px) {
+  .backtesting-setup {
+    margin: 24px auto;
+  }
+}
+
 .backtesting-setup h1 {
   margin: 0 0 10px 0;
   font-size: 32px;
