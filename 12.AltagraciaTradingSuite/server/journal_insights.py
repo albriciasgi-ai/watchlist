@@ -39,6 +39,13 @@ STOP_BATCH = 8
 MEASURE_BATCH = 8
 XRAY_BATCH = 4                   # radiografias de señales (lecciones) por pedido: cada una pide varias velas
 MC_PATHS = 2000
+# 04/12/2026, el servidor se paraba con los informes de 365 dias: los cuatro que simulan señales (señales, vivo contra
+# backtest, bloques y regimen) pedian a la vez las velas de las mismas señales y llenaban la fila de Bybit
+# (candles.bybit_turn, 10 por segundo y en orden de llegada) delante de las velas del grafico. Ahora la simulacion es
+# de a un pedido por vez (el segundo usa lo que dejo el primero), lo de una señal aun abierta se guarda SIM_MEMO_S, y
+# los informes tienen a lo sumo BACKGROUND_BYBIT pedidos a Bybit en la fila: el grafico pasa delante.
+SIM_MEMO_S = 120
+BACKGROUND_BYBIT = 2
 
 
 # =============================================================== la radiografia =====
@@ -347,6 +354,18 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
     r = APIRouter()
     live_cache: Dict[str, Any] = {}
     lock = asyncio.Lock()
+    bybit_gate = asyncio.Semaphore(BACKGROUND_BYBIT)   # los pedidos a Bybit de los informes que estan en la fila
+    sim_lock = asyncio.Lock()                          # una simulacion de señales a la vez
+    sim_memo: Dict[str, Any] = {}                      # señal -> (hora, resultado) de las aun abiertas
+
+    async def bg_klines(symbol: str, interval: str, start_ms: int, end_ms: int):
+        """candles.klines_range para los informes: sin ocupar la fila de Bybit que usa el grafico."""
+        async with bybit_gate:
+            return await candles.klines_range(symbol, interval, start_ms, end_ms)
+
+    async def bg_candles(symbol: str, interval: str, days: int):
+        async with bybit_gate:
+            return await journal_measures._candles(symbol, interval, days)
 
     async def closed_trades(days: int, group: str = ""):
         return [t for t in await h["trades"](max(1, min(int(days), 3650)))
@@ -430,7 +449,7 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
                     continue
                 done += 1
                 try:
-                    rows5 = await candles.klines_range(t["symbol"], "5", int(closed) - 5 * MINUTE, min(now, int(closed) + STOP_HORIZON + 5 * MINUTE))
+                    rows5 = await bg_klines(t["symbol"], "5", int(closed) - 5 * MINUTE, min(now, int(closed) + STOP_HORIZON + 5 * MINUTE))
                 except Exception:
                     pending += 1
                     continue
@@ -493,15 +512,25 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
         return "skipped", why, last
 
     async def simulated(signals: List[Dict[str, Any]], budget: int = SIM_BATCH):
-        """Cada señal con su resultado simulado (guardado si ya termino). Las que faltan, de a `budget` por pedido."""
+        """Cada señal con su resultado simulado (guardado si ya termino). Las que faltan, de a `budget` por pedido.
+        Una simulacion a la vez (04/12): los informes que piden a la vez no bajan las mismas velas."""
+        async with sim_lock:
+            return await _simulated(signals, budget)
+
+    async def _simulated(signals: List[Dict[str, Any]], budget: int):
         saved = keep.load("outcomes")
         now = int(time.time() * 1000)
+        clock = time.time()
+        for k in [k for k, v in sim_memo.items() if clock - v[0] >= SIM_MEMO_S]:
+            sim_memo.pop(k, None)
         out, pending, done, changed = [], 0, 0, False
         for s in signals:
             if s.get("market") == "stocks" or s.get("both"):
                 continue
             kind, why, act = action_of(s)
             got = saved.get(s["key"])
+            if got is None and s["key"] in sim_memo:
+                got = sim_memo[s["key"]][1]   # aun abierta: lo de hace menos de SIM_MEMO_S
             if got is None:
                 entry = (act or {}).get("price") or s.get("close")
                 plan = plan_for(s, entry)
@@ -513,8 +542,8 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
                     continue
                 done += 1
                 try:
-                    rows5 = await candles.klines_range(s["symbol"], "5", int(s["known_at"]) - 5 * MINUTE,
-                                                       min(now, int(s["known_at"]) + SIGNAL_HORIZON + 5 * MINUTE))
+                    rows5 = await bg_klines(s["symbol"], "5", int(s["known_at"]) - 5 * MINUTE,
+                                            min(now, int(s["known_at"]) + SIGNAL_HORIZON + 5 * MINUTE))
                 except Exception:
                     pending += 1
                     continue
@@ -525,6 +554,8 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
                 if sim["final"]:
                     saved[s["key"]] = got
                     changed = True
+                else:
+                    sim_memo[s["key"]] = (clock, got)
             out.append({"signal": s, "kind": kind, "why": why, "result": got})
         if changed:
             keep.save("outcomes")
@@ -601,8 +632,8 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
         if hit and time.time() - hit[0] < 3600:
             return hit[1]
         try:
-            a = journal_measures.frame(await journal_measures._candles(symbol, "1h", 14))
-            b = journal_measures.frame(await journal_measures._candles("BTCUSDT", "1h", 14))
+            a = journal_measures.frame(await bg_candles(symbol, "1h", 14))
+            b = journal_measures.frame(await bg_candles("BTCUSDT", "1h", 14))
             common = np.intersect1d(a["ts"], b["ts"])
             ca = a["close"][np.isin(a["ts"], common)]
             cb = b["close"][np.isin(b["ts"], common)]
@@ -770,8 +801,10 @@ def make_router(store, journal_router, bot, central=None, auto=None) -> APIRoute
         if hit and time.time() - hit[0] < 1800:
             return hit[1]
         import trade_regime  # App 1
-        got = journal_measures.frame(await journal_measures._candles(symbol, "4h", 420))
-        labels = trade_regime.block_labels(got["high"], got["low"], got["close"]) if len(got["close"]) else None
+        got = journal_measures.frame(await bg_candles(symbol, "4h", 420))
+        # en otro hilo: con 420 dias de 4h tarda unas decimas, y paraba el bucle (04/12)
+        labels = (await asyncio.to_thread(trade_regime.block_labels, got["high"], got["low"], got["close"])
+                  if len(got["close"]) else None)
         f4_cache[symbol] = (time.time(), (got, labels))
         return got, labels
 

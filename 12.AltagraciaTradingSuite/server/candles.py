@@ -3,6 +3,7 @@
 # Lo usan main.py (/api/historical) y market_routes.py (indicadores que calculan con velas).
 # El cliente HTTP lo crea main.py al arrancar y lo deja aqui con set_client().
 import asyncio
+import contextvars
 import re
 import time
 from collections import deque
@@ -42,23 +43,31 @@ def is_stock(symbol: str) -> bool:
     s = (symbol or "").upper()
     return STOCK_SOURCE is not None and not s.endswith("USDT") and bool(STOCK_RE.match(s))
 _bybit_slots = deque()   # horas reservadas para los pedidos a Bybit, en orden (pueden estar en el futuro)
+# Dos filas (04/12/2026): la de fondo (scanner, fotos del libro, Swing, informes...) y la de la pagina (lo que pide un
+# pedido HTTP de la pagina: las velas del grafico, sus indicadores). Antes era una sola, y las velas del grafico
+# esperaban de 5 a 12 s detras del trabajo de fondo. Cada fila tiene su limite de BYBIT_PER_SECOND: entre las dos son
+# a lo sumo 20 por segundo, muy por debajo de lo que permite Bybit (600 cada 5 s por IP en los datos publicos).
+_page_slots = deque()
+PAGE_LANE = contextvars.ContextVar("bybit_page_lane", default=False)   # main.py lo pone en los pedidos de la pagina
 
 
-def _reserve_bybit_slot() -> float:
+def _reserve_bybit_slot(slots=None) -> float:
     """Reserva la hora de un pedido: en ningun segundo caben mas de BYBIT_PER_SECOND. Sin await: no se intercala."""
+    slots = _bybit_slots if slots is None else slots
     now = time.monotonic()
-    while _bybit_slots and now - _bybit_slots[0] >= 1.0:
-        _bybit_slots.popleft()
+    while slots and now - slots[0] >= 1.0:
+        slots.popleft()
     slot = now
-    if len(_bybit_slots) >= BYBIT_PER_SECOND:
-        slot = max(now, _bybit_slots[-BYBIT_PER_SECOND] + 1.0)
-    _bybit_slots.append(slot)
+    if len(slots) >= BYBIT_PER_SECOND:
+        slot = max(now, slots[-BYBIT_PER_SECOND] + 1.0)
+    slots.append(slot)
     return slot
 
 
 async def bybit_turn():
-    """Espera el turno de un pedido a Bybit: a lo sumo BYBIT_PER_SECOND en cualquier segundo, en orden de llegada."""
-    wait = _reserve_bybit_slot() - time.monotonic()
+    """Espera el turno de un pedido a Bybit: a lo sumo BYBIT_PER_SECOND en cualquier segundo por fila, en orden de
+    llegada. La fila es la de la pagina si el pedido sale de una ruta que atiende a la pagina (PAGE_LANE)."""
+    wait = _reserve_bybit_slot(_page_slots if PAGE_LANE.get() else _bybit_slots) - time.monotonic()
     if wait > 0:
         await asyncio.sleep(wait)
 

@@ -137,3 +137,4 @@ Secciones:
 - El periodo largo para el probador, y practicar en vivo con Alpaca paper (02/12)
 - La regla del laboratorio y las medidas en dibujos (04/12)
 - Trades de prueba apartados del journal (04/12)
+- El servidor ya no se para con el trabajo de fondo (04/12)

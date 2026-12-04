@@ -34,6 +34,15 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+# 04/12/2026, el servidor se paraba de 5 a 20 s: los hilos de fondo (DX, la historia de monedas, los Elementos OF)
+# gastan casi un nucleo en Python, y Python corre un hilo a la vez (el GIL). El bucle que atiende los pedidos y los
+# WebSocket del libro suelta el turno en cada lectura de red y esperaba 5 ms (el intervalo de fabrica) para recuperarlo:
+# con cientos de mensajes por segundo se atrasaba sin fin. Con 0.5 ms lo recupera enseguida. Medido en una copia
+# aislada con un hilo de fondo ocupado: el bot pasaba de 0.03 s a mas de 60 s; con este ajuste, 0.05 s.
+# SUITE_SWITCH_INTERVAL lo cambia (en segundos).
+sys.setswitchinterval(float(os.environ.get("SUITE_SWITCH_INTERVAL") or 0.0005))
+
 from settings import CONFIG, SUITE_DIR  # noqa: E402
 import settings  # noqa: E402
 
@@ -379,7 +388,13 @@ async def _local_only(request: Request, call_next):
     if origin and origin != "null":
         if (urlsplit(origin).hostname or "") not in allowed:
             return JSONResponse({"success": False, "error": "origen no permitido"}, status_code=403)
-    response = await call_next(request)
+    # Lo que pide la pagina va a Bybit por su propia fila (04/12, candles.PAGE_LANE): no espera al trabajo de fondo.
+    # Los informes del journal se quedan en la de fondo: son largos y no deben atrasar el grafico
+    lane = candles.PAGE_LANE.set(not request.url.path.startswith("/api/journal/"))
+    try:
+        response = await call_next(request)
+    finally:
+        candles.PAGE_LANE.reset(lane)
     # La pagina (index.html) siempre se revisa: si no, Electron podia usar una vieja de su cache tras armarla
     # de nuevo. Los archivos de assets llevan su huella en el nombre y si se guardan
     if request.url.path == "/" or request.url.path.endswith(".html"):
@@ -809,13 +824,20 @@ async def suite_status():
         return out
 
     async def local_tape():
+        # 04/12: con el 11000 apagado, Windows tarda 2 s en negar la conexion, y el estado esperaba eso en cada pedido.
+        # Se pregunta con 0.5 s de conexion y lo dicho se guarda 30 s
+        hit = _STORE_INFO.get("tape")
+        if hit and time.monotonic() - hit[0] < 30:
+            return hit[1]
         try:
-            r = await _http.get("http://127.0.0.1:11000/api/orderflow/local-tape", timeout=3)
+            r = await _http.get("http://127.0.0.1:11000/api/orderflow/local-tape", timeout=httpx.Timeout(3.0, connect=0.5))
             d = r.json()
-            return {"running": d.get("running"), "symbols": len(d.get("symbols", [])),
-                    "last_build": (d.get("build") or {}).get("last_build")}
+            out = {"running": d.get("running"), "symbols": len(d.get("symbols", [])),
+                   "last_build": (d.get("build") or {}).get("last_build")}
         except Exception:
-            return {"running": None}
+            out = {"running": None}
+        _STORE_INFO["tape"] = (time.monotonic(), out)
+        return out
 
     async def bot():
         try:

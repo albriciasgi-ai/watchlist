@@ -536,9 +536,27 @@ try:
         return times
 
     turns = asyncio.run(many_turns(11))
-    candles_mod.BYBIT_PER_SECOND = saved_rate
     check("a lo sumo los pedidos por segundo que permite el turno",
           all(turns[i + 5] - turns[i] >= 0.99 for i in range(len(turns) - 5)) and turns[-1] - turns[0] >= 1.98)
+
+    # 04/12: la pagina tiene su propia fila: con la de fondo llena, su pedido sale enseguida
+    async def page_while_busy():
+        for _ in range(15):
+            candles_mod._reserve_bybit_slot()          # la fila de fondo, ocupada por 2 s
+        t0 = _time.monotonic()
+        token = candles_mod.PAGE_LANE.set(True)
+        try:
+            await candles_mod.bybit_turn()
+        finally:
+            candles_mod.PAGE_LANE.reset(token)
+        page_wait = _time.monotonic() - t0
+        t1 = _time.monotonic()
+        await candles_mod.bybit_turn()                 # uno de fondo espera su turno
+        return page_wait, _time.monotonic() - t1
+
+    page_wait, bg_wait = asyncio.run(page_while_busy())
+    candles_mod.BYBIT_PER_SECOND = saved_rate
+    check("el pedido de la pagina no espera la fila de fondo", page_wait < 0.1 and bg_wait > 0.9, f"{page_wait:.2f} {bg_wait:.2f}")
 
     class FakeResponse:
         def __init__(self, data):
