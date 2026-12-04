@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor de estrategias</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+sc-for,sc-if{display:contents}
+.ed button{font:inherit}
+.ed select,.ed input{font:inherit;color:#1F2328;background:#FFFFFF;border:1px solid #C9CED6;border-radius:4px;height:26px;padding:0 6px;box-sizing:border-box}
+.ed button:focus-visible,.ed select:focus-visible,.ed input:focus-visible{outline:2px solid #2962FF;outline-offset:1px}
+.lane{background:#FFFFFF;border:1px solid #E4E7EC;border-radius:6px;padding:8px 10px;box-sizing:border-box}
+.lane.fit{border:1px dashed #2962FF;background:#F3F7FF}
+.lane.conv{border:1px dashed #9A5B00;background:#FFF9EE}
+.lane.no{border:1px dashed #8A919C;background:#F6F7F9}
+.pal{display:inline-flex;align-items:center;gap:6px;height:26px;box-sizing:border-box;border:0;cursor:grab;white-space:nowrap}
+.fil{cursor:pointer}
+.chip{display:inline-flex;align-items:center;height:26px;box-sizing:border-box;white-space:nowrap}
+.chip button{background:none;border:0;color:inherit;cursor:pointer;height:100%}
+.chip-main{display:inline-flex;align-items:center;gap:6px;padding:0 4px 0 0}
+.chip-x{padding:0 3px;font-size:14px;line-height:1}
+.g{display:inline-block;flex:none}
+.k-estado{background:#E6EEFF;color:#1A3FA8;border-radius:13px;padding:0 10px;box-shadow:inset 0 0 0 1px #9DB7FF}
+.k-estado .g{width:10px;height:4px;border-radius:2px;background:currentColor}
+.k-evento{background:#FFE9C7;color:#7A4100;padding:0 20px 0 10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.k-evento .g{width:7px;height:7px;background:currentColor;transform:rotate(45deg)}
+.k-zona{background:#EFEAFB;color:#4A2F99;padding:0 10px;border-top:2px solid #6B4FBB;border-bottom:2px solid #6B4FBB}
+.k-zona .g{width:10px;height:8px;box-sizing:border-box;border-top:2px solid currentColor;border-bottom:2px solid currentColor}
+.chip.k-estado,.chip.k-zona{padding-right:4px}
+.chip.sel,.pal.on{font-weight:600;box-shadow:inset 0 0 0 2px #2962FF}
+.slot{display:inline-flex;align-items:center;height:26px;box-sizing:border-box;padding:0 10px;color:#5F6670}
+.s-estado{border:1px dashed #7F9BEB;border-radius:13px}
+.s-evento{background:#FFF4E0;padding-right:20px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.s-zona{border-top:2px dashed #A692E0;border-bottom:2px dashed #A692E0}
+.join{height:20px;padding:0 6px;border:0;border-radius:3px;background:#EEF0F3;color:#4A5160;font-size:11px;cursor:pointer}
+.join:hover{background:#E1E5EA}
+.put{height:26px;padding:0 10px;border:0;border-radius:4px;background:#2962FF;color:#FFFFFF;cursor:pointer}
+.put.c2{background:#8A5200}
+.why{color:#4A5160}
+.note{margin:8px 0 0;padding:6px 8px;border-radius:4px;background:#FFF4E0;color:#6B3F00}
+.btn{height:26px;padding:0 10px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#1F2328;cursor:pointer}
+.btn:hover{background:#F3F4F6}
+.run{height:30px;padding:0 14px;border:0;border-radius:4px;background:#1F2328;color:#FFFFFF;cursor:pointer}
+.tog{height:26px;padding:0 10px;border:1px solid #C9CED6;border-radius:4px;background:#FFFFFF;color:#4A5160;cursor:pointer}
+.tog.on{border-color:#1F2328;background:#1F2328;color:#FFFFFF}
+.famh{display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;padding:0 2px;border:0;border-top:1px solid #E4E7EC;background:none;color:#1F2328;font-weight:600;cursor:pointer}
+.famh span:last-child{font-weight:400;color:#5F6670}
+</style>
+</helmet>
+<div class="ed" style="min-height: 768px; display: flex; flex-direction: column; background: #F3F4F6; color: #1F2328; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; line-height: 1.4">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 40px; padding: 0 12px; background: #FFFFFF; border-bottom: 1px solid #E4E7EC">
+<strong style="font-size: 13px; font-weight: 600">Estrategias</strong>
+<nav aria-label="Vistas" style="display: flex; gap: 16px; align-self: stretch; align-items: stretch">
+<span style="display: flex; align-items: center; font-weight: 600; color: #2962FF; border-bottom: 2px solid #2962FF">Armar</span>
+<span style="display: flex; align-items: center; color: #5F6670">Probar</span>
+<span style="display: flex; align-items: center; color: #5F6670">Informe</span>
+<span style="display: flex; align-items: center; color: #5F6670">En vivo</span>
+</nav>
+<span style="margin-left: auto; color: #5F6670">Retroceso a zona · borrador · cifras de ejemplo</span>
+</header>
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<aside aria-label="Bloques" style="flex: 1 1 250px; box-sizing: border-box; padding: 12px; background: #FFFFFF; border-right: 1px solid #E4E7EC">
+<h2 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">Bloques</h2>
+<div role="group" aria-label="Filtrar por tipo" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px">
+<button class="pal fil k-estado {{ kf.eCls }}" aria-pressed="{{ kf.e }}" onClick="{{ kf.setE }}"><span class="g" aria-hidden="true"></span>Estados</button>
+<button class="pal fil k-evento {{ kf.vCls }}" aria-pressed="{{ kf.v }}" onClick="{{ kf.setV }}"><span class="g" aria-hidden="true"></span>Eventos</button>
+<button class="pal fil k-zona {{ kf.zCls }}" aria-pressed="{{ kf.z }}" onClick="{{ kf.setZ }}"><span class="g" aria-hidden="true"></span>Zonas</button>
+</div>
+<p style="margin: 0 0 10px; color: #5F6670">Estado: se cumple o no en cada vela. Evento: ocurre en una vela. Zona: un área de precio que dura.</p>
+<sc-if value="{{ f0.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f0.open }}" onClick="{{ f0.toggle }}"><span>Tendencia y régimen</span><span>{{ f0.count }}</span></button>
+<sc-if value="{{ f0.open }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f0.items }}" as="p" hint-placeholder-count="4">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f1.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f1.open }}" onClick="{{ f1.toggle }}"><span>Flujo</span><span>{{ f1.count }}</span></button>
+<sc-if value="{{ f1.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f1.items }}" as="p" hint-placeholder-count="3">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f2.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f2.open }}" onClick="{{ f2.toggle }}"><span>Velas y volumen</span><span>{{ f2.count }}</span></button>
+<sc-if value="{{ f2.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f2.items }}" as="p" hint-placeholder-count="6">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f3.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f3.open }}" onClick="{{ f3.toggle }}"><span>Order flow</span><span>{{ f3.count }}</span></button>
+<sc-if value="{{ f3.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f3.items }}" as="p" hint-placeholder-count="4">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f4.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f4.open }}" onClick="{{ f4.toggle }}"><span>Con la zona</span><span>{{ f4.count }}</span></button>
+<sc-if value="{{ f4.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f4.items }}" as="p" hint-placeholder-count="3">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ f5.show }}" hint-placeholder-val="{{ true }}">
+<button class="famh" aria-expanded="{{ f5.open }}" onClick="{{ f5.toggle }}"><span>Zonas</span><span>{{ f5.count }}</span></button>
+<sc-if value="{{ f5.open }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px">
+<sc-for list="{{ f5.items }}" as="p" hint-placeholder-count="6">
+<button class="pal k-{{ p.kind }} {{ p.on }}" draggable="true" onDragStart="{{ p.drag }}" onDragEnd="{{ p.dragEnd }}" onClick="{{ p.pick }}"><span class="g" aria-hidden="true"></span>{{ p.name }}</button>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+</aside>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ pick.none }}" hint-placeholder-val="{{ true }}">
+<div style="color: #5F6670">Arrastra un bloque a una capa, o haz clic en el bloque y después en la capa. Cada capa recibe un tipo de bloque.</div>
+</sc-if>
+<sc-if value="{{ pick.has }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; background: #1F2328; color: #FFFFFF">
+<span>Llevas «{{ pick.name }}». Cada capa dice si encaja.</span>
+<button class="btn" onClick="{{ pick.cancel }}" style="margin-left: auto">Soltar</button>
+</div>
+</sc-if>
+<section class="lane {{ ctx.cls }}" onDragOver="{{ over }}" onDrop="{{ ctx.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 1 · Contexto</strong>
+<label style="display: inline-flex; align-items: center; gap: 6px; color: #5F6670">Marco
+<select value="{{ ctx.tf }}" onChange="{{ ctx.setTf }}"><option value="1440">1 día</option><option value="240">4 horas</option><option value="60">1 hora</option><option value="30">30 minutos</option><option value="15">15 minutos</option><option value="5">5 minutos</option></select>
+</label>
+<span style="color: #5F6670">{{ ctx.rule }}</span>
+<span style="margin-left: auto; color: #5F6670">{{ ctx.stat }}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<sc-for list="{{ ctx.blocks }}" as="b" hint-placeholder-count="2">
+<sc-if value="{{ b.join }}" hint-placeholder-val="{{ false }}"><button class="join" onClick="{{ b.toggleJoin }}" aria-label="Cambiar cómo se combinan los bloques">{{ b.joinText }}</button></sc-if>
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ ctx.idle }}" hint-placeholder-val="{{ true }}"><span class="slot s-estado">Aquí va un estado</span></sc-if>
+<sc-if value="{{ ctx.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ ctx.putCls }}" onClick="{{ ctx.put }}">{{ ctx.putText }}</button></sc-if>
+<sc-if value="{{ ctx.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ ctx.how }}</span></sc-if>
+<sc-if value="{{ ctx.showNo }}" hint-placeholder-val="{{ false }}"><span class="why">{{ ctx.why }}</span></sc-if>
+</div>
+<sc-if value="{{ ctx.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ ctx.note }}</p></sc-if>
+</section>
+<section class="lane {{ zona.cls }}" onDragOver="{{ over }}" onDrop="{{ zona.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 2 · Zona</strong>
+<label style="display: inline-flex; align-items: center; gap: 6px; color: #5F6670">Marco
+<select value="{{ zona.tf }}" onChange="{{ zona.setTf }}"><option value="1440">1 día</option><option value="240">4 horas</option><option value="60">1 hora</option><option value="30">30 minutos</option><option value="15">15 minutos</option><option value="5">5 minutos</option></select>
+</label>
+<span style="color: #5F6670">{{ zona.rule }}</span>
+<span style="margin-left: auto; color: #5F6670">{{ zona.stat }}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<sc-for list="{{ zona.blocks }}" as="b" hint-placeholder-count="2">
+<sc-if value="{{ b.join }}" hint-placeholder-val="{{ false }}"><button class="join" onClick="{{ b.toggleJoin }}" aria-label="Cambiar cómo se combinan los bloques">{{ b.joinText }}</button></sc-if>
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ zona.idle }}" hint-placeholder-val="{{ true }}"><span class="slot s-zona">Aquí va una zona</span></sc-if>
+<sc-if value="{{ zona.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ zona.putCls }}" onClick="{{ zona.put }}">{{ zona.putText }}</button></sc-if>
+<sc-if value="{{ zona.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ zona.how }}</span></sc-if>
+<sc-if value="{{ zona.showNo }}" hint-placeholder-val="{{ false }}"><span class="why">{{ zona.why }}</span></sc-if>
+</div>
+<sc-if value="{{ zona.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ zona.note }}</p></sc-if>
+</section>
+<section class="lane {{ gat.cls }}" onDragOver="{{ over }}" onDrop="{{ gat.drop }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px">
+<strong style="font-weight: 600">Capa 3 · Gatillo</strong>
+<label style="display: inline-flex; align-items: center; gap: 6px; color: #5F6670">Marco
+<select value="{{ gat.tf }}" onChange="{{ gat.setTf }}"><option value="1440">1 día</option><option value="240">4 horas</option><option value="60">1 hora</option><option value="30">30 minutos</option><option value="15">15 minutos</option><option value="5">5 minutos</option></select>
+</label>
+<span style="color: #5F6670">{{ gat.rule }}</span>
+<span style="margin-left: auto; color: #5F6670">{{ gat.stat }}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px">
+<sc-for list="{{ gat.blocks }}" as="b" hint-placeholder-count="3">
+<sc-if value="{{ b.join }}" hint-placeholder-val="{{ false }}"><button class="join" onClick="{{ b.toggleJoin }}" aria-label="Cambiar cómo se combinan los bloques">{{ b.joinText }}</button></sc-if>
+<span class="chip k-{{ b.kind }} {{ b.sel }}"><button class="chip-main" onClick="{{ b.select }}"><span class="g" aria-hidden="true"></span>{{ b.text }}</button><button class="chip-x" onClick="{{ b.remove }}" aria-label="Quitar bloque">×</button></span>
+</sc-for>
+<sc-if value="{{ gat.idle }}" hint-placeholder-val="{{ true }}"><span class="slot s-evento">Aquí va un evento</span></sc-if>
+<sc-if value="{{ gat.showPut }}" hint-placeholder-val="{{ false }}"><button class="put {{ gat.putCls }}" onClick="{{ gat.put }}">{{ gat.putText }}</button></sc-if>
+<sc-if value="{{ gat.showHow }}" hint-placeholder-val="{{ false }}"><span class="why">{{ gat.how }}</span></sc-if>
+<sc-if value="{{ gat.showNo }}" hint-placeholder-val="{{ false }}"><span class="why">{{ gat.why }}</span></sc-if>
+</div>
+<sc-if value="{{ gat.hasNote }}" hint-placeholder-val="{{ false }}"><p class="note">{{ gat.note }}</p></sc-if>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<section class="lane" style="flex: 1 1 260px">
+<label style="display: flex; flex-direction: column; gap: 6px"><strong style="font-weight: 600">Entrada</strong>
+<select value="{{ entry }}" onChange="{{ setEntry }}"><option value="market">A mercado, en la vela siguiente</option><option value="limit">Limit en el borde cercano de la zona</option><option value="stop">Orden stop a favor</option></select>
+</label>
+</section>
+<section class="lane" style="flex: 1 1 260px">
+<label style="display: flex; flex-direction: column; gap: 6px"><strong style="font-weight: 600">Stop</strong>
+<select value="{{ stop }}" onChange="{{ setStop }}"><option value="zona">Detrás de la zona, más 0.1 ATR</option><option value="atr">A 1.5 ATR de la entrada</option><option value="swing">En el swing anterior</option><option value="vela">En el extremo de la vela del gatillo</option></select>
+</label>
+</section>
+</div>
+<section class="lane">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 8px"><strong style="font-weight: 600">Salida</strong><span style="color: #5F6670">Lo primero que ocurra entre lo encendido</span></div>
+<div role="group" aria-label="Salidas" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ exits }}" as="x" hint-placeholder-count="5">
+<button class="tog {{ x.cls }}" aria-pressed="{{ x.on }}" onClick="{{ x.toggle }}">{{ x.text }}</button>
+</sc-for>
+</div>
+</section>
+<section class="lane">
+<strong style="font-weight: 600">La estrategia, en una frase</strong>
+<p style="margin: 4px 0 8px; font-size: 13px; line-height: 1.5">{{ phrase }}</p>
+<sc-if value="{{ warn.has }}" hint-placeholder-val="{{ false }}"><p class="note" style="margin: 0 0 8px">{{ warn.text }}</p></sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<span style="color: #5F6670">{{ preflight }}</span>
+<button class="run" onClick="{{ run }}">Probar en la fase 1</button>
+</div>
+<sc-if value="{{ ran }}" hint-placeholder-val="{{ false }}"><p class="note">{{ ranText }}</p></sc-if>
+</section>
+</main>
+<aside aria-label="Bloque elegido" style="flex: 1 1 250px; box-sizing: border-box; padding: 12px; background: #FFFFFF; border-left: 1px solid #E4E7EC">
+<sc-if value="{{ insp.has }}" hint-placeholder-val="{{ true }}">
+<h2 style="margin: 0 0 2px; font-size: 13px; font-weight: 600">{{ insp.title }}</h2>
+<div style="margin-bottom: 8px; color: #5F6670">{{ insp.kindText }}</div>
+<p style="margin: 0 0 10px">{{ insp.help }}</p>
+<sc-if value="{{ insp.hasConv }}" hint-placeholder-val="{{ false }}"><p class="note" style="margin: 0 0 10px">{{ insp.convText }}</p></sc-if>
+<sc-if value="{{ insp.hasFields }}" hint-placeholder-val="{{ true }}">
+<h3 style="margin: 0 0 6px; font-size: 12px; font-weight: 600">Variables</h3>
+<sc-for list="{{ insp.fields }}" as="f" hint-placeholder-count="1">
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px"><span>{{ f.label }}</span><input type="number" value="{{ f.value }}" min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}" onChange="{{ f.set }}" style="width: 76px; flex: none"></label>
+</sc-for>
+</sc-if>
+<sc-if value="{{ insp.noFields }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; color: #5F6670">Este bloque no tiene variables.</p></sc-if>
+<p style="margin: 10px 0 0; padding-top: 10px; border-top: 1px solid #E4E7EC; color: #5F6670">{{ insp.need }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px">
+<button class="btn" onClick="{{ insp.left }}">Mover antes</button>
+<button class="btn" onClick="{{ insp.right }}">Mover después</button>
+</div>
+</sc-if>
+<sc-if value="{{ insp.none }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; color: #5F6670">Elige un bloque de una capa para ver sus variables.</p>
+</sc-if>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  defs() {
+    if (this._defs) return this._defs;
+    var E = 'estado', V = 'evento', Z = 'zona';
+    this._defs = [
+      { id: 'ema', k: E, fam: 0, name: 'EMA a favor', lab: function (p, c) { return 'EMA ' + c.val(p.n) + ' a favor'; }, p: { n: 200 }, f: [['n', 'Periodo', 2, 1000, 1]], help: 'El cierre de la vela queda del lado de la EMA, a favor del trade.', need: 'v', share: 0.48 },
+      { id: 'rango', k: E, fam: 0, name: 'Fuera de un rango', p: { out: 6 }, f: [['out', 'Cierres fuera que terminan el rango', 1, 50, 1]], help: 'La vela no está dentro de una caja del detector de rangos.', need: 'v', share: 0.64 },
+      { id: 'estr', k: E, fam: 0, name: 'Estructura a favor', p: { sw: 50 }, f: [['sw', 'Velas del swing mayor', 5, 300, 1]], help: 'La tendencia de la estructura mayor va a favor del trade.', need: 'v', share: 0.45 },
+      { id: 'vpa', k: E, fam: 0, name: 'Medidor VPA a favor', p: { u: 1 }, f: [['u', 'Umbral del medidor', 0, 5, 0.1]], help: 'El medidor del Lector VPA suma más fuerza que debilidad a favor del trade.', need: 'v', share: 0.35 },
+      { id: 'cvd', k: E, fam: 1, name: 'CVD a favor', lab: function (p, c) { return 'CVD de ' + c.val(p.n) + ' velas a favor'; }, p: { n: 20 }, f: [['n', 'Velas', 2, 500, 1]], help: 'El delta acumulado de las últimas velas va a favor del trade.', need: 'v', share: 0.5 },
+      { id: 'oi', k: E, fam: 1, name: 'OI subiendo', lab: function (p, c) { return 'OI sube ' + c.val(p.pct) + '% en ' + c.val(p.n) + ' velas'; }, p: { pct: 2, n: 6 }, f: [['pct', 'Subida mínima (%)', 0, 50, 0.5], ['n', 'Velas', 1, 100, 1]], help: 'El interés abierto creció en las últimas velas.', need: 'o', share: 0.22 },
+      { id: 'mult', k: E, fam: 1, name: 'Sin ir con la multitud', p: {}, f: [], help: 'El funding no muestra a la multitud del mismo lado del trade.', need: 'o', share: 0.7 },
+      { id: 'fvg', k: V, fam: 2, name: 'FVG nuevo', lab: function (p, c) { return 'FVG nuevo de ' + c.val(p.a) + ' ATR'; }, p: { a: 0.3 }, f: [['a', 'Hueco mínimo (ATR)', 0, 5, 0.1]], help: 'Tres velas dejan un hueco sin negociar. Se conoce al cerrar la tercera.', need: 'v', keep: 0.5 },
+      { id: 'imp', k: V, fam: 2, name: 'Impulso', lab: function (p, c) { return 'Impulso de ' + c.val(p.a) + ' ATR en ' + c.val(p.n) + ' velas'; }, p: { a: 2, n: 3 }, f: [['a', 'Avance (ATR)', 0.2, 20, 0.1], ['n', 'Velas', 1, 50, 1]], help: 'El precio avanza varios ATR en pocas velas.', need: 'v', keep: 0.4 },
+      { id: 'bx', k: V, fam: 2, name: 'Ruptura de caja', p: { h: 5.5 }, f: [['h', 'Alto máximo de la caja (ATR)', 0.5, 50, 0.5]], help: 'Primer cierre fuera de una caja del detector de rangos.', need: 'v', keep: 0.3 },
+      { id: 'qb', k: V, fam: 2, name: 'Ruptura con volumen', p: {}, f: [], help: 'Una vela rompe su rango con volumen alto para su hora.', need: 'v', keep: 0.35 },
+      { id: 'rf', k: V, fam: 2, name: 'Flecha de volumen', lab: function (p, c) { return 'Flecha de volumen de ' + c.val(p.x) + ' veces'; }, p: { x: 2 }, f: [['x', 'Veces el volumen de su hora', 1.2, 20, 0.1]], help: 'Una vela con varias veces el volumen normal de su hora.', need: 'v', keep: 0.45 },
+      { id: 'cc', k: V, fam: 2, name: 'Cambio de carácter', p: { sw: 3 }, f: [['sw', 'Velas por lado del swing', 2, 20, 1]], help: 'Una vela cierra más allá del swing que originó el último tramo.', need: 'v', keep: 0.3 },
+      { id: 'rl', k: V, fam: 3, name: 'Absorción en un nivel', p: {}, f: [], help: 'Mucho volumen agresivo en un precio que no avanza.', need: 's', keep: 0.62 },
+      { id: 'dd', k: V, fam: 3, name: 'Divergencia de delta', p: {}, f: [], help: 'El precio hace un extremo nuevo y el delta no lo acompaña.', need: 's', keep: 0.6 },
+      { id: 'st', k: V, fam: 3, name: 'Desequilibrios apilados', p: { n: 3 }, f: [['n', 'Niveles seguidos', 2, 10, 1]], help: 'Varios niveles seguidos con desequilibrio del mismo lado.', need: 's', keep: 0.5 },
+      { id: 'liq', k: V, fam: 3, name: 'Barrido de liquidaciones', p: {}, f: [], help: 'El precio cruza de lado a lado una zona de liquidaciones.', need: 'l', keep: 0.3 },
+      { id: 'llega', k: V, fam: 4, name: 'El precio llega a la zona', p: {}, f: [], help: 'Primera vela que toca la zona definida en la capa de zona.', need: 'v', keep: 1 },
+      { id: 'rech', k: V, fam: 4, name: 'Rechazo en la zona', p: {}, f: [], help: 'Una vela toca la zona y cierra de vuelta, fuera de ella.', need: 'v', keep: 0.55 },
+      { id: 'rompe', k: V, fam: 4, name: 'Cierre más allá de la zona', p: {}, f: [], help: 'Una vela cierra al otro lado de la zona.', need: 'v', keep: 0.35 },
+      { id: 'ob', k: Z, fam: 5, name: 'Order block', lab: function () { return 'Order block vigente'; }, p: { sw: 50 }, f: [['sw', 'Velas del swing', 5, 300, 1]], help: 'La última vela contraria antes de una ruptura de estructura. Vale hasta que el precio la mitiga.', need: 'v', n: 620 },
+      { id: 'fvgz', k: Z, fam: 5, name: 'FVG abierto', lab: function (p, c) { return 'FVG abierto de ' + c.val(p.a) + ' ATR'; }, p: { a: 0.3 }, f: [['a', 'Hueco mínimo (ATR)', 0, 5, 0.1]], help: 'Un hueco que el precio todavía no llenó.', need: 'v', n: 1220 },
+      { id: 'val', k: Z, fam: 5, name: 'Valor de la sesión anterior', p: { h: 24 }, f: [['h', 'Horas de la sesión', 4, 168, 4]], help: 'El área de valor y el POC de la sesión ya cerrada, con volumen real.', need: 's', n: 365 },
+      { id: 'caja', k: Z, fam: 5, name: 'Caja del rango', p: {}, f: [], help: 'La caja vigente del detector de rangos.', need: 'v', n: 240 },
+      { id: 'liqz', k: Z, fam: 5, name: 'Zona de liquidaciones', p: {}, f: [], help: 'Franja donde se liquidó mucho dinero en los últimos 30 días.', need: 'l', n: 410 },
+      { id: 'book', k: Z, fam: 5, name: 'Nivel sostenido del libro', p: { m: 30 }, f: [['m', 'Minutos sostenido', 5, 240, 5]], help: 'Liquidez grande que lleva tiempo esperando en el libro.', need: 'b', n: 900 }
+    ];
+    return this._defs;
+  }
+
+  def(id) {
+    var d = this.defs();
+    for (var i = 0; i < d.length; i++) { if (d[i].id === id) return d[i]; }
+    return null;
+  }
+
+  init() {
+    return {
+      picked: null, sel: 'b1', flash: null, filter: 'all', open: 0, ran: false, seq: 5,
+      tf: { ctx: '240', zona: '60', gat: '15' },
+      join: { ctx: 'y', zona: 'o', gat: 'seq' },
+      lanes: {
+        ctx: [{ uid: 'b1', id: 'ema', p: { n: 200 }, conv: null, cn: 5 }, { uid: 'b2', id: 'rango', p: { out: 6 }, conv: null, cn: 5 }],
+        zona: [{ uid: 'b3', id: 'ob', p: { sw: 50 }, conv: null, cn: 5 }, { uid: 'b4', id: 'fvgz', p: { a: 0.3 }, conv: null, cn: 5 }],
+        gat: [{ uid: 'b5', id: 'llega', p: {}, conv: null, cn: 5 }, { uid: 'b6', id: 'rl', p: {}, conv: null, cn: 5 }, { uid: 'b7', id: 'dd', p: {}, conv: null, cn: 5 }]
+      },
+      entry: 'limit', stop: 'zona',
+      exits: { tp: true, be: true, trail: false, time: true, opp: false }
+    };
+  }
+
+  st() { return Object.assign(this.init(), this.state || {}); }
+
+  val(v) { return v === '' || v === null || v === undefined ? '…' : v; }
+
+  kindOf(b) {
+    if (b.conv === 'recent' || b.conv === 'inside') return 'estado';
+    if (b.conv === 'starts' || b.conv === 'arrives') return 'evento';
+    return this.def(b.id).k;
+  }
+
+  text(b) {
+    var d = this.def(b.id);
+    var t = d.lab ? d.lab(b.p, this) : d.name;
+    if (b.conv === 'recent') return t + ', en las últimas ' + this.val(b.cn) + ' velas';
+    if (b.conv === 'inside') return 'El precio está en: ' + t;
+    if (b.conv === 'starts') return 'Empieza: ' + t;
+    if (b.conv === 'arrives') return 'El precio llega a: ' + t;
+    return t;
+  }
+
+  fit(lane, kind) {
+    if (lane === 'ctx') {
+      if (kind === 'estado') return { ok: 1 };
+      if (kind === 'evento') return { ok: 2, conv: 'recent', how: 'Un evento entra aquí como «ocurrió en las últimas 5 velas».' };
+      return { ok: 2, conv: 'inside', how: 'Una zona entra aquí como «el precio está dentro».' };
+    }
+    if (lane === 'zona') {
+      if (kind === 'zona') return { ok: 1 };
+      return { ok: 0, why: 'No encaja: esta capa solo recibe zonas, que son áreas de precio.' };
+    }
+    if (kind === 'evento') return { ok: 1 };
+    if (kind === 'estado') return { ok: 2, conv: 'starts', how: 'Un estado entra aquí como «empieza a cumplirse».' };
+    return { ok: 2, conv: 'arrives', how: 'Una zona entra aquí como «el precio llega a ella».' };
+  }
+
+  place(lane) {
+    var s = this.st();
+    var d = s.picked ? this.def(s.picked) : null;
+    if (!d) return;
+    var fit = this.fit(lane, d.k);
+    if (!fit.ok) { this.setState({ picked: null, flash: { lane: lane, text: fit.why } }); return; }
+    var uid = 'u' + Date.now().toString(36);
+    var lanes = Object.assign({}, s.lanes);
+    lanes[lane] = s.lanes[lane].concat([{ uid: uid, id: d.id, p: Object.assign({}, d.p), conv: fit.conv || null, cn: 5 }]);
+    this.setState({ lanes: lanes, picked: null, sel: uid, ran: false, flash: fit.conv ? { lane: lane, text: 'Entró con un ajuste. ' + fit.how } : null });
+  }
+
+  renderVals() {
+    var self = this, s = this.st(), defs = this.defs();
+    var set = function (patch) { self.setState(patch); };
+    var picked = s.picked ? this.def(s.picked) : null;
+
+    var fam = function (i) {
+      var items = defs.filter(function (d) { return d.fam === i && (s.filter === 'all' || s.filter === d.k); }).map(function (d) {
+        return {
+          kind: d.k, name: d.name, on: s.picked === d.id ? 'on' : '',
+          pick: function () { set({ picked: s.picked === d.id ? null : d.id, flash: null }); },
+          drag: function (e) {
+            try { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'copy'; } catch (err) { }
+            setTimeout(function () { set({ picked: d.id, flash: null }); }, 0);
+          },
+          dragEnd: function () { set({ picked: null }); }
+        };
+      });
+      return { show: items.length > 0, open: s.filter !== 'all' || s.open === i, count: String(items.length), items: items,
+        toggle: function () { set({ open: s.open === i ? -1 : i }); } };
+    };
+
+    var kset = function (k) { return function () { set({ filter: s.filter === k ? 'all' : k }); }; };
+    var kf = { e: s.filter === 'estado', v: s.filter === 'evento', z: s.filter === 'zona',
+      eCls: s.filter === 'estado' ? 'on' : '', vCls: s.filter === 'evento' ? 'on' : '', zCls: s.filter === 'zona' ? 'on' : '',
+      setE: kset('estado'), setV: kset('evento'), setZ: kset('zona') };
+
+    var prod = function (a) { return a.reduce(function (x, y) { return x * y; }, 1); };
+    var num = function (n) { return n.toLocaleString('en-US'); };
+    var cs = s.lanes.ctx.map(function (b) { return b.conv === 'recent' ? 0.3 : b.conv === 'inside' ? 0.2 : (self.def(b.id).share || 0.5); });
+    var ctxShare = !cs.length ? 1 : s.join.ctx === 'y' ? prod(cs) : 1 - prod(cs.map(function (x) { return 1 - x; }));
+    var zn = s.lanes.zona.map(function (b) { return self.def(b.id).n || 300; });
+    var zones = !zn.length ? 0 : s.join.zona === 'o' ? zn.reduce(function (x, y) { return x + y; }, 0) : Math.round(Math.min.apply(null, zn) * 0.3);
+    var ks = s.lanes.gat.map(function (b) { return b.conv === 'starts' ? 0.15 : b.conv === 'arrives' ? 0.9 : (self.def(b.id).keep || 0.5); });
+    var signals = !ks.length ? 0 : Math.max(1, Math.round((zones || 4200) * ctxShare * prod(ks) * (s.join.gat === 'seq' ? 1 : 1.3)));
+    var stats = {
+      ctx: cs.length ? 'Se cumple el ' + Math.round(ctxShare * 100) + '% del tiempo' : 'Sin condiciones: vale siempre',
+      zona: zn.length ? num(zones) + ' zonas' : 'Sin zona',
+      gat: ks.length ? 'Quedan ' + num(signals) + ' señales' : 'Sin gatillo'
+    };
+    var rules = {
+      ctx: s.join.ctx === 'y' ? 'Se cumplen todos' : 'Se cumple cualquiera',
+      zona: s.join.zona === 'o' ? 'Vale cualquiera' : 'Tienen que coincidir',
+      gat: s.join.gat === 'seq' ? 'En este orden, en ' + s.seq + ' velas' : 'Todos, en ' + s.seq + ' velas'
+    };
+
+    var lane = function (id) {
+      var list = s.lanes[id], join = s.join[id];
+      var fit = picked ? self.fit(id, picked.k) : null;
+      var joinText = id === 'gat' ? (join === 'seq' ? 'después' : 'y') : (join === 'y' ? 'y' : 'o');
+      var blocks = list.map(function (b, i) {
+        return {
+          kind: self.kindOf(b), text: self.text(b), sel: s.sel === b.uid ? 'sel' : '', join: i > 0, joinText: joinText,
+          toggleJoin: function () {
+            var j = Object.assign({}, s.join);
+            j[id] = id === 'gat' ? (join === 'seq' ? 'y' : 'seq') : (join === 'y' ? 'o' : 'y');
+            set({ join: j, ran: false });
+          },
+          select: function () { set({ sel: b.uid }); },
+          remove: function () {
+            var l = Object.assign({}, s.lanes);
+            l[id] = list.filter(function (x) { return x.uid !== b.uid; });
+            set({ lanes: l, sel: s.sel === b.uid ? null : s.sel, flash: null, ran: false });
+          }
+        };
+      });
+      var note = s.flash && s.flash.lane === id ? s.flash.text : '';
+      return {
+        blocks: blocks, tf: s.tf[id], rule: rules[id], stat: stats[id],
+        cls: fit ? (fit.ok === 1 ? 'fit' : fit.ok === 2 ? 'conv' : 'no') : '',
+        idle: !picked, showPut: !!fit && fit.ok > 0,
+        putText: fit && fit.ok === 2 ? 'Poner aquí con un ajuste' : 'Poner aquí', putCls: fit && fit.ok === 2 ? 'c2' : '',
+        showHow: !!fit && fit.ok === 2, how: fit && fit.how ? fit.how : '',
+        showNo: !!fit && fit.ok === 0, why: fit && fit.why ? fit.why : '',
+        hasNote: !!note, note: note,
+        setTf: function (e) { var v = e.target.value; var t = Object.assign({}, s.tf); t[id] = v; set({ tf: t, ran: false }); },
+        put: function () { self.place(id); },
+        drop: function (e) { e.preventDefault(); self.place(id); }
+      };
+    };
+
+    var found = null, foundLane = null;
+    ['ctx', 'zona', 'gat'].forEach(function (id) {
+      s.lanes[id].forEach(function (b) { if (b.uid === s.sel) { found = b; foundLane = id; } });
+    });
+    var needText = {
+      v: 'Datos: solo velas. Corre en las 50 monedas del probador.',
+      o: 'Datos: velas, OI y funding de Bybit. Corre en las 50 monedas del probador.',
+      s: 'Datos: almacén de trades. Corre solo en las monedas que lo tienen.',
+      l: 'Datos: liquidaciones. Corre solo en las 7 monedas que las tienen.',
+      b: 'Datos: el libro, que se graba desde el 13/11/2026. No tiene historia: solo se puede seguir en vivo.'
+    };
+    var insp = { has: false, none: true };
+    if (found) {
+      var fd = this.def(found.id), fkind = this.kindOf(found);
+      var setP = function (key, isConv) {
+        return function (e) {
+          var v = e.target.value;
+          var l = Object.assign({}, s.lanes);
+          l[foundLane] = s.lanes[foundLane].map(function (x) {
+            if (x.uid !== found.uid) return x;
+            var c = Object.assign({}, x);
+            if (isConv) { c.cn = v; } else { c.p = Object.assign({}, x.p); c.p[key] = v; }
+            return c;
+          });
+          set({ lanes: l, ran: false });
+        };
+      };
+      var fields = (fd.f || []).map(function (f) {
+        return { label: f[1], value: found.p[f[0]], min: f[2], max: f[3], step: f[4], set: setP(f[0], false) };
+      });
+      if (found.conv === 'recent') fields.push({ label: 'Velas hacia atrás', value: found.cn, min: 1, max: 50, step: 1, set: setP('cn', true) });
+      var convTexts = {
+        recent: 'Es un evento puesto en el contexto: cuenta si ocurrió en las últimas velas.',
+        inside: 'Es una zona puesta en el contexto: cuenta mientras el precio esté dentro.',
+        starts: 'Es un estado puesto en el gatillo: dispara en la vela en que empieza a cumplirse.',
+        arrives: 'Es una zona puesta en el gatillo: dispara cuando el precio llega a ella.'
+      };
+      var kindTexts = { estado: 'Estado: se cumple o no en cada vela', evento: 'Evento: ocurre en una vela', zona: 'Zona: un área de precio que dura' };
+      var move = function (dir) {
+        return function () {
+          var arr = s.lanes[foundLane].slice(), i = -1;
+          arr.forEach(function (x, n) { if (x.uid === found.uid) i = n; });
+          var j = i + dir;
+          if (i < 0 || j < 0 || j >= arr.length) return;
+          var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+          var l = Object.assign({}, s.lanes); l[foundLane] = arr;
+          set({ lanes: l, ran: false });
+        };
+      };
+      insp = {
+        has: true, none: false, title: this.text(found), kindText: kindTexts[fkind], help: fd.help,
+        hasConv: !!found.conv, convText: found.conv ? convTexts[found.conv] : '',
+        fields: fields, hasFields: fields.length > 0, noFields: fields.length === 0,
+        need: needText[fd.need], left: move(-1), right: move(1)
+      };
+    }
+
+    var exitDefs = [['tp', 'Objetivo de 3R', 'objetivo de 3R'], ['be', 'Stop a la entrada en 1.5R', 'stop a la entrada en 1.5R'], ['trail', 'Trailing del stop a 3 ATR', 'trailing del stop a 3 ATR'], ['time', 'Cierre a las 96 velas', 'cierre a las 96 velas'], ['opp', 'Señal contraria', 'señal contraria']];
+    var exits = exitDefs.map(function (x) {
+      var on = !!s.exits[x[0]];
+      return { text: x[1], on: on, cls: on ? 'on' : '', toggle: function () { var ex = Object.assign({}, s.exits); ex[x[0]] = !on; set({ exits: ex, ran: false }); } };
+    });
+
+    var tfName = { '1440': '1 día', '240': '4 horas', '60': '1 hora', '30': '30 minutos', '15': '15 minutos', '5': '5 minutos' };
+    var low = function (t) { var a = t.charAt(0), b = t.charAt(1); return b && b === b.toLowerCase() && b !== b.toUpperCase() ? a.toLowerCase() + t.slice(1) : t; };
+    var texts = function (id) { return s.lanes[id].map(function (b) { return low(self.text(b)); }); };
+    var listOr = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' o ' + a[a.length - 1]; };
+    var parts = [];
+    var c = texts('ctx'), z = texts('zona'), g = texts('gat');
+    if (c.length) parts.push('En ' + tfName[s.tf.ctx] + ', ' + c.join(s.join.ctx === 'y' ? ' y ' : ' o ') + '.');
+    if (z.length) parts.push('La zona, en ' + tfName[s.tf.zona] + ': ' + z.join(s.join.zona === 'o' ? ' o ' : ' y ') + '.');
+    if (g.length) parts.push('En ' + tfName[s.tf.gat] + ', ' + g.join(s.join.gat === 'seq' ? ', después ' : ' y ') + (g.length > 1 ? ', en ' + s.seq + ' velas' : '') + '.');
+    var entryText = { market: 'Entra a mercado en la vela siguiente', limit: 'Entra con una limit en el borde cercano de la zona', stop: 'Entra con una orden stop a favor' };
+    var stopText = { zona: 'con el stop detrás de la zona, más 0.1 ATR', atr: 'con el stop a 1.5 ATR', swing: 'con el stop en el swing anterior', vela: 'con el stop en el extremo de la vela del gatillo' };
+    parts.push(entryText[s.entry] + ', ' + stopText[s.stop] + '.');
+    var onExits = exitDefs.filter(function (x) { return !!s.exits[x[0]]; }).map(function (x) { return x[2]; });
+    parts.push(onExits.length ? 'Sale por lo primero que ocurra: ' + listOr(onExits) + '.' : 'Sin otra salida, cierra a las 96 velas.');
+
+    var all = s.lanes.ctx.concat(s.lanes.zona, s.lanes.gat);
+    var needs = {};
+    all.forEach(function (b) { needs[self.def(b.id).need] = true; });
+    var preflight = needs.b ? 'Tiene un bloque del libro: no se puede probar en el histórico, solo seguir en vivo.'
+      : needs.s ? 'Por los bloques de order flow, corre solo en las monedas con almacén de trades.'
+      : needs.l ? 'Por las liquidaciones, corre solo en las 7 monedas que las tienen.'
+      : 'Con estos bloques corre en las 50 monedas del probador.';
+
+    var zoneEvents = ['llega', 'rech', 'rompe'];
+    var usesZone = s.entry === 'limit' || s.stop === 'zona' || s.lanes.gat.some(function (b) { return zoneEvents.indexOf(b.id) >= 0; });
+    var warnText = '';
+    if (!(Number(s.tf.ctx) >= Number(s.tf.zona) && Number(s.tf.zona) >= Number(s.tf.gat))) warnText = 'Las capas van del marco mayor al menor. Revisa los marcos.';
+    else if (usesZone && !s.lanes.zona.length) warnText = 'El gatillo, la entrada o el stop usan la zona, y la capa de zona está vacía.';
+    else if (!s.lanes.gat.length) warnText = 'Falta el gatillo: sin un evento no hay señal.';
+
+    return {
+      f0: fam(0), f1: fam(1), f2: fam(2), f3: fam(3), f4: fam(4), f5: fam(5), kf: kf,
+      pick: { has: !!picked, none: !picked, name: picked ? picked.name : '', cancel: function () { set({ picked: null }); } },
+      ctx: lane('ctx'), zona: lane('zona'), gat: lane('gat'), insp: insp,
+      entry: s.entry, setEntry: function (e) { set({ entry: e.target.value, ran: false }); },
+      stop: s.stop, setStop: function (e) { set({ stop: e.target.value, ran: false }); },
+      exits: exits, phrase: parts.join(' '), preflight: preflight,
+      warn: { has: !!warnText, text: warnText },
+      ran: !!s.ran, ranText: warnText ? 'Antes de probar hay que resolver el aviso.' : 'En la app, aquí correría la fase 1 y se abriría «Probar», con los trades y su gráfico.',
+      run: function () { set({ ran: true }); },
+      over: function (e) { e.preventDefault(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

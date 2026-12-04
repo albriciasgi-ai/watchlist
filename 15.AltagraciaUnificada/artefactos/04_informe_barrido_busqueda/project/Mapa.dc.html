@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>B · Mapa de puntos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F7F4EC}
+a{color:#1F6B57}a:hover{color:#164D3F}
+</style>
+</helmet>
+<div style="font-family: 'Segoe UI', system-ui, sans-serif; color: #1E1C19; background: #F7F4EC; padding: 40px 32px 64px; box-sizing: border-box">
+<div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5F5A52; font-weight: 600">Prototipo B · Mapa de puntos</div>
+<div style="font-size: 15px; color: #5F5A52">Todo en gráficos: cada prueba es una fila con sus dos tramos, y la línea del umbral se ve de un vistazo.</div>
+</div>
+
+<!-- ================= BARRIDO ================= -->
+<section style="background: #FFFFFF; border: 1px solid #E4DFD3; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; align-items: baseline">
+<div style="font-size: 22px; font-weight: 700">Barrido · T13 sumando cada bloque</div>
+<div style="font-size: 13px; color: #5F5A52">1h · fase 1 · tramos 1 y 2 · 7 monedas · sin gasto</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid #E4DFD3; border-radius: 12px; overflow: hidden">
+<sc-for list="{{funnel}}" as="step" hint-placeholder-count="4">
+<div style="padding: 16px 18px; border-right: 1px solid #E4DFD3; display: flex; flex-direction: column; gap: 4px; background: {{step.bg}}">
+<div style="font-size: 30px; font-weight: 700; color: {{step.color}}">{{step.n}}</div>
+<div style="font-size: 14px; font-weight: 600">{{step.title}}</div>
+<div style="font-size: 12px; line-height: 1.45; color: #5F5A52">{{step.text}}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 16px; font-weight: 700">¿Alguna pasa la línea de la suerte?</div>
+<div style="font-size: 13px; color: #5F5A52">Cada punto es la nota de una prueba juzgada. Fuera de la franja gris no sería suerte; con 22 pruebas, la franja va de −1.83 a +1.83.</div>
+<div style="position: relative; height: 120px; margin: 6px 12px 0">
+<div style="position: absolute; left: 13.4%; right: 13.4%; top: 0; bottom: 28px; background: #F1EEE6; border-radius: 8px"></div>
+<div style="position: absolute; left: 13.4%; top: 0; bottom: 28px; width: 2px; background: #1E1C19"></div>
+<div style="position: absolute; right: 13.4%; top: 0; bottom: 28px; width: 2px; background: #1E1C19"></div>
+<div style="position: absolute; left: 50%; top: 0; bottom: 28px; width: 1px; background: #CFC8B8"></div>
+<sc-for list="{{strip}}" as="d" hint-placeholder-count="22">
+<div style="position: absolute; width: 12px; height: 12px; border-radius: 50%; margin-left: -6px; {{d.style}}"></div>
+</sc-for>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font-size: 12px; color: #5F5A52"><span>−2.5</span><span style="margin-left: 8%">−1.83</span><span>0</span><span style="margin-right: 8%">+1.83</span><span>+2.5</span></div>
+</div>
+<div style="font-size: 13px; color: #3F3B35"><b>Ninguno sale de la franja.</b> Los 11 apilados en el cero ayudan en un tramo y perjudican en el otro.</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; align-items: baseline">
+<div style="font-size: 16px; font-weight: 700">Lo que deja contra lo que quita, en cada tramo</div>
+<div style="display: flex; gap: 16px; font-size: 12px; color: #3F3B35; align-items: center">
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 11px; height: 11px; border-radius: 50%; background: #1E1C19"></span>tramo 1</span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px solid #1E1C19; box-sizing: border-box; background: #FFFFFF"></span>tramo 2</span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 18px; height: 4px; background: #1F6B57"></span>ayuda en los dos</span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 18px; height: 4px; background: #C2410C"></span>perjudica en los dos</span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 18px; height: 4px; background: #B9B2A3"></span>no se ponen de acuerdo</span>
+</div>
+</div>
+<div style="font-size: 13px; color: #5F5A52">Puntos a la derecha: las señales que el bloque deja llegan a +2 ATR más veces que las que quita. A la izquierda, al revés.</div>
+<div style="display: grid; grid-template-columns: 250px minmax(0, 1fr) 150px; gap: 0 16px; font-size: 12px; color: #5F5A52; border-bottom: 1px solid #E4DFD3; padding-bottom: 6px; margin-top: 6px">
+<span>Bloque · dónde</span>
+<div style="display: flex; justify-content: space-between"><span>−25 puntos</span><span>0</span><span>+25 puntos</span></div>
+<span>Nota (umbral 1.83)</span>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="22">
+<div style="display: grid; grid-template-columns: 250px minmax(0, 1fr) 150px; gap: 0 16px; align-items: center; height: 30px; border-bottom: 1px solid #F4F1EA">
+<span style="font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span>
+<div style="position: relative; height: 30px">
+<div style="position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1px; background: #CFC8B8"></div>
+<div style="position: absolute; top: 13px; height: 4px; border-radius: 2px; {{r.seg}}"></div>
+<div style="position: absolute; top: 9px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #1E1C19; {{r.p1}}"></div>
+<div style="position: absolute; top: 9px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; border: 2px solid #1E1C19; box-sizing: border-box; background: #FFFFFF; {{r.p2}}"></div>
+</div>
+<div style="display: flex; gap: 8px; align-items: center">
+<div style="position: relative; flex: 1; height: 8px; background: #F1EEE6; border-radius: 4px">
+<div style="position: absolute; top: 0; bottom: 0; border-radius: 4px; {{r.bar}}"></div>
+<div style="position: absolute; right: 0; top: -3px; bottom: -3px; width: 2px; background: #1E1C19"></div>
+</div>
+<span style="width: 38px; text-align: right; font-weight: 600; color: {{r.scoreColor}}">{{r.score}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 16px; font-weight: 700">Sin señales suficientes: 60 pruebas</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{empty}}" as="chip" hint-placeholder-count="12">
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px dashed #CFC8B8; color: #3F3B35">{{chip}}</span>
+</sc-for>
+</div>
+</div>
+</section>
+
+<!-- ================= BÚSQUEDA ================= -->
+<section style="background: #FFFFFF; border: 1px solid #E4DFD3; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; align-items: baseline">
+<div style="font-size: 22px; font-weight: 700">Búsqueda · 23/11 · 265 reglas</div>
+<div style="font-size: 13px; color: #5F5A52">4h · fase 1 · elige con lo anterior al corte y se comprueba en la validación</div>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 14px; color: #3F3B35">Cada finalista es un punto: a la derecha, ganó en la búsqueda; arriba, ganó en la validación. Las cruces son su margen.</div>
+<div style="position: relative; height: 420px; border-left: 1px solid #8A8478; border-bottom: 1px solid #8A8478; margin: 4px 0 26px 40px">
+<div style="position: absolute; left: 0; right: 0; top: 0; height: 53.8%; background: #F3F9F6"></div>
+<div style="position: absolute; left: 46.2%; top: 0; bottom: 0; width: 1px; background: #CFC8B8"></div>
+<div style="position: absolute; left: 0; right: 0; top: 53.8%; height: 1px; background: #CFC8B8"></div>
+<div style="position: absolute; left: 82.3%; top: 0; bottom: 0; width: 0; border-left: 2px dashed #A15C00"></div>
+<div style="position: absolute; left: 83.5%; top: 8px; width: 110px; font-size: 11px; line-height: 1.35; color: #7A4500">lo que gana la mejor de 265 por pura suerte</div>
+<div style="position: absolute; left: 8px; top: 8px; font-size: 11px; color: #0F5A47; font-weight: 600">ganó en la validación</div>
+<sc-for list="{{dots}}" as="d" hint-placeholder-count="5">
+<div style="position: absolute; height: 1px; background: {{d.color}}; opacity: 0.5; {{d.hx}}"></div>
+<div style="position: absolute; width: 1px; background: {{d.color}}; opacity: 0.5; {{d.vy}}"></div>
+<div style="position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: {{d.color}}; border: 2px solid #FFFFFF; box-sizing: border-box; {{d.pos}}"></div>
+<div style="position: absolute; font-size: 12px; font-weight: 600; color: #1E1C19; {{d.lab}}">{{d.short}}</div>
+</sc-for>
+<div style="position: absolute; left: 0; right: 0; bottom: -22px; display: flex; justify-content: space-between; font-size: 11px; color: #5F5A52"><span>−0.30 R</span><span>0</span><span>+0.35 R</span></div>
+<div style="position: absolute; left: -40px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: #5F5A52"><span>+0.35</span><span>0</span><span>−0.30</span></div>
+</div>
+<div style="text-align: center; font-size: 12px; color: #5F5A52">ventaja sobre el azar en la búsqueda (R por trade) →</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{finalists}}" as="f" hint-placeholder-count="5">
+<div style="display: flex; gap: 12px; align-items: flex-start; border: 1px solid #E4DFD3; border-radius: 10px; padding: 12px 14px">
+<span style="flex: none; width: 26px; height: 26px; border-radius: 50%; background: {{f.color}}; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{f.short}}</span>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div style="font-size: 14px; font-weight: 700">{{f.name}}</div>
+<div style="font-size: 12px; font-weight: 600; color: {{f.color}}">{{f.verdict}}</div>
+<div style="font-size: 12px; color: #5F5A52">vecinas que aguantan: {{f.nb}}</div>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const funnel = [
+      { n: 82, title: 'pruebas', text: '41 bloques × 2 lugares: en el contexto y dentro del paso 4.', color: '#1E1C19', bg: '#FFFFFF' },
+      { n: 22, title: 'se pudieron juzgar', text: '60 dejan menos de 50 señales en algún tramo.', color: '#1E1C19', bg: '#FFFFFF' },
+      { n: 11, title: 'mismo sentido en los dos tramos', text: '10 ayudan y 1 perjudica; las otras 11 se contradicen.', color: '#A15C00', bg: '#FFFBF3' },
+      { n: 0, title: 'pasan el umbral', text: 'La mejor, el medidor VPA en el contexto: 1.26 de 1.83.', color: '#6B665D', bg: '#F1EEE6' }
+    ];
+    const notes = [1.26, 1.07, 0.66, 0.58, 0.56, 0.44, 0.32, 0.26, 0.20, 0.15, -0.34, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const xs = (v) => 50 + v / 2.5 * 50;
+    let zeros = 0;
+    const strip = notes.map(v => {
+      const y = v === 0 ? 70 - 9 * (zeros++ % 7) : 70;
+      const color = v === 0 ? '#B9B2A3' : v > 0 ? '#1F6B57' : '#C2410C';
+      const shift = v === 0 ? Math.floor((zeros - 1) / 7) * 14 - 14 : 0;
+      return { style: 'left: calc(' + xs(v) + '% + ' + shift + 'px); top: ' + (y - 6) + 'px; background: ' + color };
+    });
+    const raw = [
+      ['Medidor VPA · contexto', 16.4, 14.3, 1.26], ['Flecha de respuesta · paso 4', 14.0, 7.7, 1.07],
+      ['EMA ordenadas · contexto', 7.5, 5.3, 0.66], ['Lado de la EMA 200 · paso 4', 22.3, 5.0, 0.58],
+      ['Medidor VPA · paso 4', 5.4, 5.7, 0.56], ['Lejos de la EMA 50 · paso 4', 5.2, 13.5, 0.44],
+      ['Lado de la EMA 200 · contexto', 16.7, 2.7, 0.32], ['EMA ordenadas · paso 4', 23.5, 1.9, 0.26],
+      ['Esfuerzo con resultado · paso 4', 2.6, 4.8, 0.20], ['Alligator despierto · paso 4', 1.6, 6.6, 0.15],
+      ['Cruza la EMA 20 · contexto', -7.7, -2.9, -0.34], ['Ruptura con volumen · contexto', -18.3, 8.5, 0],
+      ['Esfuerzo con resultado · contexto', -15.9, 17.1, 0], ['Alligator despierto · contexto', -15.6, 6.0, 0],
+      ['FVG nuevo · contexto', -15.5, 2.8, 0], ['Lado de la EMA 50 · paso 4', 12.3, -8.0, 0],
+      ['Alligator dormido · contexto', 10.6, -4.8, 0], ['Swing · paso 4', -7.5, 3.8, 0],
+      ['Tras un tramo · paso 4', -1.5, 6.4, 0], ['Swing · contexto', 4.4, -3.8, 0],
+      ['FVG nuevo · paso 4', -3.7, 5.1, 0], ['Lejos de la EMA 50 · contexto', 0.6, -0.7, 0]
+    ];
+    const px = (v) => Math.max(1, Math.min(99, 50 + v / 25 * 50));
+    const rows = raw.map(([name, t1, t2, score]) => {
+      const a = px(t1), b = px(t2);
+      const color = t1 > 0 && t2 > 0 ? '#1F6B57' : t1 < 0 && t2 < 0 ? '#C2410C' : '#B9B2A3';
+      const w = Math.abs(score) / 1.83 * 100;
+      return {
+        name, score: (score > 0 ? '+' : '') + score.toFixed(2),
+        scoreColor: score > 0 ? '#0F6A55' : score < 0 ? '#B4471E' : '#6B665D',
+        p1: 'left: ' + a + '%', p2: 'left: ' + b + '%',
+        seg: 'left: ' + Math.min(a, b) + '%; width: ' + Math.abs(a - b) + '%; background: ' + color,
+        bar: 'left: 0; width: ' + w + '%; background: ' + (score >= 0 ? '#1F6B57' : '#C2410C')
+      };
+    });
+    const empty = ['Barra divergente', 'AO tres barras', 'Ruptura de fractal', 'Sabio breakout', 'Ruptura de estructura', 'Order block',
+      'Breaker', 'Barrido de iguales', 'Martillo o estrella', 'Envolvente', 'Doji', 'y otros'];
+    const X = (v) => (v + 0.30) / 0.65 * 100;
+    const Y = (v) => 100 - (v + 0.30) / 0.65 * 100;
+    const clip = (v) => Math.max(0, Math.min(100, v));
+    const fin = [
+      ['1', 'Rombo de respuesta y envolvente', 0.0772, 0.0363, 0.231, 0.236, '#1F6B57', 'Candidata a la fase 2', '35 de 39'],
+      ['2', 'Flecha de respuesta y envolvente', -0.0062, 0.0079, 0.066, 0.059, '#A15C00', 'Frágil: sus vecinas no aguantan', '20 de 44'],
+      ['3', 'Volumen alto, objetivo 5R', -0.0288, 0.1042, 0.207, 0.254, '#A15C00', 'Frágil: sus vecinas no aguantan', '8 de 33'],
+      ['4', 'Volumen alto y rombo de respuesta', -0.0334, 0.0023, 0.143, 0.157, '#A15C00', 'Frágil: sus vecinas no aguantan', '4 de 44'],
+      ['5', 'Martillo y rombo de respuesta', 0.0026, -0.0644, 0.111, 0.120, '#C2410C', 'Descartar: pierde en la validación', '16 de 38']
+    ];
+    const dots = fin.map(([short, name, x, y, mx, my, color]) => {
+      const cx = X(x), cy = Y(y);
+      const x0 = clip(X(x - mx)), x1 = clip(X(x + mx)), y0 = clip(Y(y + my)), y1 = clip(Y(y - my));
+      return {
+        short, color,
+        pos: 'left: ' + cx + '%; top: ' + cy + '%',
+        hx: 'left: ' + x0 + '%; width: ' + (x1 - x0) + '%; top: ' + cy + '%',
+        vy: 'left: ' + cx + '%; top: ' + y0 + '%; height: ' + (y1 - y0) + '%',
+        lab: 'left: calc(' + cx + '% + 12px); top: calc(' + cy + '% - 20px)'
+      };
+    });
+    const finalists = fin.map(([short, name, , , , , color, verdict, nb]) => ({ short, name, color, verdict, nb }));
+    return { funnel, strip, rows, empty, dots, finalists };
+  }
+}
+</script>
+</body>
+</html>

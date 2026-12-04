@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Diagnóstico de problemas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1E4FD8}a:hover{color:#133A9E}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1060px; box-sizing: border-box; background: #FFFFFF; font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: #131722; display: flex; flex-direction: column">
+
+  <div style="padding: 32px 48px 24px; border-bottom: 1px solid #E0E3EB; display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 12px; font-weight: 700; color: #A3162A; letter-spacing: 0.06em">DIAGNÓSTICO</div>
+    <h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.01em">¿Qué está pasando?</h1>
+    <p style="margin: 0; font-size: 15px; color: #434651">Elige el síntoma y responde. Cada pregunta se contesta mirando la pantalla, sin abrir código.</p>
+  </div>
+
+  <div style="flex: 1; display: flex; min-height: 0">
+    <div style="width: 380px; flex-shrink: 0; box-sizing: border-box; padding: 24px; border-right: 1px solid #E0E3EB; background: #FAFBFC; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{symptoms}}" as="s" hint-placeholder-count="6">
+        <button onClick="{{ s.pick }}" style="{{ s.style }}">
+          <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: {{ s.tagColor }}">{{ s.app }}</span>
+          <span style="font-size: 15px; font-weight: 600; text-align: left">{{ s.title }}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="flex: 1; min-width: 0; padding: 32px 48px; display: flex; gap: 40px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0 0 6px; font-size: 22px; font-weight: 600">{{cur.title}}</h2>
+
+        <sc-for list="{{done}}" as="d" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 10px; background: #F3F6FD">
+            <span style="width: 26px; height: 26px; border-radius: 13px; background: #089981; color: #FFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0">✓</span>
+            <span style="flex: 1; font-size: 14px; color: #2A2E39">{{ d.q }}</span>
+            <span style="font-size: 13px; font-weight: 600; color: #434651">{{ d.a }}</span>
+          </div>
+        </sc-for>
+
+        <sc-if value="{{asking}}" hint-placeholder-val="{{ true }}">
+          <div style="padding: 24px; border-radius: 12px; border: 2px solid #1E4FD8; display: flex; flex-direction: column; gap: 18px">
+            <div style="display: flex; gap: 14px; align-items: flex-start">
+              <span style="width: 30px; height: 30px; border-radius: 15px; background: #1E4FD8; color: #FFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{qNo}}</span>
+              <span style="font-size: 18px; font-weight: 600; line-height: 1.4">{{q.q}}</span>
+            </div>
+            <div style="font-size: 14px; line-height: 1.5; color: #5D606B; padding-left: 44px">{{q.hint}}</div>
+            <div style="display: flex; gap: 12px; padding-left: 44px">
+              <button onClick="{{yes}}" style="width: 120px; height: 46px; border-radius: 8px; border: 1px solid #C9CEDB; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; color: #131722; cursor: pointer">Sí</button>
+              <button onClick="{{no}}" style="width: 120px; height: 46px; border-radius: 8px; border: 1px solid #C9CEDB; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; color: #131722; cursor: pointer">No</button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{found}}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 24px; border-radius: 12px; background: #E3F4EF; display: flex; flex-direction: column; gap: 10px">
+            <b style="font-size: 13px; letter-spacing: 0.05em; color: #066B5A">CAUSA PROBABLE</b>
+            <span style="font-size: 17px; font-weight: 600; color: #0B3D33">{{fix.cause}}</span>
+            <span style="font-size: 15px; line-height: 1.55; color: #0B3D33">{{fix.do}}</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{exhausted}}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 24px; border-radius: 12px; background: #FFF5E0; display: flex; flex-direction: column; gap: 10px">
+            <b style="font-size: 13px; letter-spacing: 0.05em; color: #7A4B00">NO ES NINGUNA DE ESTAS</b>
+            <span style="font-size: 15px; line-height: 1.55; color: #5C3900">Junta lo de la derecha y escribe a soporte. Con eso se reproduce el caso sin pedirte más.</span>
+          </div>
+        </sc-if>
+
+        <button onClick="{{reset}}" style="align-self: flex-start; margin-top: 4px; height: 40px; padding: 0 16px; border-radius: 8px; border: none; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: #1E4FD8; cursor: pointer">Empezar de nuevo</button>
+      </div>
+
+      <div style="width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="padding: 20px; border-radius: 12px; border: 1px solid #E0E3EB; display: flex; flex-direction: column; gap: 10px">
+          <b style="font-size: 14px">Para pedir ayuda, junta esto</b>
+          <div style="font-size: 13px; line-height: 1.55; color: #2A2E39; display: flex; flex-direction: column; gap: 6px">
+            <span>1 · La versión (abajo a la derecha del centro de ayuda).</span>
+            <span>2 · Una captura de la pantalla con el problema.</span>
+            <span>3 · Suite: bandeja › «Registro del servidor».</span>
+            <span>4 · App 1: la ventana negra del backend.</span>
+            <span>5 · Qué hiciste justo antes.</span>
+          </div>
+        </div>
+        <div style="padding: 20px; border-radius: 12px; background: #FDECEE; display: flex; flex-direction: column; gap: 8px">
+          <b style="font-size: 14px; color: #A3162A">Nunca envíes</b>
+          <span style="font-size: 13px; line-height: 1.55; color: #5A1520">Tus claves de Bybit o Alpaca, ni los archivos credentials.json o accounts.json. Soporte nunca las pide.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { s: 0, answers: [] }; }
+  renderVals() {
+    const D = [
+      { app: 'APP 1', title: 'No veo los footprints', checks: [
+        { q: '¿Está encendido «Order Flow» en la lista de Indicadores?', hint: 'Botón «Indicadores» del encabezado del gráfico.', bad: 'no', cause: 'El indicador está apagado.', do: 'Enciéndelo. Si ves la casilla marcada, apágalo y vuelve a encenderlo.' },
+        { q: '¿Ves el aviso «acerca el zoom para cargar los footprints»?', hint: 'Aparece arriba del gráfico cuando hay muchas velas en pantalla.', bad: 'si', cause: 'Hay más de 1,600 velas a la vista.', do: 'Acerca el zoom con la rueda o con doble clic sobre una vela. Desde 16 px por vela el footprint reemplaza a la vela.' },
+        { q: '¿La moneda tiene almacén de trades descargado?', hint: 'BTC, ETH, SOL, ARB y GALA lo traen. Las demás, si las bajaste en el Panel Order Flow.', bad: 'no', cause: 'Sin almacén solo hay velas.', do: 'Descarga sus días en el Panel Order Flow; el panel arma el almacén al terminar.' },
+        { q: '¿La fecha simulada es posterior al último día descargado?', hint: 'El panel dice hasta qué día llega cada moneda.', bad: 'si', cause: 'Esos días todavía no están en el almacén.', do: 'Pon al día la moneda desde el panel, o simula en una fecha anterior.' }
+      ]},
+      { app: 'APP 1', title: 'Algo nuevo no aparece o se queda «Cargando…»', checks: [
+        { q: '¿Reiniciaste el backend (9000) después de actualizar?', hint: 'La ventana negra del backend.', bad: 'no', cause: 'Corre el backend de antes.', do: 'Ciérralo y ábrelo con «1.start_backtester.bat». Luego recarga la página.' },
+        { q: '¿Hay dos backends en el puerto 9000?', hint: 'Pasa si uno quedó abierto sin ventana a la vista.', bad: 'si', cause: 'Responde el backend viejo.', do: 'Ciérralos los dos y abre uno solo. La guía muestra cómo verlos en PowerShell.' },
+        { q: '¿Recargaste la página después del cambio?', hint: 'Ctrl + F5 recarga sin usar lo guardado.', bad: 'no', cause: 'La página es la de antes.', do: 'Recárgala con Ctrl + F5.' }
+      ]},
+      { app: 'APP 1', title: 'La ventana del Observador no se abre', checks: [
+        { q: '¿El navegador muestra «ventana emergente bloqueada»?', hint: 'Un icono a la derecha de la barra de dirección.', bad: 'si', cause: 'El navegador bloquea las ventanas de App 1.', do: 'Permite ventanas emergentes para localhost:5173 y pulsa otra vez «Ventana aparte».' }
+      ]},
+      { app: 'SUITE', title: 'La semiautomática no envió la orden', checks: [
+        { q: '¿Está encendido el interruptor general de la central?', hint: 'Semáforos › tablero en vivo.', bad: 'no', cause: 'La central está apagada.', do: 'Enciéndelo; pide la palabra de confirmación.' },
+        { q: '¿Esa moneda tiene un ticket listo o la estrategia está en automática?', hint: 'Semáforos › Estrategias › la tarjeta.', bad: 'no', cause: 'Sin ticket ni automática la señal solo avisa.', do: 'Deja un ticket o enciende la automática para esa estrategia.' },
+        { q: '¿La cuenta activa es Real sin el permiso de Real?', hint: 'El enlace de la tarjeta dice «cuenta Real: solo avisa».', bad: 'si', cause: 'Sin permiso, la central solo envía en Demo.', do: 'Activa la Demo, o permite Real en el tablero si de verdad quieres operar con dinero.' },
+        { q: '¿La señal dice «solo avisó» con un motivo?', hint: 'Semáforos › Señales.', bad: 'si', cause: 'La frenó un freno.', do: 'El motivo dice cuál: llegó tarde, el precio se alejó más de 0.5 ATR, ya hay una posición, el bot en pausa o el tope del día.' }
+      ]},
+      { app: 'SUITE', title: 'El bot no responde', checks: [
+        { q: '¿Está abierto el bot (puerto 5000)?', hint: 'La barra común muestra la salud del bot.', bad: 'no', cause: 'El bot está cerrado.', do: 'Ábrelo. La suite lo vuelve a leer sola.' },
+        { q: '¿Lo reiniciaste después de actualizar?', hint: 'Algunos cambios del bot lo piden.', bad: 'no', cause: 'Corre la versión anterior.', do: 'Ciérralo y ábrelo de nuevo.' },
+        { q: '¿El registro dice «Too many visits»?', hint: 'Bandeja › Registro del servidor.', bad: 'si', cause: 'Bybit limita los pedidos.', do: 'Espera un minuto: la suite reintenta sola.' }
+      ]},
+      { app: 'SUITE', title: 'Una posición aparece «SIN STOP»', checks: [
+        { q: '¿El aviso crítico sigue después de 20 segundos?', hint: 'El bot intenta ponerlo solo.', bad: 'si', cause: 'Bybit no aceptó el stop.', do: 'Ponlo desde su etiqueta en el gráfico o desde Bot › Cabina. Si no se puede, ciérrala: una posición sin stop es dinero sin límite.' }
+      ]}
+    ];
+    const st = this.state;
+    const cur = D[st.s];
+    const answers = st.answers;
+    let fix = null;
+    answers.forEach((a, k) => { if (!fix && a === cur.checks[k].bad) fix = cur.checks[k]; });
+    const qi = answers.length;
+    const asking = !fix && qi < cur.checks.length;
+    const answer = (v) => () => this.setState({ answers: answers.concat([v]) });
+    return {
+      symptoms: D.map((d, k) => ({
+        app: d.app, title: d.title,
+        tagColor: d.app === 'SUITE' ? '#066B5A' : '#1E4FD8',
+        pick: () => this.setState({ s: k, answers: [] }),
+        style: 'display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 60px; padding: 12px 14px; border-radius: 10px; font: inherit; color: #131722; cursor: pointer; ' + (k === st.s ? 'background: #FFFFFF; border: 2px solid #1E4FD8' : 'background: #FFFFFF; border: 1px solid #E0E3EB')
+      })),
+      cur,
+      done: answers.map((a, k) => ({ q: cur.checks[k].q, a: a === 'si' ? 'Sí' : 'No' })),
+      asking,
+      q: asking ? cur.checks[qi] : { q: '', hint: '' },
+      qNo: qi + 1,
+      found: !!fix,
+      fix: fix || { cause: '', do: '' },
+      exhausted: !fix && !asking,
+      yes: answer('si'),
+      no: answer('no'),
+      reset: () => this.setState({ answers: [] })
+    };
+  }
+}
+</script>
+</body>
+</html>

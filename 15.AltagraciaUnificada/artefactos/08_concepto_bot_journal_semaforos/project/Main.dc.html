@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Concepto: Bot, Journal y Semáforos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 1800px; box-sizing: border-box; padding: 40px 56px; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; gap: 26px">
+
+<header style="display: flex; justify-content: space-between; align-items: flex-start; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 10px; max-width: 830px">
+<div style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #5F6670">
+<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-weight: 600; color: #1F2328">Altagracia Trading Suite</span>
+<span>App 12 · concepto visual · 29 de noviembre de 2026</span>
+</div>
+<h1 style="margin: 0; font-size: 34px; line-height: 1.18; font-weight: 600; letter-spacing: -0.4px">Bot, Journal y Semáforos: que se entiendan de un vistazo</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4A5059">Las tres partes con una misma forma de trabajar: lo urgente arriba, gráficas en lugar de tablas largas y el detalle en un panel al lado, sin bajar. Con el estilo Nítido de App 1 y pensado para tu pantalla de 1366 × 768.</p>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px">
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E4E5E5; color: #3B4048">Formatos de TradeZella, TraderSync, Tradervue, Trademetria y TraderMake</span>
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E4E5E5; color: #3B4048">Sin funciones de IA</span>
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E4E5E5; color: #3B4048">Lo esencial sin desplazarse a 1366 × 768</span>
+<span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E4E5E5; color: #3B4048">Los cinco estilos de App 1</span>
+</div>
+</div>
+<nav aria-label="Pantallas de este lienzo" style="width: 340px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 7px">
+<div style="font-size: 12px; font-weight: 600; color: #5F6670; margin-bottom: 2px">En este lienzo</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">1</span>Concepto (esta página)</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span>Bot · Cabina en vivo</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">3</span>Bot · Configuración</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">4</span>Journal · Resumen</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">5</span>Journal · Trades y ficha del trade</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">6</span>Semáforos · Tablero en vivo</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">7</span>Semáforos · Estrategias y armar</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 20px; height: 20px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center">8</span>Piezas del sistema visual</div>
+</nav>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Lo que hoy lo vuelve tedioso</h2>
+<span style="font-size: 12px; color: #5F6670">Revisado en el código actual: BotView, BotConfig, JournalView y CentralView</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">Páginas largas sin jerarquía</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">El estado del bot son cuatro tablas apiladas y los Semáforos, siete secciones una debajo de otra. Lo importante queda abajo y hay que ir a buscarlo.</p>
+<div style="font-size: 11px; color: #5F6670">Hoy: <span style="font-family: Consolas, monospace; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #3B4048">Avisos · Posiciones · Órdenes · Alertas</span></div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2l6.2 11H1.8z" /><path d="M8 6.5v3.2M8 11.6v.01" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">Lo urgente no resalta</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">«Credenciales: Configuradas» pesa lo mismo que el modo de la cuenta, y el riesgo del día no está en Estado. Una posición sin stop es una celda roja dentro de una tabla.</p>
+<div style="font-size: 11px; color: #5F6670">Hoy: <span style="font-family: Consolas, monospace; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #D21F35">sin SL</span> en la columna SL</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="4" r="1.8" /><circle cx="12" cy="5" r="1.8" /><circle cx="7" cy="12" r="1.8" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">Acciones repartidas</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">Armar está en «Estrategias guardadas», desarmar al final en «Armadas» y el ticket en la tabla. Cerrar o mover el SL solo se hace desde el gráfico.</p>
+<div style="font-size: 11px; color: #5F6670">Hoy: tres lugares para una estrategia</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">Códigos en lugar de palabras</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">Se muestra lo que guarda el bot, tal cual, y hay que traducirlo de memoria.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 4px">
+<span style="font-family: Consolas, monospace; font-size: 11px; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #3B4048">BLOCKED_ORIGIN:ORDERFLOW</span>
+<span style="font-family: Consolas, monospace; font-size: 11px; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #3B4048">success</span>
+<span style="font-family: Consolas, monospace; font-size: 11px; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #3B4048">Buy</span>
+<span style="font-family: Consolas, monospace; font-size: 11px; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #3B4048">WATCHLIST · SWING_DETECTOR</span>
+<span style="font-family: Consolas, monospace; font-size: 11px; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #3B4048">DISABLED</span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7l3.5 3.5L11.5 7M3 13.5h10" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">El detalle obliga a bajar</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">Al elegir un trade, su detalle aparece debajo de una tabla de 14 columnas. La decisión, la regla y las 58 medidas van en texto corrido.</p>
+<div style="font-size: 11px; color: #5F6670">Hoy: tabla larga y el detalle al final</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.8" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">Todo se lee, casi nada se ve</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">El P&amp;L es un número de color: no hay calendario ni barra hacia el stop o el objetivo, y los cuadros del semáforo no dicen qué capa es cada uno.</p>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5F6670">Hoy:
+<span style="display: inline-flex; flex-direction: column; gap: 2px"><span style="width: 10px; height: 10px; background: #2962FF"></span><span style="width: 10px; height: 10px; border: 1.5px solid #00796B; box-sizing: border-box"></span><span style="width: 10px; height: 10px; background: #F57C00"></span></span>
+cuadros sin nombre</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v8H6l-3.5 2.5z" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">Confirmaciones del navegador</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">Cada cambio abre una ventana del navegador con un párrafo. No muestra el antes y el después, ni la cuenta (DEMO o REAL) en grande.</p>
+<div style="font-size: 11px; color: #5F6670">Hoy: <span style="font-family: Consolas, monospace; background: #F2F3F5; padding: 1px 5px; border-radius: 4px; color: #3B4048">window.confirm(…)</span></div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: #FDECEE; color: #D21F35; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10M3 6.5h10M3 9.5h10M3 12.5h6" /></svg></span>
+<span style="font-size: 13px; font-weight: 600">Explicaciones siempre abiertas</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #4A5059">«Qué significa cada cosa» y los párrafos bajo cada tabla ocupan pantalla todo el tiempo, aunque ya se sepan.</p>
+<div style="font-size: 11px; color: #5F6670">Hoy: cinco párrafos fijos en Semáforos</div>
+</div>
+
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Seis principios</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; gap: 12px">
+<span style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #2962FF; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">1</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Lo urgente, siempre a la vista</span><span style="font-size: 12px; line-height: 1.5; color: #4A5059">La cuenta activa (DEMO o REAL), el P&amp;L abierto, el riesgo del día y las posiciones sin stop van arriba, en todas las pantallas.</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; gap: 12px">
+<span style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #2962FF; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Una pantalla, una pregunta</span><span style="font-size: 12px; line-height: 1.5; color: #4A5059">Cabina: ¿cómo está mi cuenta ahora? Resumen: ¿cómo me fue? Tablero: ¿qué está cerca de dar señal?</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; gap: 12px">
+<span style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #2962FF; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">3</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Ver antes que leer</span><span style="font-size: 12px; line-height: 1.5; color: #4A5059">Barras hacia el stop y el objetivo, calendario de P&amp;L, curva y luces con nombre. El texto queda corto y las explicaciones, en un ícono de ayuda.</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; gap: 12px">
+<span style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #2962FF; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">4</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">El detalle se abre al lado</span><span style="font-size: 12px; line-height: 1.5; color: #4A5059">Un panel lateral con pestañas. La lista no se mueve y nunca hay que bajar a buscar lo que se eligió.</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; gap: 12px">
+<span style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #2962FF; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">5</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">Palabras, no códigos</span><span style="font-size: 12px; line-height: 1.5; color: #4A5059">«Bloqueada: origen no permitido», «Largo», «Desactivada». Confirmaciones propias que muestran antes → después y la cuenta.</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; gap: 12px">
+<span style="width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: #2962FF; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">6</span>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; font-weight: 600">El estilo de App 1</span><span style="font-size: 12px; line-height: 1.5; color: #4A5059">Nítido por defecto y los otros cuatro estilos: una sola letra, color solo en los datos, íconos de línea. Nada de IA.</span></div>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Cómo se organiza</h2>
+<span style="font-size: 12px; color: #5F6670">Una barra común arriba; cada parte con sus pestañas</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="height: 44px; border: 1px solid #E4E5E5; border-radius: 8px; padding: 0 12px; display: flex; align-items: center; gap: 6px; font-size: 12px; background: #FFFFFF">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-weight: 600; margin-right: 14px">Altagracia</span>
+<span style="padding: 6px 10px; color: #5F6670">Gráfico</span>
+<span style="padding: 6px 10px; color: #5F6670">Watchlist</span>
+<span style="padding: 6px 10px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Semáforos</span>
+<span style="padding: 6px 10px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Journal</span>
+<span style="padding: 6px 10px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Bot</span>
+<span style="padding: 6px 10px; color: #5F6670">Más ▾</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-weight: 600"><span style="width: 7px; height: 7px; border-radius: 50%; background: #F59E0B"></span>DEMO · Cuenta principal</span>
+<span style="color: #5F6670; margin-left: 8px">Abierto <b style="color: #D21F35">−0.44</b></span>
+<span style="color: #5F6670; margin-left: 8px">Hoy <b style="color: #067D69">+18.42</b></span>
+<span style="display: inline-flex; align-items: center; gap: 5px; color: #5F6670; margin-left: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot <span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bybit <span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Datos</span>
+<span style="margin-left: 8px; padding: 5px 10px; border: 1px solid #F3B5BC; border-radius: 6px; color: #D21F35; font-weight: 600">Pausar</span>
+</div>
+<div style="font-size: 12px; color: #5F6670; margin-top: -6px">La barra superior es la misma en las tres partes: los módulos a la izquierda; a la derecha, la cuenta activa, el P&amp;L abierto y el de hoy, la salud del bot y «Pausar». El Journal deja de estar dentro de Bot.</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+
+<div style="border: 1px solid #E4E5E5; border-radius: 10px; overflow: hidden">
+<div style="padding: 10px 14px; background: #F7F8FA; border-bottom: 1px solid #E4E5E5; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600">Semáforos</span><span style="font-size: 11px; color: #5F6670">hoy: un módulo con 7 secciones</span></div>
+<div style="padding: 10px 14px; display: flex; flex-direction: column; gap: 9px; font-size: 12px; line-height: 1.45">
+<div><b>Tablero en vivo</b> <span style="color: #4A5059">· ¿qué está cerca de dar señal? Mapa de proximidad y tabla por etapas.</span></div>
+<div><b>Estrategias</b> <span style="color: #4A5059">· guardar, armar, ticket y desarmar en un solo lugar.</span></div>
+<div><b>Señales</b> <span style="color: #4A5059">· cada señal con lo que se hizo con ella y por qué.</span></div>
+</div>
+</div>
+
+<div style="border: 1px solid #E4E5E5; border-radius: 10px; overflow: hidden">
+<div style="padding: 10px 14px; background: #F7F8FA; border-bottom: 1px solid #E4E5E5; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600">Journal</span><span style="font-size: 11px; color: #5F6670">hoy: una sección dentro de Bot</span></div>
+<div style="padding: 10px 14px; display: flex; flex-direction: column; gap: 9px; font-size: 12px; line-height: 1.45">
+<div><b>Resumen</b> <span style="color: #4A5059">· ¿cómo me fue? Tarjetas, curva, calendario y desgloses.</span></div>
+<div><b>Trades</b> <span style="color: #4A5059">· lista por día con filtros; el detalle en un panel al lado.</span></div>
+<div><b>Días</b> <span style="color: #4A5059">· cada día con su curva, sus trades y una nota.</span></div>
+<div><b>Informes</b> <span style="color: #4A5059">· qué distingue a las ganadoras y la regla del laboratorio.</span></div>
+</div>
+</div>
+
+<div style="border: 1px solid #E4E5E5; border-radius: 10px; overflow: hidden">
+<div style="padding: 10px 14px; background: #F7F8FA; border-bottom: 1px solid #E4E5E5; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 600">Bot</span><span style="font-size: 11px; color: #5F6670">hoy: Estado, Journal y Configuración</span></div>
+<div style="padding: 10px 14px; display: flex; flex-direction: column; gap: 9px; font-size: 12px; line-height: 1.45">
+<div><b>Cabina</b> <span style="color: #4A5059">· ¿cómo está mi cuenta ahora? Posiciones con su barra al SL y al TP.</span></div>
+<div><b>Actividad</b> <span style="color: #4A5059">· órdenes, alertas y avisos en una línea de tiempo.</span></div>
+<div><b>Configuración</b> <span style="color: #4A5059">· riesgo, orígenes, monedas, cuentas, celulares y ejecución, por secciones.</span></div>
+</div>
+</div>
+
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Lo que se toma de cada referencia</h2>
+<span style="font-size: 12px; color: #5F6670">Solo sus formatos visuales</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px">
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45; color: #4A5059">
+<span style="font-size: 14px; font-weight: 600; color: #1F2328">TradeZella</span>
+<span>Calendario con el P&amp;L de cada día y el resumen de la semana.</span>
+<span>Tarjetas con su mini-gráfica: anillo, medio arco, barras.</span>
+<span>Trades con su resultado en pastillas.</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45; color: #4A5059">
+<span style="font-size: 14px; font-weight: 600; color: #1F2328">TraderSync</span>
+<span>Filtros como botones arriba de todo.</span>
+<span>La ficha del trade junto a su gráfico, con lo que pasó durante el trade.</span>
+<span>Días ganadores y perdedores a color.</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45; color: #4A5059">
+<span style="font-size: 14px; font-weight: 600; color: #1F2328">Tradervue</span>
+<span>El diario por día, con su curva y sus trades.</span>
+<span>Lo máximo a favor y en contra de cada trade.</span>
+<span>Estadísticas por hora del día.</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45; color: #4A5059">
+<span style="font-size: 14px; font-weight: 600; color: #1F2328">Trademetria</span>
+<span>Tema claro y limpio, en tarjetas blancas.</span>
+<span>Cada tarjeta con su mini-gráfica y su porcentaje.</span>
+<span>El P&amp;L de cada día en barras.</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.45; color: #4A5059">
+<span style="font-size: 14px; font-weight: 600; color: #1F2328">TraderMake.money</span>
+<span>Pensado para cripto: el resultado por moneda.</span>
+<span>Comisiones dentro del P&amp;L, siempre neto.</span>
+<span>Muchos datos por trade, ordenados en grupos.</span>
+</div>
+</div>
+<div style="font-size: 12px; color: #4A5059">Ninguna función de IA de esas páginas. Los hallazgos del Journal salen de la estadística que la suite ya tiene: ganadoras contra perdedoras y la regla del laboratorio, con su aviso de muestra pequeña.</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Orden para construirlo</h2>
+<div style="display: flex; align-items: stretch; gap: 10px">
+<div style="flex: 1; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: #1F4FE0">FASE 1</span>
+<span style="font-size: 14px; font-weight: 600">Base común</span>
+<span style="font-size: 12px; line-height: 1.45; color: #4A5059">Barra superior, pestañas, tarjetas, confirmación propia y estados vacíos.</span>
+<span style="align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 600">Solo la página</span>
+</div>
+<div style="display: flex; align-items: center; color: #9FA3A9"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" /></svg></div>
+<div style="flex: 1; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: #1F4FE0">FASE 2</span>
+<span style="font-size: 14px; font-weight: 600">Bot</span>
+<span style="font-size: 12px; line-height: 1.45; color: #4A5059">Cabina en vivo, Actividad y la configuración por secciones.</span>
+<span style="align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 600">El bot no cambia</span>
+</div>
+<div style="display: flex; align-items: center; color: #9FA3A9"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" /></svg></div>
+<div style="flex: 1; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: #1F4FE0">FASE 3</span>
+<span style="font-size: 14px; font-weight: 600">Journal</span>
+<span style="font-size: 12px; line-height: 1.45; color: #4A5059">Resumen con calendario y Trades con su panel lateral; después Días e Informes.</span>
+<span style="align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 600">El servidor no cambia</span>
+</div>
+<div style="display: flex; align-items: center; color: #9FA3A9"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" /></svg></div>
+<div style="flex: 1; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: #1F4FE0">FASE 4</span>
+<span style="font-size: 14px; font-weight: 600">Semáforos</span>
+<span style="font-size: 12px; line-height: 1.45; color: #4A5059">Mapa de proximidad, tabla por etapas y «Armar» en un solo panel.</span>
+<span style="align-self: flex-start; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 600">El servidor no cambia</span>
+</div>
+</div>
+<div style="font-size: 12px; color: #4A5059">Opcional, con un cambio pequeño en el servidor: etiquetas en cada trade y una nota por día. No se tocan el gráfico, la pestaña «Cocina» ni el panel de trading.</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":1800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

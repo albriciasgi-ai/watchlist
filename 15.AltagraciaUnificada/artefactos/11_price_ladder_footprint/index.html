@@ -1,0 +1,915 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Price ladder y footprint</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Concepto: una columna de lectura de unos 70 caracteres; el simulador, que es el centro de la página, ocupa todo el ancho de la columna y se lee como la App 1 (estilo Nítido). Tablas y fases en grillas que se apilan en el teléfono. */
+:root {
+  --bg: #F5F6F8;
+  --surface: #FFFFFF;
+  --ink: #1F2328;
+  --muted: #5F6670;
+  --line: #E4E7EC;
+  --accent: #2962FF;
+  --accent-soft: #E8EEFF;
+  --up: #089981;
+  --down: #F23645;
+  --warn: #B45309;
+  --gold: #C9A05C;
+  --heat-1: #EFEAFB;
+  --heat-2: #BBA8EC;
+  --heat-3: #7C5CD6;
+  --heat-4: #3B2385;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F131B; --surface: #131722; --ink: #D1D4DC; --muted: #8B93A5; --line: #242936;
+    --accent: #5B8CFF; --accent-soft: #1B2540; --up: #22AB94; --down: #F7525F; --warn: #F5B70B; --gold: #C9A05C;
+    --heat-1: #1D1B33; --heat-2: #3E2F78; --heat-3: #8B6FE0; --heat-4: #E6DBFF;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F131B; --surface: #131722; --ink: #D1D4DC; --muted: #8B93A5; --line: #242936;
+  --accent: #5B8CFF; --accent-soft: #1B2540; --up: #22AB94; --down: #F7525F; --warn: #F5B70B; --gold: #C9A05C;
+  --heat-1: #1D1B33; --heat-2: #3E2F78; --heat-3: #8B6FE0; --heat-4: #E6DBFF;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font); }
+.page { box-sizing: border-box; max-width: 912px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+.page > * { min-width: 0; }
+.prose { max-width: 70ch; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: 30px; font-weight: 650; letter-spacing: -0.01em; }
+h2 { font-size: 22px; font-weight: 650; }
+h3 { font-size: 16px; font-weight: 650; }
+p { margin: 0; }
+.stack { display: grid; gap: 14px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lead { font-size: 17px; color: var(--ink); }
+.muted { color: var(--muted); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Simulador */
+.sim { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 0; overflow: hidden; }
+.sim-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tab { font: 600 13px var(--font); color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+.tab:hover { color: var(--ink); background: var(--bg); }
+.tab[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.ctrls { display: flex; gap: 6px; align-items: center; }
+.btn { font: 600 13px var(--font); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+select.btn { padding-right: 6px; }
+.sim { min-width: 0; }
+.canvas-wrap { position: relative; min-width: 0; overflow: hidden; }
+canvas { display: block; width: 100%; max-width: 100%; }
+.sim-foot { display: grid; gap: 10px; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+.say-row { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.say { font-size: 15px; min-height: 1.6em; min-width: 0; flex: 1 1 320px; }
+.stepc { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.chip { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--ink); }
+.chip b { color: var(--accent); font-weight: 650; }
+.lesson { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* Resumen */
+.summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sum-item { display: grid; gap: 6px; align-content: start; padding-top: 10px; border-top: 2px solid var(--ink); min-width: 0; }
+.sum-item p { font-size: 14px; }
+@media (max-width: 760px) { .summary { grid-template-columns: minmax(0, 1fr); } }
+
+/* Tablas y notas */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+thead th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--bg); }
+tbody th { font-weight: 600; color: var(--muted); white-space: nowrap; }
+.cmp { min-width: 640px; }
+.cmp td { width: 30%; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 6px; margin-left: 4px; }
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.notes p { font-size: 14px; color: var(--muted); }
+.notes b { color: var(--ink); }
+@media (max-width: 640px) { .notes { grid-template-columns: minmax(0, 1fr); } }
+
+/* Evidencia */
+.ev { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.ev-item { display: grid; gap: 4px; align-content: start; min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.ev-h { font-weight: 650; font-size: 14px; }
+.ev-item p { font-size: 14px; color: var(--muted); }
+@media (max-width: 640px) { .ev { grid-template-columns: minmax(0, 1fr); } }
+
+/* Uso */
+.uso { min-width: 600px; }
+.uso td:nth-child(3) { white-space: nowrap; }
+.uso ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 9px; border: 1px solid currentColor; }
+.pill.high { color: var(--up); }
+.pill.mid { color: var(--accent); }
+.pill.low { color: var(--warn); }
+.pill.none { color: var(--muted); }
+
+/* Plan */
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.flow-col { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.flow-h { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.flow-box { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+.flow-arrow { align-self: center; color: var(--muted); font-size: 20px; }
+@media (max-width: 760px) {
+  .flow { grid-template-columns: minmax(0, 1fr); }
+  .flow-arrow { transform: rotate(90deg); justify-self: start; padding-left: 12px; }
+}
+.phases { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.phase { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; }
+.ph-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ph-head h3 { flex: 1 1 auto; }
+.ph-n { font-family: var(--mono); font-weight: 700; font-size: 13px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 7px; }
+.phase p { font-size: 14px; color: var(--muted); }
+.order-note { font-size: 14px; color: var(--muted); }
+.order-note b { color: var(--ink); }
+.limits { margin: 0; padding-left: 18px; display: grid; gap: 8px; max-width: 70ch; }
+.limits li { font-size: 14px; color: var(--muted); }
+.limits b { color: var(--ink); }
+
+/* Fuentes */
+.sources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
+.sources > div { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.sources ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.sources a { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .sources { grid-template-columns: minmax(0, 1fr); } }
+
+/* Medida */
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.fact-num { font-size: 24px; font-weight: 650; line-height: 1.1; }
+.fact p { font-size: 14px; }
+.bars { display: grid; gap: 6px; padding-top: 4px; }
+.bar-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 46px; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.bar-track { height: 10px; background: var(--line); border-radius: 2px; position: relative; overflow: hidden; }
+.bar-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--accent); }
+.bar-row .num { text-align: right; color: var(--ink); }
+.chart-card { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.chart-card figcaption p { font-size: 14px; }
+.chart-wrap { overflow-x: auto; }
+#depth { display: block; width: 100%; }
+#depth text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+#depth .lbl { font-family: var(--font); font-size: 11px; fill: var(--ink); font-weight: 600; }
+#depth .grid { stroke: var(--line); stroke-width: 1; }
+#depth .bid { fill: var(--up); }
+#depth .ask { fill: var(--down); }
+#depth .band { fill: var(--accent-soft); }
+#depth .band-lbl { fill: var(--accent); font-family: var(--font); font-weight: 600; }
+#depth .px { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 4 3; }
+.small { font-size: 13px; }
+code { font-family: var(--mono); font-size: 0.92em; background: var(--bg); padding: 0 4px; border-radius: 3px; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) { .facts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  h1 { font-size: 25px; }
+  .sim-bar { padding: 8px; }
+  .tab { padding: 4px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<main class="page">
+  <header class="stack prose">
+    <div class="eyebrow">Investigación · 13 de noviembre de 2026</div>
+    <h1>El price ladder y cómo encaja con nuestros footprints</h1>
+    <p class="lead">El footprint muestra lo que <b>se ejecutó</b> en cada precio. El price ladder muestra lo que <b>está esperando</b> en cada precio: las órdenes limit del libro. Mirarlos juntos responde una pregunta que el footprint solo no puede: quién recibió esa agresión y si la liquidez que se ve es real.</p>
+  </header>
+
+  <section class="summary" aria-label="Resumen">
+    <div class="sum-item">
+      <h3>Por qué importa</h3>
+      <p>Es la otra mitad del footprint. Dice qué pasa cuando el precio llega a tu nivel (si alguien absorbe, si la liquidez se retira, si el precio barre) y si tu orden limit se va a llenar donde crees.</p>
+    </div>
+    <div class="sum-item">
+      <h3>Qué no hace</h3>
+      <p>No predice la dirección a 15 minutos ni a 4 horas. Lo estudiado funciona en segundos, y hoy en Bybit entre 97.6% y 99.8% de lo que salía del libro cerca del precio se cancelaba sin ejecutarse.</p>
+    </div>
+    <div class="sum-item">
+      <h3>Cómo lo haríamos</h3>
+      <p>Grabar el libro completo de Bybit en el servidor de la suite, con unos 20 MB por moneda y día. Después vendrían un ladder junto al panel de trading y un mapa de liquidez en el gráfico de App 1. Y medidas del libro en el journal, para comprobar con tus trades si mejora tus entradas.</p>
+    </div>
+  </section>
+
+  <section class="stack" aria-labelledby="sim-title">
+    <div class="stack prose">
+      <h2 id="sim-title">Míralo funcionar</h2>
+      <p>Cinco situaciones típicas, con cifras ilustrativas de BTC en filas de 5 USD, el step de tus footprints de 1 minuto. A la derecha está el ladder; en el centro, el footprint de la vela; a la izquierda, el mapa de liquidez, que es el ladder visto en el tiempo.</p>
+    </div>
+    <div class="sim" id="sim">
+      <div class="sim-bar">
+        <div class="tabs" role="tablist" aria-label="Situaciones" id="tabs"></div>
+        <div class="ctrls">
+          <button class="btn primary" id="play" type="button" aria-label="Reproducir">▶ Reproducir</button>
+          <button class="btn" id="step" type="button" aria-label="Siguiente paso">Paso ›</button>
+          <select class="btn" id="speed" aria-label="Velocidad">
+            <option value="0.6">Lento</option>
+            <option value="1" selected>Normal</option>
+            <option value="1.8">Rápido</option>
+          </select>
+        </div>
+      </div>
+      <div class="canvas-wrap" id="wrap"><canvas id="cv" role="img" aria-label="Simulación del price ladder, el footprint y el mapa de liquidez"></canvas></div>
+      <div class="sim-foot">
+        <div class="say-row">
+          <p class="say" id="say" aria-live="polite"></p>
+          <span class="stepc" id="stepc"></span>
+        </div>
+        <div id="order" hidden><span class="chip">Tu orden <b id="o-size"></b> · delante tuyo <b id="o-ahead"></b> · llenada <b id="o-fill"></b></span></div>
+        <p class="lesson" id="lesson"></p>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--heat-3)"></i>Liquidez en espera (más oscuro, más BTC)</span>
+          <span><i class="dot" style="background:var(--up)"></i>Compra agresiva</span>
+          <span><i class="dot" style="background:var(--down)"></i>Venta agresiva</span>
+          <span><i class="sw" style="border:2px solid var(--warn)"></i>Orden retirada</span>
+          <span><i class="sw" style="border:2px solid var(--accent)"></i>Ejecución</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stack" aria-labelledby="lee-title">
+    <div class="stack prose">
+      <h2 id="lee-title">Tres vistas del mismo precio</h2>
+      <p>El footprint, el ladder y el mapa de liquidez miran lo mismo desde tres lados. Lo útil sale de cruzarlos: una venta agresiva grande que no mueve el precio, una oferta grande que nadie toca o un precio que se negocia mucho más de lo que mostraba.</p>
+    </div>
+    <div class="table-wrap">
+      <table class="cmp">
+        <thead><tr><th scope="col"></th><th scope="col">Footprint <span class="tag">ya lo tenemos</span></th><th scope="col">Price ladder</th><th scope="col">Mapa de liquidez</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Muestra</th><td>Lo ejecutado en cada precio de la vela: venta y compra agresivas</td><td>Las órdenes limit que esperan en cada precio, en este momento</td><td>El ladder grabado en el tiempo, detrás de las velas</td></tr>
+          <tr><th scope="row">Es</th><td>Un hecho: ya pasó y no se retira</td><td>Una intención: se mueve o se cancela en milisegundos</td><td>La historia de esas intenciones: qué estuvo y cuánto duró</td></tr>
+          <tr><th scope="row">Responde</th><td>¿Quién empujó y cuánto?</td><td>¿Quién espera, dónde y cuánto hay delante de mi orden?</td><td>¿La liquidez de mi nivel lleva horas o apareció recién?</td></tr>
+          <tr><th scope="row">En Bybit</th><td>Trades en vivo y archivos diarios, ya en <code>OrderFlowData</code></td><td>Libro de 1, 50, 200 o 1000 niveles, o el completo</td><td>Lo que grabemos, o los archivos diarios del libro de Bybit</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="notes">
+      <p><b>Bybit da el libro sumado por precio.</b> Se ve «45 BTC en 68,770», no las órdenes una por una ni su lugar en la cola, como sí da CME. Por eso la cola y los icebergs se estiman; no se ven directo.</p>
+      <p><b>Las órdenes RPI no están en el libro público.</b> Son de creadores de mercado y solo se emparejan con órdenes de la web o la app de Bybit. Desde junio de 2026, también con órdenes API que lo piden. El bot opera por API: el libro que le importa es el público.</p>
+    </div>
+  </section>
+
+  <section class="stack" aria-labelledby="medida-title">
+    <div class="stack prose">
+      <div class="eyebrow">Medido por nosotros · 13/11/2026, 06:53 a 07:14 UTC</div>
+      <h2 id="medida-title">Lo que mostró el libro real de Bybit</h2>
+      <p>Grabamos 15 minutos del WebSocket público de Bybit (BTC, ETH, SOL y XRP, solo lectura) y probamos el libro completo. Es una muestra corta y de madrugada en Colombia: sirve para dimensionar, no como estudio.</p>
+    </div>
+
+    <div class="facts">
+      <article class="fact">
+        <div class="fact-num num">97.6% a 99.8%</div>
+        <p>de lo que salió del libro cerca del precio se <b>canceló o se modificó</b>; no se ejecutó. Y es una cota baja: Bybit manda fotos cada 20 o 200 ms, y lo que entra y sale entre una y otra no se ve.</p>
+        <div class="bars" id="exec-bars" aria-label="Parte de lo retirado del libro que se ejecutó, por moneda"></div>
+      </article>
+      <article class="fact">
+        <div class="fact-num num">0.4 s</div>
+        <p>vivió en la mediana una orden grande de BTC en un solo precio: de 25 BTC (unos 1.75 M USD) o más. De 2,099 en 15 minutos, <b>96% se retiró sin ejecutarse</b> y solo 3 se negociaron. Agrupado en cubos de 2 pb (unos 14 USD), de 28 muros de 150 BTC o más se retiraron 24, con una vida mediana de 8 s.</p>
+      </article>
+      <article class="fact">
+        <div class="fact-num num">±0.4%</div>
+        <p>alcanzan en BTC los 1000 niveles que da el flujo normal. Solo 3 de cada 10 ticks tienen órdenes, así que 1000 niveles son unos ±300 USD. En ETH llegan a ±1.1%; en SOL (±12.5%) y XRP (±9.8%) mucho más, porque su tick es grande para su precio.</p>
+      </article>
+      <article class="fact">
+        <div class="fact-num num">7 a 17 MB</div>
+        <p>por moneda y día ocuparía el libro guardado en formato compacto: una foto por segundo en los cubos del footprint. En JSON comprimido, solo el de BTC pesa 342 MB por día.</p>
+      </article>
+    </div>
+
+    <figure class="chart-card">
+      <figcaption class="stack">
+        <h3>El libro completo de BTC: lo que hoy no vemos</h3>
+        <p class="muted">Foto de <code>/v5/market/full_orderbook</code> del 13/11 a las 07:14 UTC, con BTC en 69,094. Dinero en espera por cubos de 100 USD, de −5% a +5%. La franja azul es lo que alcanzan 1000 niveles. Desde agosto de 2026 Bybit da el libro completo: más de 20,000 niveles por lado, con un flujo que pesa lo mismo que el de 1000.</p>
+      </figcaption>
+      <div class="chart-wrap"><svg id="depth" role="img" aria-label="Perfil del libro completo de BTC en cubos de 100 USD"></svg></div>
+      <p class="muted small">Los dos mayores, 44 M USD de venta en 70,400 y 40.5 M de compra en 67,700, están a ±2%: donde suelen caer los niveles de tus perfiles, y fuera del libro de 1000 niveles. Es una sola foto: no dice si esos muros duran ni si el precio los respeta. Para eso hay que grabar.</p>
+    </figure>
+
+    <p class="prose muted small">Dato de paso: en todos los flujos el reloj del PC iba unos 2 s atrasado respecto a las marcas de Bybit. Para unir libro, trades y velas hay que usar las horas de Bybit, no las del PC.</p>
+  </section>
+
+  <section class="stack" aria-labelledby="ev-title">
+    <div class="stack prose">
+      <h2 id="ev-title">Lo que dice la evidencia</h2>
+      <p>No encontramos ningún estudio revisado por pares en que el libro prediga la dirección a 15 o 60 minutos después de costos. Lo que funciona vive en segundos. Lo que ya mides con el footprint y el delta, lo ejecutado, es lo que más informa en cripto.</p>
+    </div>
+    <div class="ev">
+      <div class="ev-item"><span class="ev-h">Segundos, no minutos</span><p>El desequilibrio del libro explica muy bien el movimiento del mismo instante y anticipa el siguiente cambio de precio. La ventaja dura unos dos cambios de precio. A 1 minuto, fuera de muestra, ya no predice: en las 100 mayores acciones del S&amp;P 500, el R² sale negativo (Cont, Cucuringu y Zhang, 2023).</p></div>
+      <div class="ev-item"><span class="ev-h">Peor con tick chico</span><p>En acciones de tick grande el siguiente movimiento se acierta con un AUC de 0.75 a 0.81; con tick chico, como BTC y ETH, de 0.58 a 0.64. En Coinbase, un modelo acertó 71% a 2 segundos, sobre todo en «sin cambio», y solo aportaban los 10 primeros niveles. En Binance Futures, uno a 3 segundos fue significativo en monedas chicas después de la comisión taker, pero no en BTC.</p></div>
+      <div class="ev-item"><span class="ev-h">Muros sin prueba</span><p>No hay un estudio revisado en cripto que compare los muros contra precios al azar. En acciones, los soportes y resistencias coinciden con picos de profundidad que ya están en el libro: el análisis técnico ubica liquidez, no predice dirección. En divisas, los niveles publicados rebotan alrededor de 61% de las veces, contra 56.2% de niveles al azar.</p></div>
+      <div class="ev-item"><span class="ev-h">Spoofing</span><p>En Coinbase, 31% de las órdenes grandes tuvo perfil sospechoso según una regla de detección. Estaban a 7.45 pb del mejor precio en promedio, nunca en el tope (Fabre y Challet, 2025). En exchanges como Bybit casi no hay persecución pública.</p></div>
+      <div class="ev-item"><span class="ev-h">Riesgo, más que dirección</span><p>El libro anticipa la volatilidad y el tamaño de las caídas mejor que la dirección. En la caída del 10/10/2025, la profundidad cerca del precio de BTC se hundió: entre 40% y más de 90%, según quién lo midió y en qué banda.</p></div>
+      <div class="ev-item"><span class="ev-h">Una sola bolsa</span><p>Bybit tiene cerca del 8% del volumen de derivados y del 15% de la profundidad de BTC a ±1% entre Binance, OKX y Bybit. Binance lidera la formación del precio. Para ejecutar en Bybit cuenta su libro; para leer el mercado, es una parte.</p></div>
+    </div>
+  </section>
+
+  <section class="stack" aria-labelledby="uso-title">
+    <div class="stack prose">
+      <h2 id="uso-title">Para qué nos serviría en tu trading</h2>
+      <p>Tu proceso decide en 4 horas, 1 hora y 15 minutos y entra con una orden limit. El libro aporta poco al contexto y mucho al momento en que el precio llega a tu nivel.</p>
+    </div>
+    <div class="table-wrap">
+      <table class="uso">
+        <thead><tr><th scope="col">Paso de tu proceso</th><th scope="col">Qué agrega el libro</th><th scope="col">Valor esperado</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Contexto en 4h y 1h</th><td>Poco: el libro cambia en segundos. El libro completo muestra muros a ±2%, como los de 70,400 y 67,700, pero hay que medir si duran.</td><td><span class="pill low">Bajo, por medir</span></td></tr>
+          <tr><th scope="row">Niveles del perfil</th><td>Si hay liquidez en espera en tu nivel y cuánto tiempo lleva ahí. Hoy "Resting Liquidity" en Elementos OF se estima con volumen ejecutado; con el libro se mide.</td><td><span class="pill mid">Medio, por medir</span></td></tr>
+          <tr><th scope="row">OI y FVG</th><td>Nada directo.</td><td><span class="pill none">Ninguno</span></td></tr>
+          <tr><th scope="row">La orden limit y la espera</th><td>
+            <ul>
+              <li>La cola delante de tu orden y si te llenarías.</li>
+              <li>Si la liquidez de tu nivel se retira al llegar el precio o si absorbe.</li>
+              <li>Si un barrido viene por un libro delgado.</li>
+              <li>Dónde poner el stop: detrás de liquidez que se negocia, no de un muro que parpadea.</li>
+            </ul>
+          </td><td><span class="pill high">Alto</span></td></tr>
+          <tr><th scope="row">Journal y Observador</th><td>Medidas del libro al decidir y al llenarse, como el desequilibrio cerca del precio, la profundidad, el muro más cercano y la cola. El informe diría si separan tus ganadoras de tus perdedoras.</td><td><span class="pill high">Alto: es como se sabe</span></td></tr>
+          <tr><th scope="row">Backtester (App 1)</th><td>Llenado realista de las limit. Hoy una limit se da por llena apenas la vela toca su precio: tus resultados simulados pueden estar inflados.</td><td><span class="pill high">Alto</span></td></tr>
+          <tr><th scope="row">Central de confluencia</th><td>Eventos del libro como condiciones: absorción en el nivel, muro retirado, libro delgado.</td><td><span class="pill mid">Medio</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose muted small">Lo que no conviene: scalping de segundos con el ladder. Con tus comisiones (VIP 0), ida y vuelta en taker cuesta 0.98 veces el ATR de una vela de 5 minutos de BTC y 2.59 veces el de 1 minuto.</p>
+  </section>
+
+  <section class="stack" aria-labelledby="como-title">
+    <div class="stack prose">
+      <h2 id="como-title">Cómo lo haríamos</h2>
+      <p>Con las reglas de la suite: lo que decide vive en el servidor, el gráfico es la pieza de App 1 y nada se copia. El libro entra por el servidor, se guarda en <code>OrderFlowData</code> y llega a la página ya armado.</p>
+    </div>
+    <div class="flow" aria-label="Recorrido de los datos del libro">
+      <div class="flow-col">
+        <div class="flow-h">Bybit</div>
+        <div class="flow-box">Libro completo por WebSocket (<code>orderbook.full</code>, cada 200 ms)</div>
+        <div class="flow-box">Foto inicial por REST (<code>full_orderbook</code>) al conectar y al reconectar</div>
+        <div class="flow-box">Trades (<code>publicTrade</code>), como hoy</div>
+      </div>
+      <div class="flow-arrow" aria-hidden="true">→</div>
+      <div class="flow-col">
+        <div class="flow-h">Servidor de la suite</div>
+        <div class="flow-box">Lleva el libro de cada moneda y revisa que no falte ningún cambio; si falta, vuelve a pedir la foto</div>
+        <div class="flow-box">Graba en formato compacto: el detalle cerca del precio cada segundo y una columna por minuto hasta ±5%</div>
+        <div class="flow-box">Detecta y anota eventos: muro retirado, recarga, absorción, libro delgado. Como el Swing: sin enviar nada</div>
+      </div>
+      <div class="flow-arrow" aria-hidden="true">→</div>
+      <div class="flow-col">
+        <div class="flow-h">Pantallas</div>
+        <div class="flow-box">Ladder junto al panel de trading, con tu orden y la cola</div>
+        <div class="flow-box">Mapa de liquidez detrás de las velas, en el <code>MiniChart</code> de App 1</div>
+        <div class="flow-box">App 1 lo reproduce con días grabados, sin futuro</div>
+      </div>
+    </div>
+
+    <ol class="phases">
+      <li class="phase">
+        <div class="ph-head"><span class="ph-n">0</span><h3>Probarlo sin código</h3><span class="pill none">Sin código</span></div>
+        <p>Tienes ATAS instalado y conectado a Bybit: su DOM, Smart DOM y DOM Levels muestran esto con datos reales. Un par de semanas mirando tus niveles en BTC y ETH cuando el precio llega dirían qué te sirve antes de construir nada.</p>
+      </li>
+      <li class="phase">
+        <div class="ph-head"><span class="ph-n">1</span><h3>Grabar el libro</h3><span class="pill mid">Mediano</span></div>
+        <p>Un proceso del servidor, con candado como el grabador de trades. Lleva el libro completo de las monedas de la suite y lo guarda compacto: unos 20 MB por moneda y día, 300 a 600 MB por día para unas 20 monedas. Conviene empezar pronto: la historia del libro no se puede bajar después con la misma profundidad.</p>
+      </li>
+      <li class="phase">
+        <div class="ph-head"><span class="ph-n">2</span><h3>Ladder en la suite</h3><span class="pill mid">Mediano</span></div>
+        <p>Un panel con compra y venta en espera, lo ejecutado por precio con el step del footprint, el último precio, tus órdenes y la cola estimada. Un clic en un precio lo pone en la orden Limit del panel; enviarla sigue pidiendo la confirmación de siempre. Sin modo de un clic.</p>
+      </li>
+      <li class="phase">
+        <div class="ph-head"><span class="ph-n">3</span><h3>Mapa de liquidez en el gráfico</h3><span class="pill high">Grande</span></div>
+        <p>Un indicador de App 1, la pieza compartida, que pinta la liquidez detrás de las velas: en vivo en la suite y en reproducción en App 1, cortado en la hora simulada. Colores para tu estilo claro, escala por percentil y una columna por vela al alejar el zoom.</p>
+      </li>
+      <li class="phase">
+        <div class="ph-head"><span class="ph-n">4</span><h3>Eventos, medidas y prueba</h3><span class="pill high">Grande</span></div>
+        <p>Elementos del libro en Elementos OF: absorción con libro, recarga (iceberg), muro retirado y libro delgado. Medidas del libro en el journal y el Observador. Con semanas grabadas, la prueba de siempre: muros contra niveles al azar, y absorción en tus niveles del perfil contra los toques sin absorción.</p>
+      </li>
+      <li class="phase">
+        <div class="ph-head"><span class="ph-n">5</span><h3>Llenado realista en App 1</h3><span class="pill low">Pequeño para empezar</span></div>
+        <p>Primero con los trades que ya tenemos: exigir que el precio pase la limit, o que se negocie ahí cierto volumen. Después, con la cola del libro: el grabado o los archivos diarios de Bybit (200 niveles cada 100 ms desde el 21/08/2025; antes, 500). Hay desde el 18/01/2023, y un día de BTC pesa unos 200 MB comprimido; se bajarían solo con tu permiso.</p>
+      </li>
+    </ol>
+    <p class="prose order-note"><b>Orden que recomiendo:</b> 0, 1, la primera parte de la 5 (con trades), 2, 3, 4 y el resto de la 5. Grabar primero, porque la historia del libro no se recupera. La 5 temprano, porque corrige un sesgo de tus backtests sin esperar nada. La prueba al final, cuando haya semanas de datos.</p>
+  </section>
+
+  <section class="stack" aria-labelledby="lim-title">
+    <div class="stack prose">
+      <h2 id="lim-title">Límites que hay que tener presentes</h2>
+    </div>
+    <ul class="limits">
+      <li><b>La mayoría de lo que se ve no se ejecuta.</b> Un muro cuenta cuando se negocia contra él, no cuando aparece.</li>
+      <li><b>Una sola bolsa.</b> El libro de Bybit es una parte del mercado de BTC. Juntar varias bolsas, como hace Bookmap, sería otro proyecto.</li>
+      <li><b>Sin órdenes individuales.</b> La cola, los icebergs y el spoofing se estiman con el libro sumado y los trades. Nada de eso es una certeza.</li>
+      <li><b>Horizonte corto.</b> Lo estudiado funciona en segundos. Para tus trades, el libro sirve en la ejecución y la gestión del riesgo, no como señal de dirección.</li>
+      <li><b>Datos que se pierden.</b> Lo que no se graba no se recupera, salvo los 200 niveles diarios de Bybit. Grabar unas 20 monedas ocupa de 10 a 20 GB por mes.</li>
+      <li><b>Operar con clic.</b> El envío seguiría pasando por el bot, con stop y confirmación en el servidor. Según su documentación, ATAS con Bybit simula en el PC el OCO de stop y objetivo: si se corta la conexión, una pata puede quedar viva. El bot deja el SL y el TP en Bybit.</li>
+      <li><b>Código ajeno.</b> Flowsurface, la mejor referencia abierta de mapa de liquidez y footprint, es GPL-3.0: sirve para leerla, no para copiarla, sobre todo si la app se vende algún día.</li>
+    </ul>
+  </section>
+
+  <section class="stack" aria-labelledby="src-title">
+    <div class="stack prose">
+      <h2 id="src-title">Fuentes principales</h2>
+      <p class="muted small">El informe completo, con todas las fuentes, está en «Price ladder en nuestro trading.md», junto a las notas de investigación.</p>
+    </div>
+    <div class="sources">
+      <div>
+        <h3>Bybit</h3>
+        <ul>
+          <li><a href="https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook">Libro por WebSocket (1, 50, 200 y 1000 niveles)</a></li>
+          <li><a href="https://bybit-exchange.github.io/docs/v5/websocket/public/full-ob">Libro completo por WebSocket</a> y <a href="https://bybit-exchange.github.io/docs/v5/market/full-ob">su foto REST</a></li>
+          <li><a href="https://bybit-exchange.github.io/docs/v5/market/rpi-orderbook">Libro RPI</a> y <a href="https://bybit-exchange.github.io/docs/changelog/v5">registro de cambios de la API</a></li>
+          <li><a href="https://t.me/s/Bybit_API_Announcements/344">Anuncio del cambio de los archivos históricos a 200 niveles</a></li>
+          <li><a href="https://docs.tardis.dev/historical-data-details/bybit">Tardis: historia del libro de Bybit, de pago</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Evidencia</h3>
+        <ul>
+          <li><a href="https://arxiv.org/abs/1011.6402">Cont, Kukanov y Stoikov: el impacto de los eventos del libro</a></li>
+          <li><a href="https://ar5iv.labs.arxiv.org/html/2112.13213">Cont, Cucuringu y Zhang (2023): OFI y pronóstico a 1 minuto</a></li>
+          <li><a href="https://ar5iv.labs.arxiv.org/html/2308.01915">LOBCAST (2024): modelos del libro con datos nuevos</a></li>
+          <li><a href="https://ar5iv.labs.arxiv.org/html/2108.09750">Albers et al. (2021): 14 mercados de BTC</a></li>
+          <li><a href="https://arxiv.org/html/2602.00776">Bieganowski y Ślepaczuk (2026): Binance Futures a 3 s</a></li>
+          <li><a href="https://arxiv.org/html/2504.15908v1">Fabre y Challet (2025): spoofing en Coinbase</a></li>
+          <li><a href="https://ideas.repec.org/a/oup/rfinst/v17y2004i4p1043-1071.html">Kavajecz y Odders-White (2004): soportes y profundidad</a></li>
+          <li><a href="https://www.newyorkfed.org/research/epr/00v06n2/0007osle">Osler (2000): «Support for Resistance»</a></li>
+          <li><a href="https://www.coinglass.com/learn/2026-q1-mktshare-report-en">CoinGlass: participación de mercado, primer trimestre de 2026</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Práctica y herramientas</h3>
+        <ul>
+          <li><a href="https://www.jigsawtrading.com/wp-content/uploads/2013/11/ConfirmingLevelsWithOrderFlow.pdf">Jigsaw: confirmar niveles con order flow</a></li>
+          <li><a href="https://bookmap.com/blog/how-price-reacts-around-fake-liquidity-bait-walls-and-phantom-size">Bookmap: muros falsos y liquidez fantasma</a></li>
+          <li><a href="https://bookmap.com/blog/comparing-bookmap-to-dom-footprint-and-volume-profile">Bookmap: mapa de liquidez, DOM, footprint y perfil</a></li>
+          <li><a href="https://atas.net/blog/heatmap/">ATAS: heatmap</a> y <a href="https://help.atas.net/en/support/solutions/articles/72000602241">DOM Levels</a></li>
+          <li><a href="https://www.sierrachart.com/index.php?page=doc/StudiesReference.php&amp;ID=375">Sierra Chart: Market Depth Historical Graph</a></li>
+          <li><a href="https://github.com/flowsurface-rs/flowsurface">Flowsurface, código abierto (GPL-3.0)</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="muted small">La mayoría del material práctico es de proveedores, foros o blogs: es opinión de quienes lo practican, no evidencia medida.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const ROWS = [68815, 68810, 68805, 68800, 68795, 68790, 68785, 68780, 68775, 68770, 68765, 68760, 68755, 68750];
+  const fmt = (p) => p.toLocaleString('en-US');
+
+  const SCN = [
+    {
+      id: 'absorcion', name: 'Absorción', last: 68785,
+      bids: { 68785: 18, 68780: 21, 68775: 17, 68770: 60, 68765: 23, 68760: 20, 68755: 25, 68750: 19 },
+      asks: { 68790: 24, 68795: 19, 68800: 28, 68805: 22, 68810: 26, 68815: 20 },
+      marks: [{ p: 68770, txt: 'POC 4h' }],
+      steps: [
+        { say: 'El precio baja hacia tu nivel: el POC del perfil de 4 horas, en 68,770.', ops: [['t', 68785, 'sell', 12]] },
+        { say: 'Las ventas a mercado se comen las compras en espera de cada precio.', ops: [['t', 68785, 'sell', 6], ['t', 68780, 'sell', 15], ['set', 68785, 'ask', 17]] },
+        { ops: [['t', 68780, 'sell', 6], ['t', 68775, 'sell', 10], ['set', 68780, 'ask', 14]] },
+        { say: 'Llega a 68,770, donde esperan 60 BTC de compra.', ops: [['t', 68775, 'sell', 7], ['set', 68775, 'ask', 16]] },
+        { say: 'Los vendedores golpean con fuerza…', ops: [['t', 68770, 'sell', 25]] },
+        { ops: [['t', 68770, 'sell', 30]] },
+        { say: '…pero la compra se recarga: la orden vuelve a 58 BTC.', ops: [['set', 68770, 'bid', 58]] },
+        { ops: [['t', 68770, 'sell', 35]] },
+        { ops: [['set', 68770, 'bid', 61], ['t', 68770, 'sell', 28]] },
+        { say: 'Van 138 BTC vendidos en 68,770 y el precio no imprime 68,765.', ops: [['set', 68770, 'bid', 60], ['t', 68770, 'sell', 20]] },
+        { say: 'Los vendedores se agotan y los compradores toman la oferta.', ops: [['t', 68775, 'buy', 16], ['set', 68770, 'bid', 44]] },
+        { ops: [['t', 68780, 'buy', 14], ['set', 68775, 'bid', 22]] },
+        { say: 'El precio vuelve a subir desde tu nivel.', ops: [['t', 68785, 'buy', 17], ['set', 68780, 'bid', 19]] }
+      ],
+      lesson: 'El footprint dice que en 68,770 hubo 138 BTC de venta agresiva y que la vela no bajó más. Eso puede ser agotamiento o absorción. El ladder muestra cuál: una compra limit que se recargaba cada vez. Es la lectura que buscan los traders de order flow en un nivel como tu POC; si mejora tus entradas, se mide.'
+    },
+    {
+      id: 'muro', name: 'Muro retirado', last: 68780,
+      bids: { 68780: 20, 68775: 24, 68770: 18, 68765: 22, 68760: 19, 68755: 24, 68750: 21 },
+      asks: { 68785: 16, 68790: 21, 68795: 19, 68800: 22, 68805: 24, 68810: 20, 68815: 23 },
+      marks: [],
+      steps: [
+        { say: 'Aparece una venta enorme en 68,800: 190 BTC, unos 13 millones de dólares.', ops: [['set', 68800, 'ask', 190]] },
+        { say: 'Muchos la leen como una resistencia.', ops: [['t', 68785, 'buy', 10]] },
+        { ops: [['t', 68785, 'buy', 6], ['t', 68790, 'buy', 12], ['set', 68785, 'bid', 18]] },
+        { ops: [['t', 68790, 'buy', 9], ['set', 68790, 'bid', 15]] },
+        { say: 'El precio se acerca al muro…', ops: [['t', 68795, 'buy', 11]] },
+        { say: '…y el muro se retira sin ejecutarse: de 190 BTC quedan 12.', ops: [['set', 68800, 'ask', 12]] },
+        { ops: [['t', 68795, 'buy', 8], ['t', 68800, 'buy', 12], ['set', 68795, 'bid', 16]] },
+        { say: 'El precio pasa por donde estaba el muro.', ops: [['t', 68805, 'buy', 15], ['set', 68800, 'bid', 14]] },
+        { ops: [['t', 68805, 'buy', 9], ['set', 68805, 'bid', 12]] }
+      ],
+      lesson: 'En el footprint el muro no existe: nunca se ejecutó. Un muro es una intención y se puede retirar en milisegundos. Un nivel del libro cuenta cuando se negocia contra él, no cuando aparece.'
+    },
+    {
+      id: 'barrido', name: 'Barrido', last: 68780,
+      bids: { 68780: 22, 68775: 19, 68770: 24, 68765: 21, 68760: 23, 68755: 20, 68750: 22 },
+      asks: { 68785: 3, 68790: 2, 68795: 4, 68800: 3, 68805: 25, 68810: 22, 68815: 24 },
+      marks: [],
+      steps: [
+        { say: 'Arriba del precio la oferta es delgada: 12 BTC repartidos en cuatro precios.', ops: [] },
+        { say: 'Una compra a mercado de 12 BTC se come los cuatro precios en el mismo instante.', ops: [['t', 68785, 'buy', 3], ['t', 68790, 'buy', 2], ['t', 68795, 'buy', 4], ['t', 68800, 'buy', 3]] },
+        { say: 'El precio subió 20 dólares con muy poco volumen.', ops: [['set', 68785, 'bid', 16], ['set', 68790, 'bid', 18], ['set', 68795, 'bid', 21]] },
+        { say: 'Detrás del barrido el libro se vuelve a llenar.', ops: [['set', 68800, 'ask', 9]] },
+        { ops: [['t', 68795, 'sell', 6]] },
+        { ops: [['t', 68795, 'sell', 5], ['set', 68800, 'ask', 15]] },
+        { ops: [['set', 68795, 'bid', 19]] }
+      ],
+      lesson: 'Elementos OF ya marca este barrido con los trades (BR: una orden que cruzó 3 precios o más). El ladder agrega lo que había antes: un libro delgado, donde poco volumen mueve mucho el precio. Ayuda a ubicar el stop y el objetivo.'
+    },
+    {
+      id: 'iceberg', name: 'Iceberg', last: 68785,
+      bids: { 68785: 19, 68780: 21, 68775: 18, 68770: 22, 68765: 20, 68760: 24, 68755: 19, 68750: 21 },
+      asks: { 68790: 5, 68795: 22, 68800: 24, 68805: 21, 68810: 25, 68815: 20 },
+      marks: [],
+      steps: [
+        { say: 'En 68,790 solo se ven 5 BTC a la venta.', ops: [] },
+        { say: 'Un comprador los toma…', ops: [['t', 68790, 'buy', 5]] },
+        { say: '…y aparecen otros 5 en el mismo precio.', ops: [['set', 68790, 'ask', 5]] },
+        { say: 'Ejecutados en 68,790: 10 BTC. Mostrados: 5.', ops: [['t', 68790, 'buy', 5], ['set', 68790, 'ask', 5]] },
+        { say: 'Ejecutados: 15 BTC.', ops: [['t', 68790, 'buy', 5], ['set', 68790, 'ask', 5]] },
+        { say: 'Ejecutados: 20 BTC.', ops: [['t', 68790, 'buy', 5], ['set', 68790, 'ask', 5]] },
+        { say: 'Ejecutados: 25 BTC.', ops: [['t', 68790, 'buy', 5], ['set', 68790, 'ask', 5]] },
+        { say: 'Ejecutados: 30 BTC.', ops: [['t', 68790, 'buy', 5], ['set', 68790, 'ask', 5]] },
+        { say: 'Ejecutados: 35 BTC.', ops: [['t', 68790, 'buy', 5], ['set', 68790, 'ask', 5]] },
+        { say: 'Ejecutados: 40 BTC contra un nivel que nunca mostró más de 5.', ops: [['t', 68790, 'buy', 5], ['set', 68790, 'ask', 5]] },
+        { say: 'Los compradores se cansan y el precio cae.', ops: [['t', 68785, 'sell', 19], ['set', 68785, 'ask', 12]] },
+        { ops: [['t', 68780, 'sell', 9]] }
+      ],
+      lesson: 'Se ejecutaron 40 BTC contra un nivel que nunca mostró más de 5: había una orden oculta que se recargaba, un iceberg. Solo se ve juntando el libro con los trades. En el footprint queda como una celda de mucha compra en el máximo de la vela.'
+    },
+    {
+      id: 'cola', name: 'Tu limit en la cola', last: 68785,
+      bids: { 68785: 12, 68780: 18, 68775: 16, 68770: 47, 68765: 20, 68760: 22, 68755: 19, 68750: 21 },
+      asks: { 68790: 21, 68795: 19, 68800: 24, 68805: 20, 68810: 23, 68815: 22 },
+      marks: [{ p: 68770, txt: 'tu limit' }],
+      order: { p: 68770, size: 2, ahead: 45 },
+      steps: [
+        { say: 'Pusiste una compra limit de 2 BTC en 68,770. Delante tuyo hay 45 BTC.', ops: [] },
+        { ops: [['t', 68785, 'sell', 12], ['t', 68780, 'sell', 10], ['set', 68785, 'ask', 16]] },
+        { ops: [['t', 68780, 'sell', 8], ['t', 68775, 'sell', 16], ['set', 68780, 'ask', 14], ['set', 68775, 'ask', 11]] },
+        { say: 'El precio toca 68,770. Se venden 20 BTC: delante tuyo quedan 25.', ops: [['t', 68770, 'sell', 20]] },
+        { say: 'Parte de la cola se retira: delante tuyo quedan 10.', ops: [['set', 68770, 'bid', 12]] },
+        { say: 'Se venden 8 más: quedan 2 delante.', ops: [['t', 68770, 'sell', 8]] },
+        { say: 'Los compradores vuelven y el precio rebota sin llenarte.', ops: [['t', 68775, 'buy', 11], ['set', 68770, 'bid', 30]] },
+        { ops: [['t', 68780, 'buy', 14], ['set', 68775, 'bid', 17]] }
+      ],
+      lesson: 'El precio tocó tu precio y no te llenó: delante tuyo quedaron 2 BTC. App 1 habría dado esta orden por llena, porque llena una limit apenas la vela toca su precio. Con el libro grabado se puede medir la cola real en tus niveles.'
+    }
+  ];
+
+  // ---------- Estado ----------
+  let scn = SCN[0], state = null, stepIdx = 0, timer = null, playing = false, flashes = [], raf = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function freshState(s) {
+    const st = { bid: {}, ask: {}, fp: {}, last: s.last, open: s.last, hi: s.last, lo: s.last, traded: false, cols: [], order: s.order ? { ...s.order, filled: 0 } : null };
+    for (const p of ROWS) { st.bid[p] = s.bids[p] || 0; st.ask[p] = s.asks[p] || 0; }
+    for (let i = 0; i < 3; i++) pushCol(st, []);
+    return st;
+  }
+  function pushCol(st, trades) {
+    const col = { bid: { ...st.bid }, ask: { ...st.ask }, last: st.last, trades };
+    st.cols.push(col);
+  }
+  function applyStep(st, step, animate) {
+    const trades = [];
+    const now = performance.now();
+    for (const op of step.ops) {
+      if (op[0] === 't') {
+        const [, p, aggr, size] = op;
+        const side = aggr === 'sell' ? 'bid' : 'ask';
+        const before = st[side][p];
+        st[side][p] = Math.max(0, before - size);
+        const cell = st.fp[p] || (st.fp[p] = { sell: 0, buy: 0 });
+        cell[aggr] += size;
+        st.last = p; st.hi = Math.max(st.hi, p); st.lo = Math.min(st.lo, p); st.traded = true;
+        trades.push({ p, aggr, size });
+        if (st.order && side === 'bid' && p === st.order.p) {
+          const d = Math.min(st.order.ahead, size); st.order.ahead -= d;
+          const rem = size - d; if (rem > 0) st.order.filled = Math.min(st.order.size, st.order.filled + rem);
+        }
+        if (animate) flashes.push({ p, side, kind: 'fill', t0: now, delta: -size });
+      } else if (op[0] === 'set') {
+        const [, p, side, size] = op;
+        const before = st[side][p];
+        st[side][p] = size;
+        if (st.order && side === 'bid' && p === st.order.p && size < before) st.order.ahead = Math.max(0, st.order.ahead - (before - size));
+        if (animate && size !== before) flashes.push({ p, side, kind: size > before ? 'add' : 'pull', t0: now, delta: size - before });
+      }
+    }
+    pushCol(st, trades);
+  }
+  function maxBook(s) {
+    const st = freshState(s); let m = 1;
+    const scan = () => { for (const p of ROWS) m = Math.max(m, st.bid[p], st.ask[p]); };
+    scan(); for (const step of s.steps) { applyStep(st, step, false); scan(); }
+    return m;
+  }
+  SCN.forEach((s) => { s.maxBook = maxBook(s); });
+
+  // ---------- Colores del tema ----------
+  let C = {};
+  function readTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    C = { surface: v('--surface'), ink: v('--ink'), muted: v('--muted'), line: v('--line'), accent: v('--accent'), up: v('--up'), down: v('--down'), warn: v('--warn'), gold: v('--gold'), heat: [v('--heat-1'), v('--heat-2'), v('--heat-3'), v('--heat-4')], mono: v('--mono'), font: v('--font') };
+  }
+  const rgb = (hex) => { const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgba = (hex, a) => { const [r, g, b] = rgb(hex); return `rgba(${r},${g},${b},${a})`; };
+  function heatColor(t) {
+    const stops = C.heat.map(rgb);
+    const x = Math.max(0, Math.min(1, t)) * (stops.length - 1);
+    const i = Math.min(stops.length - 2, Math.floor(x)); const f = x - i;
+    const a = stops[i], b = stops[i + 1];
+    return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`;
+  }
+
+  // ---------- Dibujo ----------
+  const cv = document.getElementById('cv'), wrap = document.getElementById('wrap');
+  const ctx = cv.getContext('2d');
+  let W = 800;
+  function layout() {
+    const narrow = W < 620;
+    const header = 28, rowH = narrow ? 22 : 24;
+    const h = header + ROWS.length * rowH + 6;
+    let x = 0, heat = null;
+    if (!narrow) { heat = { x: 0, w: Math.round(W * 0.4) }; x = heat.w + 14; }
+    const fpW = Math.round((W - x) * (narrow ? 0.4 : 0.4));
+    const fp = { x, w: fpW };
+    const lx = x + fpW + 12;
+    const lad = { x: lx, w: W - lx };
+    return { narrow, header, rowH, h, heat, fp, lad };
+  }
+  function rowY(L, p) { const i = ROWS.indexOf(p); return L.header + i * L.rowH; }
+  function resize() {
+    W = Math.max(300, Math.floor(wrap.getBoundingClientRect().width));
+    const L = layout();
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(L.h * dpr);
+    cv.style.height = L.h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  function text(t, x, y, opt = {}) {
+    ctx.font = `${opt.weight || 400} ${opt.size || 12}px ${opt.mono ? C.mono : C.font}`;
+    ctx.fillStyle = opt.color || C.ink; ctx.textAlign = opt.align || 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(t, x, y);
+  }
+  function draw() {
+    const L = layout(), st = state, s = scn;
+    ctx.fillStyle = C.surface; ctx.fillRect(0, 0, W, L.h);
+    // Encabezados
+    if (L.heat) text('Mapa de liquidez · tiempo →', L.heat.x + 2, 14, { weight: 600, size: 11, color: C.muted });
+    text('Footprint · venta × compra', L.fp.x + 2, 14, { weight: 600, size: 11, color: C.muted });
+    const bw = Math.round(L.lad.w * 0.37), pw = Math.round(L.lad.w * 0.26), aw = L.lad.w - bw - pw;
+    const bx = L.lad.x, px = bx + bw, ax = px + pw;
+    text('Compra', bx + bw - 6, 14, { weight: 600, size: 11, color: C.muted, align: 'right' });
+    text('Precio', px + pw / 2, 14, { weight: 600, size: 11, color: C.muted, align: 'center' });
+    text('Venta', ax + 6, 14, { weight: 600, size: 11, color: C.muted });
+    // Filas
+    ctx.fillStyle = C.line;
+    for (let i = 0; i <= ROWS.length; i++) ctx.fillRect(0, L.header + i * L.rowH - 0.5, W, 1);
+
+    // Mapa de liquidez
+    if (L.heat) {
+      const slots = s.steps.length + 3;
+      const cw = L.heat.w / slots;
+      st.cols.forEach((col, ci) => {
+        const x0 = L.heat.x + ci * cw;
+        for (const p of ROWS) {
+          const v = Math.max(col.bid[p], col.ask[p]);
+          if (v <= 0) continue;
+          ctx.fillStyle = heatColor(Math.pow(v / s.maxBook, 0.85));
+          ctx.fillRect(Math.floor(x0), rowY(L, p) + 1, Math.ceil(cw), L.rowH - 1);
+        }
+      });
+      // línea de precio
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath();
+      st.cols.forEach((col, ci) => {
+        const x = L.heat.x + (ci + 0.5) * cw, y = rowY(L, col.last) + L.rowH / 2;
+        ci ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      });
+      ctx.stroke();
+      // ejecuciones
+      const maxT = 40;
+      st.cols.forEach((col, ci) => {
+        const x = L.heat.x + (ci + 0.5) * cw;
+        col.trades.forEach((tr) => {
+          const y = rowY(L, tr.p) + L.rowH / 2;
+          const r = 2.5 + 6 * Math.sqrt(Math.min(1, tr.size / maxT));
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(tr.aggr === 'buy' ? C.up : C.down, 0.85); ctx.fill();
+          ctx.lineWidth = 1; ctx.strokeStyle = C.surface; ctx.stroke();
+        });
+      });
+    }
+
+    // Marcas (nivel)
+    for (const m of s.marks) {
+      const y = rowY(L, m.p) + L.rowH / 2;
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(L.heat ? L.heat.x : L.fp.x, y); ctx.lineTo(L.fp.x + L.fp.w, y); ctx.stroke(); ctx.restore();
+      const tx = (L.heat ? L.heat.x : L.fp.x) + 4;
+      ctx.font = `600 11px ${C.font}`;
+      const tw = ctx.measureText(m.txt).width + 10;
+      ctx.fillStyle = C.surface; ctx.fillRect(tx - 2, y - 9, tw, 18);
+      ctx.strokeStyle = C.gold; ctx.lineWidth = 1; ctx.strokeRect(tx - 2 + 0.5, y - 9 + 0.5, tw - 1, 17);
+      text(m.txt, tx + 3, y, { weight: 600, size: 11, color: C.ink });
+    }
+
+    // Footprint
+    const cellX = L.fp.x + 18, cellW = L.fp.w - 20;
+    let fpMax = 1, poc = null;
+    for (const p of ROWS) { const c = st.fp[p]; if (c) { const v = c.sell + c.buy; if (v > fpMax) { fpMax = v; poc = p; } } }
+    for (const p of ROWS) {
+      const c = st.fp[p]; if (!c) continue;
+      const y = rowY(L, p), v = c.sell + c.buy;
+      const dom = c.buy >= c.sell ? C.up : C.down;
+      ctx.fillStyle = rgba(dom, 0.08 + 0.42 * (v / fpMax));
+      ctx.fillRect(cellX, y + 1, cellW, L.rowH - 1);
+      const strong = Math.max(c.sell, c.buy) >= 3 * Math.max(1, Math.min(c.sell, c.buy)) && v >= 8;
+      text(`${c.sell} × ${c.buy}`, cellX + cellW / 2, y + L.rowH / 2, { mono: true, size: 12, weight: strong ? 700 : 400, align: 'center' });
+    }
+    if (poc !== null) { ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5; ctx.strokeRect(cellX + 0.75, rowY(L, poc) + 1.75, cellW - 1.5, L.rowH - 2.5); }
+    // vela
+    if (st.traded) {
+      const cx = L.fp.x + 8;
+      const yHi = rowY(L, st.hi) + 4, yLo = rowY(L, st.lo) + L.rowH - 4;
+      const up = st.last >= st.open, col = up ? C.up : C.down;
+      ctx.fillStyle = col; ctx.fillRect(cx - 0.5, yHi, 1, yLo - yHi);
+      const yO = rowY(L, st.open) + L.rowH / 2, yC = rowY(L, st.last) + L.rowH / 2;
+      const top = Math.min(yO, yC) - 3, bot = Math.max(yO, yC) + 3;
+      ctx.fillRect(cx - 4, top, 8, bot - top);
+    }
+
+    // Ladder
+    for (const p of ROWS) {
+      const y = rowY(L, p), cy = y + L.rowH / 2;
+      const b = st.bid[p], a = st.ask[p];
+      if (b > 0) {
+        const len = (bw - 8) * Math.sqrt(b / s.maxBook);
+        ctx.fillStyle = rgba(C.up, 0.22); ctx.fillRect(bx + bw - 2 - len, y + 3, len, L.rowH - 5);
+        text(String(b), bx + bw - 8, cy, { mono: true, size: 12, align: 'right', weight: b >= 100 ? 700 : 400 });
+      }
+      if (a > 0) {
+        const len = (aw - 8) * Math.sqrt(a / s.maxBook);
+        ctx.fillStyle = rgba(C.down, 0.22); ctx.fillRect(ax + 2, y + 3, len, L.rowH - 5);
+        text(String(a), ax + 8, cy, { mono: true, size: 12, weight: a >= 100 ? 700 : 400 });
+      }
+      if (p === st.last) {
+        ctx.fillStyle = C.ink; ctx.fillRect(px + 2, y + 2, pw - 4, L.rowH - 3);
+        text(fmt(p), px + pw / 2, cy, { mono: true, size: 12, weight: 700, align: 'center', color: C.surface });
+      } else {
+        text(fmt(p), px + pw / 2, cy, { mono: true, size: 12, align: 'center', color: C.muted });
+      }
+      if (st.order && p === st.order.p && st.order.filled < st.order.size) {
+        const tag = `tu ${st.order.size}`;
+        ctx.font = `700 10px ${C.font}`;
+        const tw = ctx.measureText(tag).width + 8;
+        ctx.fillStyle = C.accent; ctx.fillRect(bx + 4, y + 4, tw, L.rowH - 7);
+        text(tag, bx + 8, cy, { size: 10, weight: 700, color: '#FFFFFF' });
+      }
+    }
+
+    // Destellos
+    const now = performance.now();
+    flashes = flashes.filter((f) => now - f.t0 < 900);
+    for (const f of flashes) {
+      const k = 1 - (now - f.t0) / 900;
+      const y = rowY(L, f.p);
+      const x = f.side === 'bid' ? bx : ax, w = f.side === 'bid' ? bw : aw;
+      const col = f.kind === 'fill' ? C.accent : f.kind === 'pull' ? C.warn : C.muted;
+      ctx.globalAlpha = Math.max(0, k);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1.5, w - 2, L.rowH - 2);
+      if (f.kind !== 'fill') text((f.delta > 0 ? '+' : '−') + Math.abs(f.delta), f.side === 'bid' ? x + 6 : x + w - 6, y + L.rowH / 2, { size: 11, weight: 700, color: col, align: f.side === 'bid' ? 'left' : 'right' });
+      if (f.kind === 'fill') { ctx.strokeStyle = C.accent; ctx.strokeRect(cellX + 1, y + 1.5, cellW - 2, L.rowH - 2); }
+      ctx.globalAlpha = 1;
+    }
+    if (flashes.length && !raf) raf = requestAnimationFrame(() => { raf = 0; draw(); });
+  }
+
+  // ---------- Controles ----------
+  const tabs = document.getElementById('tabs'), sayEl = document.getElementById('say'), stepc = document.getElementById('stepc');
+  const lessonEl = document.getElementById('lesson'), playBtn = document.getElementById('play'), stepBtn = document.getElementById('step'), speedSel = document.getElementById('speed');
+  const orderBox = document.getElementById('order');
+  SCN.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'tab'; b.type = 'button'; b.role = 'tab'; b.id = 'tab-' + s.id; b.textContent = s.name;
+    b.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
+    b.addEventListener('click', () => select(i, false));
+    tabs.appendChild(b);
+  });
+  function lastSay(upTo) { for (let i = upTo; i >= 0; i--) if (scn.steps[i] && scn.steps[i].say) return scn.steps[i].say; return ''; }
+  function refreshText() {
+    sayEl.textContent = stepIdx === 0 ? (scn.steps[0].say || 'Pulsa Reproducir.') : lastSay(stepIdx - 1);
+    stepc.textContent = stepIdx === 0 ? `${scn.steps.length} pasos` : `Paso ${stepIdx} de ${scn.steps.length}`;
+    lessonEl.textContent = scn.lesson;
+    if (state.order) {
+      orderBox.hidden = false;
+      document.getElementById('o-size').textContent = state.order.size + ' BTC';
+      document.getElementById('o-ahead').textContent = state.order.ahead + ' BTC';
+      document.getElementById('o-fill').textContent = state.order.filled + ' BTC';
+    } else orderBox.hidden = true;
+    playBtn.textContent = playing ? '❚❚ Pausa' : (stepIdx >= scn.steps.length ? '↺ Repetir' : '▶ Reproducir');
+  }
+  function stop() { playing = false; clearTimeout(timer); timer = null; }
+  function select(i, atEnd) {
+    stop(); scn = SCN[i];
+    [...tabs.children].forEach((b, j) => b.setAttribute('aria-selected', j === i ? 'true' : 'false'));
+    state = freshState(scn); stepIdx = 0; flashes = [];
+    if (atEnd) { scn.steps.forEach((st) => applyStep(state, st, false)); stepIdx = scn.steps.length; }
+    refreshText(); draw();
+  }
+  function next() {
+    if (stepIdx >= scn.steps.length) { stop(); refreshText(); return; }
+    applyStep(state, scn.steps[stepIdx], !reduce); stepIdx++;
+    refreshText(); draw();
+  }
+  function tick() {
+    next();
+    if (playing && stepIdx < scn.steps.length) timer = setTimeout(tick, 900 / parseFloat(speedSel.value));
+    else { stop(); refreshText(); }
+  }
+  playBtn.addEventListener('click', () => {
+    if (playing) { stop(); refreshText(); return; }
+    if (stepIdx >= scn.steps.length) { state = freshState(scn); stepIdx = 0; flashes = []; draw(); }
+    playing = true; refreshText(); timer = setTimeout(tick, 350);
+  });
+  stepBtn.addEventListener('click', () => { stop(); if (stepIdx >= scn.steps.length) { state = freshState(scn); stepIdx = 0; flashes = []; } next(); });
+
+  const themeRefresh = () => { readTheme(); draw(); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeRefresh);
+  new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+  new ResizeObserver(() => resize()).observe(wrap);
+
+  readTheme();
+  select(0, true);
+  resize();
+})();
+
+(() => {
+  // Parte de lo retirado del libro que se ejecutó (25 niveles más cercanos, fotos cada 20 ms)
+  const EXEC = [['BTC', 2.35], ['ETH', 2.12], ['SOL', 0.67], ['XRP', 0.32]];
+  const box = document.getElementById('exec-bars');
+  for (const [s, v] of EXEC) {
+    const row = document.createElement('div'); row.className = 'bar-row';
+    row.innerHTML = `<span>${s}</span><span class="bar-track"><span class="bar-fill" style="width:${v}%"></span></span><span class="num">${v.toFixed(1)}%</span>`;
+    box.appendChild(row);
+  }
+
+  // Libro completo de BTC, 13/11/2026 07:14 UTC, millones de USD por cubo de 100 USD: [desde, compra, venta]
+  const D = { mid: 69094.45, rows: [[65600,5.61,0],[65700,4.21,0],[65800,5.16,0],[65900,3.57,0],[66000,6.23,0],[66100,4.58,0],[66200,5.54,0],[66300,3.65,0],[66400,3.77,0],[66500,3.83,0],[66600,3.54,0],[66700,21.45,0],[66800,7.53,0],[66900,4.88,0],[67000,5.65,0],[67100,3.44,0],[67200,4.04,0],[67300,3.96,0],[67400,3.23,0],[67500,2.1,0],[67600,1.19,0],[67700,40.49,0],[67800,1.71,0],[67900,0.86,0],[68000,1.51,0],[68100,1.47,0],[68200,1.67,0],[68300,5.36,0],[68400,1.32,0],[68500,8.77,0],[68600,2.63,0],[68700,2.49,0],[68800,31.85,0],[68900,24.26,0],[69000,33.36,0.04],[69100,0,27.06],[69200,0,26.19],[69300,0,39.71],[69400,0,7.49],[69500,0,10.78],[69600,0,7.06],[69700,0,5.35],[69800,0,1.03],[69900,0,0.54],[70000,0,1.87],[70100,0,1.02],[70200,0,1.65],[70300,0,0.91],[70400,0,44.02],[70500,0,15.87],[70600,0,0.6],[70700,0,4.17],[70800,0,1.07],[70900,0,0.81],[71000,0,1.76],[71100,0,1.34],[71200,0,3.38],[71300,0,2.04],[71400,0,29.7],[71500,0,1.25],[71600,0,1.39],[71700,0,1.07],[71800,0,1.71],[71900,0,0.69],[72000,0,3.6],[72100,0,0.7],[72200,0,0.58],[72300,0,1.21],[72400,0,1.41],[72500,0,2.45]] };
+  const BAND = [68750, 69350]; // alcance mediano de 1000 niveles en la grabación
+  const svg = document.getElementById('depth');
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, txt) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (txt !== undefined) n.textContent = txt; svg.appendChild(n); return n; };
+  function drawDepth() {
+    const W = Math.max(320, svg.parentElement.clientWidth);
+    const rowH = 6, top = 22, left = 50, right = 82, bottom = 8;
+    const rows = D.rows.slice().reverse(); // precio alto arriba
+    const H = top + rows.length * rowH + bottom;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const maxV = 45, plotW = W - left - right;
+    const x = (v) => left + (v / maxV) * plotW;
+    const yOf = (p) => top + ((72600 - p) / 100) * rowH; // borde superior del cubo que empieza en p - 100
+    // franja de 1000 niveles
+    el('rect', { class: 'band', x: left, y: yOf(BAND[1]), width: plotW, height: yOf(BAND[0]) - yOf(BAND[1]) });
+    el('text', { class: 'band-lbl', x: x(maxV) - 4, y: yOf(BAND[1]) + 10, 'text-anchor': 'end' }, 'alcance de 1000 niveles');
+    // rejilla y eje
+    for (const v of [0, 10, 20, 30, 40]) {
+      el('line', { class: 'grid', x1: x(v), x2: x(v), y1: top - 4, y2: H - bottom });
+      el('text', { x: x(v), y: top - 8, 'text-anchor': 'middle' }, v === 0 ? '0' : `${v} M`);
+    }
+    for (let p = 66000; p <= 72500; p += 500) el('text', { x: left - 6, y: yOf(p + 100) + rowH / 2 + 4, 'text-anchor': 'end' }, p.toLocaleString('en-US'));
+    // barras
+    rows.forEach((r, i) => {
+      const [p, b, a] = r, y = top + i * rowH;
+      if (b > 0) el('rect', { class: 'bid', x: left, y: y + 0.5, width: Math.max(1, x(b) - left), height: rowH - 1 });
+      if (a > 0) el('rect', { class: 'ask', x: left, y: y + 0.5, width: Math.max(1, x(a) - left), height: rowH - 1 });
+    });
+    // precio
+    const yPx = yOf(D.mid);
+    el('line', { class: 'px', x1: left, x2: W - right + 4, y1: yPx, y2: yPx });
+    el('text', { class: 'lbl', x: W - right + 8, y: yPx + 4 }, '69,094');
+    // los dos mayores
+    const note = (p, v, txt) => { const y = yOf(p + 100) + rowH / 2 + 4; el('text', { class: 'lbl', x: x(v) + 6, y }, txt); };
+    note(70400, 44.02, '44 M venta');
+    note(67700, 40.49, '40.5 M compra');
+  }
+  drawDepth();
+  new ResizeObserver(drawDepth).observe(svg.parentElement);
+})();
+</script>
+
+</body></html>

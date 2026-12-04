@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>La tira de cerca y el detalle</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1D6B4C}a:hover{color:#14503A}
+</style>
+</helmet>
+<div style="width: 1120px; height: 700px; box-sizing: border-box; padding: 28px; background: #F2F0EB; color: #1F1C18; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; display: flex; gap: 40px; align-items: flex-start">
+  <div style="width: 560px; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: 13px; color: #5E574E">Un cuadro, de cerca, con el mouse sobre la columna de las 20:40</span>
+    <div style="position: relative; width: 533px; height: 324px">
+      <div style="position: absolute; left: 0px; top: 0px; transform: scale(1.8); transform-origin: top left">
+        <button type="button" style="width: 296px; height: 180px; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border: {{ t.border }}; background: {{ t.bg }}; color: {{ t.fg }}; display: flex; flex-direction: column; align-items: stretch; gap: 5px; text-align: left; font: inherit; cursor: pointer">
+          <span style="display: flex; align-items: center; gap: 6px">
+            <b style="font-size: 13px; font-weight: 600">{{ t.coin }}</b>
+            <span style="flex: 1"></span>
+            <span style="font-size: 11px; padding: 1px 8px; border-radius: 9px; background: {{ t.badgeBg }}">{{ t.stage }}</span>
+          </span>
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 11px">
+            <span>{{ t.name }}</span>
+            <span style="flex: 1"></span>
+            <span>{{ t.tf }}</span>
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 2px; width: 255px; margin-top: 3px">
+            <span style="display: flex; align-items: center; gap: 4px">
+              <span style="width: 12px"></span>
+              <span style="display: flex; gap: 1px">
+                <sc-for list="{{ t.marks }}" as="m" hint-placeholder-count="30">
+                  <span style="width: 7px; height: 9px; font-size: 8px; line-height: 9px; text-align: center; color: {{ m.fg }}">{{ m.glyph }}</span>
+                </sc-for>
+              </span>
+            </span>
+            <sc-for list="{{ t.rows }}" as="row" hint-placeholder-count="4">
+              <span style="display: flex; align-items: center; gap: 4px">
+                <span style="width: 12px; font-size: 10px; font-weight: 600; color: {{ row.fg }}">{{ row.label }}</span>
+                <span style="display: flex; gap: 1px">
+                  <sc-for list="{{ row.cells }}" as="cell" hint-placeholder-count="30">
+                    <span style="width: 7px; height: 9px; border-radius: 1.5px; background: {{ cell.bg }}; outline: {{ cell.ring }}"></span>
+                  </sc-for>
+                </span>
+              </span>
+            </sc-for>
+            <span style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 1px; padding-left: 16px">
+              <span>{{ t.span }}</span>
+              <span>ahora ↑</span>
+            </span>
+          </span>
+          <span style="margin-top: auto; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ t.hint }}</span>
+        </button>
+      </div>
+    </div>
+    <div style="position: relative; width: 560px; height: 120px">
+      <div role="tooltip" style="position: absolute; left: 318px; top: 8px; width: 230px; box-sizing: border-box; padding: 8px 10px; border-radius: 6px; background: #2C2925; color: #FBF9F4; font-size: 11px; line-height: 1.55">
+        <span style="position: absolute; left: 109px; top: -6px; width: 0px; height: 0px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 6px solid #2C2925"></span>
+        <b style="display: block; font-weight: 600; margin-bottom: 2px">Vela de las 20:40 · 5m</b>
+        <span style="display: block">C · contexto: sí</span>
+        <span style="display: block">Z · zona: cerca, a 0.3 ATR</span>
+        <span style="display: block">1 · paso 1: 2 de 3 bloques</span>
+        <span style="display: block">2 · paso 2: todavía no</span>
+      </div>
+      <span style="position: absolute; left: 0px; top: 10px; width: 290px; font-size: 12px; line-height: 1.5; color: #5E574E">La columna bajo el mouse se marca en todas las filas, y el cuadro dice en palabras qué tenía cada capa en esa vela.</span>
+    </div>
+  </div>
+
+  <div style="width: 380px; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: 13px; color: #5E574E">El detalle, con el mouse sobre la misma vela</span>
+    <section aria-label="La estrategia elegida" style="background: #FBF9F4; border: 1px solid #E1DED9; border-radius: 8px; overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #ECD986; color: #111418">
+        <b style="font-size: 15px; font-weight: 600">BTC</b>
+        <span style="font-size: 11px; padding: 1px 8px; border-radius: 9px; background: rgba(17, 20, 24, 0.1)">en la zona</span>
+        <span style="flex: 1"></span>
+        <span style="font-size: 11px">cierra en 3 min</span>
+        <button type="button" aria-label="Quitar la elegida" style="border: 0; background: transparent; font-size: 16px; line-height: 16px; color: #111418; cursor: pointer">×</button>
+      </div>
+      <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <b style="font-weight: 600">▼ prueba 2_bajista</b>
+          <span style="color: #5E574E; font-size: 11px">versión 1 · 5m · cortos</span>
+        </div>
+        <a href="#" aria-label="Ver su gráfico: BTC en 5m con la cocina en esta estrategia" style="display: block; width: 316px; text-decoration: none; color: inherit">
+          <span role="img" aria-label="Las últimas 40 velas de 5m de BTC con la franja de su zona, una señal, la orden de Si se da y el mouse sobre la vela de las 20:40" style="display: block; position: relative; width: 316px; height: 132px; background: #F4F2ED; border-radius: 6px; overflow: hidden">
+            <span style="position: absolute; left: 0px; top: {{ ch.zoneTop }}px; width: 224px; height: {{ ch.zoneH }}px; box-sizing: border-box; background: rgba(166, 133, 12, 0.16); border-top: 1px dashed rgba(166, 133, 12, 0.75); border-bottom: 1px dashed rgba(166, 133, 12, 0.75)"></span>
+            <span style="position: absolute; left: 4px; top: {{ ch.zoneLabelTop }}px; font-size: 10px; line-height: 11px; color: #6B5508">su zona</span>
+            <sc-for list="{{ ch.candles }}" as="c" hint-placeholder-count="40">
+              <span style="position: absolute; left: {{ c.wx }}px; top: {{ c.wt }}px; width: 1px; height: {{ c.wh }}px; background: {{ c.col }}"></span>
+              <span style="position: absolute; left: {{ c.bx }}px; top: {{ c.bt }}px; width: 3.5px; height: {{ c.bh }}px; background: {{ c.col }}"></span>
+            </sc-for>
+            <sc-for list="{{ ch.marks }}" as="m" hint-placeholder-count="1">
+              <span style="position: absolute; left: {{ m.x }}px; top: {{ m.y }}px; font-size: 10px; line-height: 10px; color: #B8352B">▼</span>
+            </sc-for>
+            <sc-for list="{{ ch.plan }}" as="p" hint-placeholder-count="3">
+              <span style="position: absolute; left: 228px; top: {{ p.y }}px; width: 88px; border-top: 1px {{ p.dash }} {{ p.col }}"></span>
+              <span style="position: absolute; right: 3px; top: {{ p.ty }}px; font-size: 10px; line-height: 11px; color: {{ p.col }}">{{ p.text }}</span>
+            </sc-for>
+            <span style="position: absolute; left: {{ ch.crossX }}px; top: 0px; width: 0px; height: 132px; border-left: 1px dashed #8A847A"></span>
+            <span style="position: absolute; left: {{ ch.tipX }}px; top: 4px; width: 138px; box-sizing: border-box; padding: 5px 7px; border-radius: 5px; background: #2C2925; color: #FBF9F4; font-size: 10px; line-height: 1.45">
+              <b style="display: block; font-weight: 600">20:40 · cierre {{ ch.crossClose }}</b>
+              <span style="display: block">C sí · Z cerca, 0.3 ATR</span>
+              <span style="display: block">1: 2 de 3 · 2: no</span>
+            </span>
+          </span>
+        </a>
+        <span style="color: #5E574E; font-size: 11px">40 velas de 5m · la franja es su zona · clic: su gráfico ↗</span>
+        <div style="display: flex; flex-direction: column; gap: 5px">
+          <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #6DB5BA; flex: none"></span><b style="width: 58px; font-weight: 600">Contexto</b><span style="color: #5E574E">se cumple desde hace 16 velas</span></div>
+          <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #6DB5BA; flex: none"></span><b style="width: 58px; font-weight: 600">Zona</b><span style="color: #5E574E">tocándola: 91,180 – 91,320</span></div>
+          <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #ECD986; flex: none"></span><b style="width: 58px; font-weight: 600">Paso 1</b><span style="color: #5E574E">2 de 3 bloques: falta la vela de rechazo</span></div>
+          <div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #FBF9F4; border: 1px solid #A39D94; box-sizing: border-box; flex: none"></span><b style="width: 58px; font-weight: 600">Paso 2</b><span style="color: #5E574E">todavía no</span></div>
+        </div>
+        <div style="padding: 8px 10px; border-radius: 6px; background: #F4F2ED; font-size: 11px; line-height: 1.5"><b style="font-weight: 600">Si se da:</b> corto a mercado cerca de 91,205 · stop 91,420 (1.5 ATR) · objetivo 90,775 (2R) · 0.0465 BTC por 10 USDT de riesgo.</div>
+        <div style="display: flex; align-items: center; gap: 6px">
+          <button type="button" style="border: 0; border-radius: 6px; background: #1D6B4C; color: #FFFFFF; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer">Ver su gráfico ↗</button>
+          <button type="button" style="border: 1px solid #E1DED9; border-radius: 6px; background: #FBF9F4; color: #1F1C18; padding: 6px 12px; font: inherit; cursor: pointer">Abrir en el gráfico</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var N = 30;
+    var HOVER = 26;
+    var hexRgb = function (hex) { var h = hex.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
+    var rgba = function (hex, a) { var c = hexRgb(hex); return 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + a + ')'; };
+    var fill = function (ranges) {
+      var v = [];
+      for (var i = 0; i < N; i++) v.push(0);
+      ranges.forEach(function (r) { for (var j = r[0]; j <= r[1]; j++) v[j] = r[2]; });
+      return v;
+    };
+    var ink = '#111418';
+    var rows = [['C', [[0, 4, 2], [14, 29, 2]]], ['Z', [[0, 2, 2], [25, 27, 1], [28, 29, 2]]], ['1', [[1, 1, 2], [26, 29, 1]]], ['2', [[2, 2, 2]]]].map(function (r) {
+      return { label: r[0], fg: ink, cells: fill(r[1]).map(function (x, i) {
+        var ring = i === HOVER ? '1px solid ' + rgba(ink, 0.95) : i === N - 1 ? '1px solid ' + rgba(ink, 0.6) : '0px solid transparent';
+        return { bg: rgba(ink, x === 2 ? 0.8 : x === 1 ? 0.32 : 0.08), ring: ring };
+      }) };
+    });
+    var marks = [];
+    for (var i = 0; i < N; i++) marks.push({ glyph: i === 2 ? '▼' : '', fg: ink });
+    var t = { coin: 'BTC', name: '▼ prueba 2_bajista · v1', tf: '5m', stage: 'en la zona', hint: 'en su zona · el paso 1 lleva 2 de 3 bloques',
+      span: 'últimas 30 velas de 5m', bg: '#ECD986', fg: ink, badgeBg: rgba(ink, 0.1), border: '2px solid #1D6B4C', rows: rows, marks: marks };
+
+    var anchors = [[0, 91020], [6, 91150], [10, 91260], [12, 91215], [18, 90900], [24, 90720], [28, 90790], [33, 91000], [39, 91205]];
+    var at = function (k) {
+      for (var q = 0; q < anchors.length - 1; q++) {
+        var a = anchors[q];
+        var b = anchors[q + 1];
+        if (k >= a[0] && k <= b[0]) return a[1] + (b[1] - a[1]) * (k - a[0]) / (b[0] - a[0]);
+      }
+      return anchors[anchors.length - 1][1];
+    };
+    var seed = 11;
+    var rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    var bars = [];
+    var prev = at(0) - 20;
+    for (var j = 0; j < 40; j++) {
+      var o = prev;
+      var c = j === 39 ? 91205 : at(j) + (rnd() - 0.5) * 70;
+      var h = Math.max(o, c) + 12 + rnd() * 45;
+      var l = Math.min(o, c) - 12 - rnd() * 45;
+      if (j === 12) h = Math.max(h, 91300);
+      bars.push({ o: o, h: h, l: l, c: c });
+      prev = c;
+    }
+    var zoneLo = 91180;
+    var zoneHi = 91320;
+    var entry = 91205;
+    var stop = 91420;
+    var target = 90775;
+    var lo = Math.min.apply(null, bars.map(function (b) { return b.l; }).concat([target])) - 25;
+    var hi = Math.max.apply(null, bars.map(function (b) { return b.h; }).concat([stop, zoneHi])) + 25;
+    var y = function (p) { return Math.round((8 + (hi - p) / (hi - lo) * 116) * 10) / 10; };
+    var fmt = function (p) { return Math.round(p).toLocaleString('en-US'); };
+    var candles = bars.map(function (b, k) {
+      var x = 2 + k * 5.5;
+      var top = y(Math.max(b.o, b.c));
+      var bottom = y(Math.min(b.o, b.c));
+      return { wx: Math.round((x + 1.25) * 10) / 10, wt: y(b.h), wh: Math.max(1, Math.round((y(b.l) - y(b.h)) * 10) / 10),
+        bx: x, bt: top, bh: Math.max(1, Math.round((bottom - top) * 10) / 10), col: b.c >= b.o ? '#0E8794' : '#B8352B' };
+    });
+    var crossX = Math.round((2 + 36 * 5.5 + 1.25) * 10) / 10;
+    var ch = {
+      candles: candles,
+      zoneTop: y(zoneHi),
+      zoneH: Math.max(2, Math.round((y(zoneLo) - y(zoneHi)) * 10) / 10),
+      zoneLabelTop: y(zoneHi) + 2,
+      marks: [{ x: 2 + 12 * 5.5 - 2.5, y: Math.max(0, y(bars[12].h) - 12) }],
+      plan: [
+        { y: y(stop), ty: y(stop) - 12, dash: 'dashed', col: '#B8352B', text: 'stop ' + fmt(stop) },
+        { y: y(entry), ty: y(entry) - 12, dash: 'solid', col: '#1F1C18', text: 'entrada ' + fmt(entry) },
+        { y: y(target), ty: y(target) - 12, dash: 'dashed', col: '#0E8794', text: 'objetivo ' + fmt(target) }
+      ],
+      crossX: crossX,
+      tipX: Math.round(crossX - 146),
+      crossClose: fmt(bars[36].c)
+    };
+    return { t: t, ch: ch };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-25T20:18:05Z"
+  },
+  "title": "Editor de estrategias por bloques",
+  "launch": {
+    "view": "canvas",
+    "page": "p4"
+  },
+  "pages": [
+    {
+      "id": "p4",
+      "name": "Prototipo 4"
+    },
+    {
+      "id": "p3",
+      "name": "Prototipo 3"
+    },
+    {
+      "id": "p2",
+      "name": "Prototipo 2"
+    },
+    {
+      "id": "p1",
+      "name": "Prototipo 1"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1366,
+      "h": 768,
+      "title": "Editor interactivo",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "p1"
+    },
+    "Arrastrando.dc.html": {
+      "x": 1446,
+      "y": 0,
+      "w": 1366,
+      "h": 768,
+      "title": "Al arrastrar un evento",
+      "expand": "fill",
+      "page": "p1"
+    },
+    "Tipos.dc.html": {
+      "x": 2892,
+      "y": 0,
+      "w": 1100,
+      "h": 640,
+      "title": "Los tres tipos de bloque",
+      "page": "p1"
+    },
+    "Prototipo2.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1366,
+      "h": 860,
+      "title": "Tu regla armada, con zonas en el gráfico",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "p2"
+    },
+    "Prototipo3.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1366,
+      "h": 768,
+      "title": "La cocina, en la simulación manual",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "p3"
+    },
+    "Prototipo4.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1366,
+      "h": 768,
+      "title": "La cocina: todo se elige sobre el gráfico",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "p4"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Arrastrando.dc.html",
+    "Tipos.dc.html",
+    "Prototipo2.dc.html",
+    "Prototipo3.dc.html",
+    "Prototipo4.dc.html"
+  ],
+  "notes": {
+    "titulo": {
+      "x": 0,
+      "y": -300,
+      "text": "Editor de estrategias: bloques tipados",
+      "kind": "title1",
+      "maxW": 3992,
+      "page": "p1"
+    },
+    "uso": {
+      "x": 0,
+      "y": 860,
+      "w": 440,
+      "text": "El primer cuadro funciona: pulsa Play, arrastra un bloque a una capa o haz clic en el bloque y luego en «Poner aquí». Las cifras son de ejemplo.",
+      "page": "p1"
+    },
+    "uso2": {
+      "x": 0,
+      "y": 950,
+      "w": 460,
+      "page": "p2",
+      "text": "Pulsa Play. Trae armada tu regla del giro tras una subida fuerte. En el gráfico, con velas reales de BTC en 1 hora, haz clic en una zona para usarla y en un bloque para ver dónde ocurrió."
+    },
+    "uso3": {
+      "x": 0,
+      "y": 858,
+      "w": 620,
+      "page": "p3",
+      "text": "Pulsa Play. La cocina abre en blanco. Dale a «Reproducir», pausa donde veas algo y haz clic en esa vela: sale lo que se cumple ahí y lo sumas (lo de una vela posterior va a un paso después). En la vela donde entrarías, marca «Aquí entraría»: te dice si la estrategia entra ahí y por qué. A la izquierda, «VP fijo» se pinta con dos clics y «Caja TP/SL» con tres. Arriba de la cocina, «Tu prueba del 25/11» abre lo que armaste y lo mismo ordenado por pasos. Velas reales de BTC en 1 hora, del 17 al 25 de noviembre, con los detectores de App 1."
+    },
+    "uso4": {
+      "x": 0,
+      "y": 858,
+      "w": 640,
+      "page": "p4",
+      "text": "Pulsa Play (mejor «Play full screen»). La cocina abre en blanco. En el gráfico todo se elige con un clic: una zona (banda con borde), una marca (las etiquetas de dos letras sobre las velas; deja el mouse encima para ver su nombre), una línea (EMA o Alligator) o una barra de volumen. La tarjeta de arriba a la derecha dice qué es y lo suma a la estrategia. Un clic en una vela muestra todo lo de esa vela y si la estrategia entra ahí. Arriba del gráfico se enciende lo que quieras ver: zonas, marcas, líneas y cuántas velas. Velas reales de BTC en 1 hora, del 17 al 25 de noviembre, con los detectores de App 1."
+    }
+  },
+  "designSystems": []
+}

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Semáforos · Mapa</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden; font-variant-numeric: tabular-nums">
+
+<header style="height: 44px; flex-shrink: 0; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; padding: 0 12px 0 14px; font-size: 12px; white-space: nowrap">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-size: 13px; font-weight: 600; margin: 0 16px 0 7px">Altagracia</span>
+<nav aria-label="Módulos" style="display: flex; align-items: stretch; height: 44px">
+<span style="display: flex; align-items: center; padding: 0 10px; border-bottom: 2px solid transparent; color: #5F6670">Gráfico</span>
+<a href="Mapa-Curvas.dc.html" style="display: flex; align-items: center; padding: 0 10px; border-bottom: 2px solid transparent; color: #5F6670; text-decoration: none">Watchlist</a>
+<span aria-current="page" style="display: flex; align-items: center; padding: 0 10px; border-bottom: 2px solid #2962FF; color: #1F2328; font-weight: 600">Semáforos</span>
+<span style="display: flex; align-items: center; padding: 0 10px; border-bottom: 2px solid transparent; color: #5F6670">Journal</span>
+<span style="display: flex; align-items: center; padding: 0 10px; border-bottom: 2px solid transparent; color: #5F6670">Bot</span>
+<span style="display: flex; align-items: center; padding: 0 10px; border-bottom: 2px solid transparent; color: #5F6670">Más ▾</span>
+</nav>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #FCEFCB; color: #7A5300; font-size: 12px; font-weight: 600"><span style="width: 7px; height: 7px; border-radius: 50%; background: #D99A06"></span>DEMO · Cuenta principal</span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="color: #5F6670">Abierto <b style="color: #1F2328">0.00</b></span>
+<span style="color: #5F6670; margin-left: 12px">Hoy <b style="color: #1F2328">0.00</b></span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 11px"></span>
+<span style="display: inline-flex; align-items: center; gap: 4px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Bybit<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 7px"></span>Datos</span>
+<button type="button" style="margin-left: 12px; padding: 4px 9px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #C2172C; font-family: inherit; font-size: 11px; font-weight: 600">Pausar</button>
+</header>
+
+<div style="height: 46px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 12px; white-space: nowrap">
+<div role="tablist" aria-label="Semáforos" style="display: flex; gap: 2px; padding: 3px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<span role="tab" aria-selected="true" style="padding: 5px 12px; border-radius: 6px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Tablero en vivo</span>
+<span role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670">Estrategias</span>
+<span role="tab" style="padding: 5px 12px; border-radius: 6px; color: #5F6670">Señales</span>
+</div>
+<div role="group" aria-label="Ver el tablero como" style="display: flex; gap: 1px; padding: 2px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 7px; font-size: 11.5px">
+<span style="padding: 3px 9px; border-radius: 5px; background: #2962FF; color: #FFFFFF; font-weight: 600">Mapa</span><span style="padding: 3px 9px; color: #5F6670">Lista por etapa</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Estrategias</span><b style="font-weight: 600">las 5 armadas</b> ▾</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Lado</span><b style="font-weight: 600">los dos</b> ▾</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF"><span style="color: #5F6670">Un cuadro por</span><b style="font-weight: 600">moneda</b> ▾</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Vigilando · revisó a las <b style="color: #1F2328">20:07:30</b></span>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 12px; padding: 0 16px 16px">
+
+<section aria-label="Qué tan lista está cada moneda" style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap">
+<b style="font-size: 13px">Qué tan lista está cada moneda</b>
+<span style="color: #5F6670">· su estrategia más avanzada, lo más cerca de dar señal primero</span>
+<span style="flex: 1"></span>
+<sc-for list="{{buckets}}" as="b" hint-placeholder-count="4"><span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: {{b.bg}}; color: {{b.fg}}; box-shadow: {{b.ring}}; font-size: 11px"><b>{{b.count}}</b>{{b.name}}</span></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: #5F6670; white-space: nowrap">
+<span>Próximos cierres:</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: #F5F6F8; border: 1px solid #E4E5E5"><b style="color: #1F2328">15m</b> a las 20:15 · <b style="color: #8A4100">en 7 min</b> · {{closes.m15}} por mirar</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: #F5F6F8; border: 1px solid #E4E5E5"><b style="color: #1F2328">1h</b> a las 21:00 · en 52 min · {{closes.h1}} por mirar</span>
+<span style="flex: 1"></span>
+<span>una señal solo llega al cerrar una vela</span>
+</div>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="23">
+<div style="box-sizing: border-box; min-height: 0; border-radius: 6px; padding: 6px 8px 7px; background: {{t.bg}}; color: {{t.fg}}; border: {{t.border}}; box-shadow: {{t.ring}}; display: flex; flex-direction: column; gap: 2px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 5px; white-space: nowrap"><b style="font-size: 13px">{{t.sym}}</b><b style="font-size: 10px; opacity: 0.7">{{t.more}}</b><span style="flex: 1"></span><span style="font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 4px; background: {{t.badgeBg}}; color: {{t.badgeFg}}; box-shadow: {{t.badgeRing}}">{{t.badge}}</span></div>
+<div style="display: flex; gap: 4px; font-size: 10.5px; white-space: nowrap; opacity: 0.85"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">{{t.arrow}} {{t.name}}</span><span style="flex: 1"></span><span>{{t.tf}}</span></div>
+<svg width="134" height="44" viewBox="0 0 134 44" aria-hidden="true" style="display: block; flex-shrink: 0">
+<rect x="0" y="{{t.bandY}}" width="134" height="{{t.bandH}}" fill="{{t.zoneFill}}" fill-opacity="{{t.zoneOpacity}}" stroke="{{t.zoneFill}}" stroke-opacity="{{t.zoneEdge}}" stroke-width="0.8" />
+<polyline points="{{t.line}}" fill="none" stroke="{{t.fg}}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="{{t.lastX}}" cy="{{t.lastY}}" r="2.2" fill="{{t.fg}}" />
+<path d="{{t.sig}}" fill="#F57C00" />
+<text x="131" y="{{t.distY}}" text-anchor="end" font-size="9" fill="{{t.fg}}" stroke="{{t.bg}}" stroke-width="3" paint-order="stroke">{{t.distText}}</text>
+</svg>
+<span style="flex: 1"></span>
+<div style="display: flex; align-items: center; gap: 6px; white-space: nowrap">
+<span style="display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 0 0 1px rgba(31, 35, 40, 0.10)">
+<sc-for list="{{t.lights}}" as="l" hint-placeholder-count="4"><span style="width: 9px; height: 9px; box-sizing: border-box; border-radius: 2px; background: {{l.bg}}; border: 1px solid {{l.bd}}; color: {{l.fg}}; font-size: 8px; line-height: 7px; text-align: center">{{l.txt}}</span></sc-for>
+</span>
+<span style="flex: 1"></span>
+<span title="Cuándo cierra su próxima vela" style="display: inline-flex; align-items: center; gap: 3px; font-size: 10px; opacity: 0.85"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.8V8l2.2 1.6" /></svg>{{t.when}}</span>
+</div>
+</div>
+</sc-for>
+<div style="box-sizing: border-box; border-radius: 6px; border: 1px dashed #C7CBD1; color: #5F6670; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 11.5px; line-height: 1.35">+ Armar una estrategia en más monedas</div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; font-size: 11px; color: #5F6670; white-space: nowrap">
+<div style="display: flex; gap: 3px">
+<sc-for list="{{legend}}" as="g" hint-placeholder-count="7"><span style="padding: 2px 7px; border-radius: 4px; background: {{g.bg}}; color: {{g.fg}}; border: {{g.border}}; font-size: 10.5px; font-weight: 600">{{g.name}}</span></sc-for>
+</div>
+<span>colores de las capas de la Cocina</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 9px; height: 9px; border-radius: 2px; background: #2962FF"></span>contexto<span style="width: 9px; height: 9px; border-radius: 2px; background: #00796B; margin-left: 5px"></span>zona<span style="width: 9px; height: 9px; border-radius: 2px; background: #F57C00; margin-left: 5px"></span>paso: lleno, claro o vacío</span>
+</div>
+</section>
+
+<aside aria-label="Panel de los Semáforos" style="width: 352px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px 12px; border-bottom: 1px solid #E4E5E5">
+<div role="tablist" aria-label="Panel" style="display: flex; gap: 2px; padding: 3px; background: #F5F6F8; border-radius: 8px; font-size: 12px">
+<span role="tab" aria-selected="true" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; background: #FFFFFF; color: #1F2328; font-weight: 600; box-shadow: 0 1px 2px rgba(31, 35, 40, 0.10)">Señales de hoy <b style="font-size: 10px; color: #8A4100">3</b></span>
+<span role="tab" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; color: #5F6670">Semiautomática</span>
+<span role="tab" style="flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; color: #5F6670">Vigilante</span>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; overflow: hidden">
+
+<section aria-label="Estrategia elegida en el mapa" style="border: 1px solid #C9D6FF; border-radius: 8px; background: #FAFBFF; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 7px; white-space: nowrap">
+<b style="font-size: 15px">ETH</b>
+<span style="font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px; background: #F57C00; color: #FFFFFF">a punto ▼</span>
+<span style="flex: 1"></span>
+<span style="font-size: 11px; color: #8A4100; font-weight: 600">cierra en 7 min</span>
+<button type="button" aria-label="Quitar la elegida" style="width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8A9099; font-size: 14px; line-height: 1">×</button>
+</div>
+<div style="font-size: 11px; color: #5F6670; margin-top: -3px">▼ Rechazo en el VAH · versión 2 · 15m · solo cortos</div>
+<b style="font-size: 12.5px">Falta el paso 2 de 2 · le quedan 3 velas</b>
+<svg width="326" height="92" viewBox="0 0 326 92" role="img" aria-label="ETH en 15 minutos, tocando la zona del VAH" style="display: block">
+<rect x="0" y="{{eth.bandY}}" width="326" height="{{eth.bandH}}" fill="#00796B" fill-opacity="0.16" stroke="#00796B" stroke-opacity="0.6" stroke-width="0.8" />
+<text x="4" y="{{eth.bandLabelY}}" font-size="9.5" fill="#00594F">VAH de la sesión · 1,656.2 a 1,663.4</text>
+<polyline points="{{eth.line}}" fill="none" stroke="#1F2328" stroke-width="1.5" stroke-linejoin="round" />
+<circle cx="{{eth.markX}}" cy="{{eth.markY}}" r="3.4" fill="#F57C00" stroke="#FFFFFF" stroke-width="1.2" />
+<text x="{{eth.markLabelX}}" y="{{eth.markLabelY}}" text-anchor="end" font-size="9.5" fill="#8A4100">paso 1: absorción</text>
+<circle cx="{{eth.lastX}}" cy="{{eth.lastY}}" r="2.6" fill="#1F2328" />
+<text x="322" y="88" text-anchor="end" font-size="9" fill="#8A9099">velas de 15m · 6 h</text>
+</svg>
+<div style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px">
+<sc-for list="{{layers}}" as="r" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 12px 62px minmax(0, 1fr) auto; gap: 6px; align-items: center">
+<span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: {{r.bg}}; border: 1px solid {{r.bd}}; color: {{r.fg}}; font-size: 9px; line-height: 8px; text-align: center">{{r.txt}}</span>
+<b>{{r.name}}</b><span style="color: #3B4048; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.what}}</span><span style="color: {{r.stateColor}}; font-weight: 600; white-space: nowrap">{{r.state}}</span>
+</div>
+</sc-for>
+</div>
+<div style="border-radius: 6px; background: #F5F6F8; padding: 6px 9px; font-size: 11px; line-height: 1.45; color: #3B4048"><b style="color: #1F2328">Si se da:</b> corto en ≈ 1,657.2 · stop 1,664.4 (la zona + 0.1 ATR) · objetivo 1,642.8 (2 R) · 1.39 ETH con 10 USDT de riesgo</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #C7CBD1"></span>Ticket apagado: si llega la señal, solo avisa<span style="flex: 1"></span><span style="color: #1F4FE0">Encender el ticket…</span></div>
+<div style="display: flex; gap: 6px">
+<button type="button" style="flex: 1; padding: 6px 0; border-radius: 6px; border: 0; background: #2962FF; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600">Ver su gráfico ↗</button>
+<button type="button" style="flex: 1; padding: 6px 0; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px">Abrir en el gráfico</button>
+</div>
+<div style="font-size: 11px; color: #5F6670">También en ETH: <b style="color: #1F2328">Ruptura y volumen</b> · 1h · contexto</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 0">
+<sc-for list="{{signals}}" as="s" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 6px 2px; border-bottom: 1px solid #F0F1F3; font-size: 11.5px">
+<span style="color: #8A9099">{{s.t}}</span>
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><b>{{s.sym}} {{s.arrow}}</b> · {{s.name}} · {{s.tf}}</span><span style="font-size: 10.5px; color: #5F6670; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.why}}</span></span>
+<span style="font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: {{s.bg}}; color: {{s.fg}}">{{s.what}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // Las líneas son reales (Bybit, 29/11 a las 20:07); las estrategias, sus zonas y sus etapas son de ejemplo
+    const GEO = {"SOL":{"line":"2.0,6.1 7.6,7.0 13.1,5.9 18.7,8.6 24.3,8.2 29.8,10.6 35.4,10.3 41.0,17.3 46.5,21.6 52.1,28.5 57.7,26.1 63.2,30.8 68.8,30.4 74.3,31.7 79.9,29.3 85.5,36.9 91.0,31.0 96.6,19.6 102.2,17.7 107.7,15.9 113.3,19.5 118.9,17.1 124.4,16.4 130.0,17.2","lastX":"130.0","lastY":"17.2","arrow":"","bandY":"34.8","bandH":"3.3"},"ETH":{"line":"2.0,5.9 7.6,7.5 13.1,6.0 18.7,8.8 24.3,8.4 29.8,9.6 35.4,8.4 41.0,16.5 46.5,21.1 52.1,29.5 57.7,26.1 63.2,31.1 68.8,28.2 74.3,30.7 79.9,28.7 85.5,38.1 91.0,32.1 96.6,17.6 102.2,15.7 107.7,13.7 113.3,15.1 118.9,12.8 124.4,11.2 130.0,14.4","lastX":"130.0","lastY":"14.4","arrow":"","bandY":"9.6","bandH":"5.5"},"LINK":{"line":"2.0,5.9 7.6,7.1 13.1,6.5 18.7,9.5 24.3,7.5 29.8,9.9 35.4,8.6 41.0,16.4 46.5,22.1 52.1,29.5 57.7,25.3 63.2,30.5 68.8,29.8 74.3,32.3 79.9,32.0 85.5,38.1 91.0,34.2 96.6,22.7 102.2,20.7 107.7,20.4 113.3,25.1 118.9,24.2 124.4,24.2 130.0,24.4","lastX":"130.0","lastY":"24.4","arrow":"","bandY":"23.8","bandH":"4.4"},"DOGE":{"line":"2.0,5.9 7.6,7.0 13.1,6.5 18.7,8.5 24.3,8.7 29.8,11.4 35.4,10.5 41.0,17.7 46.5,22.3 52.1,29.9 57.7,26.8 63.2,30.8 68.8,27.7 74.3,31.2 79.9,32.4 85.5,38.1 91.0,32.4 96.6,21.2 102.2,16.5 107.7,16.1 113.3,19.4 118.9,18.1 124.4,16.6 130.0,18.3","lastX":"130.0","lastY":"18.3","arrow":"","bandY":"17.6","bandH":"4.4"},"AVAX":{"line":"2.0,5.9 7.6,7.5 13.1,6.5 18.7,8.9 24.3,9.0 29.8,10.2 35.4,9.6 41.0,15.1 46.5,21.6 52.1,29.0 57.7,26.1 63.2,32.2 68.8,29.8 74.3,33.1 79.9,31.9 85.5,38.1 91.0,34.3 96.6,24.7 102.2,21.2 107.7,20.0 113.3,23.3 118.9,20.9 124.4,20.7 130.0,21.2","lastX":"130.0","lastY":"21.2","arrow":"","bandY":"20.6","bandH":"4.1"},"TRB":{"line":"2.0,13.6 7.6,10.7 13.1,5.9 18.7,7.6 24.3,9.1 29.8,11.5 35.4,12.7 41.0,20.7 46.5,26.2 52.1,33.1 57.7,29.2 63.2,37.2 68.8,33.3 74.3,33.7 79.9,32.8 85.5,38.1 91.0,36.8 96.6,31.8 102.2,20.3 107.7,19.2 113.3,16.6 118.9,14.2 124.4,15.8 130.0,18.5","lastX":"130.0","lastY":"18.5","arrow":"","bandY":"12.5","bandH":"7.0"},"BTC":{"line":"2.0,27.0 7.6,25.5 13.1,27.1 18.7,25.6 24.3,24.0 29.8,23.8 35.4,26.8 41.0,35.7 46.5,38.1 52.1,37.2 57.7,31.4 63.2,33.8 68.8,22.4 74.3,17.9 79.9,17.8 85.5,13.8 91.0,12.4 96.6,5.9 102.2,10.8 107.7,16.3 113.3,26.9 118.9,32.6 124.4,14.8 130.0,14.8","lastX":"130.0","lastY":"14.8","arrow":""},"XRP":{"line":"2.0,7.8 7.6,7.8 13.1,5.9 18.7,9.2 24.3,10.8 29.8,12.3 35.4,10.9 41.0,17.9 46.5,24.6 52.1,29.6 57.7,27.3 63.2,34.0 68.8,29.6 74.3,31.3 79.9,31.6 85.5,38.1 91.0,33.5 96.6,21.2 102.2,18.2 107.7,16.9 113.3,21.7 118.9,18.4 124.4,16.1 130.0,17.1","lastX":"130.0","lastY":"17.1","arrow":"","bandY":"16.5","bandH":"4.8"},"BNB":{"line":"2.0,5.9 7.6,7.8 13.1,7.2 18.7,9.7 24.3,9.7 29.8,10.0 35.4,9.7 41.0,18.6 46.5,22.9 52.1,31.5 57.7,28.5 63.2,33.6 68.8,30.3 74.3,31.6 79.9,30.5 85.5,38.1 91.0,31.3 96.6,18.7 102.2,15.8 107.7,11.7 113.3,17.5 118.9,15.1 124.4,13.1 130.0,14.8","lastX":"130.0","lastY":"14.8","arrow":"","bandY":"10.7","bandH":"4.8"},"UNI":{"line":"2.0,17.4 7.6,13.1 13.1,19.9 18.7,20.8 24.3,18.0 29.8,19.9 35.4,19.7 41.0,30.0 46.5,37.5 52.1,38.1 57.7,26.4 63.2,27.8 68.8,15.9 74.3,14.8 79.9,17.3 85.5,13.1 91.0,8.6 96.6,5.9 102.2,13.8 107.7,20.8 113.3,32.9 118.9,37.6 124.4,19.9 130.0,22.2","lastX":"130.0","lastY":"22.2","arrow":"","bandY":"21.1","bandH":"7.6"},"ARB":{"line":"2.0,5.9 7.6,9.4 13.1,8.5 18.7,11.8 24.3,14.8 29.8,17.9 35.4,14.3 41.0,22.0 46.5,26.8 52.1,33.1 57.7,31.7 63.2,37.0 68.8,33.5 74.3,38.1 79.9,35.7 85.5,37.7 91.0,35.7 96.6,24.2 102.2,21.2 107.7,21.5 113.3,25.0 118.9,23.5 124.4,23.7 130.0,23.0","lastX":"130.0","lastY":"23.0","arrow":"","bandY":"25.4","bandH":"3.0"},"DOT":{"line":"2.0,7.5 7.6,8.4 13.1,5.9 18.7,8.6 24.3,9.5 29.8,12.8 35.4,12.2 41.0,16.8 46.5,22.6 52.1,30.9 57.7,27.4 63.2,34.1 68.8,29.5 74.3,32.5 79.9,31.5 85.5,38.1 91.0,35.9 96.6,25.4 102.2,21.2 107.7,21.1 113.3,22.6 118.9,22.8 124.4,22.9 130.0,23.9","lastX":"130.0","lastY":"23.9","arrow":"","bandY":"28.4","bandH":"3.2"},"PAXG":{"line":"2.0,25.4 7.6,27.0 13.1,26.0 18.7,26.0 24.3,27.4 29.8,27.1 35.4,27.6 41.0,31.1 46.5,32.3 52.1,37.3 57.7,37.0 63.2,38.1 68.8,37.2 74.3,37.8 79.9,34.7 85.5,26.2 91.0,9.7 96.6,13.9 102.2,10.1 107.7,16.5 113.3,20.7 118.9,25.0 124.4,12.4 130.0,14.8","lastX":"130.0","lastY":"14.8","arrow":"","bandY":"5.9","bandH":"4.4"},"LTC":{"line":"2.0,14.8 7.6,16.5 13.1,20.2 18.7,16.5 24.3,17.4 29.8,22.4 35.4,25.6 41.0,29.2 46.5,34.1 52.1,36.7 57.7,38.1 63.2,28.9 68.8,14.6 74.3,9.2 79.9,7.6 85.5,7.6 91.0,5.9 96.6,5.9 102.2,10.4 107.7,13.4 113.3,31.5 118.9,34.8 124.4,17.7 130.0,21.4","lastX":"130.0","lastY":"21.4","arrow":"","bandY":"30.5","bandH":"5.7"},"AAVE":{"line":"2.0,15.6 7.6,15.2 13.1,18.4 18.7,19.2 24.3,19.1 29.8,22.4 35.4,20.5 41.0,25.7 46.5,27.7 52.1,29.8 57.7,20.4 63.2,20.7 68.8,15.2 74.3,13.4 79.9,13.2 85.5,9.2 91.0,6.8 96.6,5.9 102.2,10.9 107.7,16.4 113.3,25.4 118.9,28.7 124.4,15.2 130.0,16.9","lastX":"130.0","lastY":"16.9","arrow":"","bandY":"34.0","bandH":"4.1"},"INJ":{"line":"2.0,9.4 7.6,8.3 13.1,10.8 18.7,13.1 24.3,13.6 29.8,15.0 35.4,17.5 41.0,22.9 46.5,28.5 52.1,26.8 57.7,17.4 63.2,16.3 68.8,9.2 74.3,7.4 79.9,15.0 85.5,14.7 91.0,15.7 96.6,5.9 102.2,12.7 107.7,20.1 113.3,27.8 118.9,32.7 124.4,18.1 130.0,18.6","lastX":"130.0","lastY":"18.6","arrow":"","bandY":"33.4","bandH":"4.6"},"ADA":{"line":"2.0,15.5 7.6,15.5 13.1,18.9 18.7,17.2 24.3,17.8 29.8,24.0 35.4,23.4 41.0,31.3 46.5,38.1 52.1,37.5 57.7,30.7 63.2,28.5 68.8,19.5 74.3,12.7 79.9,13.3 85.5,8.2 91.0,7.6 96.6,5.9 102.2,15.0 107.7,20.6 113.3,31.3 118.9,33.6 124.4,17.8 130.0,18.9","lastX":"130.0","lastY":"18.9","arrow":""},"SUI":{"line":"2.0,21.6 7.6,23.1 13.1,25.6 18.7,23.3 24.3,21.3 29.8,23.7 35.4,24.4 41.0,31.7 46.5,37.8 52.1,38.1 57.7,28.3 63.2,26.4 68.8,15.0 74.3,10.4 79.9,10.3 85.5,5.9 91.0,6.2 96.6,6.1 102.2,11.3 107.7,16.8 113.3,30.8 118.9,33.5 124.4,16.0 130.0,18.2","lastX":"130.0","lastY":"18.2","arrow":""},"TRX":{"line":"2.0,14.9 7.6,11.3 13.1,9.5 18.7,13.1 24.3,9.5 29.8,11.3 35.4,5.9 41.0,11.3 46.5,14.9 52.1,23.8 57.7,29.1 63.2,29.1 68.8,30.9 74.3,25.6 79.9,23.8 85.5,38.1 91.0,38.1 96.6,16.6 102.2,20.2 107.7,30.9 113.3,30.9 118.9,27.4 124.4,25.6 130.0,25.6","lastX":"130.0","lastY":"25.6","arrow":"down"},"GALA":{"line":"2.0,5.9 7.6,7.7 13.1,7.1 18.7,9.9 24.3,12.2 29.8,15.7 35.4,15.1 41.0,21.4 46.5,26.0 52.1,31.8 57.7,29.5 63.2,34.0 68.8,28.3 74.3,30.0 79.9,31.2 85.5,33.5 91.0,28.9 96.6,18.6 102.2,14.0 107.7,11.7 113.3,12.2 118.9,11.7 124.4,11.7 130.0,10.5","lastX":"130.0","lastY":"10.5","arrow":"","bandY":"35.1","bandH":"2.9"},"SHIB1000":{"line":"2.0,11.0 7.6,11.4 13.1,11.6 18.7,14.1 24.3,14.7 29.8,16.3 35.4,15.8 41.0,20.4 46.5,28.2 52.1,31.0 57.7,30.6 63.2,35.0 68.8,33.4 74.3,36.1 79.9,34.3 85.5,38.1 91.0,35.6 96.6,27.3 102.2,23.8 107.7,22.0 113.3,25.1 118.9,22.9 124.4,22.6 130.0,23.1","lastX":"130.0","lastY":"23.1","arrow":"","bandY":"5.9","bandH":"2.3"},"LPT":{"line":"2.0,5.9 7.6,5.9 13.1,5.9 18.7,5.9 24.3,5.9 29.8,8.6 35.4,7.3 41.0,12.6 46.5,20.7 52.1,27.4 57.7,19.3 63.2,26.0 68.8,24.7 74.3,32.7 79.9,28.7 85.5,38.1 91.0,34.1 96.6,22.0 102.2,19.3 107.7,12.6 113.3,18.0 118.9,20.7 124.4,18.0 130.0,18.0","lastX":"130.0","lastY":"18.0","arrow":"down"},"KAS":{"line":"2.0,16.4 7.6,14.3 13.1,16.7 18.7,15.9 24.3,17.5 29.8,21.2 35.4,21.5 41.0,25.8 46.5,26.9 52.1,31.7 57.7,27.1 63.2,23.7 68.8,15.1 74.3,11.8 79.9,10.2 85.5,7.3 91.0,8.3 96.6,5.9 102.2,10.2 107.7,14.3 113.3,22.6 118.9,26.3 124.4,15.3 130.0,13.4","lastX":"130.0","lastY":"13.4","arrow":"","bandY":"34.3","bandH":"3.7"}};
+    const ETH = {"line":"2.0,10.3 15.9,13.8 29.8,10.4 43.7,16.7 57.7,15.7 71.6,18.4 85.5,15.8 99.4,33.8 113.3,44.0 127.2,62.7 141.1,55.2 155.0,66.3 169.0,59.8 182.9,65.2 196.8,60.8 210.7,81.7 224.6,68.5 238.5,36.2 252.4,32.0 266.3,27.6 280.3,30.8 294.2,25.6 308.1,21.9 322.0,29.0","lastX":"322.0","lastY":"29.0","bandY":"18.5","bandH":"12.3","markX":"294.2","markY":"25.6"};
+    const ST = {
+      A: ['Rebote en el VAL', '15m', ['zone', 'step', 'step', 'sig']],
+      B: ['Rechazo en el VAH', '15m', ['zone', 'step', 'step', 'sig']],
+      C: ['Ruptura y volumen', '1h', ['ctx', 'step', 'step', 'sig']],
+      D: ['Barrido y vuelta', '15m', ['zone', 'step', 'step', 'step', 'sig']],
+      E: ['FVG nuevo a favor', '1h', ['ctx', 'zone', 'step', 'sig']],
+    };
+    const ROWS = [
+      ['SOL', 'D', 1, 'signal', 3, 0, 1], ['ETH', 'B', -1, 'near', 1, 0, 1], ['LINK', 'A', 1, 'near', 1, 0, 0],
+      ['DOGE', 'D', 1, 'trigger', 1, 0, 0], ['AVAX', 'A', 1, 'trigger', 1, 0, 0], ['TRB', 'B', -1, 'trigger', 1, 0, 0],
+      ['BTC', 'C', 1, 'trigger', 1, 0, 1], ['XRP', 'A', 1, 'zone', 0, 0, 0], ['BNB', 'B', -1, 'zone', 0, 0, 0],
+      ['UNI', 'E', 1, 'zone', 0, 0, 0], ['ARB', 'A', 1, 'close', 0, 0.4, 0], ['DOT', 'A', 1, 'close', 0, 0.7, 0],
+      ['PAXG', 'B', -1, 'close', 0, 0.5, 0], ['LTC', 'E', 1, 'close', 0, 0.8, 0], ['AAVE', 'E', 1, 'context', 0, 2.1, 0],
+      ['INJ', 'E', 1, 'context', 0, 1.6, 0], ['ADA', 'C', -1, 'context', 0, 0, 0], ['SUI', 'C', 1, 'context', 0, 0, 0],
+      ['TRX', 'A', 1, 'far', 0, 5.9, 0], ['GALA', 'D', 1, 'far', 0, 4.2, 0], ['SHIB1000', 'D', -1, 'far', 0, 3.3, 0],
+      ['LPT', 'A', 1, 'far', 0, 6.4, 0], ['KAS', 'E', 1, 'far', 0, 2.8, 0],
+    ];
+    const RANK = { signal: 7, near: 6, trigger: 5, zone: 4, close: 3, context: 2, far: 1 };
+    const LOOK = {
+      signal: { bg: '#212529', fg: '#FFFFFF', border: 'none', ring: '0 0 0 2px #F57C00', badgeBg: '#F57C00', badgeFg: '#FFFFFF', badgeRing: 'none' },
+      near: { bg: '#FFC680', fg: '#1F2328', border: 'none', ring: 'inset 0 0 0 1.5px #F57C00', badgeBg: '#F57C00', badgeFg: '#FFFFFF', badgeRing: 'none' },
+      trigger: { bg: '#FFE4C4', fg: '#1F2328', border: 'none', ring: 'none', badgeBg: '#FFFFFF', badgeFg: '#8A4100', badgeRing: '0 0 0 1px #F5B97A' },
+      zone: { bg: '#D3EEE8', fg: '#1F2328', border: 'none', ring: 'none', badgeBg: '#FFFFFF', badgeFg: '#00594F', badgeRing: '0 0 0 1px #8FCFC4' },
+      close: { bg: '#F1F9F7', fg: '#1F2328', border: '1px dashed #4DA89B', ring: 'none', badgeBg: 'transparent', badgeFg: '#00594F', badgeRing: 'none' },
+      context: { bg: '#EDF2FF', fg: '#1F2328', border: 'none', ring: 'none', badgeBg: 'transparent', badgeFg: '#1F3FB8', badgeRing: 'none' },
+      far: { bg: '#F7F8FA', fg: '#5F6670', border: '1px solid #E4E5E5', ring: 'none', badgeBg: 'transparent', badgeFg: '#5F6670', badgeRing: 'none' },
+    };
+    const LIGHT = {
+      ctx: ['#2962FF', 'rgba(41, 98, 255, 0.28)'], zone: ['#00796B', 'rgba(0, 121, 107, 0.28)'], step: ['#F57C00', 'rgba(245, 124, 0, 0.30)'],
+    };
+    const light = (kind, state, side) => {
+      if (kind === 'sig') {
+        const fg = state === 'on' ? '#212529' : state === 'half' ? '#8A9099' : '#C7CBD1';
+        return { bg: 'transparent', bd: 'transparent', fg, txt: side > 0 ? '▲' : '▼' };
+      }
+      const [full, soft] = LIGHT[kind];
+      if (state === 'on') return { bg: full, bd: full, fg: full, txt: '' };
+      if (state === 'half') return { bg: soft, bd: full, fg: full, txt: '' };
+      return { bg: '#FFFFFF', bd: '#B8BCC2', fg: '#B8BCC2', txt: '' };
+    };
+    const statesOf = (layers, stage, done) => {
+      const hasZone = layers.includes('zone');
+      let step = 0;
+      return layers.map((kind) => {
+        if (kind === 'ctx') return stage === 'far' ? 'off' : 'on';
+        if (kind === 'zone') return stage === 'far' || stage === 'context' ? 'off' : stage === 'close' ? 'half' : 'on';
+        if (kind === 'sig') return stage === 'signal' ? 'on' : stage === 'near' ? 'half' : 'off';
+        step += 1;
+        if (stage === 'signal' || step <= done) return 'on';
+        const waits = ['zone', 'trigger', 'near'].includes(stage) || (stage === 'context' && !hasZone);
+        return waits && step === done + 1 ? 'half' : 'off';
+      });
+    };
+    const arrowOf = (side) => (side > 0 ? '▲' : '▼');
+    const badgeOf = (stage, side, done, steps, dist, layers) => {
+      if (stage === 'signal') return `señal ${arrowOf(side)}`;
+      if (stage === 'near') return `a punto ${arrowOf(side)}`;
+      if (stage === 'trigger') return `paso ${done}/${steps}`;
+      if (stage === 'zone') return 'en la zona';
+      if (stage === 'close') return 'cerca';
+      if (stage === 'context') return 'contexto';
+      return layers.includes('ctx') ? 'sin contexto' : 'lejos';
+    };
+    const tiles = ROWS.map(([sym, key, side, stage, done, dist, more]) => {
+      const [name, tf, layers] = ST[key];
+      const g = GEO[sym];
+      const look = LOOK[stage];
+      const steps = layers.filter(k => k === 'step').length;
+      const dark = stage === 'signal';
+      const hasBand = g.bandY !== undefined;
+      const lx = +g.lastX, ly = +g.lastY;
+      return {
+        sym, name, tf, arrow: arrowOf(side), more: more ? `+${more}` : '',
+        ...look, ring: sym === 'ETH' ? `${look.ring === 'none' ? '' : look.ring + ', '}0 0 0 2px #FFFFFF, 0 0 0 4px #2962FF` : look.ring,
+        badge: badgeOf(stage, side, done, steps, dist, layers),
+        line: g.line, lastX: g.lastX, lastY: g.lastY,
+        bandY: hasBand ? g.bandY : '0', bandH: hasBand ? g.bandH : '0',
+        zoneFill: dark ? '#4DD0BE' : '#00796B', zoneOpacity: hasBand ? (dark ? '0.35' : '0.2') : '0', zoneEdge: hasBand ? '0.7' : '0',
+        sig: dark ? `M${(lx - 4).toFixed(1)} ${(ly + 10).toFixed(1)}h8l-4-6Z` : '',
+        distText: dist ? `zona a ${dist} ATR${g.arrow === 'down' ? ' ↓' : g.arrow === 'up' ? ' ↑' : ''}` : '',
+        distY: side > 0 ? '40' : '10',
+        lights: statesOf(layers, stage, done).map((st, i) => light(layers[i], st, side)),
+        when: tf === '15m' ? '7 min' : '52 min',
+        rank: RANK[stage], mins: tf === '15m' ? 7 : 52,
+      };
+    }).sort((a, b) => b.rank - a.rank || a.mins - b.mins);
+    const count = (f) => ROWS.filter(f).length;
+    const buckets = [
+      { name: 'señal', count: count(r => r[3] === 'signal'), bg: '#212529', fg: '#FFFFFF', ring: 'none' },
+      { name: 'a punto', count: count(r => r[3] === 'near'), bg: '#FFC680', fg: '#1F2328', ring: 'inset 0 0 0 1px #F57C00' },
+      { name: 'en marcha', count: count(r => r[3] === 'trigger'), bg: '#FFE4C4', fg: '#6B3300', ring: 'none' },
+      { name: 'esperando', count: count(r => RANK[r[3]] <= 4), bg: '#F2F3F5', fg: '#3B4048', ring: 'none' },
+    ];
+    // Lo que se revisa en cada cierre: la estrategia de cada cuadro y las «+1» (BTC y SOL suman una de 15m; ETH, una de 1h)
+    const closes = { m15: count(r => ST[r[1]][1] === '15m') + 2, h1: count(r => ST[r[1]][1] === '1h') + 1 };
+    const legend = ['far', 'context', 'close', 'zone', 'trigger', 'near', 'signal'].map((id) => ({
+      name: { far: 'lejos', context: 'contexto', close: 'cerca', zone: 'en la zona', trigger: 'paso 1/2', near: 'a punto', signal: 'señal' }[id],
+      bg: LOOK[id].bg, fg: id === 'signal' ? '#FFFFFF' : LOOK[id].badgeFg, border: LOOK[id].border,
+    }));
+    const eth = {
+      line: ETH.line, lastX: ETH.lastX, lastY: ETH.lastY, bandY: ETH.bandY, bandH: ETH.bandH,
+      bandLabelY: (+ETH.bandY - 3 < 10 ? +ETH.bandY + +ETH.bandH + 10 : +ETH.bandY - 3).toFixed(1),
+      markX: ETH.markX, markY: ETH.markY, markLabelX: (+ETH.markX - 6).toFixed(1), markLabelY: (+ETH.markY + 13).toFixed(1),
+    };
+    const L = (kind, state) => light(kind, state, -1);
+    const layers = [
+      { ...L('zone', 'on'), name: 'Zona', what: 'VAH de la sesión', state: 'tocando', stateColor: '#00594F' },
+      { ...L('step', 'on'), name: 'Paso 1', what: 'Absorción', state: 'hace 2 velas', stateColor: '#8A4100' },
+      { ...L('step', 'half'), name: 'Paso 2', what: 'Cierra bajo el VWAP', state: 'falta', stateColor: '#8A4100' },
+      { ...L('sig', 'half'), name: 'Señal', what: 'corto al cerrar la vela', state: 'a punto', stateColor: '#3B4048' },
+    ];
+    const signals = [
+      { t: '20:00', sym: 'SOL', arrow: '▲', name: 'Barrido y vuelta', tf: '15m', why: 'el ticket está apagado', what: 'solo avisó', bg: '#F2F3F5', fg: '#3B4048' },
+      { t: '16:30', sym: 'TRB', arrow: '▼', name: 'Rechazo en el VAH', tf: '15m', why: 'el ticket está apagado', what: 'solo avisó', bg: '#F2F3F5', fg: '#3B4048' },
+      { t: '14:00', sym: 'BTC', arrow: '▲', name: 'Ruptura y volumen', tf: '1h', why: 'el precio se alejó más de 0.5 ATR del cierre', what: 'freno', bg: '#FEF3C7', fg: '#8A5A00' },
+    ];
+    return { tiles, buckets, closes, legend, eth, layers, signals };
+  }
+}
+</script>
+</body>
+</html>

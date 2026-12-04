@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Journal · Trades y ficha del trade</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1F4FE0}a:hover{color:#1A3FB8}
+</style>
+</helmet>
+<div style="width: 1366px; height: 768px; box-sizing: border-box; background: #F5F6F8; color: #1F2328; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 44px; flex-shrink: 0; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E4E5E5; display: flex; align-items: center; padding: 0 14px; font-size: 12px">
+<svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="3" width="9" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="7" width="14" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="11" width="18" height="2.6" rx="1.3" fill="#C9A05C" /><rect x="2" y="15" width="12" height="2.6" rx="1.3" fill="#2962FF" /><rect x="2" y="19" width="6" height="2" rx="1" fill="#2962FF" /></svg>
+<span style="font-size: 13px; font-weight: 600; margin: 0 18px 0 7px">Altagracia</span>
+<nav aria-label="Módulos" style="display: flex; align-items: stretch; height: 44px">
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2v12M11.5 2v12" /><rect x="3" y="5" width="3" height="5" rx=".6" /><rect x="10" y="4" width="3" height="6" rx=".6" /></svg>Gráfico</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></svg>Watchlist</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="1.5" width="6" height="13" rx="3" /><circle cx="8" cy="4.6" r="1.1" /><circle cx="8" cy="8" r="1.1" /><circle cx="8" cy="11.4" r="1.1" /></svg>Semáforos</button>
+<button type="button" aria-current="page" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid #2962FF; color: #1F2328; font-weight: 600; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h7.5a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2z" /><path d="M3 11.5a2 2 0 0 1 2-2h7.5" /></svg>Journal</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="10" height="8" rx="2" /><path d="M8 2.5V5M6 9v.01M10 9v.01" /></svg>Bot</button>
+<button type="button" style="display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 11px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Más<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+</nav>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 0; background: #FEF3C7; color: #92400E; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #F59E0B"></span>DEMO · Cuenta principal<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 12px"></span>
+<span style="color: #5F6670; font-variant-numeric: tabular-nums">Abierto <b style="color: #D21F35">−0.44</b></span>
+<span style="color: #5F6670; margin-left: 14px; font-variant-numeric: tabular-nums">Hoy <b style="color: #067D69">+18.42</b></span>
+<span style="width: 1px; height: 22px; background: #E4E5E5; margin: 0 12px"></span>
+<span style="display: inline-flex; align-items: center; gap: 5px; color: #5F6670"><span style="width: 7px; height: 7px; border-radius: 50%; background: #089981"></span>Bot<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 6px"></span>Bybit<span style="width: 7px; height: 7px; border-radius: 50%; background: #089981; margin-left: 6px"></span>Datos</span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; margin-left: 14px; padding: 5px 10px; border-radius: 6px; border: 1px solid #F3B5BC; background: #FFFFFF; color: #D21F35; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 3.5v9M10 3.5v9" /></svg>Pausar</button>
+<button type="button" aria-label="Pestañas" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-left: 8px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; cursor: pointer"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M2 6h12M6 3v3" /></svg></button>
+<button type="button" aria-label="Estilo" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; cursor: pointer"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" /></svg></button>
+</div>
+
+<div style="height: 48px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 16px">
+<div role="tablist" aria-label="Journal" style="display: flex; gap: 2px; padding: 3px; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px">
+<button type="button" role="tab" aria-selected="false" style="padding: 5px 14px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Resumen</button>
+<button type="button" role="tab" aria-selected="true" style="padding: 5px 14px; border-radius: 6px; border: 0; background: #EAEFFF; color: #1F4FE0; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Trades</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 5px 14px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Días</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 5px 14px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Informes</button>
+</div>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" /></svg>Noviembre 2026<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 12px; cursor: pointer">Moneda: todas<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 12px; cursor: pointer">Origen: todos<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg></button>
+<div style="display: flex; align-items: center; gap: 6px; width: 190px; padding: 5px 9px; border: 1px solid #D2D3D4; border-radius: 6px; background: #FFFFFF; font-size: 12px; color: #5F6670"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>Buscar en notas y estrategias</div>
+</div>
+
+<div style="flex: 1; min-height: 0; box-sizing: border-box; padding: 0 16px 16px; display: flex; gap: 12px">
+
+<section aria-label="Lista de trades" style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #E4E5E5">
+<div style="display: flex; gap: 2px; padding: 2px; border: 1px solid #E4E5E5; border-radius: 7px; font-size: 11px">
+<span style="padding: 3px 10px; border-radius: 5px; background: #EAEFFF; color: #1F4FE0; font-weight: 600">Todos 51</span>
+<span style="padding: 3px 10px; color: #5F6670">Abiertos 3</span>
+<span style="padding: 3px 10px; color: #5F6670">Ganadores 28</span>
+<span style="padding: 3px 10px; color: #5F6670">Perdedores 20</span>
+</div>
+<button type="button" style="padding: 3px 9px; border-radius: 999px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Lado ▾</button>
+<button type="button" style="padding: 3px 9px; border-radius: 999px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Con imágenes</button>
+<button type="button" style="padding: 3px 9px; border-radius: 999px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #3B4048; font-family: inherit; font-size: 11px; cursor: pointer">Sin SL</button>
+<span style="flex: 1"></span>
+<span style="font-size: 11px; color: #5F6670">P&amp;L neto de comisiones · * sin realizar</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; padding: 7px 12px; border-bottom: 1px solid #E4E5E5; font-size: 11px; font-weight: 600; color: #5F6670; background: #FAFBFC">
+<span>Hora</span><span>Moneda</span><span>Lado</span><span>Origen</span><span>Entrada → salida</span><span style="text-align: right">P&amp;L</span><span>R</span><span>Duración</span><span></span>
+</div>
+
+<div style="display: flex; flex-direction: column; font-size: 12px; font-variant-numeric: tabular-nums">
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #F7F8FA; border-bottom: 1px solid #EEEFF1; font-size: 11px"><span style="font-weight: 600; color: #1F2328">Abiertos ahora</span><span style="color: #5F6670">3 · <b style="color: #D21F35">−0.44</b> sin realizar</span></div>
+
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">11:01</span><b>SOLUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #9FA3A9; flex-shrink: 0"></span>Externa</span><span style="color: #3B4048; white-space: nowrap">142.36 → <span style="color: #5F6670">ahora 141.12</span></span><b style="text-align: right; color: #D21F35">−4.34*</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #D21F35; color: #FFFFFF; font-weight: 700">SIN STOP</span></span><span style="color: #5F6670">5 min</span><span style="color: #9FA3A9; font-size: 11px">1</span>
+</div>
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">11:00</span><b>ETHUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00796B; flex-shrink: 0"></span>Central · Rechazo VAL v3</span><span style="color: #3B4048; white-space: nowrap">2,431.80 → <span style="color: #5F6670">ahora 2,448.35</span></span><b style="text-align: right; color: #067D69">+1.99*</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 13px; top: 1px; height: 6px; width: 4.4px; background: #089981; border-radius: 0 2px 2px 0"></span></span><span style="font-size: 11px; color: #067D69">+0.49</span></span><span style="color: #5F6670">6 min</span><span style="color: #9FA3A9; font-size: 11px">1</span>
+</div>
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">10:52</span><b>BTCUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #FDECEE; color: #D21F35; font-weight: 700">CORTO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF; flex-shrink: 0"></span>Panel</span><span style="color: #3B4048; white-space: nowrap">69,412.5 → <span style="color: #5F6670">ahora 68,935.0</span></span><b style="text-align: right; color: #067D69">+1.91*</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 13px; top: 1px; height: 6px; width: 5.6px; background: #089981; border-radius: 0 2px 2px 0"></span></span><span style="font-size: 11px; color: #067D69">+0.62</span></span><span style="color: #5F6670">14 min</span><span style="color: #9FA3A9; font-size: 11px">2</span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #F7F8FA; border-bottom: 1px solid #EEEFF1; font-size: 11px"><span style="font-weight: 600; color: #1F2328">Hoy · sábado 29</span><span style="color: #5F6670"><b style="color: #067D69">+18.42</b> · 3 trades · 2 ganan · +2.47 R</span></div>
+
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">09:19</span><b>ARBUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00796B; flex-shrink: 0"></span>Central · Rechazo VAL v3</span><span style="color: #3B4048; white-space: nowrap">0.4128 → 0.4206</span><b style="text-align: right; color: #067D69">+6.84</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 13px; top: 1px; height: 6px; width: 12.8px; background: #089981; border-radius: 0 2px 2px 0"></span></span><span style="font-size: 11px; color: #067D69">+1.42</span></span><span style="color: #5F6670">1 h 12 min</span><span style="color: #9FA3A9; font-size: 11px">3</span>
+</div>
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">09:02</span><b>DOGEUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #FDECEE; color: #D21F35; font-weight: 700">CORTO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2; flex-shrink: 0"></span>Watchlist · Swing</span><span style="color: #3B4048; white-space: nowrap">0.1932 → 0.1951</span><b style="text-align: right; color: #D21F35">−3.92</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 4px; top: 1px; height: 6px; width: 9px; background: #F23645; border-radius: 2px 0 0 2px"></span></span><span style="font-size: 11px; color: #D21F35">−1.00</span></span><span style="color: #5F6670">38 min</span><span style="color: #9FA3A9; font-size: 11px">3</span>
+</div>
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3; background: #EAEFFF; box-shadow: inset 3px 0 0 #2962FF">
+<span style="color: #3B4048">08:05</span><b>BTCUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF; flex-shrink: 0"></span>Panel</span><span style="color: #3B4048; white-space: nowrap">68,210.0 → 69,062.0</span><b style="text-align: right; color: #067D69">+15.50</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #FFFFFF; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 13px; top: 1px; height: 6px; width: 18.4px; background: #089981; border-radius: 0 2px 2px 0"></span></span><span style="font-size: 11px; color: #067D69; font-weight: 600">+2.05</span></span><span style="color: #3B4048">2 h 00 min</span><span style="color: #1F4FE0; font-size: 11px; font-weight: 600">4</span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #F7F8FA; border-bottom: 1px solid #EEEFF1; font-size: 11px"><span style="font-weight: 600; color: #1F2328">Ayer · viernes 28</span><span style="color: #5F6670"><b style="color: #067D69">+7.65</b> · 2 trades · 2 ganan · +1.23 R</span></div>
+
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">21:14</span><b>ETHUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #FDECEE; color: #D21F35; font-weight: 700">CORTO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF; flex-shrink: 0"></span>Panel</span><span style="color: #3B4048; white-space: nowrap">2,466.20 → 2,452.10</span><b style="text-align: right; color: #067D69">+4.85</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 13px; top: 1px; height: 6px; width: 6.4px; background: #089981; border-radius: 0 2px 2px 0"></span></span><span style="font-size: 11px; color: #067D69">+0.71</span></span><span style="color: #5F6670">54 min</span><span style="color: #9FA3A9; font-size: 11px">4</span>
+</div>
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">16:40</span><b>SOLUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00796B; flex-shrink: 0"></span>Central · Barrido + delta v2</span><span style="color: #3B4048; white-space: nowrap">139.82 → 140.95</span><b style="text-align: right; color: #067D69">+2.80</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 13px; top: 1px; height: 6px; width: 4.7px; background: #089981; border-radius: 0 2px 2px 0"></span></span><span style="font-size: 11px; color: #067D69">+0.52</span></span><span style="color: #5F6670">3 h 05 min</span><span style="color: #9FA3A9; font-size: 11px">3</span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #F7F8FA; border-bottom: 1px solid #EEEFF1; font-size: 11px"><span style="font-weight: 600; color: #1F2328">Jueves 27</span><span style="color: #5F6670"><b style="color: #067D69">+11.20</b> · 2 trades · 1 gana · +0.88 R</span></div>
+
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">22:02</span><b>XRPUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #FDECEE; color: #D21F35; font-weight: 700">CORTO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #7B1FA2; flex-shrink: 0"></span>Watchlist · Swing</span><span style="color: #3B4048; white-space: nowrap">0.9785 → 0.9862</span><b style="text-align: right; color: #D21F35">−4.10</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 4px; top: 1px; height: 6px; width: 9px; background: #F23645; border-radius: 2px 0 0 2px"></span></span><span style="font-size: 11px; color: #D21F35">−1.00</span></span><span style="color: #5F6670">1 h 20 min</span><span style="color: #9FA3A9; font-size: 11px">3</span>
+</div>
+<div style="display: grid; grid-template-columns: 46px 86px 58px minmax(0, 1.25fr) minmax(0, 1.35fr) 66px 86px 62px 28px; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #F0F1F3">
+<span style="color: #5F6670">15:18</span><b>BTCUSDT</b><span><span style="font-size: 10px; padding: 1px 6px; border-radius: 999px; background: #FDECEE; color: #D21F35; font-weight: 700">CORTO</span></span><span style="display: inline-flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF; flex-shrink: 0"></span>Panel</span><span style="color: #3B4048; white-space: nowrap">69,880.0 → 69,120.5</span><b style="text-align: right; color: #067D69">+15.30</b><span style="display: flex; align-items: center; gap: 5px"><span style="position: relative; width: 40px; height: 8px; background: #F2F3F5; border-radius: 2px"><span style="position: absolute; left: 13px; top: -2px; width: 1px; height: 12px; background: #9FA3A9"></span><span style="position: absolute; left: 13px; top: 1px; height: 6px; width: 16.9px; background: #089981; border-radius: 0 2px 2px 0"></span></span><span style="font-size: 11px; color: #067D69">+1.88</span></span><span style="color: #5F6670">4 h 10 min</span><span style="color: #9FA3A9; font-size: 11px">4</span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #F7F8FA; border-bottom: 1px solid #EEEFF1; font-size: 11px"><span style="font-weight: 600; color: #1F2328">Miércoles 26</span><span style="color: #5F6670"><b style="color: #D21F35">−9.30</b> · 2 trades · 0 ganan · −1.00 R</span></div>
+
+</div>
+</section>
+
+<aside aria-label="Ficha del trade" style="width: 452px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E4E5E5; border-radius: 8px; box-shadow: 0 6px 20px rgba(31, 35, 40, 0.08); display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 11px 14px 10px; border-bottom: 1px solid #E4E5E5; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 6px">
+<span style="font-size: 15px; font-weight: 600">BTCUSDT</span>
+<span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">LARGO</span>
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; background: #F2F3F5; color: #3B4048; font-size: 11px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #2962FF"></span>Panel</span>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 11px; cursor: pointer">Ver en el gráfico<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3h4v4M13 3L7.5 8.5" /></svg></button>
+<button type="button" style="padding: 4px 9px; border-radius: 6px; border: 1px solid #D2D3D4; background: #FFFFFF; color: #1F2328; font-family: inherit; font-size: 11px; cursor: pointer">Análisis post-trade</button>
+<button type="button" aria-label="Cerrar la ficha" style="width: 24px; height: 24px; border-radius: 6px; border: 0; background: transparent; color: #5F6670; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
+</div>
+<div style="display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums">
+<span style="font-size: 24px; font-weight: 600; color: #067D69">+15.50</span><span style="font-size: 12px; color: #5F6670">USDT neto</span>
+<span style="font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #E6F5F2; color: #067D69; font-weight: 700">+2.05 R</span>
+<span style="font-size: 12px; color: #5F6670">2 h 00 min · cerró por TP</span>
+</div>
+<div style="font-size: 11px; color: #5F6670; line-height: 1.5; font-variant-numeric: tabular-nums">Cuenta principal · <b style="color: #92400E">DEMO</b> · 10x · 0.02 BTC · entrada 68,210.0 → salida 69,062.0<br />SL inicial 67,832.0 · TP 69,062.0 · arriesgaba 7.56 · comisiones 1.54</div>
+</div>
+
+<div role="tablist" aria-label="Partes de la ficha" style="display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid #E4E5E5; font-size: 12px">
+<button type="button" role="tab" aria-selected="true" style="padding: 8px 9px; border: 0; border-bottom: 2px solid #2962FF; background: transparent; color: #1F2328; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">Resumen</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 8px 9px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Imágenes 4</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 8px 9px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Regla del laboratorio</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 8px 9px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Medidas 58</button>
+<button type="button" role="tab" aria-selected="false" style="padding: 8px 9px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #5F6670; font-family: inherit; font-size: 12px; cursor: pointer">Notas 1</button>
+</div>
+
+<div style="flex: 1; min-height: 0; padding: 10px 14px; display: flex; flex-direction: column; gap: 9px; overflow: hidden">
+
+<svg width="424" height="178" viewBox="0 0 400 168" role="img" aria-label="El trade en velas de 5 minutos, con su caja de entrada, stop y objetivo" style="display: block; border: 1px solid #EEEFF1; border-radius: 6px">
+<path d="M0 40H400M0 80H400M0 120H400" fill="none" stroke="#F2F3F5" stroke-width="1" />
+<g id="jt-velas">
+<rect x="104.2" y="25.4" width="200" height="90.9" fill="#089981" fill-opacity="0.10" />
+<rect x="104.2" y="116.3" width="200" height="40.3" fill="#F23645" fill-opacity="0.10" />
+<path d="M0 117.9H104" fill="none" stroke="#7B1FA2" stroke-width="1" stroke-dasharray="2 2" />
+<path d="M4.2 86.9V97.2M12.5 90.5V99.4M20.8 93.4V101.9M29.2 94.5V104.6M37.5 99V105.3M45.8 96.1V106M54.2 98.6V108.9M62.5 102.2V110M70.8 102.7V114.4M79.2 107V116.3M87.5 108.4V119.8M95.8 115.2V121.6M104.2 114V122.7M112.5 107.6V119.3M120.8 109.2V115.2M129.2 104.6V114.3M137.5 95.7V106.8M145.8 88.9V101.1M154.2 86.6V91.8M162.5 82.1V92.3M170.8 74.2V87.1M179.2 72.4V82.7M187.5 64.2V82.6M195.8 66.3V71M204.2 63.3V72.8M212.5 61V70.4M220.8 67.4V72.5M229.2 58.5V73.5M237.5 55.2V62.2M245.8 47.9V60.9M254.2 39.3V51.8M262.5 36.9V45.2M270.8 35.2V44.8M279.2 34.5V40.6M287.5 33V43.5M295.8 27.8V41.4M304.2 21.9V34.5M312.5 23V31.4M320.8 26.9V31.8M329.2 28.9V32.2M337.5 28.4V34.5M345.8 32.6V37.9M354.2 33.3V38.7M362.5 33.6V41.5M370.8 33.9V43.9M379.2 39.6V44.7M387.5 39.1V44.5M395.8 37.8V48" fill="none" stroke="#6B7280" stroke-width="1" />
+<path d="M18.2 95.9h5.3v2.1h-5.3ZM34.8 100h5.3v1.9h-5.3ZM59.8 105.8h5.3v1h-5.3ZM76.5 111.2h5.3v0.8h-5.3ZM101.5 117.4h5.3v0.8h-5.3ZM109.8 111.7h5.3v5.7h-5.3ZM118.2 111.6h5.3v0.8h-5.3ZM126.5 105.5h5.3v6.1h-5.3ZM134.8 97.2h5.3v8.4h-5.3ZM143.2 90h5.3v7.2h-5.3ZM151.5 88h5.3v2h-5.3ZM159.8 84.5h5.3v3.5h-5.3ZM168.2 75.4h5.3v9.1h-5.3ZM184.8 68.3h5.3v10.1h-5.3ZM201.5 65.6h5.3v2.9h-5.3ZM226.5 60.3h5.3v10.5h-5.3ZM234.8 58.4h5.3v1.9h-5.3ZM243.2 48.7h5.3v9.7h-5.3ZM251.5 41.6h5.3v7.1h-5.3ZM259.8 41.5h5.3v0.8h-5.3ZM268.2 38h5.3v3.4h-5.3ZM284.8 37.4h5.3v2.1h-5.3ZM293.2 32.1h5.3v5.4h-5.3ZM301.5 24.3h5.3v7.8h-5.3ZM326.5 30.6h5.3v0.8h-5.3ZM351.5 34.6h5.3v1.8h-5.3ZM376.5 41.4h5.3v1h-5.3ZM393.2 42h5.3v1.2h-5.3Z" fill="#089981" />
+<path d="M1.5 90.7h5.3v4.5h-5.3ZM9.8 95.2h5.3v2.9h-5.3ZM26.5 95.9h5.3v5.9h-5.3ZM43.2 100h5.3v2.9h-5.3ZM51.5 102.9h5.3v3.9h-5.3ZM68.2 105.8h5.3v5.9h-5.3ZM84.8 111.2h5.3v5.1h-5.3ZM93.2 116.3h5.3v1.7h-5.3ZM176.5 75.4h5.3v2.9h-5.3ZM193.2 68.3h5.3v0.8h-5.3ZM209.8 65.6h5.3v3.4h-5.3ZM218.2 69h5.3v1.8h-5.3ZM276.5 38h5.3v1.5h-5.3ZM309.8 24.3h5.3v3.8h-5.3ZM318.2 28h5.3v2.7h-5.3ZM334.8 30.6h5.3v2.9h-5.3ZM343.2 33.4h5.3v3h-5.3ZM359.8 34.6h5.3v2.6h-5.3ZM368.2 37.2h5.3v5.3h-5.3ZM384.8 41.4h5.3v1.8h-5.3Z" fill="#F23645" />
+<path d="M104.2 116.3H304.2" fill="none" stroke="#3B4048" stroke-width="1" stroke-dasharray="3 2" />
+<path d="M104.2 25.4H304.2" fill="none" stroke="#089981" stroke-width="1.2" />
+<path d="M104.2 156.6H211.7V116.3" fill="none" stroke="#F23645" stroke-width="1.2" />
+<circle cx="104.2" cy="116.3" r="3.5" fill="#2962FF" stroke="#FFFFFF" stroke-width="1.2" />
+<circle cx="304.2" cy="25.4" r="3.5" fill="#089981" stroke="#FFFFFF" stroke-width="1.2" />
+</g>
+<circle cx="10" cy="117.9" r="6" fill="#7B1FA2" />
+<text x="10" y="120.8" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF">1</text>
+<text x="300" y="20" text-anchor="end" font-size="9" font-weight="600" fill="#067D69">TP 69,062.0</text>
+<text x="108" y="111" font-size="9" fill="#3B4048">entrada 68,210.0</text>
+<text x="108" y="152" font-size="9" fill="#D21F35">SL 67,832.0</text>
+<text x="216" y="131" font-size="9" fill="#5F6670">SL a la entrada · 09:12</text>
+<text x="4" y="166" font-size="9" fill="#5F6670">07:05</text>
+<text x="104.2" y="166" text-anchor="middle" font-size="9" fill="#5F6670">08:05</text>
+<text x="204.2" y="166" text-anchor="middle" font-size="9" fill="#5F6670">09:05</text>
+<text x="304.2" y="166" text-anchor="middle" font-size="9" fill="#5F6670">10:05</text>
+<text x="398" y="166" text-anchor="end" font-size="9" fill="#5F6670">11:00 · 5m</text>
+</svg>
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6670"><span style="font-weight: 600; color: #3B4048">Recorrido del trade</span><span>salió en <b style="color: #067D69">+2.05 R</b> · lo máximo a favor <b style="color: #067D69">+2.34 R</b></span></div>
+<div style="position: relative; height: 14px">
+<div style="position: absolute; left: 0; right: 0; top: 5px; height: 4px; border-radius: 2px; background: #F2F3F5"></div>
+<div style="position: absolute; left: 24%; width: 4.57%; top: 4px; height: 6px; background: #F23645; border-radius: 2px 0 0 2px"></div>
+<div style="position: absolute; left: 28.57%; width: 66.86%; top: 4px; height: 6px; background: #089981; border-radius: 0 2px 2px 0"></div>
+<div style="position: absolute; left: 28.57%; top: 0; width: 1px; height: 14px; background: #1F2328"></div>
+<div style="position: absolute; left: 87.1%; top: 1px; width: 3px; height: 12px; margin-left: -1px; background: #1F2328; border-radius: 1px"></div>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 10px; color: #5F6670; font-variant-numeric: tabular-nums"><span>−1 R</span><span style="margin-left: -40px">en contra −0.16 R · 0</span><span>+1 R</span><span>+2 R</span><span>+2.5 R</span></div>
+</div>
+
+<div style="display: flex; flex-direction: column">
+<div style="font-size: 11px; font-weight: 600; color: #3B4048; margin-bottom: 4px">Línea de tiempo</div>
+
+<div style="display: flex; gap: 10px; padding: 5px 0">
+<span style="width: 34px; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums; padding-top: 1px">07:58</span>
+<span style="display: flex; flex-direction: column; align-items: center"><span style="width: 9px; height: 9px; border-radius: 50%; background: #7B1FA2; margin-top: 3px"></span><span style="flex: 1; width: 1px; background: #E4E5E5; margin-top: 2px"></span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 12px; font-weight: 600">Decisión <span style="font-weight: 400; color: #5F6670">· Limit 0.02 a 68,210.0</span></span>
+<span style="font-size: 11px; color: #3B4048">«Rechazo en el VAL del día anterior, con delta a favor.»</span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px"><span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #F3E8F7; color: #6A1B8A">① VAL 68,195 · soporte</span><span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #F3E8F7; color: #6A1B8A">② FVG 1h · solo dato</span><span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #F3E8F7; color: #6A1B8A">③ Máx. del día · objetivo</span></span>
+</div>
+<svg width="66" height="40" viewBox="0 40 130 120" preserveAspectRatio="xMidYMid slice" aria-label="Imagen de la decisión" role="img" style="flex-shrink: 0; border: 1px solid #E4E5E5; border-radius: 4px; background: #FFFFFF"><use href="#jt-velas" /></svg>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 5px 0">
+<span style="width: 34px; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums; padding-top: 1px">08:05</span>
+<span style="display: flex; flex-direction: column; align-items: center"><span style="width: 9px; height: 9px; border-radius: 50%; background: #2962FF; margin-top: 3px"></span><span style="flex: 1; width: 1px; background: #E4E5E5; margin-top: 2px"></span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 600">Apertura</span><span style="font-size: 11px; color: #3B4048">La Limit se llenó: 0.02 BTC a 68,210.0</span></div>
+<svg width="66" height="40" viewBox="50 40 130 120" preserveAspectRatio="xMidYMid slice" aria-label="Imagen de la apertura" role="img" style="flex-shrink: 0; border: 1px solid #E4E5E5; border-radius: 4px; background: #FFFFFF"><use href="#jt-velas" /></svg>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 5px 0">
+<span style="width: 34px; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums; padding-top: 1px">09:12</span>
+<span style="display: flex; flex-direction: column; align-items: center"><span style="width: 9px; height: 9px; border-radius: 50%; background: #F59E0B; margin-top: 3px"></span><span style="flex: 1; width: 1px; background: #E4E5E5; margin-top: 2px"></span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 600">SL a la entrada</span><span style="font-size: 11px; color: #3B4048">67,832.0 → 68,210.0 · desde el gráfico</span></div>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 5px 0">
+<span style="width: 34px; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums; padding-top: 1px">10:05</span>
+<span style="display: flex; flex-direction: column; align-items: center"><span style="width: 9px; height: 9px; border-radius: 50%; background: #089981; margin-top: 3px"></span><span style="flex: 1; width: 1px; background: #E4E5E5; margin-top: 2px"></span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 600">Cierre por TP</span><span style="font-size: 11px; color: #3B4048">69,062.0 · <b style="color: #067D69">+15.50</b> neto</span></div>
+<svg width="66" height="40" viewBox="60 0 300 170" preserveAspectRatio="xMidYMid slice" aria-label="Imagen del cierre" role="img" style="flex-shrink: 0; border: 1px solid #E4E5E5; border-radius: 4px; background: #FFFFFF"><use href="#jt-velas" /></svg>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 5px 0">
+<span style="width: 34px; font-size: 11px; color: #5F6670; font-variant-numeric: tabular-nums; padding-top: 1px">10:55</span>
+<span style="display: flex; flex-direction: column; align-items: center"><span style="width: 9px; height: 9px; border-radius: 50%; border: 2px solid #9FA3A9; box-sizing: border-box; margin-top: 3px"></span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 600">10 velas después</span><span style="font-size: 11px; color: #3B4048">El precio no siguió: volvió a 68,950</span></div>
+<svg width="66" height="40" viewBox="150 0 250 170" preserveAspectRatio="xMidYMid slice" aria-label="Imagen de 10 velas después" role="img" style="flex-shrink: 0; border: 1px solid #E4E5E5; border-radius: 4px; background: #FFFFFF"><use href="#jt-velas" /></svg>
+</div>
+
+</div>
+</div>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

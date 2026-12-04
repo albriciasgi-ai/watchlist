@@ -7604,3 +7604,9 @@ if (backtestingMode && onRequestTimeChange) {
 |---------|--------|
 | `frontend/src/components/MiniChart.jsx` | Fix centerOnTimestamp: usar allCandlesRef + actualizar playback time + prevenir recalculo de offset |
 | `CLAUDE.md` | Documentación completa de ambos fixes |
+
+## DETALLE AL PASAR EL MOUSE EN LAS CAPAS DEL MAPA (04/12/2026)
+
+- `indicators/overlayHover.js`: `legendChip(ctx, bounds, priceContext, {text, full, swatches})` pone una ficha en la fila de arriba (de izquierda a derecha en el orden de dibujo; el lugar va en `priceContext._chipX`); `addTip` deja un globo en `priceContext._tips` y `drawTips` los dibuja al final de `IndicatorManager.renderOverlays`.
+- `MiniChart.jsx` guarda el mouse en `hoverRef` (null al salir, al panear o al mover un dibujo) y lo pasa como `priceContext.mouse`. El gráfico se redibuja en cada movimiento del mouse, así que el globo sigue al cursor.
+- Lo usan el mapa de liquidez, los niveles sostenidos, la defensa de zona y las liquidaciones de Hyperliquid. La defensa ya no dibuja etiquetas: el detalle de una visita sale a 10 px o menos de su círculo; el de una zona cercana, sobre su marca del borde derecho.

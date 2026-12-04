@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Lo mejor y lo peor de cada trade</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#2962FF}a:hover{color:#1E4BD8}
+</style>
+</helmet>
+<div style="font-family: 'Segoe UI', system-ui, sans-serif; color: #131722; background: #F4F5F7; padding: 24px; box-sizing: border-box; max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5D6470">Journal · Informes · prototipo</span>
+    <h1 style="margin: 0; font-size: 24px; font-weight: 700">Hasta dónde fue cada trade, a favor y en contra</h1>
+    <span style="font-size: 13px; color: #5D6470">Un punto por trade: hacia la derecha, lo peor que tuvo en contra; hacia arriba, lo mejor que tuvo a favor. {{s.n}} trades cerrados, {{s.wins}} ganadores.</span>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+    <section style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+      <svg viewBox="0 0 520 360" role="img" aria-label="Gráfico de lo máximo en contra contra lo máximo a favor de cada trade" style="width: 100%; height: auto; display: block">
+        <rect x="{{g.xm1}}" y="{{g.yt}}" width="165" height="280" fill="#FBE3D7" fill-opacity="0.5"></rect>
+        <rect x="{{g.xl}}" y="{{g.yt}}" width="275" height="160" fill="#D7F2EC" fill-opacity="0.5"></rect>
+        <line x1="{{g.xl}}" x2="{{g.xr}}" y1="{{g.y1}}" y2="{{g.y1}}" stroke="#089981" stroke-dasharray="4 4"></line>
+        <line x1="{{g.xl}}" x2="{{g.xr}}" y1="{{g.y2}}" y2="{{g.y2}}" stroke="#C9CED6" stroke-dasharray="2 4"></line>
+        <line x1="{{g.xl}}" x2="{{g.xr}}" y1="{{g.y0}}" y2="{{g.y0}}" stroke="#9AA1AB"></line>
+        <line x1="{{g.xm1}}" x2="{{g.xm1}}" y1="{{g.yt}}" y2="{{g.yb}}" stroke="#D9480F" stroke-dasharray="4 4"></line>
+        <line x1="{{g.xl}}" x2="{{g.xl}}" y1="{{g.yt}}" y2="{{g.yb}}" stroke="#9AA1AB"></line>
+        <text x="{{g.xr}}" y="{{g.y1}}" dy="-6" text-anchor="end" font-size="11" fill="#05705F">+1R</text>
+        <text x="{{g.xr}}" y="{{g.y2}}" dy="-6" text-anchor="end" font-size="11" fill="#6B7280">+2R</text>
+        <text x="{{g.xm1}}" y="{{g.yb}}" dy="16" text-anchor="middle" font-size="11" fill="#A63A0A">−1R, el stop</text>
+        <text x="{{g.xl}}" y="{{g.yb}}" dy="16" text-anchor="middle" font-size="11" fill="#6B7280">0</text>
+        <text x="300" y="356" text-anchor="middle" font-size="11" fill="#5D6470">lo peor en contra →</text>
+        <text x="14" y="180" text-anchor="middle" font-size="11" fill="#5D6470" transform="rotate(-90 14 180)">lo mejor a favor →</text>
+        <sc-for list="{{dots}}" as="d" hint-placeholder-count="18">
+          <circle cx="{{d.x}}" cy="{{d.y}}" r="7" fill="{{d.fill}}" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1.5"><title>{{d.label}}</title></circle>
+        </sc-for>
+      </svg>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: #5D6470">
+        <span style="color: #05705F">● ganó</span>
+        <span style="color: #A63A0A">● perdió</span>
+        <span>zona verde: nunca estuvo cerca del stop · zona naranja: tocó el stop</span>
+      </div>
+    </section>
+
+    <aside style="flex: 1 1 300px; max-width: 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <div style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 28px; font-weight: 700; color: #A63A0A">{{s.never_half}} de {{s.losers}}</span>
+        <span style="font-size: 14px; font-weight: 700">perdedores nunca llegaron a +0.5R</span>
+        <span style="font-size: 13px; color: #39404A">Fueron en contra desde el principio: ahí el problema es la entrada, no la salida. Son los puntos pegados al suelo a la derecha.</span>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 28px; font-weight: 700; color: #131722">{{s.lost_after_1r}}</span>
+        <span style="font-size: 14px; font-weight: 700">llegó a +1R y terminó perdiendo</span>
+        <span style="font-size: 13px; color: #39404A">Un stop al punto de entrada tras +1R lo habría dejado en cero. Con pocos casos así, mover el stop no cambia mucho todavía.</span>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 28px; font-weight: 700; color: #05705F">{{s.win_mae}} R</span>
+        <span style="font-size: 14px; font-weight: 700">lo típico que fueron en contra tus ganadores</span>
+        <span style="font-size: 13px; color: #39404A">Tus ganadores casi no retrocedieron. Si eso se sostiene con más trades, un stop más corto arriesgaría menos por trade sin perder ganadores.</span>
+      </div>
+      <span style="font-size: 12px; color: #6B7280">Con {{s.n}} trades es una lectura, no una conclusión: el informe avisa cuándo hay suficientes para decidir.</span>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":640}}'>
+var DATA = {"dots":[{"x":"173.1","y":"79.2","won":true,"label":"ETH 02/12 23:40 · +2.76 R"},{"x":"112.9","y":"130.4","won":true,"label":"BTC 02/12 23:25 · +1.80 R"},{"x":"367.5","y":"265.4","won":false,"label":"VANA 02/12 22:00 · −1.08 R"},{"x":"346.4","y":"246.4","won":false,"label":"BTC 02/12 12:15 · −1.28 R"},{"x":"169.0","y":"52.1","won":true,"label":"BTC 02/12 11:55 · +1.56 R"},{"x":"402.2","y":"218.1","won":false,"label":"BTC 02/12 10:00 · −1.09 R"},{"x":"480.0","y":"266.1","won":false,"label":"BTC 02/12 09:35 · −1.25 R"},{"x":"480.0","y":"270.6","won":false,"label":"BTC 02/12 09:15 · −1.37 R"},{"x":"327.6","y":"265.0","won":false,"label":"BTC 28/11 12:23 · −1.14 R"},{"x":"480.0","y":"271.8","won":false,"label":"BTC 26/11 10:35 · −1.07 R"},{"x":"349.1","y":"169.0","won":false,"label":"BTC 22/11 18:00 · −1.10 R"},{"x":"85.9","y":"109.9","won":true,"label":"BTC 16/11 21:28 · +1.42 R"},{"x":"341.9","y":"231.4","won":false,"label":"ETH 13/11 23:37 · −1.09 R"},{"x":"64.5","y":"268.1","won":true,"label":"XRP 13/11 20:23 · +0.01 R"},{"x":"87.3","y":"237.8","won":true,"label":"ARB 12/11 20:50 · +0.30 R"},{"x":"89.8","y":"40.0","won":true,"label":"XRP 12/11 19:01 · +3.19 R"},{"x":"387.0","y":"270.9","won":false,"label":"PAXG 12/11 18:14 · −1.53 R"},{"x":"96.4","y":"40.0","won":true,"label":"SOL 12/11 18:08 · +3.15 R"}],"stats":{"n":18,"wins":8,"lost_after_1r":1,"never_half":7,"losers":10,"win_mae":"0.20","grid":{"x0":"40.0","xm1":"315.0","y0":"280.0","y1":"200.0","y2":"120.0","yb":"320","yt":"40","xr":"480","xl":"40"}}};
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      g: DATA.stats.grid,
+      s: DATA.stats,
+      dots: DATA.dots.map(function (d) { return { x: d.x, y: d.y, label: d.label, fill: d.won ? '#089981' : '#D9480F' }; })
+    };
+  }
+}
+</script>
+</body>
+</html>
