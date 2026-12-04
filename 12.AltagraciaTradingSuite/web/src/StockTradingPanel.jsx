@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { orderPreview, priceAtPercent, AUTO_ENTRY_DISTANCE } from '@app1/components/backtesting/orderPlan.js';
 import AnalysisLevels from '@app1/components/backtesting/AnalysisLevels.jsx';
 import { chosenLabel, dropLevels, knownLevels } from '@app1/components/indicators/analysisLevels.js';
@@ -367,7 +368,8 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
       </div>
       )}
 
-      {confirm && (
+      {/* En el body (04/12): la barra lateral tiene transform y encerraba el cuadro fijo en sus 340 px */}
+      {confirm && createPortal((
         <div onClick={() => setConfirm(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 4000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div onClick={(e) => e.stopPropagation()} className="suite-confirm">
             <h3 style={{ marginTop: 0 }}>{exec.real ? `Confirmar orden ${exec.tag}` : 'Confirmar orden SIMULADA (entrenamiento)'}</h3>
@@ -398,7 +400,7 @@ export default function StockTradingPanel({ symbol, shapes, active, onClose, onD
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }

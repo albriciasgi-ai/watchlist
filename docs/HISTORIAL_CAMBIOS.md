@@ -3,6 +3,17 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Cuadro de Confirmar Orden ya no se Corta
+
+**Pedido:** «en el panel de trading se nos queda cortado», con una captura del cuadro «Confirmar orden DEMO en Cuenta principal» cortado por los dos lados.
+
+**Cambios:**
+1. **Causa:** la barra lateral (`.backtesting-sidebar`) tiene `transform` para su animación, y eso encierra cualquier `position: fixed` de adentro en sus 340 px.
+2. **Arreglo:** el cuadro de confirmar de `TradingPanel.jsx` (criptos) y el de `StockTradingPanel.jsx` (acciones) se dibujan en el `body` con `createPortal`, centrados en la ventana. Sin cambios de estilo.
+
+**IMPORTANTE:**
+- Revisado con esbuild. La cocina ya usaba un portal para su cuadro emergente por lo mismo.
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
 
 **Pedido:** «haz ahora una guía en pdf con un paso a paso sobre lo que debemos hacer con el tema de las notificaciones de telegram y correo, también con pasos a seguir para troubleshooting».
