@@ -585,7 +585,11 @@ Las velas son las de `this.rows` (las calculadas, hasta la última a la vista): 
 - `candidates()` ofrece los tres en la tarjeta de la vela con sus valores de fábrica. La página: familia `oictx` en
   `kitchenCatalog.js` (`YES_NO` y `NO_YES` pasaron antes de `BLOCKS`).
 - BTC 15m, 6,000 velas desde el 18/08/2025: «oir» 467 velas a favor de largo y 322 de corto; «oil» sin condiciones 83 y 56,
-  en zona 16 y 10 (zonas solo en las últimas 1,300 velas), SMC 8 y 1. Cada juego de ajustes, unos 0.45 s. Con fecha oculta (`isBlind()`) no se nombra la fuente. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
+  en zona 16 y 10 (zonas solo en las últimas 1,300 velas), SMC 8 y 1. Cada juego de ajustes, unos 0.45 s.
+- **04/12 (después), la suite dejó de responder** al armar una estrategia con «Nace el respaldo OI» en 5m: `compute` recorría vela por
+  vela (7.6 s en 48,000 velas) y la central lo repetía con cada vela en cada moneda; el armado de App 1, 8 a 10 s por vela.
+  Ahora va con ventanas de numpy (`sliding_window_view`): 0.05 s; solo el swing se busca vela a vela, en las candidatas.
+  La paridad con la página sigue exacta; `test_es_rapido_con_las_velas_de_un_pedido` vigila el tiempo. Con fecha oculta (`isBlind()`) no se nombra la fuente. Probado en la copia aislada con BTC 15m el 10/10/2025: las del desplome salen «en zona de liq. 61.9M». Swing: pivote de `swingBars` a cada lado,
 confirmado antes de la vela, sin superar después, al que la mecha llega con `swingTolPct` de margen.
 
 Probado el 04/12 en una copia aislada (backend 9350, página 9351, receta de `docs/guias/indicadores/LEEME.md`) con BTC 15m

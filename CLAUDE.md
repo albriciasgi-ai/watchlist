@@ -69,6 +69,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI de la Cocina ya no Traba la App
 - App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI en la Cocina
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, el Detalle de una Señal con un Clic
@@ -83,4 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
 - Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
 - App 1 (y la app 15) - 4 Diciembre 2026: Guía en PDF de las Reglas con Sonnet
-- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar

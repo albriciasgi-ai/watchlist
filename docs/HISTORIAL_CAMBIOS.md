@@ -3,6 +3,19 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI de la Cocina ya no Traba la App
+
+**Pedido:** «hice una estrategia en la cocina de la app en vivo y parece que quedó bien pero al pasar al backtester, armarla y pedir a la app que la use, se crashea».
+
+**Causa:** la estrategia (BTC 5m, gatillo «Nace el respaldo OI») hacía que el motor de la cocina recalculara el Contexto OI vela por vela en Python: 7.6 s en las 48,000 velas de un pedido. El armado en la simulación lo repite con cada vela nueva (8 a 10 s por vela) y la central de la suite, en cada moneda: el registro de la app 15 muestra el servidor de la suite «caído (sigue vivo pero no responde)» a las 14:20.
+
+**Cambios:**
+1. **`oi_context.compute`** con ventanas de numpy: 0.05 s en 48,000 velas (antes 7.6 s). Cada vela nueva del armado cuesta ahora 0.6 a 0.8 s en total. Misma regla: la paridad con el gráfico sigue exacta.
+2. **Prueba** de tiempo (menos de 1 s en 48,000 velas) en `tests/test_oi_context.py`. Notas técnicas.
+
+**IMPORTANTE:**
+- No se vio el fallo en la pantalla del usuario: la causa sale de los registros de la app 15 y de medir su estrategia en el motor.
+
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI en la Cocina
 
 **Pedido:** «incluir este nuevo indicador en la cocina tanto en el modo en vivo como en los dos de backtesting, con bloques para armar estrategias basadas en él».
