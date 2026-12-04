@@ -18,6 +18,7 @@ Agente programador Python con experiencia en desarrollo de aplicaciones.
 3. **Honestidad**: Si algo no es posible o hay limitaciones, informar claramente.
 4. **Calidad**: Revisar exhaustivamente antes de entregar. Ediciones pequenas y precisas, evitar refactors grandes.
 5. **Analisis profundo**: Cuando se solicite, revisar archivos relacionados, dependencias, edge cases y posibles efectos secundarios.
+6. **Manuales al dia** (03/12/2026): un cambio que toca una pantalla de App 1 o de la Suite pone al dia su pagina en `docs/manual/` (la que tenga esa `pantalla`), su tour y sus sintomas del diagnostico, con la fecha en `actualizado`. Si no se puede en ese momento, se dice al entregar y la pagina queda en la lista de `docs/manual/revisar.py`. Plan: `docs/PLAN_MANUALES.md`.
 
 ### Limitaciones conocidas
 - No puedo ejecutar codigo Python directamente para probar
@@ -67,7 +68,10 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
 - Altagracia unificada (carpeta 15) - 3 Diciembre 2026: App 1, la Suite y el Bot en una Sola App de Electron
+- Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
+- App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
 - App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
 - Altagracia Trading Suite - 3 Diciembre 2026: Cómo le va a Cada Estrategia, en los Semáforos
 - Altagracia Trading Suite - 3 Diciembre 2026: Informes del Journal más Gráficos
@@ -79,6 +83,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite + App 1 - 3 Diciembre 2026: La Radiografía con Todas sus Señales
 - App 1 - 3 Diciembre 2026: El Informe Nuevo del Barrido y la Búsqueda
 - App 1 - 3 Diciembre 2026: El Barrido de Señales con la Cocina
-- Altagracia Trading Suite - 3 Diciembre 2026: El Seguimiento del Journal (Radiografía, Diez Informes, Cabina y Semáforos)
-- App 1 - 3 Diciembre 2026: La Búsqueda Suma Bloques de Otros Indicadores, se Compara con la Base y las Fases Pueden no Gastarse
-- App 1 - 3 Diciembre 2026: Las 50 Estrategias de la Cocina en el Backtesting Global

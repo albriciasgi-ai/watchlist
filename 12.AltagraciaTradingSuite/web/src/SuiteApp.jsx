@@ -12,16 +12,19 @@ import CoinsView from './CoinsView.jsx';
 import FollowView from './FollowView.jsx';
 import CentralView from './CentralView.jsx';
 import SuiteShell from './SuiteShell.jsx';
+import { HelpCenter } from '@app1/components/help/HelpUI.jsx'; // El centro de ayuda, encima (03/12/2026)
 import { timeAgo } from './ux.js';
-import { UxLayer } from './uxDialogs.jsx';
-import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_STRATEGY, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
+import { UxLayer, notify } from './uxDialogs.jsx';
+import { MODULES, MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_STRATEGY, URL_SYMBOL, openCoinTab, startTabHeartbeat, tabUrl } from './tabs.js';
 import { useBotNotifications } from './botNotifications.js';
 import { useCentralNotifications } from './centralNotifications.js';
 
 const MODULE_KEY = `suite_module_${TAB}`;
 const loadModule = () => {
   try {
-    return localStorage.getItem(MODULE_KEY) || 'chart';
+    // La ayuda no es un módulo (04/12/2026): una pestaña que la guardó el 03/12 vuelve al gráfico
+    const saved = localStorage.getItem(MODULE_KEY);
+    return MODULES.includes(saved) ? saved : 'chart';
   } catch {
     return 'chart';
   }
@@ -72,6 +75,7 @@ export default function SuiteApp() {
   const [botTab, setBotTab] = useState(loadBotTab);
   const [botSection, setBotSection] = useState('monedas'); // la sección a la vista en Bot › Configuración
   const [showTheme, setShowTheme] = useState(false);
+  const [showHelp, setShowHelp] = useState(false); // el centro de ayuda, encima de lo que se ve (× o Esc lo cierran)
   const [focusTrade, setFocusTrade] = useState(null); // "Ver en el gráfico" desde el journal
   const [journalFocus, setJournalFocus] = useState(null); // "Volver al journal" desde el gráfico: el trade que se miraba
   const [focusSymbol, setFocusSymbol] = useState(START_FOCUS); // una moneda de la Watchlist o del scanner
@@ -103,6 +107,7 @@ export default function SuiteApp() {
   };
   // Desde el menú "Pestañas" o la barra común, para esta misma pestaña. opts.tab: la pestaña del Bot que se abre
   const openModule = (name, opts = null) => {
+    if (name === 'ayuda') { setShowHelp(true); return; }
     if (name === 'bot' && opts?.tab && BOT_TABS.some(([id]) => id === opts.tab)) chooseBotTab(opts.tab);
     if (name === 'bot' && opts?.section) setBotSection(opts.section);
     choose(name);
@@ -111,6 +116,16 @@ export default function SuiteApp() {
   const openChart = (symbol, tf, strategy = null, extra = null) => {
     setFocusSymbol({ symbol, tf, strategy, at: Date.now(), ...(extra || {}) });
     choose('chart');
+  };
+  // El Bot y los Semáforos (03/12/2026, pedido del usuario) abren la moneda en otra pestaña, la suya: el módulo queda a
+  // la vista. Sin pestaña libre (las 2 a 5 ocupadas), en esta, como antes, y lo dice
+  const openChartTab = (role) => (symbol, tf = null, strategy = null) => {
+    if (!strategy && symbol) {
+      const n = openCoinTab(symbol, tf, role);
+      if (n) return;
+      notify({ tone: 'info', title: `${symbol} en esta pestaña`, text: 'Las pestañas 2 a 5 están ocupadas: se abrió aquí.' });
+    }
+    openChart(symbol, tf, strategy);
   };
   const openCoins = (symbol) => {
     setCoinsFocus(symbol ? { symbol, at: Date.now() } : null);
@@ -179,7 +194,7 @@ export default function SuiteApp() {
       {/* El Bot, el Journal y los Semáforos (29/11/2026) van con la barra común: módulos, cuenta, P&L, salud y pausa */}
       {kept.has('central') && (
         <div style={{ display: module === 'central' ? 'block' : 'none' }}>
-          <CentralView active={module === 'central'} onOpenChart={openChart} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
+          <CentralView active={module === 'central'} onOpenChart={openChartTab('semaforos')} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)}
             onNewInKitchen={() => openChart(null, null, null, { kitchen: true })} />
         </div>
       )}
@@ -194,7 +209,7 @@ export default function SuiteApp() {
           <SuiteShell module="bot" active={module === 'bot'} onNavigate={openModule} onOpenTheme={() => setShowTheme(true)} tabs={BOT_TABS} tab={botTab} onTab={chooseBotTab}
             info={BOT_INFO[botTab]}>
             {botTab === 'cabina' && (
-              <BotCabin active={module === 'bot'} onOpenChart={(symbol) => openChart(symbol, null)}
+              <BotCabin active={module === 'bot'} onOpenChart={(symbol) => openChartTab('bot')(symbol, null)}
                 onGoConfig={(section) => { setBotSection(section); chooseBotTab('config'); }} />
             )}
             {botTab === 'actividad' && <BotActivity active={module === 'bot'} />}
@@ -203,6 +218,8 @@ export default function SuiteApp() {
         </div>
       )}
       {showTheme && <ThemeSettings onClose={() => setShowTheme(false)} />}
+      {/* El centro de ayuda (03/12/2026, encima desde el 04/12): no queda guardado como módulo de la pestaña */}
+      {showHelp && <HelpCenter app="suite" onClose={() => setShowHelp(false)} />}
       <UxLayer />
     </>
   );

@@ -371,7 +371,7 @@ export function SemDetail({ tile, item, ticket, automatic = false, autoOn, real 
         </div>
         <div className="ux-row ux-gap-6">
           <button type="button" className="ux-btn ux-btn-sm ux-btn-primary" onClick={actions.onView} title="En otra pestaña, con la cocina en esta estrategia y sus indicadores">Ver su gráfico ↗</button>
-          <button type="button" className="ux-btn ux-btn-sm" onClick={actions.onChart} title={`${r.symbol} en ${r.tf}, en esta pestaña`}>Abrir en el gráfico</button>
+          <button type="button" className="ux-btn ux-btn-sm" onClick={actions.onChart} title={`${r.symbol} en ${r.tf}, en otra pestaña`}>Abrir en el gráfico</button>
           <span className="ux-grow" />
           <RowMenu items={[
             { label: ticket ? 'Editar el ticket…' : 'Poner un ticket…', text: ticket ? ticketText(ticket)

@@ -44,6 +44,7 @@ import { linesFor, runPositionAction, subscribeBook, subscribeCancels } from './
 import { dropLevels, knownLevels, restoreLevels } from '@app1/components/indicators/analysisLevels.js';
 import { TAB, onDrawings, onSymbolsChanged, openMapTab, sendDrawings, symbolsChanged } from './tabs.js';
 import TabsMenu from './TabsMenu.jsx';
+import { HelpButton, HelpIcon } from '@app1/components/help/HelpUI.jsx'; // Ayuda dentro de la app (03/12/2026, docs/PLAN_MANUALES.md)
 import {
   SWING, RULE_KEYS, VISUAL_KEYS, attachSwing, feedSwing, frameName, notifySwingChanged, pick, profileRectIds,
   saveProfileRects, saveSwingRules, swingOf,
@@ -1531,6 +1532,10 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
           >
             {showTrading ? '⟩' : '⟨'}
           </button>
+          {/* Ayuda de esta pantalla, arriba a la derecha (03/12/2026) */}
+          <HelpButton app="suite" screen="suite:chart" className="btn-action-compact theme-settings-btn">
+            {newTheme ? <><HelpIcon size={15} /><span>Ayuda</span></> : '❔'}
+          </HelpButton>
         </div>
       </div>
 

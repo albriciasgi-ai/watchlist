@@ -3,6 +3,22 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite - 4 Diciembre 2026: El Centro de Ayuda ya no Atrapa la Suite
+
+**Pedido:** al abrir el centro de ayuda la suite «entra en un loop»: no dejaba hacer nada más, y al cerrarlo volvía a abrirse. Además, la información del manual era «muy básica y no es útil»; el diagnóstico sí servía como guía.
+
+**Causa:** «Pestañas › Ayuda · Abrir aquí» abría el centro como un módulo de la pestaña, y la suite guarda el último módulo de cada pestaña: al cerrar la ventana y abrirla otra vez, volvía a la ayuda, con solo un «← Volver al gráfico» pequeño para salir.
+
+**Cambios:**
+1. **El centro de ayuda se abre encima** (`SuiteApp.jsx`), con × y Esc. Ya no es un módulo (`tabs.js`); una pestaña que lo tenía guardado vuelve al gráfico.
+2. **La página del panel de trading, rehecha como guía práctica:** mandar una orden paso a paso, qué revisar antes de confirmar, qué tipo de orden elegir, manejar una posición, qué significa cada aviso y errores comunes. Es el formato propuesto para la fase 2.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla.
+- **Visto** en una copia aislada de la página, sin servidor: el estado guardado en la ayuda vuelve al gráfico, y el centro se cierra con × y con Esc. Sin ver en Electron.
+
+---
+
 ### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: App 1, la Suite y el Bot en una Sola App de Electron
 
 **Pedido:** tras evaluar la fusión de App 1, la suite y el bot (dificultad media), «arranquemos con la implementación. Que sea una nueva app en otra carpeta y hazlo completamente autónomo y ve haciendo pruebas en cada etapa del proceso».
@@ -28,6 +44,49 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 ---
 
+
+### Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
+
+**Pedido:** que el gráfico de la moneda que se abre desde cada trade del bot, y desde el semáforo, salga en una pestaña nueva y no en la misma ventana.
+
+**Cambios** (`tabs.js`, `tabChoice.js`, `SuiteApp.jsx`):
+1. **Bot › Cabina** («Gráfico» de cada posición) y **Semáforos** («Abrir en el gráfico» del menú de una fila y del detalle del mapa, las señales de hoy y la tabla de Señales) abren la moneda en otra pestaña, como el scanner: cada módulo reusa la suya («Pestaña N · Bot» o «· Semáforos») o toma la primera libre de la 2 a la 5, sin tocar un gráfico abierto a mano.
+2. **Con las pestañas 2 a 5 ocupadas** se abre en esta, como antes, con un aviso. «Ver su gráfico ↗» de una estrategia ya iba aparte y no cambia.
+3. **Pruebas:** `tabchoice.test.mjs` suma 1 (7); la página se arma.
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla.
+- **Sin ver en pantalla** ni en Electron: el panel de pruebas no abre ventanas.
+
+---
+
+### App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
+
+**Pedido:** manuales y tutoriales de App 1 y la suite, visuales, con todo y con solución de problemas. Vio un concepto y seis prototipos en un lienzo (https://claude.ai/artifact/1eBQmXra59vbHnxdKuTo13) y decidió:
+- solo para uso interno, en español, dentro de la app y en PDF;
+- los seis formatos, el botón «?» arriba a la derecha, los PDF en git y el tour;
+- la regla de mantenimiento en «Reglas del proyecto».
+
+Después, «Sí, fase 1».
+
+**Cambios:**
+1. **Una sola fuente en `docs/manual`:** páginas en Markdown con su encabezado, el diagnóstico (`diagnostico/app1.json` y `suite.json`) y las capturas con sus números (`img/`).
+2. **El lector** (`components/help/` de App 1, que la suite importa): un panel con las páginas de la pantalla a la vista, el centro de ayuda con búsqueda y capítulos, y «Algo no funciona», que pregunta Sí o No hasta la causa y qué hacer.
+3. **Dónde se entra:**
+   - App 1: «Ayuda» en el encabezado de la simulación manual y en la pantalla de inicio, y «?» en la barra del backtesting global;
+   - Suite: en el encabezado del gráfico y en la barra común (Bot, Journal, Semáforos), y «Ayuda · Abrir aquí» en «Pestañas».
+4. **El contenido de la fase 1:** dos páginas de inicio, el panel de trading, el encabezado de la simulación y el mapa de los Semáforos (con su captura numerada), y 20 problemas frecuentes, 10 por app.
+5. **Herramientas:** `docs/manual/herramientas/capturar.cjs` toma las capturas de una copia aislada con Electron a 1366×768, y `docs/manual/revisar.py` lista las páginas cuyo código cambió después de su fecha.
+6. **Pruebas:** `frontend/tests/help.test.mjs` (el lector y que el manual real esté completo).
+
+**IMPORTANTE:**
+- Basta recargar App 1; la suite se reinicia sola al abrirla. Sin CSS nuevo: el panel toma los colores del estilo.
+- **Visto en pantalla** en copias aisladas a 1366×768: el panel, el centro, la búsqueda, un diagnóstico hasta su causa, las capturas con sus números y el módulo «Ayuda» de la suite; la suite también en Oscuro. Sin ver en Electron.
+- **Lo que sigue:** la fase 2, las ~54 páginas de referencia (`docs/PLAN_MANUALES.md`).
+
+**Ver:** `docs/PLAN_MANUALES.md` y `docs/manual/LEEME.md`
+
+---
 
 ### App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
 

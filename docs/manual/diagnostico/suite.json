@@ -1,0 +1,95 @@
+[
+  {
+    "id": "suite.semiautomatica",
+    "app": "suite",
+    "sintoma": "La semiautomática o la automática no envió la orden",
+    "preguntas": [
+      { "pregunta": "¿Está encendido el interruptor general de la central?", "pista": "Semáforos › Tablero en vivo.", "malo": "no", "causa": "La central está apagada.", "hacer": "Enciéndelo; pide su palabra de confirmación." },
+      { "pregunta": "¿Esa moneda tiene un ticket listo, o la estrategia está en automática?", "pista": "Semáforos › Estrategias, en su tarjeta.", "malo": "no", "causa": "Sin ticket ni automática, la señal solo avisa.", "hacer": "Deja un ticket o enciende la automática para esa estrategia." },
+      { "pregunta": "¿La cuenta activa es Real y la tarjeta dice «cuenta Real: solo avisa»?", "pista": "El enlace de la tarjeta de la semiautomática lo dice.", "malo": "si", "causa": "Sin el permiso de Real, la central solo envía con una cuenta Demo.", "hacer": "Activa la Demo. Permite Real en el tablero solo si de verdad quieres operar con dinero." },
+      { "pregunta": "¿La señal dice «solo avisó» con un motivo?", "pista": "Semáforos › Señales.", "malo": "si", "causa": "La frenó uno de los frenos.", "hacer": "El motivo dice cuál: llegó tarde, el precio se alejó más de 0.5 ATR, ya hay una posición o una orden en la moneda, el bot en pausa o el tope de órdenes del día." },
+      { "pregunta": "¿El tablero avisa que el bot no opera esa moneda?", "pista": "«Agregarlas al bot…» en el aviso.", "malo": "si", "causa": "La moneda no está en la configuración del bot.", "hacer": "Pulsa «Agregarlas al bot…» o agrégala en Bot › Configuración." }
+    ]
+  },
+  {
+    "id": "suite.bot-no-responde",
+    "app": "suite",
+    "sintoma": "El bot no responde o la barra lo muestra en rojo",
+    "preguntas": [
+      { "pregunta": "¿Está abierto el bot (puerto 5000)?", "pista": "La barra de arriba muestra la salud del bot.", "malo": "no", "causa": "El bot está cerrado.", "hacer": "Ábrelo: la Suite lo vuelve a leer sola." },
+      { "pregunta": "¿Lo cerraste y abriste otra vez después de actualizar?", "pista": "Algunos cambios del bot solo valen al abrirlo de nuevo.", "malo": "no", "causa": "Corre la versión de antes.", "hacer": "Ciérralo y ábrelo otra vez." },
+      { "pregunta": "¿El registro del servidor dice «Too many visits»?", "pista": "Bandeja › «Registro del servidor».", "malo": "si", "causa": "Bybit limita los pedidos por un momento.", "hacer": "Espera un minuto: la Suite reintenta sola." }
+    ]
+  },
+  {
+    "id": "suite.sin-stop",
+    "app": "suite",
+    "sintoma": "Una posición aparece «SIN STOP»",
+    "preguntas": [
+      { "pregunta": "¿El aviso sigue después de 20 segundos?", "pista": "El bot intenta poner el stop solo.", "malo": "si", "causa": "Bybit no aceptó el stop.", "hacer": "Ponlo desde su etiqueta en el gráfico o desde Bot › Cabina. Si no se puede, ciérrala: una posición sin stop no tiene límite de pérdida." }
+    ]
+  },
+  {
+    "id": "suite.respuesta-perdida",
+    "app": "suite",
+    "sintoma": "La respuesta de una orden se perdió (504 o «sin confirmar»)",
+    "preguntas": [
+      { "pregunta": "¿Ya miraste en Bot › Cabina si la orden o la posición existen?", "pista": "La orden pudo llegar a Bybit aunque la respuesta no llegó.", "malo": "no", "causa": "No se sabe si la orden salió.", "hacer": "Mira la Cabina antes de nada. No envíes otra igual: esa moneda espera 10 minutos o hasta «Ya revisé la Cabina»." },
+      { "pregunta": "¿La Cabina la muestra?", "pista": "", "malo": "si", "causa": "La orden salió: solo se perdió la respuesta.", "hacer": "No hagas nada más. Pulsa «Ya revisé la Cabina» si quieres otra orden de esa moneda." }
+    ]
+  },
+  {
+    "id": "suite.footprints-recientes",
+    "app": "suite",
+    "sintoma": "Faltan footprints o velas recientes, o dicen «parcial»",
+    "preguntas": [
+      { "pregunta": "¿La Suite estuvo cerrada en esas horas?", "pista": "Graba mientras está abierta.", "malo": "si", "causa": "Esas horas no se grabaron en el PC.", "hacer": "Llegan de la nube en la siguiente bajada (cada 10 a 15 minutos). Lo que tampoco grabó la nube queda «parcial» hasta que llega el archivo oficial de Bybit, al día siguiente." },
+      { "pregunta": "¿Abriste la Suite sin internet?", "pista": "", "malo": "si", "causa": "La grabación espera la red.", "hacer": "Con la red de vuelta reintenta sola. Lo que faltó llega de la nube." }
+    ]
+  },
+  {
+    "id": "suite.moneda-no-configurada",
+    "app": "suite",
+    "sintoma": "El bot rechaza la orden de una moneda (404 o «no configurada»)",
+    "preguntas": [
+      { "pregunta": "¿La moneda está en Bot › Configuración › Monedas?", "pista": "", "malo": "no", "causa": "El bot no tiene esa moneda.", "hacer": "Agrégala ahí con su apalancamiento, o con «Agregarlas al bot…» del tablero de los Semáforos." },
+      { "pregunta": "¿El panel dice «Sincronizar precisión»?", "pista": "", "malo": "si", "causa": "El bot no tiene el tick o el paso de cantidad de esa moneda.", "hacer": "Pulsa «Sincronizar precisión»." }
+    ]
+  },
+  {
+    "id": "suite.version-vieja",
+    "app": "suite",
+    "sintoma": "La Suite sigue con la versión de antes",
+    "preguntas": [
+      { "pregunta": "¿La cerraste con la X?", "pista": "La X solo oculta la ventana en la bandeja: la app sigue corriendo.", "malo": "si", "causa": "Sigue abierta la de antes.", "hacer": "Bandeja › «Salir», o «Reiniciar». Al abrirla otra vez se rearma sola si el código cambió." }
+    ]
+  },
+  {
+    "id": "suite.scanner-vacio",
+    "app": "suite",
+    "sintoma": "El scanner no muestra monedas",
+    "preguntas": [
+      { "pregunta": "¿Pasaron menos de dos minutos desde que abriste la Suite?", "pista": "Arranca 30 s después y su primera vuelta tarda de 40 a 74 s.", "malo": "si", "causa": "Todavía corre su primera vuelta.", "hacer": "Espera un par de minutos." },
+      { "pregunta": "¿Hay internet?", "pista": "", "malo": "no", "causa": "El scanner pide los datos a Bybit.", "hacer": "Con la red de vuelta, la vuelta siguiente llena las listas." }
+    ]
+  },
+  {
+    "id": "suite.acciones-quietas",
+    "app": "suite",
+    "sintoma": "Las acciones no se mueven",
+    "preguntas": [
+      { "pregunta": "¿La bolsa de Nueva York está cerrada?", "pista": "Abre de 9:30 a 16:00 de Nueva York, de lunes a viernes, sin festivos.", "malo": "si", "causa": "Sin sesión no hay trades.", "hacer": "Es lo esperado." },
+      { "pregunta": "¿El encabezado dice «en diferido»?", "pista": "Sin el plan de pago de datos, las acciones van unos 17.5 minutos atrás.", "malo": "si", "causa": "Es el reloj en diferido.", "hacer": "Es lo esperado: lo de los últimos minutos llega con el atraso." }
+    ]
+  },
+  {
+    "id": "suite.android",
+    "app": "suite",
+    "sintoma": "La app Android no se conecta",
+    "preguntas": [
+      { "pregunta": "¿Está encendida la puerta móvil (`mobile_host` en la configuración de la Suite)?", "pista": "Apagada de fábrica.", "malo": "no", "causa": "La Suite no escucha al celular.", "hacer": "Pon la IP de Tailscale del PC en `mobile_host` y reinicia la Suite." },
+      { "pregunta": "¿El celular está emparejado en Bot › Configuración › Celulares?", "pista": "", "malo": "no", "causa": "El celular no tiene su clave.", "hacer": "Empareja con el QR otra vez." },
+      { "pregunta": "¿El PC está apagado?", "pista": "", "malo": "si", "causa": "Sin el PC no hay Suite.", "hacer": "La app lee posiciones y saldo directo de Bybit si tiene la clave de solo lectura en Ajustes (modo directo)." }
+    ]
+  }
+]

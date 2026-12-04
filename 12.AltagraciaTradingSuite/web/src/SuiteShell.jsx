@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import useUiTheme from '@app1/components/useUiTheme.js';
 import TabsMenu from './TabsMenu.jsx';
+import { HelpButton } from '@app1/components/help/HelpUI.jsx'; // Ayuda dentro de la app (03/12/2026, docs/PLAN_MANUALES.md)
 import { TAB } from './tabs.js';
 import { postJson } from './api.js';
 import { refreshPulse, usePulse } from './botPulse.js';
@@ -140,6 +141,8 @@ export default function SuiteShell({ module, active = true, onNavigate, onOpenTh
         </button>
         <TabsMenu onModule={(name) => go(name)} buttonClass="ux-icon-btn"><IconTabs /></TabsMenu>
         <button type="button" className="ux-icon-btn" onClick={onOpenTheme} aria-label="Estilo" title="Estilo y colores"><IconTheme /></button>
+        {/* Ayuda de esta pantalla, arriba a la derecha (03/12/2026): la página del módulo y su pestaña a la vista */}
+        <HelpButton app="suite" screen={`suite:${module}${tab ? `/${tab}` : ''}`} className="ux-icon-btn" />
       </header>
       {tabs && (
         <div className="ux-sub">
