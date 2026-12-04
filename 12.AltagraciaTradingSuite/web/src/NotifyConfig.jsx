@@ -70,18 +70,6 @@ export default function NotifyConfig({ active }) {
       setBusy(false);
     }
   };
-  const test = async (channel) => {
-    setBusy(true);
-    try {
-      await postJson('/api/notify/test', { channel, confirm: TEST_WORD });
-      notify({ tone: 'ok', title: channel === 'telegram' ? 'Mensaje de prueba enviado a Telegram.' : 'Correo de prueba enviado.' });
-    } catch (e) {
-      notify({ tone: 'bad', title: 'La prueba no salió.', text: e.message });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   if (!data) return <div className="ux-muted">{error ? `No se pudo leer los avisos: ${error}` : 'Leyendo los avisos…'}</div>;
   const { telegram, email, groups } = data.config;
   const status = data.status || {};
@@ -92,6 +80,25 @@ export default function NotifyConfig({ active }) {
   };
   const saveMail = async () => {
     if (await save({ email: { ...mail, port: Number(mail.port) } }, 'Correo guardado.')) setMail(f => ({ ...f, password: '' }));
+  };
+  // Lo escrito y sin guardar (04/12/2026): «Enviar prueba» lo guarda antes, así la prueba usa lo que se ve
+  const tgDirty = !!tg.token || tg.chat_id !== (telegram.chat_id || '');
+  const mailDirty = !!mail.password || ['host', 'security', 'user', 'sender', 'to'].some(k => mail[k] !== (email[k] || ''))
+    || Number(mail.port) !== Number(email.port);
+  const test = async (channel) => {
+    if (channel === 'telegram' && tgDirty && !(await save({ telegram: { chat_id: tg.chat_id, token: tg.token } }, 'Telegram guardado.'))) return;
+    if (channel === 'telegram' && tg.token) setTg(f => ({ ...f, token: '' }));
+    if (channel === 'email' && mailDirty && !(await save({ email: { ...mail, port: Number(mail.port) } }, 'Correo guardado.'))) return;
+    if (channel === 'email' && mail.password) setMail(f => ({ ...f, password: '' }));
+    setBusy(true);
+    try {
+      await postJson('/api/notify/test', { channel, confirm: TEST_WORD });
+      notify({ tone: 'ok', title: channel === 'telegram' ? 'Mensaje de prueba enviado a Telegram.' : 'Correo de prueba enviado.' });
+    } catch (e) {
+      notify({ tone: 'bad', title: 'La prueba no salió.', text: e.message });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -125,7 +132,7 @@ export default function NotifyConfig({ active }) {
         </div>
         <div className="ux-row ux-gap-6">
           <button type="button" className="ux-btn ux-btn-sm ux-btn-primary" disabled={busy || (!tg.token && tg.chat_id === (telegram.chat_id || ''))} onClick={saveTelegram}>Guardar</button>
-          <button type="button" className="ux-btn ux-btn-sm" disabled={busy || !telegram.token_set || !telegram.chat_id} onClick={() => test('telegram')}>Enviar prueba</button>
+          <button type="button" className="ux-btn ux-btn-sm" disabled={busy || !(telegram.token_set || tg.token) || !tg.chat_id} onClick={() => test('telegram')}>Enviar prueba</button>
         </div>
       </section>
 
@@ -160,7 +167,7 @@ export default function NotifyConfig({ active }) {
         </div>
         <div className="ux-row ux-gap-6">
           <button type="button" className="ux-btn ux-btn-sm ux-btn-primary" disabled={busy || !mail.host || !mail.to || !(Number(mail.port) > 0)} onClick={saveMail}>Guardar</button>
-          <button type="button" className="ux-btn ux-btn-sm" disabled={busy || !email.host || !email.to} onClick={() => test('email')}>Enviar prueba</button>
+          <button type="button" className="ux-btn ux-btn-sm" disabled={busy || !mail.host || !mail.to || !(Number(mail.port) > 0)} onClick={() => test('email')}>Enviar prueba</button>
         </div>
       </section>
 

@@ -94,11 +94,11 @@ Cada vez que se abre una posición (desde el panel, con un ticket de la central,
 **Telegram, una vez:**
 1. En Telegram, habla con **@BotFather**, `/newbot`, y copia el token (`123456789:AA…`).
 2. Escríbele cualquier cosa a tu bot. Tu chat id sale en `api.telegram.org/bot<token>/getUpdates` (o pídelo a @userinfobot).
-3. **Avisos › Telegram**: pega el token y el chat id, **Guardar**, **Enviar prueba** y enciende el interruptor.
+3. **Avisos › Telegram**: pega el token y el chat id y pulsa **Enviar prueba** (guarda antes lo escrito); luego enciende el interruptor.
 
 **Correo, una vez (Gmail):**
 1. En tu cuenta de Google, con la verificación en dos pasos, crea una **contraseña de aplicación**.
-2. **Avisos › Correo electrónico**: `smtp.gmail.com`, puerto **587**, **STARTTLS**, tu correo como usuario, la contraseña de aplicación y a quién enviar. **Guardar**, **Enviar prueba** y enciende el interruptor.
+2. **Avisos › Correo electrónico**: `smtp.gmail.com`, puerto **587**, **STARTTLS**, tu correo como usuario, la contraseña de aplicación y a quién enviar. **Enviar prueba** (guarda antes lo escrito) y enciende el interruptor.
 
 - **Qué aperturas se avisan:** Manual, Semiautomática, Automática y Otras alertas, cada una con su interruptor.
 - **Últimos avisos:** cada aviso con su hora, si llevó imagen y si Telegram y el correo salieron (o por qué fallaron).
