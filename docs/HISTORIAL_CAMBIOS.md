@@ -3,7 +3,7 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
-### Guías de indicadores - 4 Diciembre 2026: Interés Abierto, VPA, SMC, El Libro, Order Flow y VWAP
+### Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
 
 **Pedido:** guías en PDF para cada indicador de la app 15, «similar a las de VPA y elementos de order flow, con imágenes y explicaciones claras y profundas». Se aprobó el concepto (10 guías por familia) y el piloto con la de Interés abierto.
 
@@ -22,13 +22,14 @@ Las entradas nuevas van arriba, con el mismo formato.
    - `GUIA_EL_LIBRO.pdf` (12 páginas, `libro/`): mapa de liquidez, niveles sostenidos y defensa de zona (con la regla de cada letra de `book_study.pattern`), desde una suite aislada que lee el libro grabado.
    - `GUIA_ORDER_FLOW.pdf` (15 páginas, `order-flow/`): footprints y Elementos OF en la caída del 10/10/2025, con un esquema del footprint.
    - `GUIA_VWAP.pdf` (13 páginas, `vwap/`): la fórmula, los tres tipos, las bandas y las barras de volatilidad (BandWidth, BBWP, TTM, con sus colores).
-6. **`docs/manual/herramientas/capturar.cjs`:** `CAPTURAS_DIR` elige otra carpeta de capturas, y una marca con `punto` pone el número en un lugar fijo, para lo que se dibuja en el lienzo del gráfico. El manual no cambia.
+6. **Tres más** (pedidas después): `GUIA_VOLUMEN_PERFIL.pdf` (12 páginas: qué es real y qué estimado en cada uno), `GUIA_NIVELES.pdf` (12: EMA, FVG con esquema, S&R, S&R v2, Swing, Range Detection y Rangos horizontales) y `GUIA_LIQUIDACIONES.pdf` (12: fuentes y cuándo se conoce cada dato, cómo se arman las zonas, velas fijadas). Después, `GUIA_PATRONES.pdf` (10 páginas: la regla de cada vela de rechazo con esquema, Validated Only, Double Top/Bottom) y `GUIA_WILLIAMS.pdf` (10: Alligator, fractales, la regla real de los tres sabios de los motores 10 a 14, AO, AC, Gator, MFI y zonas). Capturas con `capturas_trio.py`. **Con eso están las 10 guías (11 PDF, con la del VWAP aparte).**
+7. **`docs/manual/herramientas/capturar.cjs`:** `CAPTURAS_DIR` elige otra carpeta de capturas, y una marca con `punto` pone el número en un lugar fijo, para lo que se dibuja en el lienzo del gráfico. El manual no cambia.
 
 **IMPORTANTE:**
 - **El panel de Open Interest va una vela atrasado.** Cada vela toma el OI de su inicio, así que su barra es el cambio de **la vela anterior**. En la caída del 10/10/2025, el OI de 5 minutos cae entre las 16:10 y las 16:25 (hora de Colombia), y la barra de −17,559 sale en la vela de las 17:00. La confluencia compara el delta de una vela con el OI de la anterior. Los filtros del backtesting global usan el OI al cierre y no tienen el atraso. No se cambió el código: la guía lo explica como trampa.
 - **Los grupos de la confluencia** cuentan barras seguidas entre las dibujadas, no velas seguidas. Un «4x» real abarca cuatro días.
 - **Medido para la guía** (BTC 4h, 2021-2026): después de un día en cada cuadrante de precio y OI, ninguno se separa del promedio en las 6 velas siguientes.
-- El backend aislado reescribe `backtesting_cache/BTCUSDT_backtesting_data.json.gz` (restaurado con git). También manda las alertas de Rejection Patterns a `localhost:5000` sin que se pueda cambiar: las guías con ese indicador deben evitarlo.
+- El backend aislado reescribe `backtesting_cache/BTCUSDT_backtesting_data.json.gz` (restaurado con git). Las alertas de Rejection Patterns a `localhost:5000` solo salen fuera de la simulación: las capturas no las mandaron.
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
 
 **Pedido:** la app 15 no abría: «Servidor de la suite: error · no respondió el arranque en curso».

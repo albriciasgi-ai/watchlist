@@ -69,7 +69,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
-- Guías de indicadores - 4 Diciembre 2026: Interés Abierto, VPA, SMC, El Libro, Order Flow y VWAP
+- Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no Deja de Escuchar
 - Instalador (carpeta 16) - 4 Diciembre 2026: Exportar los Datos por Monedas, para una USB
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos

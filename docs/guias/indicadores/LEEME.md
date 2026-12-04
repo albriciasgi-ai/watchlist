@@ -7,15 +7,15 @@ de los libros), cómo leerlo con casos reales elegidos por un script, los ajuste
 
 | # | Carpeta | PDF | Estado |
 |---|---|---|---|
-| 1 | `volumen-perfil` | Volume Delta, CVD, Volume Profile, VP Periodic, VP fijo | pendiente |
-| 2 | `niveles` | EMA, S&R, S&R v2, Swing, Range Detection, Rangos horizontales, FVG | pendiente |
+| 1 | `volumen-perfil` | `pdf/GUIA_VOLUMEN_PERFIL.pdf` | **hecha, 04/12/2026** |
+| 2 | `niveles` | `pdf/GUIA_NIVELES.pdf` (sin el VWAP) | **hecha, 04/12/2026** |
 | 2b | `vwap` | `pdf/GUIA_VWAP.pdf` (el VWAP salió aparte, pedido así) | **hecha, 04/12/2026** |
-| 3 | `patrones` | Rejection Patterns, Double Top/Bottom | pendiente |
-| 4 | `williams` | Alligator, Fractales, Tres sabios, Zonas, AO, AC, Gator, MFI | pendiente |
+| 3 | `patrones` | `pdf/GUIA_PATRONES.pdf` | **hecha, 04/12/2026** |
+| 4 | `williams` | `pdf/GUIA_WILLIAMS.pdf` | **hecha, 04/12/2026** |
 | 5 | `smc` | `pdf/GUIA_ESTRUCTURA_SMC.pdf` | **hecha, 04/12/2026** |
 | 6 | `vpa` | `pdf/GUIA_VPA_INDICADORES.pdf` | **hecha, 04/12/2026** |
-| 7 | `interes-abierto` | `pdf/GUIA_INTERES_ABIERTO.pdf` | **piloto, 04/12/2026** |
-| 8 | `liquidaciones` | Liquidaciones (Bybit) y de Hyperliquid (suite) | pendiente |
+| 7 | `interes-abierto` | `pdf/GUIA_INTERES_ABIERTO.pdf` | **hecha (piloto), 04/12/2026** |
+| 8 | `liquidaciones` | `pdf/GUIA_LIQUIDACIONES.pdf` | **hecha, 04/12/2026** |
 | 9 | `order-flow` | `pdf/GUIA_ORDER_FLOW.pdf` | **hecha, 04/12/2026** |
 | 10 | `libro` | `pdf/GUIA_EL_LIBRO.pdf` (solo la suite) | **hecha, 04/12/2026** |
 
@@ -60,8 +60,7 @@ docs/guias/indicadores/<carpeta>/
      `12.AltagraciaTradingSuite/server`; la página con `SUITE_SERVER=http://127.0.0.1:13400 npx vite --port 13401` en su `web/`.
      Lee el libro grabado sin escribir en él.
    - Para el zoom de los footprints, `capturas_of.py` manda eventos de rueda al lienzo (cada uno, ×1.1).
-   - El backend manda alertas de Rejection Patterns a `localhost:5000`, el bot del usuario. Las guías que enciendan
-     Rejection Patterns tienen que evitarlo (otro puerto en `alert_sender.py` no es configurable hoy).
+   - Las alertas de Rejection Patterns a `localhost:5000` (el bot) solo salen con «alertsEnabled» y **fuera** de la simulación: las capturas, que usan la simulación, no las mandan.
 2. **Casos y medición:** `python -B herramientas/casos_<x>.py datos/casos_<x>.json`.
 3. **Esquemas:** `python -B herramientas/esquemas_<x>.py`.
 4. **Capturas:** `python -B herramientas/capturas_<x>.py` y, una por una (juntas a veces no carga la segunda):

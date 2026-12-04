@@ -1,0 +1,341 @@
+{
+ "nota": "Capturas de la guía liquidaciones: copia aislada de App 1 (9351/9350). Nunca la App 1 del usuario.",
+ "base": {
+  "app1": "http://127.0.0.1:9351"
+ },
+ "capturas": [
+  {
+   "archivo": "caida.png",
+   "url": "app1:/",
+   "pasos": [
+    {
+     "hasta": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     },
+     "max": 60000
+    },
+    {
+     "js": "localStorage.setItem('indicator_panels_BTCUSDT', JSON.stringify({order: [], heights: {}})); true"
+    },
+    {
+     "clic": {
+      "texto": "Simulación manual",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "escribir": {
+      "selector": "input[placeholder=\"BTCUSDT\"]"
+     },
+     "valor": "BTCUSDT"
+    },
+    {
+     "escribir": {
+      "selector": "input[type=date]"
+     },
+     "valor": "2025-10-11"
+    },
+    {
+     "clic": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".backtesting-header .speed-control-compact"
+     },
+     "max": 1200000
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "js": "[...document.querySelectorAll('.timeframe-tab')].find(b => b.textContent.includes('1h')).click(); true"
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".indicator-list-panel"
+     },
+     "max": 10000
+    },
+    {
+     "js": "(() => { const on = [\"Liquidaciones\"], off = [\"Volume Delta\", \"Volume Profile\", \"Open Interest\", \"OI-Volume Confluence\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+    },
+    {
+     "esperar": 800
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "esperar": 12000
+    }
+   ],
+   "marcas": []
+  },
+  {
+   "archivo": "normal.png",
+   "url": "app1:/",
+   "pasos": [
+    {
+     "hasta": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     },
+     "max": 60000
+    },
+    {
+     "js": "localStorage.setItem('indicator_panels_BTCUSDT', JSON.stringify({order: [], heights: {}})); true"
+    },
+    {
+     "clic": {
+      "texto": "Simulación manual",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "escribir": {
+      "selector": "input[placeholder=\"BTCUSDT\"]"
+     },
+     "valor": "BTCUSDT"
+    },
+    {
+     "escribir": {
+      "selector": "input[type=date]"
+     },
+     "valor": "2026-03-05"
+    },
+    {
+     "clic": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".backtesting-header .speed-control-compact"
+     },
+     "max": 1200000
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "js": "[...document.querySelectorAll('.timeframe-tab')].find(b => b.textContent.includes('1h')).click(); true"
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".indicator-list-panel"
+     },
+     "max": 10000
+    },
+    {
+     "js": "(() => { const on = [\"Liquidaciones\"], off = [\"Volume Delta\", \"Volume Profile\", \"Open Interest\", \"OI-Volume Confluence\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+    },
+    {
+     "esperar": 800
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "esperar": 12000
+    }
+   ],
+   "marcas": []
+  },
+  {
+   "archivo": "lejos.png",
+   "url": "app1:/",
+   "pasos": [
+    {
+     "hasta": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     },
+     "max": 60000
+    },
+    {
+     "js": "localStorage.setItem('indicator_panels_BTCUSDT', JSON.stringify({order: [], heights: {}})); true"
+    },
+    {
+     "clic": {
+      "texto": "Simulación manual",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "escribir": {
+      "selector": "input[placeholder=\"BTCUSDT\"]"
+     },
+     "valor": "BTCUSDT"
+    },
+    {
+     "escribir": {
+      "selector": "input[type=date]"
+     },
+     "valor": "2026-03-05"
+    },
+    {
+     "clic": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".backtesting-header .speed-control-compact"
+     },
+     "max": 1200000
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "js": "[...document.querySelectorAll('.timeframe-tab')].find(b => b.textContent.includes('4h')).click(); true"
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".indicator-list-panel"
+     },
+     "max": 10000
+    },
+    {
+     "js": "(() => { const on = [\"Liquidaciones\"], off = [\"Volume Delta\", \"Volume Profile\", \"Open Interest\", \"OI-Volume Confluence\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+    },
+    {
+     "esperar": 800
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "esperar": 12000
+    }
+   ],
+   "marcas": []
+  },
+  {
+   "archivo": "ajustes.png",
+   "url": "app1:/",
+   "pasos": [
+    {
+     "hasta": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     },
+     "max": 60000
+    },
+    {
+     "js": "localStorage.setItem('indicator_panels_BTCUSDT', JSON.stringify({order: [], heights: {}})); true"
+    },
+    {
+     "clic": {
+      "texto": "Simulación manual",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "escribir": {
+      "selector": "input[placeholder=\"BTCUSDT\"]"
+     },
+     "valor": "BTCUSDT"
+    },
+    {
+     "escribir": {
+      "selector": "input[type=date]"
+     },
+     "valor": "2026-03-05"
+    },
+    {
+     "clic": {
+      "texto": "Inicializar Backtesting",
+      "etiqueta": "button"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".backtesting-header .speed-control-compact"
+     },
+     "max": 1200000
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "js": "[...document.querySelectorAll('.timeframe-tab')].find(b => b.textContent.includes('1h')).click(); true"
+    },
+    {
+     "esperar": 8000
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "hasta": {
+      "selector": ".indicator-list-panel"
+     },
+     "max": 10000
+    },
+    {
+     "js": "(() => { const on = [\"Liquidaciones\"], off = [\"Volume Delta\", \"Volume Profile\", \"Open Interest\", \"OI-Volume Confluence\"]; document.querySelectorAll('.indicator-list-panel label').forEach(l => { const t = l.textContent.trim(); const i = l.querySelector('input[type=checkbox]'); if (!i) return; if (on.some(w => t.startsWith(w)) && !i.checked) i.click(); if (off.some(w => t.startsWith(w)) && i.checked) i.click(); }); return true; })()"
+    },
+    {
+     "esperar": 800
+    },
+    {
+     "clic": {
+      "selector": ".indicator-list-panel [title=\"Configurar Liquidaciones\"]"
+     }
+    },
+    {
+     "esperar": 800
+    },
+    {
+     "clic": {
+      "selector": ".backtesting-header button.indicators"
+     }
+    },
+    {
+     "esperar": 1500
+    }
+   ],
+   "marcas": [],
+   "alto": 1000
+  }
+ ]
+}
