@@ -62,9 +62,9 @@ El gráfico de App 1 con velas de ahora: los mismos indicadores y dibujos, más 
 
 > [nota] Las letras de las herramientas (P, S, T…) solo aparecen en el título del botón: en la suite no funcionan como atajo. Elige la herramienta con un clic.
 
-## Pantalla completa y VP fijo
+## VP fijo
 
-Sobre el gráfico, arriba a la derecha, quedan solo dos botones (04/12/2026): **pantalla completa** y **VP fijo**. Los ajustes de los indicadores (VWAP, S&R, Rechazos…) se abren con su engranaje en **Indicadores**.
+Sobre el gráfico, arriba a la derecha, queda solo el botón **VP fijo** (04/12/2026; la pantalla completa salió: se ve mejor en el modo normal). Los ajustes de los indicadores (VWAP, S&R, Rechazos…) se abren con su engranaje en **Indicadores**.
 
 **Un perfil de volumen entre dos puntos, sin dibujar un rectángulo:**
 1. Pulsa **VP fijo** y luego **Marcar dos puntos**.

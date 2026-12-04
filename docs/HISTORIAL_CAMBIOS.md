@@ -22,6 +22,8 @@ Las entradas nuevas van arriba, con el mismo formato.
 - **Sin probar:** la Simulación manual (usa el mismo gráfico).
 - La app 15 se carga reiniciando la ventana desde la bandeja; arma sola las dos páginas.
 
+**Después:** también sale el botón de pantalla completa («no aporta mucho, se ve mejor en el modo normal»): sobre el gráfico de la suite queda solo «VP fijo».
+
 ---
 
 ### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Sin Ventanas Negras

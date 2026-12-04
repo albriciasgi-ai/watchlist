@@ -222,7 +222,7 @@ const MiniChart = forwardRef(({
   getTradeBands = null, // Lo que una regla vio en el trade elegido (probador): franjas, nivel y marca. Ver tradeBands() en ruleTester.js
   getPositionLines = null, // Posiciones y órdenes reales (suite en vivo), ver positionLines.js. App 1 no lo pasa
   liveRedrawMs = null, // En vivo: a lo sumo un dibujo por precio cada tantos ms (Watchlist de la suite). Sin él, uno por cuadro
-  minimalButtons = false, // 04/12: sobre el grafico solo pantalla completa y «VP fijo» (la suite; App 1 sigue con todos)
+  minimalButtons = false, // 04/12: sobre el grafico solo «VP fijo» (la suite; App 1 sigue con todos). Sin pantalla completa: se ve mejor en el modo normal
   viewOnly = false, // Solo para mirar (Watchlist de la suite): los dibujos se ven pero no se eligen, mueven, editan ni borran, y un clic no abre el menú de niveles. El arrastre mueve las velas y la rueda acerca
   onPositionAction = null, // { type: 'close' | 'cancel' | 'move' | 'remove', line, field, price }: lo decide quien da los datos
   chosenStyle = 'labels', // Lo elegido para el análisis: 'labels' (etiqueta morada) o 'numbers', un número pequeño con su etiqueta al pasar el mouse
@@ -4250,14 +4250,6 @@ const MiniChart = forwardRef(({
         }}>
           {minimalButtons && (
             <>
-              <button
-                className="fullscreen-btn"
-                onClick={() => setIsFullscreen(true)}
-                title="Pantalla completa"
-                style={{ background: '#2196F3', color: 'white', border: 'none', padding: '4px 8px', borderRadius: '3px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}
-              >
-                {isNewTheme() ? <Icon name="maximize" size={14} /> : '⛶'}
-              </button>
               <button
                 className="fixed-range-manager-btn"
                 onClick={() => setShowFixedRangeManager(!showFixedRangeManager)}

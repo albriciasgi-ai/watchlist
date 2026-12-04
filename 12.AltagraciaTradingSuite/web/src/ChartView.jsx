@@ -1550,7 +1550,7 @@ export default function ChartView({ active = true, onOpenBot, onOpenTheme, onOpe
                 <MiniChart
                   ref={el => { chartRefs.current[tf] = el; }}
                   key={`${symbol}-${tf}`}
-                  minimalButtons // 04/12: sobre el gráfico solo pantalla completa y «VP fijo»
+                  minimalButtons // 04/12: sobre el gráfico solo «VP fijo»
                   symbol={symbol}
                   interval={tf}
                   days={DAYS[tf]}
