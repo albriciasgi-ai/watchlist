@@ -15,7 +15,7 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 **IMPORTANTE:**
 - Probado con un servidor de asyncio y un accept que falla con WinError 64: sin la protección, las conexiones siguientes no entran; con ella, sí.
-- El bot y el backend de App 1 corren con otro Python y no tienen esta protección.
+- Después, a pedido del usuario («Sí, en los dos»), el mismo `accept_guard.py` va en el bot (`3.TradingBot_Python/backend`, Python 3.13, lo instala antes de `uvicorn.run` con la etiqueta BOT) y en el backend de App 1 (Python 3.14, al cargar `main.py`, que también vale con `--reload`, etiqueta APP1). Cambiar otra versión de Python no ayudaba: la falla está en 3.13 y en 3.14. Probado con el Python de cada uno. Toma efecto al reiniciar cada proceso.
 
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
 

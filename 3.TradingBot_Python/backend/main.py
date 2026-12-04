@@ -3746,5 +3746,8 @@ async def websocket_endpoint(websocket: WebSocket):
 
 if __name__ == "__main__":
     import uvicorn
+    import accept_guard
+    # En Windows, un cliente que se va a mitad del accept cerraba el puerto para siempre (04/12/2026, accept_guard.py)
+    accept_guard.install("BOT")
     # Solo este PC: ningun otro equipo de la red puede enviar ordenes
     uvicorn.run(app, host="127.0.0.1", port=5000, log_level="info")

@@ -14,6 +14,10 @@ import sys
 import re
 import numpy as np
 import footprint_store
+import accept_guard
+# En Windows, un cliente que se va a mitad del accept cerraba el puerto 9000 para siempre (04/12/2026, accept_guard.py).
+# Se instala al cargar este archivo: uvicorn (también con --reload) lo carga antes de abrir el puerto
+accept_guard.install("APP1")
 import liq_store
 import of_elements
 import of_setups

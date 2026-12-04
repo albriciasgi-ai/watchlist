@@ -7619,3 +7619,12 @@ Las pruebas dan lo mismo antes y después (1206 pasan; las 13 fallas y el error 
 - `indicators/overlayHover.js`: `legendChip(ctx, bounds, priceContext, {text, full, swatches})` pone una ficha en la fila de arriba (de izquierda a derecha en el orden de dibujo; el lugar va en `priceContext._chipX`); `addTip` deja un globo en `priceContext._tips` y `drawTips` los dibuja al final de `IndicatorManager.renderOverlays`.
 - `MiniChart.jsx` guarda el mouse en `hoverRef` (null al salir, al panear o al mover un dibujo) y lo pasa como `priceContext.mouse`. El gráfico se redibuja en cada movimiento del mouse, así que el globo sigue al cursor.
 - Lo usan el mapa de liquidez, los niveles sostenidos, la defensa de zona y las liquidaciones de Hyperliquid. La defensa ya no dibuja etiquetas: el detalle de una visita sale a 10 px o menos de su círculo; el de una zona cercana, sobre su marca del borde derecho.
+
+
+## El servidor ya no deja de escuchar (04/12/2026)
+
+`backend/accept_guard.py` (lo instala `main.py` al cargarse, también con `--reload`) (el mismo archivo que en el servidor de la suite y el backend de App 1; cambiar los tres
+juntos). En Windows, asyncio cierra el socket que escucha ante cualquier error del accept, y un cliente que se va a
+mitad del accept (WinError 64) dejaba el puerto cerrado con el proceso vivo. El reemplazo descarta esa conexión con
+64, 1236, 10053 y 10054, lo anota («[APP1] accept: el cliente se fue…») y sigue. Lo instala `main.py` antes de abrir el
+puerto; toma efecto al reiniciar el proceso.
