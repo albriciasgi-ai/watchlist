@@ -12,6 +12,7 @@ import CoinsView from './CoinsView.jsx';
 import FollowView from './FollowView.jsx';
 import CentralView from './CentralView.jsx';
 import SuiteShell from './SuiteShell.jsx';
+import { HelpCenter } from '@app1/components/help/HelpUI.jsx'; // El centro de ayuda como módulo (03/12/2026)
 import { timeAgo } from './ux.js';
 import { UxLayer } from './uxDialogs.jsx';
 import { MODULE_PARAM, TAB, URL_CHART_TIMEFRAME, URL_STRATEGY, URL_SYMBOL, startTabHeartbeat, tabUrl } from './tabs.js';
@@ -166,6 +167,15 @@ export default function SuiteApp() {
           onOpenTheme={() => setShowTheme(true)}
           onModule={openModule}
         />
+      )}
+      {/* El centro de ayuda (03/12/2026): el manual y el diagnóstico, en toda la pestaña */}
+      {module === 'ayuda' && (
+        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: '6px 12px' }}>
+            <button type="button" className="suite-btn" onClick={() => choose('chart')}>← Volver al gráfico</button>
+          </div>
+          <div style={{ flex: 1, minHeight: 0 }}><HelpCenter app="suite" asPage /></div>
+        </div>
       )}
       {module === 'seguimiento' && (
         <FollowView

@@ -63,6 +63,12 @@ export default function TabsMenu({ onModule, buttonClass = 'suite-btn', children
             <button type="button" className="suite-btn" onClick={() => go(TAB, 'central')}
               title="Cómo va cada estrategia armada en cada moneda, sus señales y la semiautomática">Abrir aquí</button>
           </div>
+          {/* El centro de ayuda (03/12/2026, docs/PLAN_MANUALES.md): el manual y los problemas frecuentes */}
+          <div className="tabs-menu-row">
+            <span className="tabs-menu-name">Ayuda</span>
+            <button type="button" className="suite-btn" onClick={() => go(TAB, 'ayuda')}
+              title="El manual de la Suite y de App 1, y el diagnóstico de los problemas frecuentes">Abrir aquí</button>
+          </div>
           <div className="wl-muted tabs-menu-note">
             Cada pestaña tiene su moneda y sus marcos. Usa los indicadores de la 1 hasta que cambies uno en ella, y los
             dibujos son los mismos en todas. Solo la 1 toma las imágenes del journal y da los avisos de Windows.

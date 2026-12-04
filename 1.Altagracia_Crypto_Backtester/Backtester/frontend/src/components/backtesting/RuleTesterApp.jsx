@@ -17,6 +17,7 @@ import { Rail, Mesa, Views, RunBar, Answer, PhaseEmpty } from './MesaParts.jsx';
 import PatternsView from './PatternsView.jsx';
 import { Steps, Dots, BigButton, CompareBars } from './ReviewParts.jsx';
 import { PLACES, placeOf, mesaShort } from './mesa.js';
+import { HelpButton, HelpIcon } from '../help/HelpUI.jsx'; // Ayuda dentro de la app (03/12/2026, docs/PLAN_MANUALES.md)
 import KitchenPanel from '../kitchen/KitchenPanel.jsx';
 import { addBlock, kitchenRule, normalizeDoc } from '../kitchen/kitchenDoc.js';
 import { protoOf } from '../kitchen/kitchenCatalog.js';
@@ -3231,6 +3232,10 @@ const RuleTesterApp = () => {
             </div>
           )}
         </div>
+        {/* Ayuda de esta pantalla, arriba a la derecha (03/12/2026): la página del lugar a la vista */}
+        <HelpButton app="app1" screen={`app1:global/${placeOf(tab)}`} className="rt-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <HelpIcon size={14} /><span>Ayuda</span>
+        </HelpButton>
       </div>
 
       <div className="rt-body">

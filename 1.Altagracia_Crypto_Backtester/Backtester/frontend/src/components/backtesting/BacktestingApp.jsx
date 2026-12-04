@@ -66,6 +66,7 @@ import { STRIP_TONES, hiddenBoxIds, positionSpans, stripRow, withAccounts, withS
 import { accountOf, listAccounts } from './accounts.js';
 import { evaluateKitchen } from '../kitchen/kitchenApi.js';
 import SessionLoadModal from './SessionLoadModal';
+import { HelpButton, HelpIcon } from '../help/HelpUI.jsx'; // Ayuda dentro de la app (03/12/2026, docs/PLAN_MANUALES.md)
 import { API_BASE_URL } from '../../config';
 import '../../backtesting_styles.css';
 import '../drawing/DrawingToolbar.css';
@@ -2729,6 +2730,13 @@ const BacktestingApp = () => {
             {modeButton('manual', 'Simulación manual')}
             {modeButton('global', 'Backtesting global')}
           </div>
+          {/* El manual y los problemas frecuentes, también antes de empezar (03/12/2026) */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+            <HelpButton app="app1" screen="app1:inicio"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #ccc', background: '#fff', color: '#333', cursor: 'pointer', fontSize: '13px' }}>
+              <HelpIcon size={15} /><span>Ayuda: manual y problemas</span>
+            </HelpButton>
+          </div>
           <p className="subtitle" style={{ fontSize: '13px' }}>
             {globalMode
               ? 'Prueba una regla (elementos de order flow, stop y salida) sobre todo el histórico, en tres fases de fechas fijas. Sin reproducción: cada trade se ve en el gráfico y queda en el informe. También muestra tus órdenes manuales de cualquier sesión.'
@@ -3427,6 +3435,11 @@ const BacktestingApp = () => {
               </div>
             )}
           </div>
+
+          {/* Ayuda de esta pantalla, arriba a la derecha (03/12/2026) */}
+          <HelpButton app="app1" screen="app1:manual" className="btn-action-compact theme-settings-btn">
+            {isNewTheme() ? <><HelpIcon size={15} /><span>Ayuda</span></> : '❔'}
+          </HelpButton>
         </div>
       </div>
 

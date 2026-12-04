@@ -1,0 +1,63 @@
+{
+  "nota": "Las capturas del manual. Se toman con docs/manual/herramientas/capturar.cjs desde copias aisladas de las apps (App 1 en 9351 con su backend en 9350; la Suite en 13401 con su servidor en 13400 y un bot falso que no acepta nada). Nunca desde la cuenta ni el bot del usuario.",
+  "base": { "app1": "http://127.0.0.1:9351", "suite": "http://127.0.0.1:13401" },
+  "capturas": [
+    {
+      "archivo": "app1-encabezado.png",
+      "pagina": "app1.encabezado",
+      "url": "app1:/",
+      "pasos": [
+        { "hasta": { "texto": "Inicializar Backtesting", "etiqueta": "button" }, "max": 60000 },
+        { "clic": { "texto": "Simulación manual", "etiqueta": "button" } },
+        { "escribir": { "selector": "input[placeholder=\"BTCUSDT\"]" }, "valor": "BTCUSDT" },
+        { "escribir": { "selector": "input[type=date]" }, "valor": "2025-09-01" },
+        { "clic": { "texto": "Inicializar Backtesting", "etiqueta": "button" } },
+        { "hasta": { "selector": ".backtesting-header .speed-control-compact" }, "max": 1200000 },
+        { "esperar": 15000 }
+      ],
+      "marcas": [
+        { "n": 1, "selector": ".backtesting-header .header-left", "donde": "abajo" },
+        { "n": 2, "selector": ".backtesting-header .header-center .btn-control-compact", "indice": 0, "donde": "abajo" },
+        { "n": 3, "selector": ".backtesting-header .header-center .btn-control-compact", "indice": 2, "donde": "abajo" },
+        { "n": 4, "selector": ".backtesting-header .speed-control-compact", "donde": "abajo" },
+        { "n": 5, "selector": ".backtesting-header .timeframe-tabs", "donde": "abajo" },
+        { "n": 6, "selector": "button[title^=\"Abrir un segundo gráfico\"]", "donde": "abajo" },
+        { "n": 7, "selector": "button[title=\"Estilo y colores\"]", "donde": "abajo" },
+        { "n": 8, "selector": ".backtesting-header .indicator-selector-compact", "donde": "abajo" },
+        { "n": 9, "selector": ".backtesting-header .menu-trigger", "donde": "abajo" },
+        { "n": 10, "selector": ".backtesting-header [data-help=ayuda]", "donde": "abajo" }
+      ]
+    },
+    {
+      "archivo": "suite-panel-trading.png",
+      "pagina": "suite.trading",
+      "url": "suite:/?modulo=chart",
+      "pasos": [
+        { "hasta": { "texto": "Panel de trading", "etiqueta": "button" }, "max": 90000 },
+        { "esperar": 12000 }
+      ],
+      "marcas": [
+        { "n": 1, "texto": "Panel de trading", "etiqueta": "button", "donde": "izquierda" },
+        { "n": 2, "texto": "📌 Posición", "etiqueta": "button", "donde": "abajo" },
+        { "n": 3, "selector": ".backtesting-sidebar select", "donde": "izquierda" },
+        { "n": 4, "selector": ".backtesting-sidebar .side-buttons", "donde": "izquierda" },
+        { "n": 5, "texto": "Monto fijo", "etiqueta": "button", "donde": "izquierda" }
+      ]
+    },
+    {
+      "archivo": "suite-semaforos-mapa.png",
+      "pagina": "suite.semaforos-mapa",
+      "url": "suite:/?modulo=central",
+      "pasos": [
+        { "hasta": { "selector": ".sem-tile" }, "max": 1200000 },
+        { "esperar": 8000 }
+      ],
+      "marcas": [
+        { "n": 1, "selector": ".ux-segmented", "donde": "abajo" },
+        { "n": 2, "selector": ".sem-counts", "donde": "abajo" },
+        { "n": 3, "selector": ".sem-tile", "donde": "esquina", "caja": true },
+        { "n": 4, "selector": ".sem-detail", "donde": "izquierda" }
+      ]
+    }
+  ]
+}

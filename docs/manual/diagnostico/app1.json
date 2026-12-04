@@ -1,0 +1,97 @@
+[
+  {
+    "id": "app1.backend-viejo",
+    "app": "app1",
+    "sintoma": "Algo nuevo no aparece o la página se queda «Cargando…»",
+    "preguntas": [
+      { "pregunta": "¿Cerraste y abriste otra vez el backend (la ventana negra del puerto 9000) después de actualizar?", "pista": "Los cambios del backend solo llegan al abrirlo de nuevo.", "malo": "no", "causa": "Corre el backend de antes.", "hacer": "Cierra las dos ventanas negras y abre otra vez `1.start_backtester.bat`. Después recarga la página." },
+      { "pregunta": "¿Hay dos backends escuchando en el puerto 9000?", "pista": "En PowerShell: `Get-NetTCPConnection -LocalPort 9000` muestra los procesos. Pasa si uno quedó abierto sin ventana a la vista.", "malo": "si", "causa": "Responde el backend viejo.", "hacer": "Cierra los dos (`Stop-Process` con su número) y abre uno solo con `1.start_backtester.bat`." },
+      { "pregunta": "¿Recargaste la página con Ctrl + F5 después del cambio?", "pista": "Ctrl + F5 recarga sin usar lo guardado por el navegador.", "malo": "no", "causa": "El navegador muestra la página de antes.", "hacer": "Recárgala con Ctrl + F5." }
+    ]
+  },
+  {
+    "id": "app1.footprints",
+    "app": "app1",
+    "sintoma": "No veo los footprints",
+    "preguntas": [
+      { "pregunta": "¿Está encendido «Order Flow» en la lista de Indicadores?", "pista": "Botón «Indicadores» del encabezado.", "malo": "no", "causa": "El indicador está apagado.", "hacer": "Enciéndelo en la lista de Indicadores." },
+      { "pregunta": "¿Ves el aviso «acerca el zoom para cargar los footprints»?", "pista": "Sale arriba del gráfico con muchas velas a la vista.", "malo": "si", "causa": "Hay más de 1,600 velas en pantalla, o más de 70 días de trades.", "hacer": "Acerca el zoom con la rueda, o doble clic sobre una vela. Desde 16 px por vela el footprint reemplaza a la vela." },
+      { "pregunta": "¿La moneda tiene su almacén de trades descargado?", "pista": "BTC, ETH, SOL, ARB y GALA lo traen; las demás, si las bajaste en el Panel Order Flow.", "malo": "no", "causa": "Sin almacén solo hay velas.", "hacer": "Descarga sus días en el Panel Order Flow: el panel arma el almacén al terminar." },
+      { "pregunta": "¿La fecha simulada es posterior al último día descargado de esa moneda?", "pista": "El Panel Order Flow dice hasta qué día llega cada moneda.", "malo": "si", "causa": "Esos días todavía no están en el almacén.", "hacer": "Pon al día la moneda desde el panel, o simula en una fecha anterior." }
+    ]
+  },
+  {
+    "id": "app1.observador-ventana",
+    "app": "app1",
+    "sintoma": "La ventana aparte del Observador o del panel de trading no se abre",
+    "preguntas": [
+      { "pregunta": "¿El navegador dice «ventana emergente bloqueada»?", "pista": "Un ícono a la derecha de la barra de dirección.", "malo": "si", "causa": "El navegador bloquea las ventanas de App 1.", "hacer": "Permite las ventanas emergentes para esta página y pulsa otra vez «Ventana aparte»." }
+    ]
+  },
+  {
+    "id": "app1.indicador-vacio",
+    "app": "app1",
+    "sintoma": "Un indicador encendido no muestra nada",
+    "preguntas": [
+      { "pregunta": "¿El indicador dice que no tiene datos de esa fecha o de esa moneda?", "pista": "Lo dice sobre el gráfico o en su panel. Liquidaciones, por ejemplo, empieza en julio de 2021 y solo en las monedas con datos de Coinalyze.", "malo": "si", "causa": "La fecha o la moneda quedan fuera de lo que tiene ese indicador.", "hacer": "Elige una fecha dentro de su cobertura, u otra moneda." },
+      { "pregunta": "¿Necesita velas a su derecha para confirmarse (Swing, fractales, Double Top/Bottom)?", "pista": "Esos indicadores aparecen unas velas después, cuando ya se pueden conocer.", "malo": "si", "causa": "Todavía no se puede conocer: la app no muestra el futuro.", "hacer": "Avanza unas velas con «Una vela más»." },
+      { "pregunta": "¿Recargaste la página después de cambiar sus ajustes?", "pista": "", "malo": "no", "causa": "El gráfico sigue con lo calculado antes.", "hacer": "Recarga la página: los ajustes quedan guardados." }
+    ]
+  },
+  {
+    "id": "app1.segundo-grafico",
+    "app": "app1",
+    "sintoma": "El 2.º gráfico no avanza o va a saltos",
+    "preguntas": [
+      { "pregunta": "¿Tienes dos pestañas principales de App 1 abiertas?", "pista": "Una vieja y una recargada, por ejemplo.", "malo": "si", "causa": "El 2.º gráfico sigue a una sola principal y puede estar siguiendo la otra.", "hacer": "Cierra la pestaña principal que sobra." },
+      { "pregunta": "¿Recargaste las dos pestañas después de actualizar?", "pista": "", "malo": "no", "causa": "Una de las dos corre la página de antes.", "hacer": "Recarga las dos pestañas." }
+    ]
+  },
+  {
+    "id": "app1.fase-bloqueada",
+    "app": "app1",
+    "sintoma": "El backtesting global no deja correr una fase",
+    "preguntas": [
+      { "pregunta": "¿Es la fase 3 y la fase 2 de esa estrategia no se ha corrido?", "pista": "La tarjeta de la fase 3 dice «pide la 2».", "malo": "si", "causa": "La fase 3 pide pasar antes por la 2.", "hacer": "Corre la fase 2. Para explorar sin esa regla está «Sin gasto», pero ese resultado ya no es una comprobación limpia." },
+      { "pregunta": "¿La barra de corrida dice «elige otra fase arriba»?", "pista": "", "malo": "si", "causa": "Esa fase ya está corrida y la ves.", "hacer": "Elige otra fase en las tarjetas de arriba." }
+    ]
+  },
+  {
+    "id": "app1.estrategia-no-aparece",
+    "app": "app1",
+    "sintoma": "Una estrategia guardada no aparece en «Armar»",
+    "preguntas": [
+      { "pregunta": "¿La guardaste con «Guardar como versión de la base»?", "pista": "Desde la búsqueda, ese botón suma una versión a la estrategia de partida en lugar de crear otra.", "malo": "si", "causa": "Quedó como una versión más de la estrategia base.", "hacer": "Ábrela desde la base y elige su versión, o usa «Guardar como estrategia nueva»." },
+      { "pregunta": "¿Bajaste hasta el final de la lista?", "pista": "Las estrategias nuevas salen al final.", "malo": "no", "causa": "Está al final de la lista.", "hacer": "Baja hasta el final." }
+    ]
+  },
+  {
+    "id": "app1.permission-error",
+    "app": "app1",
+    "sintoma": "Las pestañas del backtesting global dicen «PermissionError»",
+    "preguntas": [
+      { "pregunta": "¿Tu App 1 es de antes del 02/12/2026?", "pista": "Desde ese día dos pedidos que arman la misma fase esperan uno al otro.", "malo": "si", "causa": "Dos pedidos armaban el mismo archivo de la fase a la vez.", "hacer": "Pon al día App 1 y reinicia su backend." },
+      { "pregunta": "¿OneDrive está sincronizando la carpeta en ese momento?", "pista": "El ícono de OneDrive en la bandeja muestra flechas girando.", "malo": "si", "causa": "OneDrive tiene el archivo abierto.", "hacer": "Espera a que termine y corre otra vez." }
+    ]
+  },
+  {
+    "id": "app1.cocina-enciende",
+    "app": "app1",
+    "sintoma": "La cocina dice «enciende …» o un bloque no cuenta",
+    "preguntas": [
+      { "pregunta": "¿El aviso nombra un indicador apagado (VWAP, Interés abierto, CVD…)?", "pista": "Ese bloque lee lo que calcula el gráfico.", "malo": "si", "causa": "El bloque necesita que ese indicador esté encendido.", "hacer": "Enciéndelo en Indicadores: la cocina vuelve a contar sola." },
+      { "pregunta": "¿Dice «leyendo los trades de este tramo»?", "pista": "", "malo": "si", "causa": "El order flow se está leyendo en segundo plano.", "hacer": "Espera: la cuenta se completa sola en unos segundos." },
+      { "pregunta": "¿La moneda tiene almacén de trades?", "pista": "", "malo": "no", "causa": "Sin almacén, los bloques de order flow no cuentan.", "hacer": "Baja los días de esa moneda en el Panel Order Flow." }
+    ]
+  },
+  {
+    "id": "app1.orden-no-abre",
+    "app": "app1",
+    "sintoma": "Una señal de la cocina no abrió la orden",
+    "preguntas": [
+      { "pregunta": "¿Ya había una posición o una orden esperando en esa cuenta?", "pista": "Una posición a la vez por cuenta.", "malo": "si", "causa": "La cuenta estaba ocupada: la señal solo avisa.", "hacer": "Es lo esperado. «Comparar» cuenta estas señales como «sin abrir»." },
+      { "pregunta": "¿La señal dio largo y corto en la misma vela?", "pista": "", "malo": "si", "causa": "Con las dos a la vez no se abre ninguna, como en el backtesting global.", "hacer": "Es lo esperado: queda anotada como «largo y corto»." },
+      { "pregunta": "¿La estrategia está en «Solo avisa»?", "pista": "Lo dice bajo lo armado.", "malo": "si", "causa": "En «Solo avisa» no se abren órdenes.", "hacer": "Ármala otra vez en «Automática»." }
+    ]
+  }
+]

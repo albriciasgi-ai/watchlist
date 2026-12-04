@@ -18,6 +18,7 @@ Agente programador Python con experiencia en desarrollo de aplicaciones.
 3. **Honestidad**: Si algo no es posible o hay limitaciones, informar claramente.
 4. **Calidad**: Revisar exhaustivamente antes de entregar. Ediciones pequenas y precisas, evitar refactors grandes.
 5. **Analisis profundo**: Cuando se solicite, revisar archivos relacionados, dependencias, edge cases y posibles efectos secundarios.
+6. **Manuales al dia** (03/12/2026): un cambio que toca una pantalla de App 1 o de la Suite pone al dia su pagina en `docs/manual/` (la que tenga esa `pantalla`), su tour y sus sintomas del diagnostico, con la fecha en `actualizado`. Si no se puede en ese momento, se dice al entregar y la pagina queda en la lista de `docs/manual/revisar.py`. Plan: `docs/PLAN_MANUALES.md`.
 
 ### Limitaciones conocidas
 - No puedo ejecutar codigo Python directamente para probar
@@ -54,6 +55,34 @@ Este repositorio contiene **11 aplicaciones relacionadas** para trading de cript
 ---
 
 ## HISTORIAL DE CAMBIOS RECIENTES
+
+### App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
+
+**Pedido:** manuales y tutoriales de App 1 y la suite, visuales, con todo y con solución de problemas. Vio un concepto y seis prototipos en un lienzo (https://claude.ai/artifact/1eBQmXra59vbHnxdKuTo13) y decidió:
+- solo para uso interno, en español, dentro de la app y en PDF;
+- los seis formatos, el botón «?» arriba a la derecha, los PDF en git y el tour;
+- la regla de mantenimiento en «Reglas del proyecto».
+
+Después, «Sí, fase 1».
+
+**Cambios:**
+1. **Una sola fuente en `docs/manual`:** páginas en Markdown con su encabezado, el diagnóstico (`diagnostico/app1.json` y `suite.json`) y las capturas con sus números (`img/`).
+2. **El lector** (`components/help/` de App 1, que la suite importa): un panel con las páginas de la pantalla a la vista, el centro de ayuda con búsqueda y capítulos, y «Algo no funciona», que pregunta Sí o No hasta la causa y qué hacer.
+3. **Dónde se entra:**
+   - App 1: «Ayuda» en el encabezado de la simulación manual y en la pantalla de inicio, y «?» en la barra del backtesting global;
+   - Suite: en el encabezado del gráfico y en la barra común (Bot, Journal, Semáforos), y «Ayuda · Abrir aquí» en «Pestañas».
+4. **El contenido de la fase 1:** dos páginas de inicio, el panel de trading, el encabezado de la simulación y el mapa de los Semáforos (con su captura numerada), y 20 problemas frecuentes, 10 por app.
+5. **Herramientas:** `docs/manual/herramientas/capturar.cjs` toma las capturas de una copia aislada con Electron a 1366×768, y `docs/manual/revisar.py` lista las páginas cuyo código cambió después de su fecha.
+6. **Pruebas:** `frontend/tests/help.test.mjs` (el lector y que el manual real esté completo).
+
+**IMPORTANTE:**
+- Basta recargar App 1; la suite se reinicia sola al abrirla. Sin CSS nuevo: el panel toma los colores del estilo.
+- **Visto en pantalla** en copias aisladas a 1366×768: el panel, el centro, la búsqueda, un diagnóstico hasta su causa, las capturas con sus números y el módulo «Ayuda» de la suite; la suite también en Oscuro. Sin ver en Electron.
+- **Lo que sigue:** la fase 2, las ~54 páginas de referencia (`docs/PLAN_MANUALES.md`).
+
+**Ver:** `docs/PLAN_MANUALES.md` y `docs/manual/LEEME.md`
+
+---
 
 ### App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
 
