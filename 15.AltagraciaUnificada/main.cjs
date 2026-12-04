@@ -578,7 +578,8 @@ async function start() {
   powerSaveBlocker.start('prevent-app-suspension');
   createMenu();
   createTray();
-  createWindow();
+  // Abierta al iniciar Windows (--oculta): arranca en la bandeja, sin mostrar la ventana
+  createWindow(!process.argv.includes('--oculta'));
   for (const [name, p] of Object.entries(svc)) {
     p.on('state', (i) => { dlog(`${i.label}: ${i.state} (${i.detail})`); push(); });
     p.on('log', (m) => dlog(m));
@@ -634,6 +635,36 @@ function quitForReal() {
   app.quit();
 }
 
+// ---------- acceso directo y arranque con Windows (04/12) ----------
+const ELECTRON_EXE = process.execPath;
+const LOGIN_ARGS = [path.resolve(__dirname), '--oculta'];
+
+function startsWithWindows() {
+  try { return app.getLoginItemSettings({ path: ELECTRON_EXE, args: LOGIN_ARGS }).openAtLogin; } catch { return false; }
+}
+
+function setStartWithWindows(on) {
+  app.setLoginItemSettings({ openAtLogin: !!on, path: ELECTRON_EXE, args: LOGIN_ARGS, name: 'Altagracia' });
+  dlog(`abrir al iniciar Windows: ${on ? 'sí' : 'no'}`);
+  createMenu();
+  rebuildTray();
+}
+
+function createDesktopShortcut() {
+  const lnk = path.join(app.getPath('desktop'), 'Altagracia.lnk');
+  const ok = shell.writeShortcutLink(lnk, 'create', {
+    target: ELECTRON_EXE, args: `"${path.resolve(__dirname)}"`, cwd: path.resolve(__dirname),
+    icon: ICON, iconIndex: 0, description: 'Altagracia: la suite en tiempo real, el Backtester y el bot',
+  });
+  dlog(ok ? `acceso directo creado: ${lnk}` : `no se pudo crear el acceso directo ${lnk}`);
+  trayBalloon(ok ? 'Acceso directo «Altagracia» creado en el escritorio.' : 'No se pudo crear el acceso directo.');
+}
+
+const startupItems = () => [
+  { label: 'Abrir al iniciar Windows (en la bandeja)', type: 'checkbox', checked: startsWithWindows(), click: (i) => setStartWithWindows(i.checked) },
+  { label: 'Crear acceso directo en el escritorio', click: createDesktopShortcut },
+];
+
 const logsMenu = () => [
   { label: 'Servidor de la suite', click: () => openLogViewer('suite') },
   { label: 'Backend de App 1', click: () => openLogViewer('app1') },
@@ -646,17 +677,25 @@ function createTray() {
   if (icon.isEmpty()) icon = nativeImage.createEmpty();
   tray = new Tray(icon);
   tray.setToolTip(APP_NAME);
+  rebuildTray();
+  tray.on('click', showMain);
+}
+
+function rebuildTray() {
+  if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Mostrar', click: showMain },
     { label: 'Tiempo real', click: () => { setActive('suite'); showMain(); } },
     { label: 'Backtester', click: () => { setActive('app1'); showMain(); } },
     { label: 'Nueva ventana de la suite', click: openSuiteExtra },
     { label: 'Registros', submenu: logsMenu() },
+    { type: 'separator' },
+    ...startupItems(),
+    { type: 'separator' },
     { label: 'Reiniciar la ventana (los servidores siguen)', click: () => restartApp('pedido desde la bandeja') },
     { type: 'separator' },
     { label: 'Salir', click: quitForReal },
   ]));
-  tray.on('click', showMain);
 }
 
 function activeContents() {
@@ -675,6 +714,7 @@ function createMenu() {
         { label: 'Nueva ventana de la suite', accelerator: 'CmdOrCtrl+N', click: openSuiteExtra },
         { type: 'separator' },
         { label: 'Registros', submenu: logsMenu() },
+        ...startupItems(),
         { label: 'Ocultar en la bandeja', click: () => win && win.hide() },
         { label: 'Reiniciar la ventana (los servidores siguen)', click: () => restartApp('pedido desde el menu') },
         { type: 'separator' },
