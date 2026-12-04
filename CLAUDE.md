@@ -68,6 +68,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 
 ### Últimos cambios
 
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
 - Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
 - Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai
 - App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
@@ -82,4 +83,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite - 3 Diciembre 2026: El Bot y los Semáforos Abren el Gráfico en Otra Pestaña
 - App 1 + Altagracia Trading Suite - 3 Diciembre 2026: Manuales Dentro de las Apps (fase 1)
 - App 1 - 3 Diciembre 2026: Patrones, Búsqueda, Régimen y Revisión a Mano, más Visuales
-- Altagracia Trading Suite - 3 Diciembre 2026: Cómo le va a Cada Estrategia, en los Semáforos

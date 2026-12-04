@@ -3,6 +3,22 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: La Regla del Laboratorio y las Medidas en Dibujos
+
+**Pedido:** en la ficha del trade del journal, «Regla del laboratorio» y «Medidas» eran todo texto y no eran fáciles de entender; pidió un prototipo visual que cupiera en el panel. Tras verlo en el lienzo: «hagámoslo así pero que el rojo sea más suave, como en tonos pastel», y un PDF que explique cada aspecto con imágenes de lo construido.
+
+**Cambios:**
+1. **`web/src/JournalVisual.jsx` (nuevo):** `ReadingVisual` dibuja la lectura de la regla: el puntaje (x de 8 partes, barra de segmentos y lista ✓/×, franja de lectura parcial), los tres marcos (contexto, eficiencia, volumen a favor e impulso), «Dónde entró» (regla de precio con la entrada, la zona y los impulsos, y lo que daría el azar), el OI por hora, el volumen de 15m contra 1x y el medidor VPA de −2 a +2 con cada marco. `MeasuresVisual` dibuja las medidas: el balance (a favor, sin inclinarse, en contra), las 4 que más empujan de cada lado, cada grupo plegable como mapa de calor por marco (15m, 1h, 4h) o en fichas con su barra (percentil, posición, hora, parejas delante/detrás, con dirección, veces lo normal).
+2. **`JournalParts.jsx`:** `ReadingTable` y `MeasuresTable` usan esos dibujos; los avisos (abierto, leyendo, sin lectura) y los momentos siguen igual. «Los tres» pasa a **Comparar**: cada celda con su valor al decidir y al cerrarse. Lo que calculan el servidor y App 1 no cambió.
+3. **`ux.css`:** las clases `jv-*`, con las variables `--ux-*` del estilo elegido; el rojo es pastel (`--ux-down` mezclado con la tarjeta, 9-30% en las celdas), el verde más vivo.
+4. **Guía PDF:** `docs/guias/GUIA_REGLA_Y_MEDIDAS.pdf` (14 páginas, 36 capturas a 2x): cada parte de la regla con su umbral sacado de `observer.py` de App 1, los momentos, el balance con su tabla de escalas, la leyenda y cada grupo de medidas. Fuente en `docs/guias/regla-y-medidas/` (`guia.html`, `capturar.cjs`, `pdf.cjs`, la página de muestra y `LEEME.md`).
+5. **Manual:** `suite/journal-trades.md` al día, síntoma nuevo `suite.regla-parcial` en el diagnóstico y los PDF del manual rehechos.
+
+**IMPORTANTE:**
+- Qué medida tiene dirección se decide en el dibujo por su nombre («a favor», más `ctx_` y `vol_bias_`), sin posiciones, distancias ni conteos. La escala de cada color está en `scaleOf` de `JournalVisual.jsx`.
+- Probado en el navegador con los trades reales (LPTUSDT y otros) en Nítido y con colores oscuros puestos a mano en la página; sin probar en la app 15 de Electron ni en los otros estilos guardados.
+- Las capturas de la guía salen de la lectura guardada de dos trades (LPTUSDT largo, INJUSDT corto) en una página de muestra, sin el bot ni la cuenta. Sus datos (`muestraDatos.json`) no van al repositorio.
+
 ### Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
 
 **Pedido:** «mirando el heatmap de la app15, veo que aparecen muchos mensajes encima del gráfico y no se ve lo que ocurre»; eligió mostrar el detalle solo al pasar el mouse y juntar las leyendas de arriba en una fila corta («haz a+d, para la app 15, las otras las estamos dejando atrás»).

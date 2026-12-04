@@ -2,9 +2,9 @@
 // laboratorio al decidir, las 58 medidas al decidir y el informe de ganadoras contra perdedoras. Desde el 29/11 con
 // las piezas nuevas; lo que calculan y dicen no cambió.
 import React, { useEffect, useState } from 'react';
-import { vpaRow } from '@app1/components/backtesting/observer.js';
 import { momentEmpty, momentsOf, momentValues, trajectoryShape, trajectoryWords } from './journalMoments.js';
 import { shortDate } from './ux.js';
+import { MeasuresVisual, ReadingVisual } from './JournalVisual.jsx';
 
 const num = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
 export const price = (v) => (num(v) === null ? '—' : String(Number(Number(v).toPrecision(10))));
@@ -13,53 +13,9 @@ export const levelPrice = (v) => (num(v) === null ? '—' : String(Number(Number
 const value = (v) => (v === null || v === undefined ? '—' : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2));
 const when = (ms) => (ms ? shortDate(ms) : '—');
 
-// La regla del laboratorio (13/11/2026): los mismos nombres del Observador de App 1
-const STATES = { up: 'Alcista', down: 'Bajista', range: 'Consolidación' };
-const FAVOR = { favor: 'a favor del trade', against: 'en contra del trade', range: 'sin dirección' };
-const OI_STATES = { up: 'Creciendo', down: 'Cayendo', mixed: 'Mixto' };
-const FRAME_NAMES = { 240: '4h', 60: '1h', 15: '15m' };
+// La regla del laboratorio (13/11/2026); desde el 04/12 se dibuja en JournalVisual.jsx
 export const share = (v) => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`);
-const signedPct = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(2)}%`;
 const rValue = (v) => (v === null || v === undefined ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`);
-
-/** Lo que leía la regla, bloque por bloque, como lo describe el Observador de App 1 (sin "Tú": la suite no pide marcas) */
-function readingRows(rows) {
-  return (rows || []).map(row => {
-    if (row.block === 'context_240' || row.block === 'context_60') {
-      const label = row.block === 'context_240' ? 'Contexto 4 horas' : 'Contexto 1 hora';
-      if (!row.rule) return { label, text: 'Sin velas suficientes' };
-      return { label, text: `${STATES[row.rule]}, ${FAVOR[row.favor]} (eficiencia ${row.efficiency.toFixed(2)}, volumen en velas alcistas ${share(row.up_volume)})` };
-    }
-    if (row.block === 'move') {
-      const frames = row.rule ? Object.keys(row.rule).sort((a, b) => b - a) : [];
-      return {
-        label: 'Movimiento con volumen',
-        text: frames.length
-          ? frames.map(tf => {
-            const m = row.rule[tf];
-            return `${FRAME_NAMES[tf]}: ${levelPrice(m.lo)} a ${levelPrice(m.hi)}, volumen ${m.ratio.toFixed(1)}x, ${m.atrs.toFixed(1)} ATR`;
-          }).join(' · ')
-          : 'Sin movimiento vigente a favor',
-      };
-    }
-    if (row.block === 'zone') {
-      const z = row.rule;
-      return {
-        label: 'Zona',
-        text: z
-          ? `${z.typ === 'FVG' ? 'FVG' : 'Cluster de volumen'} de ${FRAME_NAMES[z.tf]} ${levelPrice(z.x0)} a ${levelPrice(z.x1)}, a ${(row.gap * 100).toFixed(2)}% de la entrada${row.near ? ': cerca (0.10% o menos)' : ''}`
-          : 'Sin zonas del lado del trade',
-        note: !z || row.chance === null || row.chance === undefined ? null : `Por azar, el ${share(row.chance)} de los precios cercanos queda igual de cerca de una zona`,
-      };
-    }
-    if (row.block === 'vpa') {
-      const vpa = vpaRow({ ...row, you: null });
-      return { label: vpa.label, text: vpa.rule, note: vpa.note };
-    }
-    if (row.block === 'oi') return { label: 'Interés abierto', text: row.rule ? `${OI_STATES[row.rule]} (${signedPct(row.change)} en 4 horas)` : 'Sin dato de OI' };
-    return { label: 'Volumen', text: row.rule === null || row.rule === undefined ? 'Sin dato' : `Última vela de 15m: ${row.rule.toFixed(1)}x su promedio` };
-  });
-}
 
 /** La lectura de la regla del laboratorio en el minuto de la decisión: solo con el trade cerrado, como en App 1 */
 export function ReadingTable({ data, trade }) {
@@ -68,40 +24,7 @@ export function ReadingTable({ data, trade }) {
   }
   if (!data) return <div className="ux-muted">Leyendo la regla del laboratorio en el minuto de la decisión…</div>;
   if (!data.available) return <div className="ux-muted">Sin lectura de la regla: {data.reason || data.error || 'no disponible'}</div>;
-  const parts = (data.conditions || []).filter(c => c.rule);
-  const present = parts.filter(c => c.value === true).length;
-  const cover = data.coverage || {};
-  return (
-    <div className="ux-col ux-gap-8">
-      <div className="ux-small ux-muted">
-        Regla del laboratorio (la del Observador de App 1) a las {when(data.at)}, desde el lado del trade
-        {data.entry ? `, entrada ${price(data.entry)}` : ''}. Solo usa lo ocurrido antes de decidir.
-      </div>
-      {!data.complete && (
-        <div className="ux-banner ux-banner-warn ux-small">
-          Lectura parcial: la regla mira {(cover.needed || 46) - 1} días antes de la decisión y {trade.symbol}{' '}
-          {cover.from
-            ? `tiene trades grabados desde el ${cover.from.slice(8, 10)}/${cover.from.slice(5, 7)} (${cover.days} ${cover.days === 1 ? 'día seguido' : 'días seguidos'})`
-            : 'no tiene trades grabados de esos días'}.
-          {' '}Lo que no alcanzó a ver sale sin dato o sin movimiento, y este trade no entra en el informe de la regla.
-        </div>
-      )}
-      {!data.final && <div className="ux-small ux-muted">El almacén de trades todavía no llega a la hora de la decisión: la lectura puede cambiar.</div>}
-      <div className="ux-kv">
-        {readingRows(data.rows).map(row => (
-          <React.Fragment key={row.label}>
-            <span className="ux-muted">{row.label}</span>
-            <span>{row.text}{row.note ? <span className="ux-small ux-muted"> · {row.note}</span> : null}</span>
-          </React.Fragment>
-        ))}
-      </div>
-      {parts.length > 0 && (
-        <div className="ux-small ux-muted">
-          Partes de la regla presentes: <b>{present} de {parts.length}</b>. {parts.map(c => `${c.label}: ${c.value === true ? 'sí' : c.value === false ? 'no' : 'sin dato'}`).join(' · ')}
-        </div>
-      )}
-    </div>
-  );
+  return <ReadingVisual data={data} symbol={trade.symbol} />;
 }
 
 /** Acierto y R de un grupo, como en el informe del Observador de App 1 */
@@ -177,62 +100,27 @@ export function MeasuresTable({ data, catalog }) {
   useEffect(() => { if (!moments.some(m => m.id === moment) && moment !== 'all') setMoment('decision'); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!data) return <div className="ux-muted">Calculando las medidas al decidir (pide velas a Bybit)…</div>;
   if (!data.available) return <div className="ux-muted">Sin medidas: {data.reason || data.error || 'no disponibles'}</div>;
-  const groups = {};
-  for (const item of catalog || []) (groups[item.group] = groups[item.group] || []).push(item);
   const all = moment === 'all';
-  const shown = all ? moments : moments.filter(m => m.id === moment);
-  const current = shown[0] || moments[0];
-  const values = Object.fromEntries(moments.map(m => [m.id, momentValues(data, m.id) || {}]));
-  const empty = Object.fromEntries(moments.map(m => [m.id, momentEmpty(data, m.id)]));
-  // Una medida vacía dice por qué si se sabe («ningún FVG»); si no, «—»
-  const cell = (id, key) => {
-    const v = values[id]?.[key];
-    const why = (v === null || v === undefined) && empty[id]?.[key];
-    return why ? <span className="ux-muted" style={{ fontWeight: 400 }}>{why}</span> : value(v);
-  };
+  const current = moments.find(m => m.id === moment) || moments[0];
+  const last = moments[moments.length - 1];
   return (
     <div className="ux-col ux-gap-8">
-      {moments.length > 1 && (
-        <div className="ux-segmented ux-segmented-sm ux-self-start">
-          {moments.map(m => <button key={m.id} type="button" className={moment === m.id ? 'on' : ''} onClick={() => setMoment(m.id)}>{m.label}</button>)}
-          <button type="button" className={all ? 'on' : ''} onClick={() => setMoment('all')}>Los tres</button>
-        </div>
-      )}
-      <div className="ux-small ux-muted">
-        {all ? `Cada medida al cerrar la última vela de 15m antes de decidir (${when(data.decision_candle)}), de abrirse y de cerrarse la posición. Una apertura en la misma vela que la decisión repite sus valores.`
-          : `${current.label}: medidas al cerrar la vela de 15m de las ${when(current.candle)}, vistas desde el lado del trade (positivo es a favor).${current.same ? ' Es la misma vela de la decisión.' : ''}`}
-        {current.id !== 'decision' || all ? ' El libro solo se mide al decidir.' : ''}
+      <div className="ux-row ux-gap-8 ux-wrap">
+        {moments.length > 1 && (
+          <div className="ux-segmented ux-segmented-sm">
+            {moments.map(m => <button key={m.id} type="button" className={moment === m.id ? 'on' : ''} onClick={() => setMoment(m.id)}>{m.label}</button>)}
+            <button type="button" className={all ? 'on' : ''} onClick={() => setMoment('all')}
+              title="Cada celda con su valor al decidir y al cerrarse">Comparar</button>
+          </div>
+        )}
+        <span className="ux-small ux-muted">
+          {all ? `cada celda: al decidir | ${last.label.toLowerCase()}`
+            : current.id === 'decision' ? `vela de 15m de las ${when(current.candle)}, vista desde el lado del trade`
+              : current.same ? 'la misma vela de la decisión' : `vela de 15m de las ${when(current.candle)} · el libro solo se mide al decidir`}
+        </span>
       </div>
-      {all ? (
-        <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
-        <table className="ux-grid-table" style={{ width: '100%', tableLayout: 'fixed' }}>
-          <colgroup><col />{moments.map(m => <col key={m.id} style={{ width: 64 }} />)}</colgroup>
-          <thead><tr><th>Medida</th>{moments.map(m => <th key={m.id} className="ux-right">{m.label.replace('Al ', '')}</th>)}</tr></thead>
-          <tbody>
-            {Object.entries(groups).map(([group, items]) => (
-              <React.Fragment key={group}>
-                <tr><td colSpan={moments.length + 1} className="ux-measures-group">{group}</td></tr>
-                {items.map(item => (
-                  <tr key={item.key}><td className="ux-muted" style={{ overflowWrap: 'anywhere' }}>{item.label}</td>
-                    {moments.map(m => <td key={m.id} className="ux-right">{cell(m.id, item.key)}</td>)}</tr>
-                ))}
-              </React.Fragment>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      ) : (
-        <div className="ux-measures">
-          {Object.entries(groups).map(([group, items]) => (
-            <React.Fragment key={group}>
-              <div className="ux-measures-group">{group}</div>
-              {items.map(item => (
-                <div key={item.key} className="ux-measure"><span className="ux-muted">{item.label}</span><b>{cell(current.id, item.key)}</b></div>
-              ))}
-            </React.Fragment>
-          ))}
-        </div>
-      )}
+      <MeasuresVisual catalog={catalog} values={momentValues(data, all ? 'decision' : current.id) || {}}
+        closeValues={momentValues(data, last.id) || {}} empty={momentEmpty(data, all ? 'decision' : current.id)} compare={all} />
     </div>
   );
 }

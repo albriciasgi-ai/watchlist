@@ -91,5 +91,15 @@
       { "pregunta": "¿El celular está emparejado en Bot › Configuración › Celulares?", "pista": "", "malo": "no", "causa": "El celular no tiene su clave.", "hacer": "Empareja con el QR otra vez." },
       { "pregunta": "¿El PC está apagado?", "pista": "", "malo": "si", "causa": "Sin el PC no hay Suite.", "hacer": "La app lee posiciones y saldo directo de Bybit si tiene la clave de solo lectura en Ajustes (modo directo)." }
     ]
+    },
+  {
+    "id": "suite.regla-parcial",
+    "app": "suite",
+    "sintoma": "La regla del laboratorio de un trade no sale, o sale parcial",
+    "preguntas": [
+      { "pregunta": "¿El trade sigue abierto?", "pista": "La ficha dice «USDT sin realizar».", "malo": "si", "causa": "La regla solo se ve con el trade cerrado, como en el Observador de App 1.", "hacer": "Espera a que cierre y vuelve a abrir la pestaña." },
+      { "pregunta": "¿Sale la franja ámbar «Lectura parcial» con «X de 45 días grabados»?", "pista": "Journal › Trades › la ficha › Regla del laboratorio.", "malo": "si", "causa": "La moneda tiene menos de 45 días de trades grabados antes de la decisión: lo que no alcanzó a ver sale sin dato o sin movimiento.", "hacer": "Nada que arreglar: se completa sola con los días. Ese trade queda fuera del informe de la regla." },
+      { "pregunta": "¿Dice «El almacén de trades todavía no llega a la hora de la decisión»?", "pista": "", "malo": "si", "causa": "El almacén de order flow va atrasado respecto a ese trade.", "hacer": "Vuelve a abrir la ficha más tarde; la lectura puede cambiar hasta que el almacén llegue." }
+    ]
   }
 ]
