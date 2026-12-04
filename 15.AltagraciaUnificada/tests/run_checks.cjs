@@ -419,6 +419,96 @@ function fakeProc(port, kind = 'app1', extra = {}) {
     await ctl.stop('a', { ask: false, hold: false });
   });
 
+  // 04/12: uno lanzado por esta app que sigue vivo pero no escucha (el falso con un retraso enorme) tiene el registro
+  // abierto. Antes se esperaba su «arranque en curso» hasta el tope; ahora se reconoce por quien tiene el registro
+  await check('vivo pero sin responder: la suite y App 1 lo cierran y lanzan otro enseguida', async () => {
+    const sysproc = require('../lib/sysproc.cjs');
+    const deaf = fakeProc(15926, 'app1', { orphan: true, detached: true, delay: 9999 });
+    const firstRun = deaf.start();
+    await wait(1500);
+    const deafPid = deaf.orphanPid;
+    assert.ok(deafPid > 0);
+    const q = fakeProc(15926, 'app1', { orphan: true, detached: true, findHolders: sysproc.logHolders, deafRestart: true, deafAfterMs: 500, deafCheckMs: 500 });
+    const t0 = Date.now();
+    assert.strictEqual(await q.ensure(), true);
+    assert.ok(Date.now() - t0 < 12000, `tardo ${Date.now() - t0} ms`);
+    assert.notStrictEqual(q.orphanPid, deafPid, 'lanzo otro');
+    assert.strictEqual(deaf.alive(deafPid), false, 'el sordo quedo cerrado');
+    deaf.quitting = true;
+    await firstRun;
+    await q.kill();
+  });
+
+  await check('vivo pero sin responder: el bot no se cierra solo, se dice y «Reiniciar» lo resuelve', async () => {
+    const sysproc = require('../lib/sysproc.cjs');
+    const deaf = fakeProc(15927, 'bot', { orphan: true, detached: true, delay: 9999 });
+    const firstRun = deaf.start();
+    await wait(1500);
+    const deafPid = deaf.orphanPid;
+    const b = fakeProc(15927, 'bot', { orphan: true, detached: true, findHolders: sysproc.logHolders, deafAfterMs: 500, deafCheckMs: 500 });
+    const t0 = Date.now();
+    assert.strictEqual(await b.ensure(), false);
+    assert.ok(Date.now() - t0 < 8000, `tardo ${Date.now() - t0} ms`);
+    assert.strictEqual(b.state, 'error');
+    assert.match(b.detail, /no responde: «Reiniciar»/);
+    assert.strictEqual(b.alive(deafPid), true, 'el bot sordo sigue vivo');
+    assert.strictEqual(b.orphanPid, deafPid, 'queda reconocido como propio');
+    deaf.quitting = true;
+    const ctl = new Control({ svc: { b }, settingsFile: path.join(TMP, 'aj12.json') });
+    // «Reiniciar»: lo cierra por su pid (no escucha en el puerto) y lanza uno que responde. El falso de b no lleva
+    // retraso: el relanzado escucha
+    b.args = b.args.slice(0, 3);
+    const r = await ctl.restart('b', { ask: false });
+    assert.strictEqual(r.ok, true);
+    assert.strictEqual(b.alive(deafPid), false);
+    await firstRun;
+    await ctl.stop('b', { ask: false, hold: false });
+  });
+
+  await check('revision: uno propio vivo que no responde se marca tras 3 vueltas', async () => {
+    const p = fakeProc(15928, 'app1', { orphan: true, detached: true, delay: 9999 });
+    const run = p.start();
+    await wait(1000);
+    p.set('en linea', 'lanzado por esta app');
+    await p.poll(); await p.poll();
+    assert.strictEqual(p.state, 'en linea');
+    await p.poll();
+    assert.strictEqual(p.state, 'caido');
+    assert.match(p.detail, /sigue vivo pero no responde/);
+    p.quitting = true;
+    await p.kill();
+    await run;
+  });
+
+  await check('pagina armada aparte: pasa a dist sin vaciarla y guarda la version anterior', async () => {
+    const { publish } = require('../lib/build.cjs');
+    const d = path.join(TMP, 'pub', 'dist');
+    const st = path.join(TMP, 'pub', 'nuevo');
+    fs.mkdirSync(path.join(d, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'index.html'), 'v1');
+    fs.writeFileSync(path.join(d, 'assets', 'a1.js'), '1');
+    const put = (files) => {
+      fs.mkdirSync(path.join(st, 'assets'), { recursive: true });
+      for (const [f, t] of Object.entries(files)) fs.writeFileSync(path.join(st, f), t);
+    };
+    put({ 'index.html': 'v2', 'assets/a2.js': '2' });
+    const t0 = Date.now() - 5000;
+    publish(st, d, t0);
+    assert.strictEqual(fs.readFileSync(path.join(d, 'index.html'), 'utf-8'), 'v2');
+    assert.ok(fs.existsSync(path.join(d, 'assets', 'a1.js')), 'la anterior sigue');
+    assert.ok(fs.existsSync(path.join(d, 'assets', 'a2.js')));
+    assert.ok(Math.abs(fs.statSync(path.join(d, 'index.html')).mtimeMs - t0) < 2000, 'index con la hora del inicio del armado');
+    assert.strictEqual(fs.existsSync(st), false);
+    put({ 'index.html': 'v3', 'assets/a3.js': '3' });
+    publish(st, d, Date.now());
+    assert.strictEqual(fs.existsSync(path.join(d, 'assets', 'a1.js')), false, 'la de hace dos versiones se borra');
+    assert.ok(fs.existsSync(path.join(d, 'assets', 'a2.js')));
+    assert.ok(fs.existsSync(path.join(d, 'assets', 'a3.js')));
+    put({ 'assets/a4.js': '4' });
+    assert.throws(() => publish(st, d, Date.now()), /index\.html/);
+    assert.strictEqual(fs.readFileSync(path.join(d, 'index.html'), 'utf-8'), 'v3');
+  });
+
   await check('confirmacion del bot: posiciones, sin stop y ordenes', async () => {
     const fb = { positions: [{ symbol: 'BTCUSDT', side: 'Sell', size: 0.01, stopLoss: 90000 }, { symbol: 'ETHUSDT', side: 'Buy', size: 1, stopLoss: null }], orders: [{}, {}] };
     const c = spawnOutside(15920, 'bot', { FAKE_BOT: JSON.stringify(fb) });

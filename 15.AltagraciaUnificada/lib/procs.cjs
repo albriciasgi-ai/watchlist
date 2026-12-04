@@ -76,10 +76,13 @@ class Proc extends EventEmitter {
    * @param {boolean} [o.relaunchForeign] tambien relanza uno que no lanzo esta app si deja de responder
    * @param {string} o.logDir
    * @param {number} [o.startTimeoutMs]
+   * @param {(logFile:string)=>Promise<{pid:number,created:number}[]>} [o.findHolders] quien tiene abierto su registro
+   * @param {boolean} [o.deafRestart] uno propio vivo que no responde al arrancar la app se cierra y se relanza solo
+   * @param {number} [o.deafAfterMs]  desde cuando un arranque en curso ya no lo es (de fabrica, 90 s)
    */
   constructor(o) {
     super();
-    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, launchable: true, held: false, legacy: false, orphan: false, orphanPid: null, port: 0, match: () => false, env: {} }, o);
+    Object.assign(this, { startTimeoutMs: 120000, detached: false, stopOnQuit: true, relaunchForeign: false, launchable: true, held: false, legacy: false, orphan: false, orphanPid: null, port: 0, match: () => false, env: {}, findHolders: null, deafRestart: false, deafAfterMs: 90000, deafCheckMs: 3000 }, o);
     this.logFile = path.join(this.logDir, `${this.name}.log`);
     this.state = 'desconocido';
     this.detail = '';
@@ -177,20 +180,64 @@ class Proc extends EventEmitter {
     return { pid: out.pid };
   }
 
-  /** Otro arranque de este proceso esta en curso: se espera a que responda, sin lanzar otro. */
-  async waitOther() {
+  /**
+   * Otro arranque de este proceso esta en curso: se espera a que responda, sin lanzar otro.
+   *
+   * 04/12: el registro tambien lo tiene abierto uno lanzado por esta app que sigue vivo pero ya no escucha (el servidor
+   * de la suite tras un WinError 64): la app esperaba sus 2 minutos y terminaba en error. Ahora se mira quien lo tiene
+   * (findHolders): si arranco hace mas de deafAfterMs y no responde, no es un arranque en curso. Con deafRestart (la
+   * suite y App 1) se cierra y se lanza de nuevo; sin el (el bot) se dice enseguida y «Reiniciar» lo resuelve.
+   */
+  async waitOther({ deafChecked = false } = {}) {
     this.set('arrancando', 'otro arranque en curso: se espera');
     const deadline = Date.now() + this.startTimeoutMs;
+    let nextLook = deafChecked || !this.findHolders ? Infinity : Date.now() + this.deafCheckMs;
     while (Date.now() < deadline && !this.quitting) {
       if ((await this.check(5000)).ok) {
         this.set('en linea', 'ya corría: se usa sin tocarlo');
         this.emit('adopt');
         return true;
       }
+      if (Date.now() >= nextLook) {
+        nextLook = Date.now() + 10000;
+        const deaf = await this.deafHolder();
+        if (deaf) return this.onDeaf(deaf);
+      }
       await wait(1000);
     }
     if (!this.quitting) this.set('error', `no respondió el arranque en curso; mira ${this.logFile}`);
     return false;
+  }
+
+  /** El proceso lanzado por esta app que tiene el registro abierto desde hace mas de deafAfterMs, o null. */
+  async deafHolder() {
+    let hs = [];
+    try { hs = (await this.findHolders(this.logFile)) || []; } catch { hs = []; }
+    const now = Date.now();
+    const old = hs.filter((h) => h.created && now - h.created > this.deafAfterMs);
+    if (!old.length || old.length !== hs.length) return null; // alguno es reciente: es un arranque en curso
+    return old.sort((a, b) => a.created - b.created)[0];
+  }
+
+  async onDeaf(h) {
+    const since = new Date(h.created).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const what = `sigue vivo desde las ${since} (pid ${h.pid}) pero no responde`;
+    // Es de esta app (su cmd escribe en este registro): se reconoce como propio, asi kill() y «Reiniciar» lo cierran
+    this.orphanPid = h.pid;
+    this.owned = true;
+    this.emit('spawned');
+    if (!this.deafRestart) {
+      this.set('error', `${what}: «Reiniciar» lo cierra y lo lanza de nuevo`);
+      return false;
+    }
+    this.emit('log', `${this.label}: ${what}: se cierra y se lanza de nuevo`);
+    this.set('arrancando', `${what}: se cierra y se lanza de nuevo`);
+    await this.kill();
+    // El registro queda libre al cerrarse el cmd
+    for (let i = 0; i < 20; i += 1) {
+      try { fs.closeSync(fs.openSync(this.logFile, 'a')); break; } catch { await wait(500); }
+    }
+    return this.start({ deafChecked: true });
   }
 
   alive(pid) {
@@ -237,13 +284,13 @@ class Proc extends EventEmitter {
     return this.start();
   }
 
-  async start() {
+  async start({ deafChecked = false } = {}) {
     this.set('arrancando', `${path.basename(this.cmd)} ${this.args.join(' ')}`);
     let child;
     try {
       child = this.orphan ? await this.spawnOrphan() : this.spawnChild();
     } catch (e) {
-      if (e.code === 'LOG_BUSY') return this.waitOther();
+      if (e.code === 'LOG_BUSY') return this.waitOther({ deafChecked });
       this.set('error', e.message);
       return false;
     }
@@ -298,14 +345,21 @@ class Proc extends EventEmitter {
       return;
     }
     if (r.ok) {
+      this.silent = 0;
       if (this.state !== 'en linea') {
         this.set('en linea', this.owned ? 'lanzado por esta app' : 'ya corría: se usa sin tocarlo');
         this.emit('back');
       }
       return;
     }
-    if (this.child) return; // vive pero no responde todavia (ocupado): se espera a que se cierre
-    if (this.orphanPid && this.alive(this.orphanPid)) return; // lo mismo, lanzado por el lanzador
+    const living = this.child || (this.orphanPid && this.alive(this.orphanPid));
+    if (living) {
+      // Vive pero no responde: puede estar ocupado, asi que no se cierra solo. Tras 3 revisiones (unos 30 s) la barra
+      // lo dice, y «Reiniciar» lo cierra y lo lanza (04/12: antes seguia en verde aunque ya no escuchara)
+      this.silent = (this.silent || 0) + 1;
+      if (this.silent >= 3 && this.state === 'en linea') this.set('caido', 'sigue vivo pero no responde: «Reiniciar» lo cierra y lo lanza de nuevo');
+      return;
+    }
     if (this.state === 'en linea') {
       // Uno propio se relanza; uno ajeno solo si lo permite (relaunchForeign): el bot ajeno pudo cerrarlo el
       // usuario a proposito, y entonces solo se marca y la barra ofrece lanzarlo

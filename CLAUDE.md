@@ -70,6 +70,7 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 ### Últimos cambios
 
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, la Señal Ámbar en Zonas de Liquidaciones y Barridos del SMC
+- Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Arranque Rápido con Código Nuevo, y el Servidor Vivo que no Responde
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Indicador Contexto OI (Respaldo y Liquidaciones)
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Cuadro de Confirmar Orden ya no se Corta
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
@@ -83,4 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia unificada + instalador (carpeta 16) - 4 Diciembre 2026: Instalar Altagracia en Otro PC
 - App 1 (y la app 15) - 4 Diciembre 2026: Reglas Nuevas sin Código: Bloque por Fórmula y Kit para Sonnet
 - Altagracia unificada + Suite - 4 Diciembre 2026: El Mapa de Liquidez sin Etiquetas Encima
-- Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Copia de los Artefactos de claude.ai

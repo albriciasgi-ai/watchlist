@@ -66,41 +66,147 @@ async function ensurePackages(dir, onOut, onMsg) {
   return npm(['install', '--no-audit', '--no-fund'], dir, onOut);
 }
 
-/** Pagina de la suite: web/dist, con la fuente de la suite y la de App 1 que importa. */
-async function ensureSuitePage(cfg, onOut, onMsg) {
+function suiteSources(cfg) {
   const web = cfg.suite.webDir;
-  const index = path.join(web, 'dist', 'index.html');
-  const src = newest([path.join(web, 'src'), path.join(web, 'vite.config.js'), path.join(web, 'package.json'),
-    path.join(web, 'index.html'), path.join(web, 'public'), path.join(cfg.app1.frontendDir, 'src')]);
-  const built = mtime(index);
-  if (built && src <= built) return { ok: true, built: false };
+  return [path.join(web, 'src'), path.join(web, 'vite.config.js'), path.join(web, 'package.json'),
+    path.join(web, 'index.html'), path.join(web, 'public'), path.join(cfg.app1.frontendDir, 'src')];
+}
+
+function app1Sources(cfg) {
+  const fe = cfg.app1.frontendDir;
+  return [path.join(fe, 'src'), path.join(fe, 'index.html'), path.join(fe, 'package.json'), path.join(fe, 'public'),
+    path.join(cfg.appDir, 'build_app1.mjs'), path.join(cfg.appDir, 'app1Config.js')];
+}
+
+// Lo armado aparte va en los datos de la app 15 (data/armando), fuera de las carpetas de la suite y de App 1
+function stagingDir(cfg, name) {
+  const dir = path.join(cfg.dataDir, 'armando', name);
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* vite la vacia igual */ }
+  return dir;
+}
+
+const distOf = (cfg, name) => (name === 'suite' ? path.join(cfg.suite.webDir, 'dist') : cfg.app1.dist);
+
+/**
+ * Como esta la pagina armada: built (hay una que se puede mostrar) y stale (su codigo es mas nuevo que lo armado).
+ * Rapido: solo mira horas de archivos.
+ */
+function pageState(cfg, name) {
+  const built = mtime(path.join(distOf(cfg, name), 'index.html'));
+  const src = newest(name === 'suite' ? suiteSources(cfg) : app1Sources(cfg));
+  return { built: built > 0, stale: !built || src > built };
+}
+
+function listFiles(root) {
+  const out = [];
+  const walk = (rel) => {
+    let names = [];
+    try { names = fs.readdirSync(path.join(root, rel)); } catch { return; }
+    for (const n of names) {
+      const r = rel ? path.join(rel, n) : n;
+      let st;
+      try { st = fs.statSync(path.join(root, r)); } catch { continue; }
+      if (st.isDirectory()) walk(r);
+      else out.push(r);
+    }
+  };
+  walk('');
+  return out;
+}
+
+const MANIFEST = '.uni-publicado.json';
+
+/**
+ * Pasa lo armado en staging a dist sin dejarla vacia en ningun momento (04/12): la pagina anterior se sigue sirviendo
+ * mientras se arma la nueva. Los archivos van primero y index.html al final, con la hora en que empezo el armado (si
+ * el codigo cambio mientras se armaba, la proxima vez se vuelve a armar). Se conservan los archivos de la version
+ * anterior, por si la pagina abierta pide uno tarde (las imagenes del manual, por ejemplo); los de antes se borran.
+ */
+function publish(staging, dist, startedAt) {
+  const files = listFiles(staging);
+  if (!files.includes('index.html')) throw new Error('el armado no dejo index.html');
+  fs.mkdirSync(dist, { recursive: true });
+  let prev = [];
+  try { prev = JSON.parse(fs.readFileSync(path.join(dist, MANIFEST), 'utf-8')); } catch { prev = listFiles(dist); }
+  const order = files.filter((f) => f !== 'index.html').concat('index.html');
+  for (const f of order) {
+    fs.mkdirSync(path.dirname(path.join(dist, f)), { recursive: true });
+    fs.copyFileSync(path.join(staging, f), path.join(dist, f));
+  }
+  try { fs.utimesSync(path.join(dist, 'index.html'), new Date(startedAt), new Date(startedAt)); } catch { /* queda la de ahora */ }
+  const keep = new Set([...files, ...prev, MANIFEST].map((f) => path.normalize(f).toLowerCase()));
+  for (const f of listFiles(dist)) {
+    if (!keep.has(path.normalize(f).toLowerCase())) { try { fs.rmSync(path.join(dist, f)); } catch { /* en uso: la proxima vez */ } }
+  }
+  fs.writeFileSync(path.join(dist, MANIFEST), JSON.stringify(files));
+  try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* se reemplaza la proxima vez */ }
+}
+
+/**
+ * Pagina de la suite: web/dist, con la fuente de la suite y la de App 1 que importa.
+ * staged: se arma aparte (data/armando/suite) y se pasa a dist al terminar, para seguir sirviendo la anterior mientras tanto.
+ */
+async function ensureSuitePage(cfg, onOut, onMsg, { staged = false } = {}) {
+  const web = cfg.suite.webDir;
+  const dist = path.join(web, 'dist');
+  const index = path.join(dist, 'index.html');
+  const st = pageState(cfg, 'suite');
+  const built = st.built;
+  if (built && !st.stale) return { ok: true, built: false };
   if (!(await ensurePackages(web, onOut, onMsg))) {
     if (built) return { ok: true, built: false, warn: 'no se pudieron instalar los paquetes; sigue la pagina anterior' };
     return { ok: false, error: 'No se pudieron instalar los paquetes de la suite (npm install en 12.AltagraciaTradingSuite/web).' };
   }
   onMsg(built ? 'Armando la pagina de la suite con los cambios nuevos...' : 'Armando la pagina de la suite por primera vez...');
+  const startedAt = Date.now();
+  if (staged && built) {
+    const staging = stagingDir(cfg, 'suite');
+    if (await npm(['run', 'build', '--', '--outDir', `"${staging}"`, '--emptyOutDir'], web, onOut) && fs.existsSync(path.join(staging, 'index.html'))) {
+      try {
+        publish(staging, dist, startedAt);
+        return { ok: true, built: true };
+      } catch (e) {
+        onOut(`\n${e.message}\n`);
+      }
+    }
+    return { ok: true, built: false, warn: 'no se pudo armar la pagina nueva de la suite; sigue la anterior' };
+  }
   if (await npm(['run', 'build'], web, onOut) && fs.existsSync(index)) return { ok: true, built: true };
   if (built) return { ok: true, built: false, warn: 'no se pudo armar la pagina nueva de la suite; sigue la anterior' };
   return { ok: false, error: 'No se pudo armar la pagina de la suite (npm run build en 12.AltagraciaTradingSuite/web).' };
 }
 
-/** Pagina de App 1: app1-web/dist con build_app1.mjs. */
-async function ensureApp1Page(cfg, onOut, onMsg) {
+/** Pagina de App 1: app1-web/dist con build_app1.mjs. staged: como en la de la suite. */
+async function ensureApp1Page(cfg, onOut, onMsg, { staged = false } = {}) {
   const index = path.join(cfg.app1.dist, 'index.html');
   const fe = cfg.app1.frontendDir;
-  const src = newest([path.join(fe, 'src'), path.join(fe, 'index.html'), path.join(fe, 'package.json'), path.join(fe, 'public'),
-    path.join(cfg.appDir, 'build_app1.mjs'), path.join(cfg.appDir, 'app1Config.js')]);
-  const built = mtime(index);
-  if (built && src <= built) return { ok: true, built: false };
+  const st = pageState(cfg, 'app1');
+  const built = st.built;
+  if (built && !st.stale) return { ok: true, built: false };
   if (!(await ensurePackages(fe, onOut, onMsg))) {
     if (built) return { ok: true, built: false, warn: 'no se pudieron instalar los paquetes de App 1; sigue la pagina anterior' };
     return { ok: false, error: 'No se pudieron instalar los paquetes de App 1 (npm install en su frontend).' };
   }
   onMsg(built ? 'Armando la pagina de App 1 con los cambios nuevos...' : 'Armando la pagina de App 1 por primera vez...');
-  const ok = await run(process.env.UNI_NODE || 'node', [path.join(cfg.appDir, 'build_app1.mjs'), cfg.app1.dist], { cwd: cfg.appDir, onOut });
+  const startedAt = Date.now();
+  const node = process.env.UNI_NODE || 'node';
+  const script = path.join(cfg.appDir, 'build_app1.mjs');
+  if (staged && built) {
+    const staging = stagingDir(cfg, 'app1');
+    if (await run(node, [script, staging], { cwd: cfg.appDir, onOut }) && fs.existsSync(path.join(staging, 'index.html'))) {
+      try {
+        publish(staging, cfg.app1.dist, startedAt);
+        return { ok: true, built: true };
+      } catch (e) {
+        onOut(`\n${e.message}\n`);
+      }
+    }
+    return { ok: true, built: false, warn: 'no se pudo armar la pagina nueva de App 1; sigue la anterior' };
+  }
+  const ok = await run(node, [script, cfg.app1.dist], { cwd: cfg.appDir, onOut });
   if (ok && fs.existsSync(index)) return { ok: true, built: true };
   if (built) return { ok: true, built: false, warn: 'no se pudo armar la pagina nueva de App 1; sigue la anterior' };
   return { ok: false, error: 'No se pudo armar la pagina de App 1 (node build_app1.mjs).' };
 }
 
-module.exports = { newest, ensureSuitePage, ensureApp1Page, run };
+module.exports = { newest, pageState, publish, ensureSuitePage, ensureApp1Page, run };

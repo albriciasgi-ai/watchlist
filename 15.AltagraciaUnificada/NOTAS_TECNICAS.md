@@ -210,3 +210,43 @@ Juntarlas en una sola página queda para después, si hace falta.
   base sin ese esquema la crea vacía en versión 1 y `SessionManager` ya no crea su almacén.
 - Probado: `registros_checks.py` 9 de 9; `run_checks.cjs` 32 de 32; en la app instalada, las sesiones en su página y
   exportar e importar con el Python del programa. Los cuadros de exportar e importar no se recorrieron con clics.
+
+## Arranque más rápido con código nuevo, y el servidor vivo que no responde (04/12)
+
+**Pedido:** «el inicio de la app funcionaba bien pero en algunas ocasiones se está demorando». Diagnóstico en su `app.log`:
+- **Esperas de 2 minutos** (04/12, 03:21 y 03:25): el servidor de la suite seguía vivo y grabando, pero ya no escuchaba
+  (WinError 64, corregido en la suite con `accept_guard.py`). Su `cmd` tenía abierto `suite.log`, la app creía que
+  «otro arranque está en curso» y lo esperaba hasta el tope.
+- **De 20 a 50 s** cada vez que entraba a main código de la suite o de App 1: se esperaba el armado de la página de la
+  suite (15-20 s) y después el reinicio del servidor con código viejo (8 s); el backend de App 1 no se lanzaba hasta
+  armar su página (17-40 s). Sin código nuevo, la app abría en 3-4 s.
+
+**Cambios:**
+- `lib/build.cjs`: `pageState` (rápido, solo horas de archivos); con `staged`, la página se arma aparte
+  (`data/armando/<suite|app1>`) y `publish` la pasa a `dist` sin vaciarla: primero los archivos, `index.html` al final
+  con la hora en que empezó el armado. Se conservan los archivos de la versión anterior (la página abierta puede pedir
+  uno tarde); los de hace dos versiones se borran (`.uni-publicado.json`).
+- `main.cjs`: `preparePage` muestra la página que ya estaba armada y deja la nueva en fila (`buildPendingPages`, una
+  tras otra, después del arranque). Al terminar, la suite y sus pestañas se recargan solas; App 1 solo si el usuario
+  no la ha usado todavía (`app1Touched`, por tecla o clic o por entrar a ella); si no, un aviso en la bandeja.
+  Solo la primera vez (sin página armada) se espera el armado.
+- `main.cjs`: el backend de App 1 se lanza a la vez que se prepara su página.
+- `lib/sysproc.cjs`: `logHolders(registro)`: los `cmd` del lanzador que tienen abierto ese registro (menos de 1 s).
+- `lib/procs.cjs`: `waitOther` mira a los 3 s quién tiene el registro. Si arrancó hace más de 90 s (`deafAfterMs`) y no
+  responde, no es un arranque en curso: la suite y App 1 (`deafRestart`) lo cierran y se lanzan de nuevo; el bot se
+  marca en rojo («sigue vivo desde las HH:MM pero no responde: «Reiniciar» lo cierra y lo lanza de nuevo») y queda
+  reconocido como propio para que «Reiniciar» lo cierre.
+- `lib/procs.cjs`: en la revisión cada 10 s, uno propio vivo que no responde pasa a «caído» tras 3 vueltas; antes seguía
+  en verde. No se cierra solo (puede estar ocupado).
+
+**Probado:** `run_checks.cjs` 36 de 36 (cuatro nuevas: el sordo de la suite y App 1 relanzado en segundos, el del bot
+dicho sin cerrarlo y resuelto con «Reiniciar», la marca tras 3 vueltas y el paso de la página sin vaciarla).
+
+**En la app de prueba** (Electron, puertos 13500/9450/9452), tras armar las dos páginas una vez y marcar como nuevos el
+código de la suite (web y servidor) y el de App 1: la suite a la vista a los **2 s** y App 1 a los **3.5 s** (antes, de
+20 a 50 s). El servidor de la suite con código viejo se reinició detrás de su página. Las páginas nuevas quedaron por
+detrás en 16 s (suite) y 18 s (App 1), la suite respondió 200 todo el tiempo y las dos se recargaron solas (App 1 no se
+había tocado).
+
+**Sin probar:** con los procesos reales del usuario; el aviso de la bandeja cuando el Backtester ya se usó; el sordo de
+verdad en Electron (solo en `run_checks`, con un falso que no escucha).
