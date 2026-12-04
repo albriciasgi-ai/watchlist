@@ -287,7 +287,11 @@ export default function JournalView({ active = true, onShowTrade, focus = null, 
     if (state && ids.includes(selectedId) && state !== 'excluded') setSelectedId(null);
     setReport(null);
     notify({ tone: 'ok', title: `${what} ${MARK_DONE[state || '']}.` });
-    const save = () => postJson('/api/journal/marks', { trade_ids: ids, state: state || '' })
+    // Devolver un trade de prueba (04/12) lo deja «counted»: sin eso volvería a quedar excluido por ser de prueba
+    const tests = new Set(listed.filter(t => t.test).map(t => t.trade_id));
+    const groups = state ? [[state, ids]] : [['', ids.filter(id => !tests.has(id))], ['counted', ids.filter(id => tests.has(id))]];
+    const save = () => Promise.all(groups.filter(([, list]) => list.length)
+      .map(([s, list]) => postJson('/api/journal/marks', { trade_ids: list, state: s })))
       .catch((e) => notify({ tone: 'bad', title: 'No se guardó en el servidor: la lista vuelve a como estaba.', text: e.message }))
       .finally(() => {
         markGen.current += 1;

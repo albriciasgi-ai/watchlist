@@ -12,6 +12,40 @@ Las entradas nuevas van arriba, con el mismo formato.
 
 **IMPORTANTE:**
 - No se pudo reproducir: con la estrategia «prueba_OI_delta» (copia), abierta con «Abrir…» y con «Ver su gráfico», en 15m y 5m, el 11/10/2025 y el 31/05/2026, con la página de desarrollo y con la página armada de la app 15 del usuario, abre bien y sin errores. El backend respondió bien en el registro del usuario. Falta que el usuario lo reproduzca para leer el error.
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no se Para con el Trabajo de Fondo
+
+**Pedido:** el journal se sentía «muy lento», y el registro de la app 15 tenía `/api/suite/status`, el bot y el ticker de 7 a 20 s (algunos con 504), sobre todo con los Informes del Journal de 365 días y las velas del gráfico. El bot directo respondía en 0.01 s.
+
+**Causa** (medida en una copia aislada con bot falso): el servidor gasta ~1 núcleo en hilos de fondo (DX, la historia de monedas, los Elementos OF). Python corre un hilo a la vez, y el bucle que atiende los pedidos y el libro esperaba 5 ms cada vez para recuperar el turno: se atrasaba hasta 10-20 s.
+
+**Cambios** (`12.AltagraciaTradingSuite/server`, que la app 15 usa):
+1. **`main.py`:** el intervalo del GIL a 0.5 ms (`SUITE_SWITCH_INTERVAL`). Con un hilo ocupado, el bot pasa de más de 60 s a 0.05 s.
+2. **`/api/suite/status`:** ya no espera 2 s en cada pedido a que Windows niegue el 11000 apagado: 0.5 s de conexión y la respuesta guardada 30 s.
+3. **`candles.py`:** dos filas para Bybit, una de fondo y otra de la página, cada una con su límite de 10 por segundo. Las velas y los indicadores del gráfico ya no esperan al scanner ni a los informes.
+4. **`journal_insights.py`:** los informes que simulan señales ya no bajan a la vez las mismas velas: una simulación a la vez, lo de las señales abiertas guardado 2 minutos y a lo sumo 2 pedidos suyos en la fila de Bybit. El régimen de 4h se calcula en otro hilo.
+5. **Notas técnicas** («El servidor ya no se para con el trabajo de fondo (04/12)») y una prueba nueva en `swing_checks.py`.
+
+**Medido después** (copia aislada, peor que el servidor real): con los informes de 365 días y el gráfico a la vez, `/api/suite/status` responde en 0.2 s de mediana (p90 0.8 s, máximo 4 s), y el bot en 0.05 s.
+
+**IMPORTANTE:**
+- Las velas del gráfico siguen tardando 4-6 s con carga (2.5-3.8 s sin ella): es lo que tarda Bybit en mandarlas.
+- El régimen de 365 días tarda más la primera vez (71 s en la prueba). Después lo guarda 30 minutos.
+- El trabajo de fondo sigue gastando ~1 núcleo. Si las paradas vuelven, hay que bajar ese gasto (DX, `coin_history`).
+- No cambia ninguna pantalla: no hubo que poner al día los manuales.
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Trades en Firme o de Prueba desde el Ticket y el Panel
+
+**Pedido:** «Podemos dejar una opción de los tickets para que se pueda escoger si son trades de prueba o en firmes? así es más fácil seleccionar luego cuáles se deben borrar».
+
+**Cambios** (`12.AltagraciaTradingSuite`):
+1. **Ticket y automática de la central:** «Sus trades: En firme / De prueba». Cada orden de prueba que sale queda anotada por su número (`data/journal/test_orders.jsonl`).
+2. **Panel de trading:** fila «Trade» en el cuadro de confirmar, que se recuerda; la decisión lleva `test`.
+3. **Journal:** los de prueba salen con «PRUEBA», no cuentan en los análisis desde el principio y tienen su filtro «De prueba» para borrarlos juntos. «Devolver» los hace contar sin quitarles la marca.
+4. Manual (Trades, panel de trading, Semáforos), notas técnicas y 7 pruebas nuevas.
+
+**IMPORTANTE:**
+- Una orden de prueba es de verdad: va a la cuenta activa del bot como cualquiera.
+- Los trades de antes no se marcan solos: se apartan a mano como hasta ahora.
+- El panel de acciones no tiene la opción.
 
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI de la Cocina ya no Traba la App
 

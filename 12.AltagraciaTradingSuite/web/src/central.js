@@ -147,6 +147,7 @@ export function freshSignals(signals, lastSeen) {
 }
 
 // ---------- El ticket de la semiautomática ----------
+// `test` (04/12/2026, opcional, falso si falta): sus trades son de prueba; el journal los marca y no los cuenta
 export const TICKET_DEFAULT = { sides: 'both', sizeMode: 'risk', amount: 10, stop: 'atr', atr: 1.5, buf: 0.1, rr: 2 };
 const STOP_TEXT = { swing: (t) => `stop en el swing anterior (${t.buf} ATR de aire)`, atr: (t) => `stop a ${t.atr} ATR de la entrada`, candle: (t) => `stop detrás de la vela de la señal (${t.buf} ATR de aire)`, zone: (t) => `stop en el borde lejano de la zona (${t.buf} ATR de aire)` };
 
@@ -154,7 +155,7 @@ const STOP_TEXT = { swing: (t) => `stop en el swing anterior (${t.buf} ATR de ai
 export function ticketText(ticket) {
   const sides = ticket.sides === 'long' ? 'solo largos' : ticket.sides === 'short' ? 'solo cortos' : 'largos y cortos';
   const size = ticket.sizeMode === 'risk' ? `arriesga ${ticket.amount} USDT` : `${ticket.amount} USDT de posición`;
-  return `${sides} · ${size} · ${(STOP_TEXT[ticket.stop] || STOP_TEXT.atr)(ticket)} · objetivo ${ticket.rr}R`;
+  return `${sides} · ${size} · ${(STOP_TEXT[ticket.stop] || STOP_TEXT.atr)(ticket)} · objetivo ${ticket.rr}R${ticket.test ? ' · trades de prueba' : ''}`;
 }
 
 /** El ticket de una estrategia armada en una moneda, si lo hay */

@@ -30,7 +30,7 @@ Una estrategia guardada en la Cocina no hace nada sola: hay que **armarla** en u
 2. **Marco:** 1m, 5m, 15m, 1h o 4h.
 3. **Monedas:** solo una, elegir varias, o todas las de la suite (una moneda que entre después a la suite entra sola).
 4. **Ajustes de los indicadores:** desde aquí se arma con los de fábrica.
-5. **Automática:** que cada señal salga sola, con la salida guardada en esa versión.
+5. **Automática:** que cada señal salga sola, con la salida guardada en esa versión. Encendida, elige si **sus trades** van **En firme** o **De prueba** (desde el 04/12; ver [Trades del Journal](pagina:suite.journal-trades)).
 6. **Ticket para la semiautomática:** la orden que sale con una señal, si prefieres fijarla tú.
 
 1. Pestaña **Estrategias**, **Armar…** (o **Cambiar lo armado…**).

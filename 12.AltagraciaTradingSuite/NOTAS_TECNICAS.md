@@ -2754,5 +2754,41 @@ Pedido del usuario: en el debug se abren trades solo para probar la app; elegirl
   - `markTrades` cambia `data` al instante y guarda detrás (`markChain`, de a una, sin `busy`); al terminar vuelve a leer. `markGen` descarta una lectura empezada antes de la última marca. Si el POST falla, avisa y la lectura deja la lista como está en el servidor.
   - `TradeRow` y `TradeSheet` van con `React.memo` y funciones estables (`latest`, `onRow`): un clic redibuja solo su fila. Medido con 300 trades y la ficha abierta: de 32 ms a 3 ms por clic.
   - Probado con un servidor aislado que tarda 6 s en cada pedido del journal: la lista cambia en el mismo clic y el servidor queda igual 15 s después.
+- **En firme o de prueba al enviar** (04/12, «Podemos dejar una opción de los tickets para que se pueda escoger si son trades de prueba o en firmes?»):
+  - **Ticket** (`clean_ticket`, campo `test`) y **automática** (`set_automatic`, `test` en su item, también al leer `auto.json`): `KitchenAuto.on_signal` pone `test` en la acción enviada y llama `on_test(order_id, order_link_id)`; `main.py` lo conecta a `JOURNAL.note_test_order`, que agrega una línea a `data/journal/test_orders.jsonl`. Vale para las acciones (el número de la orden del simulador o de Alpaca).
+  - **Panel de trading** (`TradingPanel.jsx`): fila «Trade» con «En firme / De prueba» en el cuadro de confirmar, recordada en `localStorage` (`suite_trade_test`); `ChartView.handleDecision` manda `test: true` en la decisión, y `clean_context` la guarda.
+  - **Journal:** `JournalStore.is_test` (la decisión con `test`, o `open_order_id`, `open_order_link_id` o `trade_id` en el registro) pone `test` en el trade, y `apply_marks` lo trata como `excluded` salvo una marca explícita. `counted` (estado nuevo, solo guardado) es un trade de prueba devuelto: cuenta. La página manda `counted` al devolver uno de prueba, muestra «PRUEBA» y el filtro «De prueba», y en la ficha «Sacarlo otra vez».
+  - Sin la opción: el panel de acciones (`StockTradingPanel.jsx`).
+  - Pruebas: 3 nuevas en `journal_checks.py` (117) y 4 en `kitchen_auto_checks.py` (101). Probado en el navegador con el bot falso: el cuadro de confirmar con «Trade», la decisión guardada con `test`, el filtro, «Devolver» (queda `counted`) y borrar todos los de prueba.
 - **Sin tocar:** la puerta móvil (`mobile_gate.py`), los avisos (`trade_notify.py`) y `mobile_events.py` leen el journal del bot directo y siguen viendo todos los trades.
 - **Pruebas:** `tests/journal_checks.py` (8 nuevas, 114 de 114). Probado en el navegador con un servidor aislado y un bot falso: excluir, archivar, borrar y devolver; Resumen y la barra «Hoy» sin los apartados.
+
+## El servidor ya no se para con el trabajo de fondo (04/12)
+
+En `15.AltagraciaUnificada/data/registros/suite.log` había muchos «pedido lento» de rutas livianas: `/api/suite/status` de 10 a 20 s, y `/api/bot/overview`, `/api/bot/positions` y `/api/ticker` de 7 a 18 s (algunos con 504). Pasaba sobre todo con los Informes del Journal de 365 días y las velas del gráfico, pero el bot directo respondía en 0.01 s.
+
+**Cómo se midió** (copia aislada: `SUITE_DATA_DIR` con una copia de `data/`, `SUITE_ORDERFLOW_DATA` temporal, `SUITE_CONFIG` vacío, `SUITE_NOTIFY=0` y un bot falso que solo lee; los grabadores escriben en la carpeta temporal). Un vigilante en otro hilo vuelca la pila del bucle cada vez que se atrasa más de 0.25 s:
+- **El servidor real** (`/api/suite/cpu` y `psutil` por hilo) usa ~1 núcleo. La mayor parte está en hilos de fondo: `dx_watch.check_symbol` → `of_elements.detect`, `coin_history.scan` y los Elementos OF. El hilo principal usa ~0.25 de núcleo.
+- **En la copia, sin carga de fondo:** el bot responde en 0.03 s y no hay paradas.
+- **Con un hilo de Python ocupado** (simula lo de arriba) **y los grabadores:** el bucle se atrasa hasta 9.6 s (y hasta 20 s con dos hilos), casi siempre leyendo SSL o descomprimiendo los WebSocket del libro, y los pedidos al bot pasan de 60 s.
+- **Causa:** el GIL. Python corre un hilo a la vez. El bucle suelta el turno en cada lectura de red y, con otro hilo ocupado, esperaba 5 ms (el intervalo de fábrica) para recuperarlo. Con cientos de mensajes del libro por segundo, el bucle se atrasaba sin fin y todo lo que atiende esperaba detrás.
+
+**Arreglos:**
+1. **`main.py`: `sys.setswitchinterval(0.0005)`** (`SUITE_SWITCH_INTERVAL` lo cambia): el bucle recupera el turno en 0.5 ms. En la misma prueba con un hilo ocupado, el bot pasa a 0.05 s de mediana y el bucle no se para más de 0.3 s.
+2. **`/api/suite/status`:** con el 11000 apagado, Windows tarda 2 s en negar la conexión, y el estado esperaba eso en cada pedido (en el servidor real respondía en 2.04 s aun en reposo). Ahora pregunta con 0.5 s de conexión y guarda la respuesta 30 s (`_STORE_INFO["tape"]`). En reposo responde en 0.05 s.
+3. **Dos filas para Bybit (`candles.py`):** `bybit_turn` tiene la fila de fondo (scanner, fotos del libro, Swing, informes) y la de la página (`PAGE_LANE`, un `ContextVar`). El middleware `_local_only` lo pone en todos los pedidos HTTP menos `/api/journal/…`. Cada fila tiene su límite de `BYBIT_PER_SECOND`: entre las dos son a lo sumo 20 por segundo, lejos de los 600 cada 5 s que permite Bybit por IP en los datos públicos. Las tareas que nacen dentro de un pedido de la página heredan su fila.
+4. **`journal_insights.py`:**
+   - `simulated` corre una a la vez (`sim_lock`): los cuatro informes que simulan señales (señales, vivo contra backtest, bloques y régimen) pedían a la vez las velas de las mismas 12 señales.
+   - Lo de una señal aún abierta se guarda `SIM_MEMO_S` (120 s).
+   - Las velas de los informes (`bg_klines`, `bg_candles`) tienen a lo sumo `BACKGROUND_BYBIT` (2) pedidos en la fila.
+   - `trade_regime.block_labels` del régimen de 4h corre en otro hilo (paraba el bucle unas décimas).
+
+**Medido después** (copia aislada, un hilo ocupado todo el tiempo y los grabadores, peor que el servidor real; los informes de 365 días y las cinco velas del gráfico a la vez, dos rondas):
+- `/api/suite/status`: 0.20 s de mediana y 0.82 s en el p90 durante la carga (máximo 4 s); 0.05 s al terminar.
+- El bot: 0.05 s. La parada más larga del bucle: 0.98 s.
+- Las velas del gráfico siguen en 4-6 s con la carga. Sin carga, en esa copia, ya tardaban 2.5-3.8 s: es lo que tarda Bybit en mandarlas.
+- El régimen de 365 días, la primera vez, tarda más (71 s; antes 46 s), porque baja de a 2 pedidos las velas de 4h de cada moneda. Después responde en 0.3 s: lo guarda 30 minutos.
+
+**Lo que queda:** el trabajo de fondo sigue gastando ~1 núcleo (DX al cierre de cada 30 min y sus reintentos, la vuelta de `coin_history` cada 20 s). Si las paradas vuelven, hay que bajar ese gasto o pasarlo a otro proceso. `/api/suite/cpu` lo mide, pero cuenta como «ocupado» al hilo que espera el GIL: para el uso real de cada hilo, `psutil.Process(pid).threads()`.
+
+**Pruebas:** `tests/swing_checks.py` tiene una nueva: el pedido de la página no espera la fila de fondo.

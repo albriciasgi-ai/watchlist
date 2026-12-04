@@ -70,6 +70,8 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 ### Últimos cambios
 
 - Altagracia unificada (carpeta 15) - 4 Diciembre 2026: Los Errores de la Página Quedan en el Registro
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Servidor ya no se Para con el Trabajo de Fondo
+- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Trades en Firme o de Prueba desde el Ticket y el Panel
 - App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI de la Cocina ya no Traba la App
 - App 1 + Suite + App 15 - 4 Diciembre 2026: El Contexto OI en la Cocina
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar Trades sin Esperar al Servidor
@@ -82,5 +84,3 @@ El historial completo está en `docs/HISTORIAL_CAMBIOS.md` (antes estaba aquí y
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Cuadro de Confirmar Orden ya no se Corta
 - Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
 - App 1 + Suite + App 15 - 4 Diciembre 2026: Lector VPA sin Histograma y Ancho por Volumen más Notorio
-- Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
-- Guías de indicadores - 4 Diciembre 2026: Las Once Guías en PDF de los Indicadores

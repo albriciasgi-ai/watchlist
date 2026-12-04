@@ -152,6 +152,19 @@ export const blankTicket = (exit, side = 'both') => ({ ...TICKET_DEFAULT, ...tic
 
 const STOPS = [['atr', 'A N ATR de la entrada'], ['candle', 'Detrás de la vela de la señal'], ['zone', 'En el borde lejano de la zona'], ['swing', 'En el swing anterior']];
 
+/**
+ * En firme o de prueba (04/12/2026, pedido del usuario): los trades de prueba salen marcados en el journal, no cuentan
+ * en los análisis y se eligen todos juntos con el filtro «De prueba» para borrarlos
+ */
+export function TestChoice({ value, onChange, what = 'Sus trades' }) {
+  return (
+    <label className="ux-field">{what}
+      <Segmented items={[['firm', 'En firme'], ['test', 'De prueba']]} value={value ? 'test' : 'firm'} onChange={v => onChange(v === 'test')} label={what} />
+      {value && <span className="ux-small ux-muted">Salen marcados «PRUEBA» en el journal y no cuentan en los análisis. Siguen siendo órdenes de verdad en la cuenta activa.</span>}
+    </label>
+  );
+}
+
 /** Los campos del ticket: qué lados opera, el tamaño, el stop y el objetivo */
 export function TicketForm({ form, onChange }) {
   const set = (key, value) => onChange({ ...form, [key]: value });
@@ -168,6 +181,7 @@ export function TicketForm({ form, onChange }) {
       <label className="ux-field">Opera
         <Segmented items={[['both', 'Largos y cortos'], ['long', 'Solo largos'], ['short', 'Solo cortos']]} value={form.sides} onChange={v => set('sides', v)} label="Lados que opera" />
       </label>
+      <TestChoice value={!!form.test} onChange={v => set('test', v)} />
       <div className="ux-ticket-grid">
         <label className="ux-field">Tamaño
           <select className="ux-input" value={form.sizeMode} onChange={e => set('sizeMode', e.target.value)}>
@@ -249,8 +263,8 @@ export const confirmAutomatic = ({ title = 'Encender la automática', subject, v
 });
 
 /** Enciende (con la palabra) o apaga la automática de una estrategia armada */
-export async function saveAutomatic(arm, on = true) {
-  return postJson('/api/central/auto/strategy', { arm, on, ...(on ? { confirm: CONFIRM_AUTO } : {}) });
+export async function saveAutomatic(arm, on = true, test = false) {
+  return postJson('/api/central/auto/strategy', { arm, on, ...(on ? { confirm: CONFIRM_AUTO, test: !!test } : {}) });
 }
 
 // ---------- Demo o Real y las monedas del bot (02/12) ----------

@@ -445,6 +445,26 @@ try:
         check("un abierto apartado sigue en el journal de siempre (es una posicion de verdad), con su marca",
               plain.get("OPENX-Buy-1", {}).get("mark") == "excluded")
         BOT_TRADES.pop()
+        # Trades de prueba elegidos al enviar (04/12/2026): desde el panel (la decision) o desde la central (su orden)
+        BOT_TRADES.append({"trade_id": "TP-Buy-1", "symbol": "TPUSDT", "side": "Buy", "opened_at": NOW - 30 * MIN, "closed_at": NOW - 20 * MIN,
+                           "status": "closed", "pnl": 1.0, "open_order_id": "oid-TP", "pre_existing": False})
+        BOT_TRADES.append({"trade_id": "TC-Buy-1", "symbol": "TCUSDT", "side": "Buy", "opened_at": NOW - 30 * MIN, "closed_at": NOW - 20 * MIN,
+                           "status": "closed", "pnl": 1.0, "open_order_id": "oid-TC", "pre_existing": False})
+        c.post("/api/journal/context", headers=H, json={"kind": "decision", "symbol": "TPUSDT", "side": "Buy", "at": NOW - 31 * MIN,
+                                                        "order_id": "oid-TP", "test": True})
+        main.JOURNAL.note_test_order("oid-TC", None)
+        plain = {t["trade_id"] for t in c.get("/api/bot/journal", headers=H).json()["trades"]}
+        listed = {t["trade_id"]: t for t in c.get("/api/bot/journal?marked=1", headers=H).json()["trades"]}
+        check("de prueba desde el panel y desde la central: marcados y fuera de los analisis",
+              "TP-Buy-1" not in plain and "TC-Buy-1" not in plain
+              and all(listed[i].get("test") is True and listed[i].get("mark") == "excluded" for i in ("TP-Buy-1", "TC-Buy-1")), str(listed.get("TC-Buy-1"))[:200])
+        c.post("/api/journal/marks", headers=H, json={"trade_ids": ["TP-Buy-1"], "state": "counted"})
+        plain = {t["trade_id"]: t for t in c.get("/api/bot/journal", headers=H).json()["trades"]}
+        check("un trade de prueba devuelto cuenta, sigue marcado de prueba y sin apartar",
+              plain.get("TP-Buy-1", {}).get("test") is True and "mark" not in plain.get("TP-Buy-1", {}), str(plain.get("TP-Buy-1"))[:200])
+        c.post("/api/journal/marks", headers=H, json={"trade_ids": ["TC-Buy-1"], "state": "deleted"})
+        check("y uno de prueba se borra como cualquiera", "TC-Buy-1" not in {t["trade_id"] for t in c.get("/api/bot/journal?marked=1", headers=H).json()["trades"]})
+        del BOT_TRADES[-2:]
         main.JOURNAL.marks_file.unlink()  # el resto de las pruebas, sin marcas
         main.JOURNAL._marks = None
 
