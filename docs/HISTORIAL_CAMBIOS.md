@@ -17,6 +17,32 @@ Las entradas nuevas van arriba, con el mismo formato.
 **IMPORTANTE:**
 - `run_checks.cjs` 36 de 36 (cuatro nuevas). Probado en la app de prueba con código nuevo: ver `NOTAS_TECNICAS.md`.
 - El bot del usuario corre desde el 03/12 22:13, sin `accept_guard.py`: conviene reiniciarlo sin posiciones abiertas.
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Indicador Contexto OI (Respaldo y Liquidaciones)
+
+**Pedido:** un indicador con el open interest, el delta y el volumen, con dos modos: movimientos con respaldo (OI subiendo, delta a favor y volumen creciendo como filtro) y liquidaciones (caída brusca del OI con delta y volumen grandes, normalmente barriendo un swing). Primero 3 prototipos; eligió el C con el histograma de A, y después pidió poder apagar la barra y el histograma por separado, con los colores del histograma iguales a los de la barra (prototipo E, https://claude.ai/artifact/SjjFAcWRaPvibyYjnKar6S).
+
+**Cambios:**
+1. **`indicators/oiContext.js`** (nuevo): el cálculo de los dos modos, sin mirar al futuro (OI al cierre de cada vela, swings confirmados).
+2. **`indicators/OIContextIndicator.js`** (nuevo): panel con barra de confluencia e histograma del cambio del OI, los dos con los mismos colores (verde, rojo, tenue, gris y ámbar) y cada uno con su interruptor; sobre el precio, la tarjeta «Contexto ahora» con ✓/✗ del OI, el delta y el volumen, y las liquidaciones numeradas (el mismo número en el precio, el histograma y la tarjeta).
+3. **`OIContextSettings.jsx`** (nuevo): ajustes de los dos modos y de lo que se dibuja, por moneda.
+4. **Registrado** en la simulación de App 1, el 2.º gráfico, el backtesting global y el gráfico de la suite (y por eso en la app 15).
+5. **Manual:** `app1/ind-oi.md` con la sección del Contexto OI, `app1/indicadores.md` y un síntoma más en el diagnóstico.
+
+**IMPORTANTE:**
+- Probado en una copia aislada de App 1 (BTC 15m, 09-10/10/2025, a 1366x768): tarjeta, números, panel y los interruptores, sin errores en la consola. Sin probar en la suite en vivo ni dentro de la app 15 (usa el mismo código).
+- No está medido: es contexto, no una señal. Sin Order Flow encendido el delta es el estimado (lo dice la tarjeta). En la prueba salieron 5 liquidaciones en día y medio, ninguna en un swing intacto: los umbrales de fábrica pueden necesitar ajuste.
+- Falta lo que el prototipo mostraba como salida (Semáforos, bloque de la cocina, aviso por Telegram, medida del journal).
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: El Cuadro de Confirmar Orden ya no se Corta
+
+**Pedido:** «en el panel de trading se nos queda cortado», con una captura del cuadro «Confirmar orden DEMO en Cuenta principal» cortado por los dos lados.
+
+**Cambios:**
+1. **Causa:** la barra lateral (`.backtesting-sidebar`) tiene `transform` para su animación, y eso encierra cualquier `position: fixed` de adentro en sus 340 px.
+2. **Arreglo:** el cuadro de confirmar de `TradingPanel.jsx` (criptos) y el de `StockTradingPanel.jsx` (acciones) se dibujan en el `body` con `createPortal`, centrados en la ventana.
+3. **Rayas a la derecha:** ya fuera de la barra, la tabla salía del cuadro (no parte el texto y «Pierde / gana» es más largo que el cuadro) y sus rayas pasaban del borde. La columna de los valores parte el texto solo en este cuadro (`suite.css`); comprobado en el navegador con el CSS real: la tabla mide lo mismo que el cuadro.
+
+**IMPORTANTE:**
+- Revisado con esbuild. La cocina ya usaba un portal para su cuadro emergente por lo mismo.
 
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Guía en PDF de los Avisos por Telegram y Correo
 

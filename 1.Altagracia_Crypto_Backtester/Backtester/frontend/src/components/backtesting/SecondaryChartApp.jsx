@@ -27,6 +27,7 @@ import OrderFlowElementsSettings from '../OrderFlowElementsSettings';
 import OrderFlowSetupsSettings from '../OrderFlowSetupsSettings';
 import VPPeriodicSettings from '../VPPeriodicSettings';
 import ResponseVolumeSettings from '../ResponseVolumeSettings';
+import OIContextSettings from '../OIContextSettings';
 import VPASettings from '../VPASettings';
 import WilliamsSettings from '../WilliamsSettings';
 import SMCSettings from '../SMCSettings';
@@ -69,7 +70,7 @@ const DAY_MS = 86400000;
 
 // Los mismos indicadores que ofrece la principal, apagados salvo el volumen
 const INDICATORS = [
-  'Volume Delta', 'Volume Profile', 'CVD', 'Open Interest', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'EMA', 'VP Periodic',
+  'Volume Delta', 'Volume Profile', 'CVD', 'Open Interest', 'OI-Volume Confluence', 'Contexto OI', 'Order Flow', 'FVG', 'EMA', 'VP Periodic',
   'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF', 'VWAP', 'Range Detection', 'Rangos horizontales', 'Rejection Patterns',
   'Double Top/Bottom', 'Support & Resistance', 'S&R v2', 'Swing Detector', 'Estructura SMC', 'Alligator', 'Fractales', 'Tres sabios', 'Zonas de Williams', 'AO', 'AC', 'Gator', 'MFI'
 ];
@@ -78,7 +79,7 @@ const DEFAULT_ON = new Set(['Volume Delta']);
 // Indicadores con modal de ajustes (los mismos que en la principal)
 const WITH_SETTINGS = new Set([
   'Volume Profile', 'Range Detection', 'Rejection Patterns', 'Support & Resistance', 'S&R v2', 'VWAP',
-  'Double Top/Bottom', 'Swing Detector', 'OI-Volume Confluence', 'Order Flow', 'FVG', 'EMA', 'VP Periodic',
+  'Double Top/Bottom', 'Swing Detector', 'OI-Volume Confluence', 'Contexto OI', 'Order Flow', 'FVG', 'EMA', 'VP Periodic',
   'Volumen de Respuesta', 'Lector VPA', 'Liquidaciones', 'Elementos OF', 'Rangos horizontales', 'Estructura SMC', 'Alligator', 'Fractales', 'Tres sabios', 'Zonas de Williams', 'AO', 'AC', 'Gator', 'MFI'
 ]);
 
@@ -675,6 +676,15 @@ const SecondaryChartApp = () => {
             symbol={symbol}
             indicator={current.getVPAIndicator()}
             onApply={(settings) => applyHere(m => m.getVPAIndicator().updateConfig(settings))}
+            onClose={closeSettings}
+          />
+        );
+      case 'Contexto OI':
+        return (
+          <OIContextSettings
+            symbol={symbol}
+            indicator={current.getOIContextIndicator()}
+            onApply={(settings) => applyHere(m => m.getOIContextIndicator().updateConfig(settings))}
             onClose={closeSettings}
           />
         );

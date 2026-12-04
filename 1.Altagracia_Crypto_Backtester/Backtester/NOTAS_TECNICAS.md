@@ -515,6 +515,39 @@ Si ves este log, significa que está usando correctamente las velas de 1 minuto 
 
 ---
 
+## CONTEXTO OI: RESPALDO Y LIQUIDACIONES (04/12/2026)
+
+Indicador «Contexto OI» (apagado de fábrica), pedido por el usuario y elegido en un lienzo de prototipos (el «E»:
+https://claude.ai/artifact/SjjFAcWRaPvibyYjnKar6S). Archivos:
+
+- `indicators/oiContext.js`: el cálculo puro (`computeOIContext(rows, config)`), sus ajustes de fábrica y límites. Sin dibujo,
+  se prueba con node.
+- `indicators/OIContextIndicator.js`: arma las filas de cada vela, guarda la lectura por inicio de vela y dibuja el panel
+  (barra de confluencia e histograma del cambio del OI, cada uno con interruptor; con los dos apagados `getHeight()` da 0)
+  y, sobre el precio, la tarjeta «Contexto ahora» y los números de las liquidaciones.
+- `OIContextSettings.jsx`: el modal; guarda en `localStorage` `oi_context_settings_{símbolo}`.
+- Registro: `IndicatorManager` (`getOIContextIndicator()`, después de OI-Volume Confluence), `BacktestingApp.jsx`,
+  `ChartIndicatorSettings.jsx`, `SecondaryChartApp.jsx`, `RuleTesterApp.jsx` y `12.AltagraciaTradingSuite/web/src/ChartView.jsx`
+  (oculto con acciones, como el OI).
+
+Datos de cada vela:
+- **OI al cierre:** el punto de la serie del panel Open Interest (`dataMap`, cada 5 min en BTC) en `inicio + marco`, o en
+  `knownUntil` si la vela sigue abierta; nulo si el punto más cercano anterior está a más de max(10 min, el marco). No usa
+  `findClosestOI` (rellena hacia adelante sin límite). Pide el rango con `oiIndicator._loadVisibleRange()` aunque el panel
+  Open Interest esté apagado.
+- **Delta:** `footprint.total_delta` del Order Flow si está encendido; si no, el estimado del panel de volumen (±volumen
+  por el color). En cada ventana se usa el real solo si todas sus velas lo tienen; si no, el estimado de todas.
+- El cálculo corre en `renderOverlay` (los paneles no reciben las velas conocidas), solo para las velas a la vista más la
+  historia de sus ventanas, y se repite solo si cambia la clave (rango, última vela, tamaño del OI y de los footprints,
+  ajustes de cálculo).
+
+Reglas: ver el comentario de `oiContext.js` y `docs/manual/app1/ind-oi.md`. Swing: pivote de `swingBars` a cada lado,
+confirmado antes de la vela, sin superar después, al que la mecha llega con `swingTolPct` de margen.
+
+Probado el 04/12 en una copia aislada (backend 9350, página 9351, receta de `docs/guias/indicadores/LEEME.md`) con BTC 15m
+el 09-10/10/2025, a 1366x768: tarjeta, números, panel y los interruptores. Con Volume Delta, OI y la confluencia encendidos
+el panel queda de unos 48 px: por eso la barra va abajo y el título encima del histograma. Sin medir en el probador.
+
 ## ORDER FLOW SOBRE LAS VELAS (Noviembre 2026)
 
 Reemplaza el enfoque de overlays y panel lateral de la sección siguiente. `FootprintSidebar` sigue en el código, pero `onCandleClick` no está conectado en `MiniChart.jsx`.

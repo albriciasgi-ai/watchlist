@@ -19,6 +19,7 @@ import VWAPIndicator from "./VWAPIndicator";
 import DoubleTopBottomIndicator from "./DoubleTopBottomIndicator";
 import SwingDetectorIndicator from "./SwingDetectorIndicator"; // 🎯 Swing High/Low
 import OIVolumeConfluenceIndicator from "./OIVolumeConfluenceIndicator"; // 🎯 OI-Volume Confluence
+import OIContextIndicator from "./OIContextIndicator.js"; // Contexto OI: respaldo y liquidaciones (04/12)
 import OrderFlowIndicator from "./OrderFlowIndicator"; // 🎯 Order Flow (Footprints)
 import FVGIndicator from "./FVGIndicator";
 import EMAIndicator from "./EMAIndicator";
@@ -113,6 +114,9 @@ class IndicatorManager {
     const doubleTopBottomIndicator = new DoubleTopBottomIndicator(this.symbol, this.interval, this.days, { backtestingMode });
     doubleTopBottomIndicator.requestRedraw = () => this.requestRedraw?.();
     volumeIndicator.setDeltaSource(this.orderFlowIndicator);
+    // Contexto OI (04/12/2026): lee el OI, el volumen y los footprints de los indicadores que ya hay
+    this.oiContextIndicator = new OIContextIndicator(this.symbol, this.interval, this.days);
+    this.oiContextIndicator.setSources(volumeIndicator, this.openInterestIndicator, this.orderFlowIndicator);
     // Mapa de liquidez (13/11): lo enciende la pestaña "Mapa" de la suite; se dibuja detrás de las velas
     this.liquidityMapIndicator = new LiquidityMapIndicator(this.symbol, this.interval, this.days);
     this.liquidityMapIndicator.requestRedraw = () => this.requestRedraw?.();
@@ -153,6 +157,7 @@ class IndicatorManager {
       new CVDIndicator(this.symbol, this.interval, this.days),
       this.openInterestIndicator,
       confluenceIndicator, // 🎯 OI-Volume Confluence
+      this.oiContextIndicator, // Contexto OI: panel de confluencia e histograma, tarjeta y liquidaciones
       new RejectionPatternIndicator(this.symbol, this.interval, this.days, backtestingMode),
       doubleTopBottomIndicator,
       this.supportResistanceIndicator,
@@ -1629,6 +1634,10 @@ class IndicatorManager {
 
   getResponseVolumeIndicator() {
     return this.responseVolumeIndicator;
+  }
+
+  getOIContextIndicator() {
+    return this.oiContextIndicator;
   }
 
   getVPAIndicator() {

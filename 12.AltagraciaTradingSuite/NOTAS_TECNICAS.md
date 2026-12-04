@@ -2724,3 +2724,10 @@ la imagen del journal, y al correo con la información del trade.
   (`httpx.MockTransport`) y SMTP falso. `run_checks.py` corre con `SUITE_NOTIFY=0`. La sección se vio en el navegador con
   una suite aislada (puerto 13700, datos temporales, bot falso): guardar y encender sin errores. **Sin probar** contra
   Telegram ni un correo reales (faltan el token y la cuenta del usuario).
+
+## El cuadro de confirmar orden, en el body (04/12)
+
+- `.backtesting-sidebar` (CSS de App 1) lleva `transform: translateX(0)` para su animación, y un `transform` hace que un `position: fixed` de adentro se mida contra la barra y no contra la ventana. El cuadro de confirmar de `TradingPanel.jsx` y `StockTradingPanel.jsx` quedaba encerrado en los 340 px del panel, cortado por los lados.
+- Los dos se dibujan ahora con `createPortal(..., document.body)`, como el cuadro emergente de la cocina. Un cuadro fijo nuevo dentro de la barra lateral necesita lo mismo.
+- Fuera de la barra se vio que la tabla salía del cuadro: `.bot-table` no parte el texto y «Pierde / gana» pasa de 360 px. `.suite-confirm .bot-table td:last-child` lo parte (`suite.css`); en la barra no se notaba porque la recortaba.
+
