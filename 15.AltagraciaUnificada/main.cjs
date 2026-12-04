@@ -329,6 +329,12 @@ app.on('web-contents-created', (_e, contents) => {
     const text = typeof message === 'string' ? message : (ev && ev.message) || '';
     dlog(`error de la pagina ${contents.getURL()}: ${String(text).slice(0, 2000)}${source ? ` (${source}:${line})` : ''}`);
   });
+  // Y su pila (función, línea y columna): el mensaje solo no dice dónde. La página la escribe en la consola
+  contents.on('dom-ready', () => {
+    contents.executeJavaScript(`if (!window.__uniPila) { window.__uniPila = true;
+      window.addEventListener('error', (e) => { if (e && e.error && e.error.stack) console.error('[pila] ' + e.error.stack); });
+      window.addEventListener('unhandledrejection', (e) => { const r = e && e.reason; console.error('[pila de promesa] ' + ((r && r.stack) || r)); }); }`).catch(() => {});
+  });
 });
 
 // ---------- barra y estado ----------
