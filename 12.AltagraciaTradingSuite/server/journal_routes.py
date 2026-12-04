@@ -106,9 +106,10 @@ def make_router(store: JournalStore, bot, central=None) -> APIRouter:
             raise HTTPException(status_code=400, detail="falta order_id u order_link_id")
         return {"success": True, "decision": store.decision_for(order_id, order_link_id)}
 
-    async def trades(days: int):
+    async def trades(days: int, keep: str = "none"):
+        """Los trades de los analisis: sin los apartados (04/12/2026). keep="listed": los de la lista (la ficha)."""
         data = await bot("GET", "/api/journal/trades", params={"days": days})
-        return store.merge(data.get("trades") or [])
+        return store.apply_marks(store.merge(data.get("trades") or []), keep)
 
     async def measures_for(trade):
         cached = store.measures_get(trade["trade_id"])
@@ -120,10 +121,27 @@ def make_router(store: JournalStore, bot, central=None) -> APIRouter:
         return result
 
     async def trade_by_id(trade_id: str):
-        trade = next((t for t in await trades(3650) if t.get("trade_id") == trade_id), None)
+        trade = next((t for t in await trades(3650, "listed") if t.get("trade_id") == trade_id), None)
         if trade is None:
             raise HTTPException(status_code=404, detail="trade no encontrado")
         return trade
+
+    # ---------- trades apartados de los analisis (04/12/2026) ----------
+    @r.post("/api/journal/marks")
+    async def set_marks(request: Request):
+        """{trade_ids: [...], state: excluded|archived|deleted|""}: aparta trades de prueba o los devuelve. Un borrado
+        no vuelve desde aqui. Sirve para los de Bybit, Alpaca y el entrenamiento (por su trade_id)."""
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="cuerpo JSON invalido")
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="cuerpo invalido")
+        try:
+            changed = store.set_marks(body.get("trade_ids"), body.get("state") or None)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {"success": True, "changed": changed}
 
     # ---------- medidas de un trade ----------
     @r.get("/api/journal/measures/{trade_id}")

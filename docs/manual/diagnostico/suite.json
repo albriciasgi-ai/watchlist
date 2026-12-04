@@ -113,5 +113,16 @@
       { "pregunta": "¿Sale la franja ámbar «Lectura parcial» con «X de 45 días grabados»?", "pista": "Journal › Trades › la ficha › Regla del laboratorio.", "malo": "si", "causa": "La moneda tiene menos de 45 días de trades grabados antes de la decisión: lo que no alcanzó a ver sale sin dato o sin movimiento.", "hacer": "Nada que arreglar: se completa sola con los días. Ese trade queda fuera del informe de la regla." },
       { "pregunta": "¿Dice «El almacén de trades todavía no llega a la hora de la decisión»?", "pista": "", "malo": "si", "causa": "El almacén de order flow va atrasado respecto a ese trade.", "hacer": "Vuelve a abrir la ficha más tarde; la lectura puede cambiar hasta que el almacén llegue." }
     ]
+  },
+  {
+    "id": "suite.trade-apartado",
+    "app": "suite",
+    "sintoma": "Un trade no aparece en el journal, o no cuenta en las cifras",
+    "preguntas": [
+      { "pregunta": "¿Sale atenuado y con «FUERA» en la lista de Trades?", "pista": "Journal › Trades, o el filtro «Excluidos».", "malo": "si", "causa": "Está excluido de los análisis.", "hacer": "Ábrelo y pulsa «Devolver a los análisis», o elígelo con Seleccionar y pulsa «Devolver»." },
+      { "pregunta": "¿Sale en el filtro «Archivados»?", "pista": "El filtro aparece junto a Perdedores solo si hay alguno.", "malo": "si", "causa": "Está archivado: no sale en la lista ni cuenta.", "hacer": "En «Archivados», Seleccionar, elígelo y «Devolver»." },
+      { "pregunta": "¿Lo borraste con «Borrar…»?", "pista": "No sale en ninguna lista.", "malo": "si", "causa": "Un borrado sale del journal para siempre; el bot y Bybit lo siguen teniendo.", "hacer": "Desde la app no vuelve. Quitar su línea de data/journal/marks.json en el servidor de la suite lo devuelve." },
+      { "pregunta": "¿Está fuera del periodo o de un filtro de moneda, origen o lado?", "pista": "El periodo cuenta por el día del cierre.", "malo": "si", "causa": "El periodo o un filtro lo deja fuera.", "hacer": "Elige otro periodo o quita los filtros." }
+    ]
   }
 ]

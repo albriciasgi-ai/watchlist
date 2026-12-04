@@ -2731,3 +2731,18 @@ la imagen del journal, y al correo con la información del trade.
 - Los dos se dibujan ahora con `createPortal(..., document.body)`, como el cuadro emergente de la cocina. Un cuadro fijo nuevo dentro de la barra lateral necesita lo mismo.
 - Fuera de la barra se vio que la tabla salía del cuadro: `.bot-table` no parte el texto y «Pierde / gana» pasa de 360 px. `.suite-confirm .bot-table td:last-child` lo parte (`suite.css`); en la barra no se notaba porque la recortaba.
 
+
+
+## Trades de prueba apartados del journal (04/12)
+
+Pedido del usuario: en el debug se abren trades solo para probar la app; elegirlos para que no cuenten en los análisis, archivarlos o borrarlos.
+
+- **Dónde vive la marca:** `data/journal/marks.json` (`JournalStore.marks`, `set_marks`, `apply_marks`), `{trade_id: {state, at}}`, escrito entero con `.tmp` y `replace`. `state`: `excluded` (sigue en la lista, no cuenta), `archived` (fuera de la lista salvo con su filtro, no cuenta) o `deleted` (fuera de todo). Sirve para Bybit, Alpaca (`alpaca:…`) y el entrenamiento (`sim-…`).
+- **Por qué no se borra en el bot:** su `trades.jsonl` solo se agrega y su sincronización con Bybit (`journal_sync`, 7 días) traería el cierre de vuelta como trade sin apertura. Un borrado no vuelve desde la página (`set_marks` lo ignora al devolver); quitar su línea del archivo sí.
+- **`POST /api/journal/marks`** `{trade_ids: [...hasta 1000], state: "excluded"|"archived"|"deleted"|""}` → `{changed}`.
+- **Filtro en las rutas** (`apply_marks(trades, keep)`):
+  - `/api/bot/journal`, `/api/stocks/exec/journal` y `/api/stocks/sim/journal`: sin `marked`, `keep="open"`: sin los apartados, salvo los abiertos (son posiciones de verdad: la cabina y las imágenes de cierre de `ChartView` necesitan su origen y su SL). Con `marked=1` (solo la página del Journal), `keep="listed"`: todos menos los borrados, con `mark`.
+  - `journal_routes.trades(days, keep="none")`: informe, tabla de medidas y todo el seguimiento (`journal_insights`) sin ningún apartado. `trade_by_id` usa `"listed"` (la ficha de un excluido sigue con medidas, regla y radiografía) y la radiografía en vivo `"open"`.
+- **Página:** `JournalView` separa `listed` (con marcas, para la lista) de `all` (sin ellas: Resumen, Días, Informes, filtros de cifras). `JournalTrades`: «Seleccionar» con su barra (Excluir, Archivar, Devolver, Borrar… con confirmación), filtros «Excluidos» y «Archivados» si hay alguno, filas atenuadas con «FUERA»/«ARCHIVADO», y «Devolver a los análisis» en la ficha. `listGroups` suma el día sin los apartados (`total.apart`).
+- **Sin tocar:** la puerta móvil (`mobile_gate.py`), los avisos (`trade_notify.py`) y `mobile_events.py` leen el journal del bot directo y siguen viendo todos los trades.
+- **Pruebas:** `tests/journal_checks.py` (8 nuevas, 114 de 114). Probado en el navegador con un servidor aislado y un bot falso: excluir, archivar, borrar y devolver; Resumen y la barra «Hoy» sin los apartados.

@@ -245,7 +245,7 @@ def make_router(ex: Executor, bot=None, journal=None) -> APIRouter:
     router = APIRouter()
 
     @router.get("/api/stocks/exec/journal")
-    async def exec_journal(days: int = 30, symbol: Optional[str] = None):
+    async def exec_journal(days: int = 30, symbol: Optional[str] = None, marked: int = 0):
         """Los trades de acciones del bot (journal de Alpaca), con la decisión de cada uno. Aunque el ejecutor sea el
         simulador: lo que haya hecho la cuenta de Alpaca se ve igual."""
         if bot is None:
@@ -257,7 +257,8 @@ def make_router(ex: Executor, bot=None, journal=None) -> APIRouter:
             params["symbol"] = symbol.upper()
         data = await bot("GET", "/api/stocks/journal/trades", params=params)
         if journal is not None and isinstance(data, dict):
-            journal.merge(data.get("trades") or [])
+            # Los apartados (04/12/2026): marked=1 es la lista del Journal; sin el, sin los trades de prueba
+            data["trades"] = journal.apply_marks(journal.merge(data.get("trades") or []), "listed" if marked else "open")
         return data
 
     # La cuenta de Alpaca del bot en la Cabina (02/12/2026): sus posiciones y entradas pendientes, aunque el ejecutor de

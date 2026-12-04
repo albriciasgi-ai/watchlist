@@ -54,17 +54,22 @@ function RBar({ r }) {
   );
 }
 
-function TradeRow({ t, position, selected, now, onClick }) {
+// Trades apartados (04/12/2026): la marca de cada uno en la lista y en la ficha
+const MARK_PILL = { excluded: 'FUERA', archived: 'ARCHIVADO' };
+const MARK_TITLE = { excluded: 'Excluido: no cuenta en las cifras, los informes ni el seguimiento', archived: 'Archivado: no cuenta en nada y solo sale con el filtro «Archivados»' };
+
+function TradeRow({ t, position, selected, picking, picked, now, onClick }) {
   const live = liveOf(t, position);
   const at = t.opened_at && !t.pre_existing ? t.opened_at : t.closed_at;
   const images = (t.images || []).length;
+  const on = picking ? picked : selected;
   return (
-    <div role="row" className={`ux-trow ${selected ? 'on' : ''}`} onClick={onClick} tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}>
-      <span className="ux-muted" title={t.pre_existing ? 'Ya estaba abierta cuando el bot empezó el journal' : ''}>{at ? clockText(at) : 'antes'}</span>
+    <div role="row" className={`ux-trow ${on ? 'on' : ''}`} onClick={onClick} tabIndex={0} aria-selected={picking ? picked : undefined}
+      onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }} style={t.mark ? { opacity: 0.55 } : undefined} title={MARK_TITLE[t.mark] || undefined}>
+      <span className="ux-muted" title={t.pre_existing ? 'Ya estaba abierta cuando el bot empezó el journal' : ''}>{picking ? (picked ? '☑ ' : '☐ ') : ''}{at ? clockText(at) : 'antes'}</span>
       <b>{t.symbol}</b>
       <span><SidePill side={t.side} /></span>
-      <span className="ux-ellipsis"><OriginTag origin={t.origin} source={t.source} pattern={t.pattern} /></span>
+      <span className="ux-ellipsis">{t.mark && <><Pill tone="muted">{MARK_PILL[t.mark]}</Pill>{' '}</>}<OriginTag origin={t.origin} source={t.source} pattern={t.pattern} /></span>
       <span className="ux-ellipsis">
         {price(t.symbol, t.entry)} → {live.open ? <span className="ux-muted">{live.mark ? `ahora ${price(t.symbol, live.mark)}` : position ? '—' : 'sin posición'}</span> : price(t.symbol, t.exit)}
       </span>
@@ -82,9 +87,11 @@ function TradeRow({ t, position, selected, now, onClick }) {
 }
 
 const LIST_FILTERS = [['all', 'Todos'], ['open', 'Abiertos'], ['win', 'Ganadores'], ['loss', 'Perdedores']];
+// Los apartados (04/12/2026): «Excluidos» y «Archivados» salen solo si hay alguno
+const MARK_FILTERS = [['excluded', 'Excluidos'], ['archived', 'Archivados']];
 
 /** La ficha de un trade, a la derecha de la lista */
-function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, onShowTrade, onRemoveImage, onSaveNote, width }) {
+function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, onShowTrade, onRemoveImage, onSaveNote, onMark, width }) {
   const [tab, setTab] = useState('radiografia');
   const [note, setNote] = useState('');
   useEffect(() => setTab('radiografia'), [t.trade_id]);
@@ -128,6 +135,10 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
           SL inicial {t.initial_stop_loss ? price(t.symbol, t.initial_stop_loss) : <span className="ux-down">sin SL</span>} · TP {t.initial_take_profit ? price(t.symbol, t.initial_take_profit) : '—'}
           {(t.stop_loss !== t.initial_stop_loss || t.take_profit !== t.initial_take_profit) ? ` · ahora SL ${t.stop_loss ? price(t.symbol, t.stop_loss) : '—'} · TP ${t.take_profit ? price(t.symbol, t.take_profit) : '—'}` : ''}
           {t.risk ? ` · arriesgaba ${fixed(t.risk)}` : ''}
+          {t.mark && onMark && (
+            <><br /><b>{t.mark === 'archived' ? 'Archivado' : 'Excluido'}:</b> no cuenta en las cifras, los informes ni el seguimiento.{' '}
+              <button type="button" className="ux-btn ux-btn-xs" disabled={busy} onClick={() => onMark([t.trade_id], '')}>Devolver a los análisis</button></>
+          )}
           {gap ? <><br />Al TP {gap.tp === null ? 'sin TP' : `${fixed(gap.tp)}%`} · al SL {gap.sl === null ? <span className="ux-down">sin SL</span> : `${fixed(gap.sl)}%`} · precio marca {price(t.symbol, gap.mark)}</> : null}
         </div>
       </div>
@@ -242,8 +253,12 @@ function TradeSheet({ t, position, measures, reading, catalog, busy, onClose, on
 
 export default function JournalTrades({
   trades, live, now, selectedId, onSelect, dayFilter, onClearDay, onShowTrade, measures, readings, catalog, busy, onRemoveImage, onSaveNote, focusScroll,
+  onMark = null,
 }) {
   const [filter, setFilter] = useState('all');
+  // Elegir varios trades para apartarlos (04/12/2026, pedido del usuario: los trades abiertos solo para probar la app)
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState(() => new Set());
   const [side, setSide] = useState('');
   const [withImages, setWithImages] = useState(false);
   const [noSl, setNoSl] = useState(false);
@@ -296,18 +311,36 @@ export default function JournalTrades({
     window.addEventListener('pointercancel', up);
   };
   const positionOf = (t) => live[`${t.symbol}:${t.side}`];
-  const counts = useMemo(() => ({
-    all: trades.length,
-    open: trades.filter(t => t.status === 'open').length,
-    win: trades.filter(t => t.status === 'closed' && (t.pnl || 0) > 0).length,
-    loss: trades.filter(t => t.status === 'closed' && (t.pnl || 0) < 0).length,
-  }), [trades]);
-  const shown = trades.filter(t => (filter === 'all' || (filter === 'open' ? t.status === 'open'
-    : filter === 'win' ? t.status === 'closed' && (t.pnl || 0) > 0 : t.status === 'closed' && (t.pnl || 0) < 0))
+  // Los archivados solo salen con su filtro; los excluidos, en todos (atenuados y con su marca)
+  const counts = useMemo(() => {
+    const kept = trades.filter(t => t.mark !== 'archived');
+    return {
+      all: kept.length,
+      open: kept.filter(t => t.status === 'open').length,
+      win: kept.filter(t => t.status === 'closed' && (t.pnl || 0) > 0).length,
+      loss: kept.filter(t => t.status === 'closed' && (t.pnl || 0) < 0).length,
+      excluded: trades.filter(t => t.mark === 'excluded').length,
+      archived: trades.filter(t => t.mark === 'archived').length,
+    };
+  }, [trades]);
+  const listFilters = [...LIST_FILTERS, ...MARK_FILTERS.filter(([id]) => counts[id] > 0 || filter === id)];
+  const shown = trades.filter(t => (filter === 'archived' ? t.mark === 'archived' : filter === 'excluded' ? t.mark === 'excluded'
+    : t.mark !== 'archived' && (filter === 'all' || (filter === 'open' ? t.status === 'open'
+    : filter === 'win' ? t.status === 'closed' && (t.pnl || 0) > 0 : t.status === 'closed' && (t.pnl || 0) < 0)))
     && (!side || t.side === side) && (!withImages || (t.images || []).length > 0) && (!noSl || !num(t.initial_stop_loss))
     && matchesQuery(t, query));
   const groups = listGroups(shown, now).filter(g => !dayFilter || g.day === dayFilter || (g.kind === 'open' && !dayFilter));
   const selected = trades.find(t => t.trade_id === selectedId) || null;
+  // Lo elegido que sigue a la vista (al cambiar un filtro, lo oculto no se aparta sin verlo)
+  const visibleIds = groups.flatMap(g => g.trades.map(t => t.trade_id));
+  const pickedShown = visibleIds.filter(id => picked.has(id));
+  const pickedTrades = trades.filter(t => pickedShown.includes(t.trade_id));
+  const togglePick = (id) => setPicked((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const stopPicking = () => { setPicking(false); setPicked(new Set()); };
+  const mark = async (state) => {
+    if (!onMark || !pickedShown.length) return;
+    if (await onMark(pickedShown, state)) setPicked(new Set());
+  };
   // De vuelta del gráfico: la lista baja una vez hasta el trade elegido
   useEffect(() => {
     if (!focusScroll || !selectedId) return;
@@ -319,7 +352,7 @@ export default function JournalTrades({
       <section className="ux-card ux-trades-list" aria-label="Lista de trades">
         <div className="ux-trades-tools">
           <div className="ux-segmented ux-segmented-sm">
-            {LIST_FILTERS.map(([id, text]) => <button key={id} type="button" className={filter === id ? 'on' : ''} onClick={() => setFilter(id)}>{text} {counts[id]}</button>)}
+            {listFilters.map(([id, text]) => <button key={id} type="button" className={filter === id ? 'on' : ''} onClick={() => setFilter(id)}>{text} {counts[id]}</button>)}
           </div>
           <select className="ux-input ux-select-sm" value={side} onChange={(e) => setSide(e.target.value)} aria-label="Lado">
             <option value="">Los dos lados</option><option value="Buy">Solo largos</option><option value="Sell">Solo cortos</option>
@@ -328,7 +361,29 @@ export default function JournalTrades({
           <button type="button" className={`ux-chip-btn ${noSl ? 'on' : ''}`} onClick={() => setNoSl(v => !v)}>Sin SL</button>
           <span className="ux-search ux-search-sm"><IconSearch size={12} /><input placeholder="Buscar en notas y estrategias" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar en notas y estrategias" /></span>
           {dayFilter && <button type="button" className="ux-chip-btn on" onClick={onClearDay} title="Ver todos los días">Día {Number(dayFilter.slice(8, 10))}/{dayFilter.slice(5, 7)} ×</button>}
+          {onMark && (
+            <button type="button" className={`ux-chip-btn ${picking ? 'on' : ''}`} onClick={() => (picking ? stopPicking() : setPicking(true))}
+              title="Elegir trades de prueba para sacarlos de los análisis, archivarlos o borrarlos del journal">
+              {picking ? 'Terminar de elegir' : 'Seleccionar'}
+            </button>
+          )}
         </div>
+        {picking && (
+          <div className="ux-trades-tools" role="toolbar" aria-label="Apartar los trades elegidos">
+            <span className="ux-small"><b>{pickedShown.length}</b> elegido{pickedShown.length === 1 ? '' : 's'}</span>
+            <button type="button" className="ux-btn ux-btn-xs" onClick={() => setPicked(new Set(visibleIds))} disabled={!visibleIds.length}>Todos los de la lista</button>
+            {pickedShown.length > 0 && <button type="button" className="ux-btn ux-btn-xs ux-btn-ghost" onClick={() => setPicked(new Set())}>Ninguno</button>}
+            <span className="ux-grow" />
+            <button type="button" className="ux-btn ux-btn-xs" disabled={busy || !pickedShown.length || pickedTrades.every(t => t.mark === 'excluded')} onClick={() => mark('excluded')}
+              title="Siguen en la lista, atenuados, pero no cuentan en las cifras, el calendario, los informes, la cabina ni los semáforos">Excluir de los análisis</button>
+            <button type="button" className="ux-btn ux-btn-xs" disabled={busy || !pickedShown.length || pickedTrades.every(t => t.mark === 'archived')} onClick={() => mark('archived')}
+              title="Salen de la lista (se ven con el filtro «Archivados») y no cuentan en nada. Se pueden devolver">Archivar</button>
+            <button type="button" className="ux-btn ux-btn-xs" disabled={busy || !pickedTrades.some(t => t.mark)} onClick={() => mark('')}
+              title="Los excluidos o archivados vuelven a contar en los análisis">Devolver</button>
+            <button type="button" className="ux-btn ux-btn-xs ux-btn-danger" disabled={busy || !pickedShown.length} onClick={() => mark('deleted')}
+              title="Salen del journal para siempre. El registro del bot y Bybit no cambian">Borrar…</button>
+          </div>
+        )}
         <div className="ux-trow ux-trow-head" role="row">
           <span>Hora</span><span>Moneda</span><span>Lado</span><span>Origen</span><span>Entrada → salida</span><span className="ux-right">P&L</span><span>R</span><span>Duración</span><span />
         </div>
@@ -341,12 +396,13 @@ export default function JournalTrades({
                   <span className="ux-muted">{g.trades.length} · <b className={`ux-tone-${tone(g.trades.reduce((s, t) => s + (liveOf(t, positionOf(t)).pnl || 0), 0))}`}>
                     {signed(g.trades.reduce((s, t) => s + (liveOf(t, positionOf(t)).pnl || 0), 0))}</b> sin realizar</span>
                 ) : (
-                  <span className="ux-muted"><b className={`ux-tone-${tone(g.total.pnl)}`}>{signed(g.total.pnl)}</b> · {g.total.n} trade{g.total.n === 1 ? '' : 's'} · {g.total.wins} gana{g.total.wins === 1 ? '' : 'n'}{g.total.withR ? ` · ${rText(g.total.r)}` : ''}</span>
+                  <span className="ux-muted"><b className={`ux-tone-${tone(g.total.pnl)}`}>{signed(g.total.pnl)}</b> · {g.total.n} trade{g.total.n === 1 ? '' : 's'} · {g.total.wins} gana{g.total.wins === 1 ? '' : 'n'}{g.total.withR ? ` · ${rText(g.total.r)}` : ''}{g.total.apart ? ` · ${g.total.apart} apartado${g.total.apart === 1 ? '' : 's'}, sin contar` : ''}</span>
                 )}
               </div>
               {g.trades.map(t => (
                 <TradeRow key={t.trade_id} t={t} position={positionOf(t)} now={now} selected={t.trade_id === selectedId}
-                  onClick={() => onSelect(t.trade_id === selectedId ? null : t.trade_id)} />
+                  picking={picking} picked={picked.has(t.trade_id)}
+                  onClick={() => (picking ? togglePick(t.trade_id) : onSelect(t.trade_id === selectedId ? null : t.trade_id))} />
               ))}
             </React.Fragment>
           ))}
@@ -366,7 +422,7 @@ export default function JournalTrades({
       {selected ? (
         <TradeSheet t={selected} position={positionOf(selected)} measures={measures[selected.trade_id]} reading={readings[selected.trade_id]} catalog={catalog}
           busy={busy} onClose={() => onSelect(null)} onShowTrade={onShowTrade} onRemoveImage={(img) => onRemoveImage(selected, img)} onSaveNote={(text) => onSaveNote(selected, text)}
-          width={width} />
+          onMark={onMark} width={width} />
       ) : (
         <aside className="ux-card ux-sheet ux-sheet-empty" style={{ width }}>
           <EmptyState icon={IconImage} title="Elige un trade" text="Su ficha sale aquí, empezando por su radiografía: las 7 señales a favor o en contra, el veredicto y la salida. También el recorrido, las imágenes, la estrategia, las medidas y las notas. El seguimiento de todos los trades está en Informes." />

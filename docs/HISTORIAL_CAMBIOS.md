@@ -3,6 +3,22 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Apartar los Trades de Prueba del Journal
+
+**Pedido:** «quiero que en el journal de la app 15 tengamos la opción de seleccionar trades para no tomar en cuenta en los análisis e incluso poder borrarlos del registro o archivarlos. Estamos haciendo debug y hay muchos trades que no se han abierto para comprar sino sólo por probar la app».
+
+**Cambios** (`12.AltagraciaTradingSuite`, que la app 15 muestra):
+1. **`journal_store.py`:** la marca de cada trade apartado en `data/journal/marks.json`: excluido, archivado o borrado.
+2. **`POST /api/journal/marks`** para marcar o devolver varios a la vez.
+3. **Las rutas del journal** (Bybit, Alpaca y entrenamiento) dejan fuera los apartados, salvo los abiertos; con `marked=1` la lista del Journal los trae con su marca. El informe, las medidas a Excel y el seguimiento no cuentan ninguno.
+4. **Journal › Trades:** botón «Seleccionar» con su barra (Excluir de los análisis, Archivar, Devolver, Borrar… con confirmación), filtros «Excluidos» y «Archivados», filas atenuadas con «FUERA» o «ARCHIVADO», el total del día sin ellos y «Devolver a los análisis» en la ficha.
+5. **Manual** (Trades y Resumen), un síntoma del diagnóstico y notas técnicas al día; 8 pruebas nuevas en `journal_checks.py`.
+
+**IMPORTANTE:**
+- «Borrar» quita el trade del journal de la suite, no del bot ni de Bybit: el bot lo volvería a traer al sincronizar. No se devuelve desde la app.
+- Lo apartado sale también de la Cabina, la barra «Hoy» y los Semáforos. Un trade abierto apartado sigue en la Cabina hasta cerrarse.
+- La app Android, los avisos por Telegram y correo siguen viendo todos los trades.
+
 ### App 1 + Suite + App 15 - 4 Diciembre 2026: Contexto OI, la Señal Ámbar en Zonas de Liquidaciones y Barridos del SMC
 
 **Pedido:** «es más útil cuando pinta de rojo o verde… el de liquidaciones no es tan efectivo»; combinarlo con el indicador de Liquidaciones y/o el de Hyperliquid para que la señal amarilla salga solo cuando el precio esté en una de esas zonas. Después: «combinémoslo de una vez con el SMC».

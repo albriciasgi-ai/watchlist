@@ -208,9 +208,13 @@ export function listGroups(trades, now = Date.now()) {
   const yesterday = colombiaDay(now - DAY_MS);
   const groups = [];
   if (open.length) groups.push({ key: 'open', kind: 'open', label: 'Abiertos ahora', trades: open });
+  // Las cifras del día sin los trades apartados (04/12/2026: excluidos o archivados, de prueba); `apart`, cuántos son
+  const counted = new Map(dayTotals(closed.filter(t => !t.mark)).map(d => [d.day, d]));
   for (const d of dayTotals(closed).reverse()) {
     const words = d.day === today ? 'Hoy' : d.day === yesterday ? 'Ayer' : null;
-    groups.push({ key: d.day, kind: 'day', day: d.day, words, label: d.day, trades: d.trades.slice().reverse(), total: d });
+    const c = counted.get(d.day) || { n: 0, wins: 0, pnl: 0, r: 0, withR: 0 };
+    groups.push({ key: d.day, kind: 'day', day: d.day, words, label: d.day, trades: d.trades.slice().reverse(),
+      total: { ...c, day: d.day, at: d.at, apart: d.n - c.n } });
   }
   return groups;
 }

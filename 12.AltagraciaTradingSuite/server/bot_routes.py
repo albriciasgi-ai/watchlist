@@ -414,13 +414,16 @@ def make_router(bot, journal_store=None) -> APIRouter:
 
     # ---------- journal de trades reales (paso 4) ----------
     @r.get("/journal")
-    async def journal(days: int = 30, symbol: str = None):
+    async def journal(days: int = 30, symbol: str = None, marked: int = 0):
+        """marked=1 (04/12/2026): la lista del Journal, con los trades excluidos y archivados (con su `mark`). Sin el,
+        los apartados no salen (salvo los abiertos): la cabina y los semaforos no cuentan los trades de prueba."""
         params = {"days": max(1, min(days, 3650))}
         if symbol:
             params["symbol"] = _symbol(symbol)
         data = await bot("GET", "/api/journal/trades", params=params)
         if journal_store is not None and isinstance(data, dict):
-            journal_store.merge(data.get("trades") or [])
+            data["trades"] = journal_store.apply_marks(journal_store.merge(data.get("trades") or []),
+                                                       "listed" if marked else "open")
         return data
 
     @r.post("/journal/sync")

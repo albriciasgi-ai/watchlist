@@ -31,6 +31,8 @@ OUTCOMES = {"placed", "unknown"}
 KINDS = {"decision", "open", "close", "after", "analysis"}
 REMOVED = "removed"  # linea que quita una imagen de analisis (no entra por /api/journal/context: no esta en KINDS)
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
+MARK_STATES = {"excluded", "archived", "deleted"}  # trades apartados (04/12/2026): ver JournalStore.marks
+MAX_MARKS_PER_CALL = 1000
 MAX_ANALYSIS_SHAPES = 300            # dibujos del analisis de un trade
 MAX_ANALYSIS_BYTES = 2 * 1024 * 1024
 MINUTE = 60000
@@ -70,6 +72,10 @@ class JournalStore:
         self.central_file = self.base / "central.jsonl"
         self._cache: Optional[List[Dict[str, Any]]] = None
         self._cache_key = None
+        # Trades apartados de los analisis (04/12/2026): {trade_id: {state, at}}
+        self.marks_file = self.base / "marks.json"
+        self._marks: Optional[Dict[str, Dict[str, Any]]] = None
+        self._marks_key = None
 
     # ---------- imagenes ----------
     def save_image(self, session: str, content: bytes) -> str:
@@ -238,6 +244,78 @@ class JournalStore:
                 path.unlink()
             except OSError:
                 pass  # abierta en otro programa: queda en disco, pero ya no sale en el journal
+
+    # ---------- trades apartados: excluidos, archivados o borrados (04/12/2026, pedido del usuario) ----------
+    # Los trades de prueba (abiertos solo para probar la app) no deben contar en los analisis. Los hechos de cada trade
+    # son del bot y de Bybit (su archivo solo se agrega y la sincronizacion los volveria a traer): la marca vive aqui,
+    # en marks.json, por trade_id (sirve igual para los de Bybit, Alpaca y el entrenamiento).
+    # - excluded: sigue en la lista del journal, marcado, pero no cuenta en cifras, informes ni seguimiento.
+    # - archived: sale de la lista (se ve con el filtro «Archivados») y no cuenta en nada.
+    # - deleted: sale del journal para siempre (la pagina no lo vuelve a mostrar); el registro del bot no cambia.
+    def marks(self) -> Dict[str, Dict[str, Any]]:
+        try:
+            key = self.marks_file.stat().st_mtime_ns
+        except OSError:
+            return {}
+        if self._marks is not None and key == self._marks_key:
+            return self._marks
+        try:
+            data = json.loads(self.marks_file.read_text(encoding="utf-8"))
+            marks = {k: v for k, v in (data.get("marks") or {}).items()
+                     if isinstance(v, dict) and v.get("state") in MARK_STATES and TRADE_ID_RE.match(k)}
+        except (OSError, ValueError, AttributeError):
+            marks = {}
+        self._marks, self._marks_key = marks, key
+        return marks
+
+    def set_marks(self, trade_ids: Any, state: Optional[str]) -> int:
+        """Marca (o devuelve, con state vacio) una lista de trades. Devuelve cuantos cambiaron."""
+        if state not in MARK_STATES and state not in (None, ""):
+            raise ValueError("state debe ser excluded, archived, deleted o vacio")
+        if not isinstance(trade_ids, list) or not trade_ids or len(trade_ids) > MAX_MARKS_PER_CALL:
+            raise ValueError(f"trade_ids: una lista de 1 a {MAX_MARKS_PER_CALL}")
+        if not all(isinstance(t, str) and TRADE_ID_RE.match(t) for t in trade_ids):
+            raise ValueError("trade invalido")
+        marks = dict(self.marks())
+        now = int(time.time() * 1000)
+        changed = 0
+        for trade_id in trade_ids:
+            before = (marks.get(trade_id) or {}).get("state")
+            if before == "deleted" and state != "deleted":
+                continue  # un borrado no vuelve desde la pagina
+            if state:
+                if before != state:
+                    marks[trade_id] = {"state": state, "at": now}
+                    changed += 1
+            elif trade_id in marks:
+                marks.pop(trade_id)
+                changed += 1
+        if changed:
+            self.base.mkdir(parents=True, exist_ok=True)
+            tmp = self.marks_file.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps({"marks": marks}, ensure_ascii=False, indent=1), encoding="utf-8")
+            tmp.replace(self.marks_file)
+            self._marks = None
+        return changed
+
+    def apply_marks(self, trades: List[Dict[str, Any]], keep: str = "open") -> List[Dict[str, Any]]:
+        """
+        Pone `mark` en cada trade apartado y deja fuera los que no van. keep:
+        - "listed": la lista del journal: todos menos los borrados (excluidos y archivados con su marca);
+        - "open": lo de siempre (cabina, semaforos, graficos): sin los apartados, salvo los abiertos, que siguen siendo
+          una posicion de verdad en Bybit (su origen y su SL inicial hacen falta en la cabina y en el grafico);
+        - "none": los analisis: sin ningun apartado.
+        """
+        marks = self.marks()
+        out = []
+        for t in trades:
+            mark = (marks.get(t.get("trade_id")) or {}).get("state")
+            if mark:
+                t["mark"] = mark
+                if mark == "deleted" or keep == "none" or (keep == "open" and t.get("status") != "open"):
+                    continue
+            out.append(t)
+        return out
 
     # ---------- union con los trades del bot ----------
     def merge(self, trades: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
