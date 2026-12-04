@@ -444,7 +444,9 @@ class KitchenAuto:
                 "symbol": signal["symbol"], "side": side, "type": "market", "qty": qty, "stop": plan["stop"],
                 "target": plan["target"], "eod": True, "origin": ORIGIN, "pattern": label, "current_price": price,
                 "client_key": signal["key"], "signal_at": signal.get("known_at"),     # con el bot: sin duplicar ni tarde
-                "decision": {"note": f"{mode_word}: {label} · señal de la vela de las {bar} de Nueva York", "levels": []}})
+                "decision": {"note": f"{mode_word}: {label} · señal de la vela de las {bar} de Nueva York", "levels": []},
+                # Con el bot y sin el permiso de Real, el bot comprueba que la cuenta de Alpaca sea paper al enviar
+                **({"practice_only": True} if to_bot and not self.config["real"] else {})})
         except stock_sim.SimError as e:
             return skip(f"{'el bot' if to_bot else 'el simulador'} no la puso: {e}"[:200], price=price)
         return {"kind": "auto", "status": "sent", "order_id": order["id"], "bot_status": order.get("bot_status") or "simulada", **sent}

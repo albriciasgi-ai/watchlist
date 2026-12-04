@@ -3,7 +3,7 @@
 // Uso: node tests/journalstory.test.mjs
 import assert from 'node:assert/strict';
 import {
-  brakeName, brakeWords, decideWord, realGroups, conditionRows, conditionWords, costDots, crowdWords, dumbbells, equityCurve, funnelSegments, lightOf,
+  brakeName, brakeWords, decideWord, realGroups, workRank, conditionRows, conditionWords, costDots, crowdWords, dumbbells, equityCurve, funnelSegments, lightOf,
   nextSteps, regimeShort, regimeWords, separationRows, shortName, sparkPath, stopSquares, stopWords, strategyCards, verdictParts,
 } from '../src/journalStory.js';
 
@@ -204,6 +204,14 @@ test('los trades reales por estrategia, del journal del bot, y la línea para de
 });
 
 let failed = 0;
+test('primero las que ya hicieron trades, después las que solo dieron señales', () => {
+  assert.equal(workRank({ realN: 3, liveN: 40 }), 2);
+  assert.equal(workRank({ realN: 0, liveN: 14 }), 1);
+  assert.equal(workRank({ realN: 0, liveN: 0 }), 0);
+  assert.equal(workRank(null), 0);
+  assert.equal(workRank(undefined), 0);
+});
+
 for (const [name, run] of tests) {
   try { run(); console.log(`ok   ${name}`); } catch (e) { failed += 1; console.log(`FAIL ${name}\n     ${e.message}`); }
 }

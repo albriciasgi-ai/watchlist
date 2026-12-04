@@ -99,6 +99,8 @@ class BotStockExec:
         for key in ("pattern", "client_key", "signal_at"):
             if body.get(key) not in (None, ""):
                 payload[key] = body[key]
+        if body.get("practice_only") is True:
+            payload["practice_only"] = True          # el bot la rechaza si la cuenta activa de Alpaca no es paper
         r = await self._call("POST", "/api/stocks/order", json=payload)
         if not isinstance(r, dict) or r.get("success") is False:
             raise SimError(f"el bot no la puso: {(r or {}).get('detail') or (r or {}).get('reason') or 'sin detalle'}"[:300])

@@ -564,7 +564,8 @@ class AlpacaBroker(BrokerSlot):
                 "eod": eod, "eod_minutes": minutes, "origin": origin, "automatic": origin != "MANUAL",
                 "pattern": str(req.get("pattern") or "").strip()[:60],
                 "client_key": (str(req.get("client_key") or "").strip()[:200] or None),
-                "signal_at": signal_at, "halted": req.get("halted") is True}
+                "signal_at": signal_at, "halted": req.get("halted") is True,
+                "practice_only": req.get("practice_only") is True}
 
     def _exit_fee_per_share(self, side: str, entry: Decimal, stop: Decimal) -> Decimal:
         """Tasas de la venta de una accion (la salida de un long en su stop, o la entrada de un corto)."""
@@ -612,6 +613,10 @@ class AlpacaBroker(BrokerSlot):
         async with self.lock_for(symbol):
             if self.switching or client is not self.client:
                 raise StockOrderError(409, "REJECTED_ACCOUNT_SWITCH", "La cuenta de Alpaca esta cambiando: la orden no se envio")
+            if o["practice_only"] and getattr(client, "mode", None) != "paper":
+                # La central sin el permiso de Real (03/12/2026): se mira con el cliente con que de verdad se envia
+                raise StockOrderError(409, "REJECTED_NOT_PRACTICE",
+                                      "Esta orden pide una cuenta de practica y la activa de Alpaca es Live: no se envio")
             cid = self.client_order_id(symbol, o["client_key"])
             if o["client_key"]:
                 existing = await client.get_order_by_client_id(cid)

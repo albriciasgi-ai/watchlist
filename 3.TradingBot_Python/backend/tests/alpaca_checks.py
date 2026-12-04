@@ -580,6 +580,17 @@ try:
         for o in pag:
             o["status"] = "canceled"
 
+        # ================= la central sin el permiso de Real (03/12) =================
+        posts = lambda: len([q for q in FAKE.calls if q[0] == "POST" and q[1] == "/v2/orders"])   # noqa: E731
+        sent0 = posts()
+        real_mode, alp.client.mode = alp.client.mode, "live"
+        r = order(c, symbol="TSLA", client_key="po-1", current_price=350, stop_loss=346, take_profit=360, practice_only=True)
+        check("orden que pide cuenta de practica con la de Alpaca en Live: 409 sin enviar nada",
+              rejected(r, "REJECTED_NOT_PRACTICE") and posts() == sent0, r.text)
+        alp.client.mode = real_mode
+        r = order(c, symbol="TSLA", client_key="po-2", current_price=350, stop_loss=346, take_profit=360, practice_only=True)
+        check("con la cuenta paper, practice_only no la frena", r.json().get("reason") != "REJECTED_NOT_PRACTICE", r.text)
+
         # ================= cambio de cuenta y apagar =================
         alp.switching = True
         r = order(c, symbol="TSLA", client_key="sw-1", current_price=350, stop_loss=346, take_profit=360)

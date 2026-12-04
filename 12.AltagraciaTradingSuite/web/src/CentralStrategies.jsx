@@ -9,7 +9,7 @@ import CoinPicker, { MAX_COINS } from './CoinPicker.jsx';
 import { getJson, postJson } from './api.js';
 import { useInsight } from './JournalInsights.jsx';
 import { LIGHT, RegimeStrip } from './JournalStory.jsx';
-import { decideWord, plural, realGroups, strategyCards } from './journalStory.js';
+import { decideWord, plural, realGroups, strategyCards, workRank } from './journalStory.js';
 import { rWord } from './journalInsights.js';
 import { LIVE_TFS, accountShort, automaticOf, chosenGaps, exitTicket, ticketText } from './central.js';
 import { armPlan, coinsText } from './centralBoard.js';
@@ -418,7 +418,11 @@ export default function CentralStrategies({ loaded = true, cards, tickets, autom
   }, [backtest.data, regime.data, trades]);   // { id, armId }: la estrategia del panel y lo armado que se cambia
   const armedCount = cards.filter(c => c.arms.length).length;
   const list = useMemo(() => cards.filter(c => show === 'all' || (show === 'armed' ? c.arms.length : !c.arms.length))
-    .sort((a, b) => (b.arms.length ? 1 : 0) - (a.arms.length ? 1 : 0) || String(a.item.name).localeCompare(String(b.item.name))), [cards, show]);
+    // Armadas primero; dentro, las que ya hicieron trades reales, después las que solo dieron señales en vivo y al final las
+    // que no hicieron nada en 30 días (03/12, pedido del usuario)
+    .sort((a, b) => (b.arms.length ? 1 : 0) - (a.arms.length ? 1 : 0)
+      || workRank(health?.get(`central:${b.item.name}`)) - workRank(health?.get(`central:${a.item.name}`))
+      || String(a.item.name).localeCompare(String(b.item.name))), [cards, show, health]);
   const panelCard = panel && cards.find(c => c.item.id === panel.id);
   const panelArm = panelCard && panel.armId ? panelCard.arms.find(a => a.id === panel.armId) : null;
 
