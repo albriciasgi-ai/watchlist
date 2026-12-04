@@ -14,7 +14,8 @@ export const fold = (text) => String(text || '').toLowerCase().normalize('NFD').
 const fileName = (path) => String(path).split(/[\\/]/).pop();
 
 /**
- * files: { pages: [{ path, src }], diagnoses: [{ path, data }], marks: { 'captura.png': {...} }, images: { 'captura.png': url } }
+ * files: { pages: [{ path, src }], diagnoses: [{ path, data }], marks: { 'captura.png': {...} }, images: { 'captura.png': url },
+ *          lista: [las capturas de img/LISTA.json] }
  */
 export function buildIndex(files = {}) {
   const pages = [];
@@ -32,6 +33,7 @@ export function buildIndex(files = {}) {
       orden: Number(meta.orden) || 0,
       inicio: meta.inicio === 'si',
       actualizado: meta.actualizado || '',
+      duracion: meta.duracion || '',
       captura: meta.captura || '',
       capturas: [meta.captura, ...blocks.map(block => block.captura)].filter(Boolean),
       archivos: Array.isArray(meta.archivos) ? meta.archivos : [],
@@ -46,7 +48,7 @@ export function buildIndex(files = {}) {
   }
   const byId = Object.fromEntries(pages.map(page => [page.id, page]));
   const diagById = Object.fromEntries(diagnoses.map(item => [item.id, item]));
-  return { pages, byId, diagnoses, diagById, marks: files.marks || {}, images: files.images || {} };
+  return { pages, byId, diagnoses, diagById, marks: files.marks || {}, images: files.images || {}, lista: files.lista || [] };
 }
 
 /** ¿La página sirve en esta app? Las de «comun» sirven en las dos */
@@ -172,4 +174,33 @@ export function chapters(index, app) {
     groups.get(key).push(page);
   }
   return [...groups.entries()].map(([name, list]) => ({ name, pages: list }));
+}
+
+/**
+ * El tour de una pantalla (fase 5, 04/12/2026): los números de sus capturas, en orden, cada uno con su texto de la
+ * página y el elemento que lo lleva (el mismo que usa capturar.cjs para poner el número). Solo las capturas de lo que se
+ * ve al abrir la pantalla: las que no piden clics antes. Un paso cuyo elemento no esté a la vista se salta al mostrarlo.
+ */
+export function tourFor(index, app, screen) {
+  const steps = [];
+  const seen = new Set();
+  for (const page of index.pages) {
+    if (!inApp(page, app) || page.pantalla !== screen) continue;
+    for (const block of page.blocks) {
+      if (block.type !== 'marks') continue;
+      const shot = block.captura || page.captura;
+      const entry = (index.lista || []).find(item => item.archivo === shot);
+      if (!entry || (entry.pasos || []).some(step => step.clic || step.escribir || step.js || step.recargar)) continue;
+      for (const item of block.items) {
+        const mark = (entry.marcas || []).find(m => m.n === item.n);
+        if (!mark) continue;
+        const spec = { selector: mark.selector, texto: mark.texto, etiqueta: mark.etiqueta, indice: mark.indice };
+        const key = JSON.stringify(spec);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        steps.push({ page: page.id, titulo: page.titulo, n: item.n, text: item.text, spec });
+      }
+    }
+  }
+  return steps;
 }

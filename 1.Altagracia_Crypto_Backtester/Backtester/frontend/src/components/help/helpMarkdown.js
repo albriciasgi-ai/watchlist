@@ -1,6 +1,6 @@
 /**
  * El lector del manual (03/12/2026, fase 1 de docs/PLAN_MANUALES.md). Solo lo que usa el manual: el encabezado de la
- * página, títulos, párrafos, listas, imágenes, los tres avisos y los bloques [marcas] (o [marcas otra.png], una captura
+ * página, títulos, párrafos, listas, imágenes, los tres avisos, tablas y los bloques [marcas] (o [marcas otra.png], una captura
  * más con sus números) y [ficha]. No suelta HTML: lo que
  * no reconoce sale como texto. Sin React ni navegador, así lo prueban las pruebas de Node.
  */
@@ -67,6 +67,7 @@ export function parseInline(text) {
 export const plainInline = (text) => parseInline(text).map(piece => piece.v).join('');
 
 const LIST_ITEM = /^\s*(?:[-*]|(\d+)\.)\s+(.*)$/;
+const TABLE_ROW = /^\|.*\|$/;
 const SECTION = /^\[(marcas|ficha)(?:\s+([\w.-]+\.png))?\]$/;
 
 /** El cuerpo en bloques */
@@ -120,6 +121,17 @@ export function parseBlocks(body) {
       blocks.push({ type: 'callout', kind: kind ? kind[1] : 'nota', text: kind ? joined.slice(kind[0].length) : joined });
       continue;
     }
+    // Una tabla (04/12/2026): filas «| a | b |»; la segunda, «|---|---|», separa la cabecera
+    if (TABLE_ROW.test(trimmed)) {
+      const rows = [];
+      while (i < lines.length && TABLE_ROW.test(lines[i].trim())) {
+        rows.push(lines[i].trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim()));
+        i++;
+      }
+      const sep = rows.length > 1 && rows[1].every(cell => /^:?-{2,}:?$/.test(cell));
+      blocks.push({ type: 'table', head: sep ? rows[0] : null, rows: sep ? rows.slice(2) : rows });
+      continue;
+    }
     const image = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
     if (image) {
       blocks.push({ type: 'img', alt: image[1], src: image[2] });
@@ -133,7 +145,7 @@ export function parseBlocks(body) {
       continue;
     }
     const para = [];
-    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|!\[)/.test(lines[i].trim()) && !SECTION.test(lines[i].trim()) && !LIST_ITEM.test(lines[i])) {
+    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|>|!\[)/.test(lines[i].trim()) && !SECTION.test(lines[i].trim()) && !TABLE_ROW.test(lines[i].trim()) && !LIST_ITEM.test(lines[i])) {
       para.push(lines[i].trim());
       i++;
     }
@@ -149,6 +161,7 @@ export function blocksText(blocks) {
     if (block.text) out.push(plainInline(block.text));
     if (block.alt) out.push(block.alt);
     for (const item of block.items || []) out.push(plainInline(typeof item === 'string' ? item : item.text));
+    for (const row of [block.head, ...(block.rows || [])]) if (row) for (const cell of row) out.push(plainInline(cell));
   }
   return out.join(' ');
 }
@@ -160,6 +173,7 @@ export function blocksLinks(blocks) {
   for (const block of blocks || []) {
     if (block.text) take(block.text);
     for (const item of block.items || []) take(typeof item === 'string' ? item : item.text);
+    for (const row of [block.head, ...(block.rows || [])]) if (row) for (const cell of row) take(cell);
   }
   return out;
 }

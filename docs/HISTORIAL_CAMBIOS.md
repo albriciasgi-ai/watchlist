@@ -3,6 +3,28 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Altagracia Trading Suite - 4 Diciembre 2026: El Manual Completo (fases 2 a 5)
+
+**Pedido:** «Haz ahora las demás fases de manera completamente autónoma con gráficos claros y explicativos de cada parte de la app. Muéstrame el trabajo ya terminado.»
+
+**Cambios:**
+1. **Fase 2, el resto de las páginas (47 nuevas):**
+   - App 1: inicio y simulación, 2.º gráfico, dibujo y caja TP/SL, panel de trading, historial y cuentas, estilos, Observador y niveles; ocho de indicadores por familia; footprints, Elementos OF y setups; la cocina, armar y cuentas; el backtesting global (mesa y fases, Armar, Informe, Patrones, Archivo); Barrido, Búsqueda, Régimen y Revisión; Panel Order Flow, liquidaciones y acciones.
+   - Suite: escritorio y barra común, pestañas, Watchlist, scanner, Activos, Seguimiento, mapa de liquidez, ladder y cinta, acciones (diferido y simulador), Alpaca y la app Android.
+2. **Fase 3, ocho tutoriales** (capítulo «12 · Tutoriales» de cada app), paso a paso con «Deberías ver», «Si no lo ves» y «Por qué importa».
+3. **Fase 4, los PDF:** `docs/manual/herramientas/pdf.cjs` (o `npm run manual:pdf` en el escritorio de la suite) arma en `docs/manual/pdf/` los dos manuales con portada, índice y capturas numeradas, las dos fichas rápidas y el diagnóstico.
+4. **Fase 5, el tour:** sale solo la primera vez que se abre una pantalla, y con «Ver el tour» en el panel de ayuda. Usa los números de las capturas de esa pantalla, con su texto, sobre el mismo elemento donde los pone `capturar.cjs`. No toca las pantallas de las apps (no usa `data-help`).
+5. **El lector:** tablas, la duración de los tutoriales; `capturar.cjs` hace varias capturas seguidas (se cerraba tras la primera) y salta una marca que no encuentra.
+6. **Capturas:** unas 110 de copias aisladas (App 1 en 9350/9351 con copias del observador y las estrategias; la Suite en 13400/13401 con un bot falso de datos inventados). Pruebas: `help.test.mjs` suma 2 (18).
+
+**IMPORTANTE:**
+- La suite se reinicia sola al abrirla; App 1, recargar. Sin CSS: todo con estilos en línea.
+- **Sin captura** (la copia no tenía esos datos: una búsqueda guardada, una sesión de revisión, hallazgos de Seguimiento, la cocina con una estrategia armada): 13 capturas, que quedaron como lista sin imagen; varias capturas quedaron con menos números. Se rehacen con `capturar.cjs` cuando haya datos.
+- **Lo que los agentes encontraron distinto en el código** (sin tocar): la barra espaciadora no reproduce en App 1 (solo Alt+C); las letras de la barra de dibujo no eligen herramienta en ninguna de las dos apps; el aviso del panel de la Suite nombra «Sincronizar precisión» (hoy «Leer otra vez»); App 1 dice «inicia hace ~1 año» y empieza unos 180 días atrás; el cuadro «Orden Creada» calcula sin comisiones; textos en inglés en los modales de S&R, Rejection y DTB; Mapa de liquidez, Activos y Seguimiento sin botón «?».
+- **Visto** el tour en la Cabina, el panel con varias capturas y una hoja de cada PDF, a 1366×768. Sin ver en Electron ni en Oscuro.
+
+---
+
 ### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Todo se Maneja desde la App, con los Procesos Sueltos
 
 **Pedido:** «que todo se controle desde la app 15 (los servidores y el bot) aunque sean independientes»; después, «con el servidor de la suite desprendido, con todas las medidas de seguridad necesarias y que todo quede centralizado en la app 15». Antes, el mismo día: las pestañas de la suite no tenían cómo volver al Backtester.
