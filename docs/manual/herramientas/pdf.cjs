@@ -65,6 +65,8 @@ async function loadManual() {
   return { index: buildIndex({ pages, diagnoses, marks, images }), chapters, md };
 }
 
+// El índice y los enlaces entre páginas van como hipervínculos dentro del PDF (04/12/2026)
+const anchor = (id) => `p-${String(id).replace(/[^\w-]/g, '-')}`;
 const esc = (text) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const COLORS = { text: '#1F2328', muted: '#5F6670', line: '#E4E7EC', accent: '#2962FF', down: '#D92D3A', warn: '#B7791F' };
@@ -100,6 +102,7 @@ code { font-family: Consolas, monospace; font-size: 9.5pt; background: #F3F4F6; 
 .cover .sub { font-size: 13pt; color: ${COLORS.muted}; }
 .toc h3 { margin-top: 4mm; }
 .toc li { list-style: none; margin: 0 0 0.6mm; }
+a { color: ${COLORS.accent}; text-decoration: none; }
 .toc { columns: 2; column-gap: 8mm; }
 .toc .ch { break-inside: avoid; }
 table { border-collapse: collapse; width: 100%; margin: 0 0 5mm; font-size: 9.5pt; break-inside: auto; }
@@ -118,7 +121,7 @@ function renderer(index, md) {
     if (piece.t === 'code') return `<code>${esc(piece.v)}</code>`;
     if (piece.t === 'link') {
       const href = piece.href || '';
-      if (href.startsWith('pagina:') && index.byId[href.slice(7)]) return `<u>${esc(piece.v)}</u> <span style="color:${COLORS.muted}">(«${esc(index.byId[href.slice(7)].titulo)}»)</span>`;
+      if (href.startsWith('pagina:') && index.byId[href.slice(7)]) return `<a href="#${anchor(href.slice(7))}">${esc(piece.v)}</a> <span style="color:${COLORS.muted}">(«${esc(index.byId[href.slice(7)].titulo)}»)</span>`;
       if (href.startsWith('diagnostico:')) return `<u>${esc(piece.v)}</u> <span style="color:${COLORS.muted}">(diagnóstico)</span>`;
       return `<u>${esc(piece.v)}</u>`;
     }
@@ -137,7 +140,7 @@ function renderer(index, md) {
     return `<div class="shot"><img src="${src}" alt="${esc(alt)}">${nums}</div>`;
   };
   const page = (p) => {
-    const out = [`<section class="page"><div class="meta">${esc(p.capitulo)} · ${p.tipo === 'tutorial' ? `Tutorial${p.duracion ? ` · ${esc(p.duracion)}` : ''}` : 'Referencia'} · al día el ${esc(p.actualizado.split('-').reverse().join('/'))}</div>`,
+    const out = [`<section class="page" id="${anchor(p.id)}"><div class="meta">${esc(p.capitulo)} · ${p.tipo === 'tutorial' ? `Tutorial${p.duracion ? ` · ${esc(p.duracion)}` : ''}` : 'Referencia'} · al día el ${esc(p.actualizado.split('-').reverse().join('/'))}</div>`,
       `<h2>${esc(p.titulo)}</h2>`];
     for (const b of p.blocks) {
       if (b.type === 'h') out.push(b.level <= 2 ? `<h3>${inline(b.text)}</h3>` : `<h4>${inline(b.text)}</h4>`);
@@ -169,7 +172,7 @@ const NAMES = { app1: ['App 1 · Backtester', 'Manual_App1.pdf', 'Ficha_App1.pdf
 function manualHtml(index, chapters, r, app) {
   const groups = chapters(index, app).filter(g => g.pages.some(p => (p.app === app || p.app === 'comun')));
   const toc = groups.map(g => `<div class="ch"><h3>${esc(g.name)}</h3><ul>${g.pages.filter(p => (p.app === app || p.app === 'comun'))
-    .map(p => `<li>${esc(p.titulo)}${p.tipo === 'tutorial' ? ' <span style="color:#5F6670">(tutorial)</span>' : ''}</li>`).join('')}</ul></div>`).join('');
+    .map(p => `<li><a href="#${anchor(p.id)}">${esc(p.titulo)}</a>${p.tipo === 'tutorial' ? ' <span style="color:#5F6670">(tutorial)</span>' : ''}</li>`).join('')}</ul></div>`).join('');
   const pages = groups.flatMap(g => g.pages.filter(p => (p.app === app || p.app === 'comun'))).map(r.page).join('\n');
   const total = groups.reduce((n, g) => n + g.pages.filter(p => (p.app === app || p.app === 'comun')).length, 0);
   return doc(`Manual · ${NAMES[app][0]}`, `
