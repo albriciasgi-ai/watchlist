@@ -3,6 +3,27 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### Altagracia unificada + Suite + App 1 - 4 Diciembre 2026: Más Gráfico, y el VP Fijo con Dos Clics
+
+**Pedido:** quitar los botones de arriba a la derecha del gráfico de la suite menos pantalla completa y «VP fijo»; un VP fijo con dos puntos del gráfico, sin dibujar el rectángulo, en vivo y en el backtester (manual y global); y la fila de arriba de la app 15 plegada en un menú, con el gráfico más alto.
+
+**Cambios:**
+1. **Suite** (`ChartView.jsx`): sobre el gráfico solo pantalla completa y «VP fijo». `MiniChart` de App 1 suma `minimalButtons`, que App 1 no pasa: allá siguen todos los botones.
+2. **VP fijo con dos clics** (`MiniChart.jsx` y `FixedRangeProfilesManager.jsx` de App 1, que usan la suite y las dos ventanas de App 1):
+   - «Marcar dos puntos» en el gestor de «VP fijo»;
+   - un clic marca el inicio (queda una línea punteada) y otro el final, y el perfil se crea entre esas velas, sin rectángulo;
+   - arriba se lee qué clic falta, y Esc cancela.
+3. **App 15:** sin la barra de título de Windows. Queda una sola fila de 32 px con **☰ Altagracia ▾** (módulos, procesos y los menús), el módulo a la vista y los tres puntos de estado.
+4. **Manual:** `suite/grafico.md` y `app1/simulacion-encabezado.md`, al día.
+
+**IMPORTANTE:**
+- **Medido a 1366×768:** la página de la suite pasa de 693 a 736 px de alto.
+- **Probado en la app de prueba:** un VP fijo con dos clics en la suite en vivo y en el backtesting global de App 1, los dos con volumen real.
+- **Sin probar:** la Simulación manual (usa el mismo gráfico).
+- La app 15 se carga reiniciando la ventana desde la bandeja; arma sola las dos páginas.
+
+---
+
 ### Altagracia unificada (carpeta 15) - 3 Diciembre 2026: Sin Ventanas Negras
 
 **Pedido:** «se están abriendo con cierta frecuencia ventanas de terminal sin ningún mensaje, todo en negro».

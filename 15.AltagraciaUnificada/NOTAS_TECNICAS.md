@@ -187,3 +187,13 @@ Juntarlas en una sola página queda para después, si hace falta.
 - la barra pasa de 40 a 36 px.
 
 **Probado:** a 1366×768, la página pasa de 663 a 693 px de alto. Los dos botones abren su menú.
+
+## Sin barra de título: una fila de 32 px plegada en un menú (04/12)
+
+**Pedido:** que la fila de la barra (y la de título de Windows) «se colapse y se muestre como un drop down menú», y más alto el gráfico.
+
+**Cambio:**
+- las ventanas van sin barra de título (`titleBarStyle: 'hidden'`, `titleBarOverlay`). Windows dibuja sus botones encima de la barra, que se arrastra para mover la ventana (`-webkit-app-region: drag`);
+- la barra es una fila de 32 px: **☰ Altagracia ▾** (un menú con Tiempo real, Backtester, Procesos ▸ con el menú de cada uno, Altagracia ▸ y Ver ▸), el nombre del módulo a la vista y los tres puntos de estado (un clic abre el menú de cada proceso).
+
+**Probado** a 1366×768: la página de la suite pasa de 693 a 736 px de alto.

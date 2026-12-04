@@ -6,33 +6,32 @@
 <title>Barra</title>
 <link rel="stylesheet" href="comun.css">
 <style>
+  /* 04/12: una sola fila de 32 px que hace de barra de titulo. Se arrastra para mover la ventana; a la derecha quedan
+     los botones de Windows (minimizar, maximizar, cerrar), por eso el margen */
   html, body { height: 100%; }
-  body { display: flex; align-items: center; gap: 12px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--bar); overflow: hidden; user-select: none; }
-  .menus { display: flex; gap: 2px; }
-  .menu { border: 0; background: transparent; font: inherit; color: var(--ink); padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+  body { display: flex; align-items: center; gap: 10px; padding: 0 150px 0 6px; border-bottom: 1px solid var(--line); background: var(--bar); overflow: hidden; user-select: none; -webkit-app-region: drag; }
+  button { -webkit-app-region: no-drag; }
+  .menu { border: 0; background: transparent; font: inherit; color: var(--ink); padding: 3px 8px; border-radius: 4px; cursor: pointer; }
   .menu:hover { background: var(--bg); }
   .menu.brand { font-weight: 600; font-size: 13px; letter-spacing: .2px; }
-  .tabs { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px; }
-  .tab { border: 0; background: transparent; padding: 4px 12px; border-radius: 4px; font: inherit; color: var(--muted); cursor: pointer; }
-  .tab:hover { color: var(--ink); }
-  .tab.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
-  .tab .wait { color: var(--warn); margin-left: 4px; }
+  .mod { color: var(--muted); white-space: nowrap; }
+  .mod .wait { color: var(--warn); margin-left: 4px; }
   .spacer { flex: 1; }
-  .procs { display: flex; gap: 6px; }
-  .proc { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 2px 10px; cursor: pointer; font: inherit; color: var(--ink); white-space: nowrap; }
-  .proc:hover { border-color: var(--muted); }
-  .key { color: var(--muted); font-size: 11px; }
+  .procs { display: flex; gap: 4px; }
+  .proc { display: flex; align-items: center; gap: 5px; border: 1px solid transparent; background: transparent; border-radius: 10px; padding: 1px 7px; cursor: pointer; font: inherit; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .proc:hover { border-color: var(--line); color: var(--ink); }
   .proc.old::after { content: '↻'; color: var(--warn); margin-left: 2px; }
+  /* Lo de antes, que barra.js todavia usa: oculto */
+  .hidden { display: none; }
 </style>
 </head>
 <body>
-  <div class="menus">
-    <button class="menu brand" id="m-app" title="Menú (Alt)">Altagracia</button>
-    <button class="menu" id="m-ver">Ver</button>
-  </div>
-  <div class="tabs" role="tablist">
-    <button class="tab" id="tab-suite" role="tab" title="Ctrl+1">Tiempo real<span class="wait" id="wait-suite"></span></button>
-    <button class="tab" id="tab-app1" role="tab" title="Ctrl+2">Backtester<span class="wait" id="wait-app1"></span></button>
+  <button class="menu brand" id="m-main" title="Módulos, procesos y menús (Alt)">☰ Altagracia ▾</button>
+  <span class="mod" id="mod"></span>
+  <div class="hidden">
+    <button id="m-app"></button><button id="m-ver"></button>
+    <button id="tab-suite">Tiempo real<span id="wait-suite"></span></button>
+    <button id="tab-app1">Backtester<span id="wait-app1"></span></button>
   </div>
   <div class="spacer"></div>
   <div class="procs">

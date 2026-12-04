@@ -6,7 +6,7 @@ tipo: referencia
 titulo: El encabezado de la simulación manual
 capitulo: 02 · Simulación manual
 orden: 1
-actualizado: 2026-12-03
+actualizado: 2026-12-04
 captura: app1-encabezado.png
 archivos:
   - 1.Altagracia_Crypto_Backtester/Backtester/frontend/src/components/backtesting/BacktestingApp.jsx
@@ -35,3 +35,11 @@ La barra de arriba maneja el tiempo de la simulación y abre todo lo demás. El 
 - Espacio: reproducir y pausar.
 - «Una vela más»: hasta el cierre de la vela y pausa.
 - El número de cada marco: tus órdenes en él.
+
+## VP fijo con dos puntos
+
+El botón **VP fijo** de arriba a la derecha del gráfico (en la simulación manual y en el backtesting global) trae **Marcar dos puntos** (04/12/2026):
+
+1. Pulsa **VP fijo** y luego **Marcar dos puntos**.
+2. Haz clic donde empieza el rango y otro donde termina, sin dibujar un rectángulo.
+3. El perfil de volumen aparece entre esas dos velas. **Esc** cancela.
