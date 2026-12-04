@@ -176,7 +176,21 @@ test('el cuadro de la vela dice lo que leyó', () => {
 });
 
 test('velas con ancho por volumen: el volumen normal da el ancho de siempre, solo velas cerradas', () => {
-  assert.equal(volumeWidthFactor(1), 0.7);
+  assert.ok(Math.abs(volumeWidthFactor(1) - 0.7) < 0.01, 'lo normal, casi el ancho de siempre');
+  // Escala (04/12): desde 1 hasta 2, lo normal o menos es la más angosta y el doble llena el lugar
+  assert.equal(volumeWidthFactor(0.9, 1, 2), 0.25);
+  assert.equal(volumeWidthFactor(1, 1, 2), 0.25);
+  assert.equal(volumeWidthFactor(2, 1, 2), 1);
+  assert.ok(volumeWidthFactor(1.5, 1, 2) > 0.25 && volumeWidthFactor(1.5, 1, 2) < 1);
+  assert.equal(volumeWidthFactor(1, 2, 2), null, 'escala sin rango: ancho de siempre');
+  // La más ancha (04/12): con 1 no pasa de su lugar; con 1.6 el volumen muy alto sigue creciendo hasta 1.6
+  assert.equal(volumeWidthFactor(8, 0.15, 2, 1), 1);
+  assert.equal(volumeWidthFactor(8, 0.15, 2, 1.6), 1.6);
+  assert.ok(volumeWidthFactor(3, 0.15, 2, 1.6) > 1 && volumeWidthFactor(3, 0.15, 2, 1.6) < 1.6);
+  assert.equal(volumeWidthFactor(1, 0.15, 2, 1.6), volumeWidthFactor(1), 'lo normal no cambia');
+  assert.equal(cleanVpaConfig({ widthMax: 9 }).widthMax, 3);
+  assert.equal(cleanVpaConfig({}).widthMax, 1);
+  assert.deepEqual([cleanVpaConfig({ widthFrom: 3, widthTo: 2 }).widthFrom, cleanVpaConfig({ widthFrom: 3, widthTo: 2 }).widthTo], [0.15, 2]);
   assert.equal(volumeWidthFactor(4), 1);
   assert.equal(volumeWidthFactor(0.01), 0.25);
   assert.equal(volumeWidthFactor(NaN), null);

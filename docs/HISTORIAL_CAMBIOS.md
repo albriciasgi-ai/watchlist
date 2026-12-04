@@ -3,6 +3,20 @@
 Movido desde el `CLAUDE.md` de la raíz el 03/12/2026, sin cambios, para que no se cargue en cada llamada.
 Las entradas nuevas van arriba, con el mismo formato.
 
+### App 1 + Suite + App 15 - 4 Diciembre 2026: Lector VPA sin Histograma y Ancho por Volumen más Notorio
+
+**Pedido:** «poder apagar el histograma (que no aparezca abajo en el canvas) desde el modal» y «poder filtrar el volumen usado para el cálculo del ancho de las velas» con «Velas con ancho por volumen».
+
+**Cambios:**
+1. **Histograma abajo del gráfico** (`show.panel`, encendido de fábrica): apagado, `VPAIndicator.getHeight()` da 0 y el panel no ocupa lugar; las marcas y el ancho de las velas siguen. Antes «Medidor en el panel» solo quitaba las barras y el panel quedaba vacío.
+2. **Escala del ancho** (sale con el ancho por volumen encendido): de / a veces lo normal de su hora, de fábrica 0.15 y 2 (la curva de antes). Con el primero o menos, la vela más angosta; con el segundo o más, llena su lugar; en medio crece (`volumeWidthFactor(rv, from, to)` en `vpa.js`, `widthFrom` y `widthTo` fuera de `params`). Primero fue un filtro que dejaba las velas bajo el umbral con el ancho de siempre; el usuario pidió cambiarlo porque así una vela floja «se vería como si tuviera buen volumen». Con «de 1 a 2», lo normal o menos queda angosto y solo se ensancha el buen volumen.
+3. **La más ancha** (de fábrica 1 vez su lugar, hasta 3): pedido después, «que llene un poco más» con volumen muy alto. Pasado el segundo valor de la escala la vela sigue creciendo hasta ese tope; `MiniChart` dibuja esas velas al final, encima de sus vecinas. Con 1.6 y la escala de fábrica, 5 veces el volumen normal llega a 1.6.
+4. **Manual:** `app1/ind-vpa.md` con las opciones y el error común del panel que no se iba.
+
+**IMPORTANTE:**
+- Es el modal de App 1 (`VPASettings.jsx`), el mismo que usan la suite y la app 15: vale en las tres.
+- Revisado con esbuild, la lógica con Node y `vpa.parity.test.mjs` pasa (con los casos de la escala; lo normal da ahora 0.697 en vez de 0.7). **Sin probar en pantalla**; la captura `app1-ind-vpa-ajustes.png` del manual no muestra las opciones nuevas.
+
 ### Altagracia Trading Suite + App 15 - 4 Diciembre 2026: Aviso de Cada Posición por Telegram y Correo
 
 **Pedido:** «enviar mensajes a telegram y a un correo electrónico cada que se abra una posición, ya sea de manera manual, semiautomática o automática»; el correo con la información del trade y Telegram con la orden y la imagen del journal. Y revisar qué tipos de órdenes manda la app a Bybit.

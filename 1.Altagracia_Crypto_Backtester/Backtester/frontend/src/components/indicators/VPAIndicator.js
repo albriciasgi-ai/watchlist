@@ -27,6 +27,11 @@ class VPAIndicator extends IndicatorBase {
     this.marks = [];
   }
 
+  /** Sin el histograma (04/12) no ocupa panel: las marcas y el ancho de las velas siguen */
+  getHeight() {
+    return this.enabled && this.config.show.panel !== false ? this.height : 0;
+  }
+
   async fetchData() {
     return true;
   }
@@ -72,7 +77,7 @@ class VPAIndicator extends IndicatorBase {
     if (!this.reader) return null;
     return visibleCandles.map(candle => {
       const i = this.indexOf(candle.timestamp);
-      return i >= 0 ? volumeWidthFactor(this.reader.s.rv[i]) : null;
+      return i >= 0 ? volumeWidthFactor(this.reader.s.rv[i], this.config.widthFrom, this.config.widthTo, this.config.widthMax) : null;
     });
   }
 

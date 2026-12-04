@@ -4182,6 +4182,12 @@ La candidata de la fase 1: QB, 4h, a mercado, stop 1.5 ATR (máximo 8), objetivo
 - Vale en la simulación manual, el 2.º gráfico, el backtesting global y la suite, porque usan el mismo `MiniChart`.
 - Prueba en `vpa.parity.test.mjs` (8).
 - **Probado en pantalla** con una copia aislada en BTC 4h, midiendo los cuerpos en el lienzo: apagada, 91 de 105 miden 5 px; encendida, 3, 5 o 7 px según el volumen.
+- **Escala del ancho (04/12):** `config.widthFrom` y `config.widthTo` (de fábrica 0.15 y 2), fuera de `params` para no rehacer el lector. `volumeWidthFactor(rv, from, to)` = 0.25 + 0.75 × (√rv − √from) / (√to − √from), entre 0.25 y 1: con 0.15 y 2 es casi la curva de antes (lo normal da 0.697 en vez de 0.7). Se descartó un filtro que dejaba las velas bajo el umbral con el ancho de siempre: una vela floja parecía de buen volumen al lado de las angostas. `cleanVpaConfig` los limita a 0-10 y 0.1-50 y, si el segundo no queda arriba del primero, vuelve a los de fábrica. Casos en `vpa.parity.test.mjs`.
+- **La más ancha (04/12):** `config.widthMax` (1 a 3, de fábrica 1) y cuarto argumento de `volumeWidthFactor`: la misma fórmula sigue pasado `to` hasta `max` veces su lugar. `MiniChart` dibuja las velas en dos pasadas (`drawCandle`): primero las de factor ≤ 1 y luego las que pasan de su lugar, para que queden encima de sus vecinas (tapan parte de sus mechas).
+
+### Histograma apagable (04/12)
+
+- `show.panel` (encendido de fábrica). `VPAIndicator.getHeight()` da 0 sin él, y `IndicatorManager.getPanels()` / `getTotalHeight()` lo dejan fuera: el panel no ocupa lugar. Las marcas y el ancho de las velas siguen. «Medidor en el panel» (`show.meter`) solo quita las barras.
 
 ### Etapa VPA del Gimnasio (21/11)
 

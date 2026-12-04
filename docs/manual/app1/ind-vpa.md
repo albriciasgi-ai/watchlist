@@ -51,7 +51,9 @@ Los elementos, con su signo:
 
 También:
 
-- **Qué se dibuja:** el medidor, los elementos sobre las velas, el ancho de vela por volumen (apagado) y una casilla por elemento.
+- **Qué se dibuja:** el histograma abajo del gráfico (apagado, el panel no ocupa lugar y las marcas siguen), el medidor, los elementos sobre las velas, el ancho de vela por volumen (apagado) y una casilla por elemento.
+- **Escala del ancho** (sale con el ancho por volumen encendido): **de 0.15 a 2** veces lo normal de su hora. Con el primero o menos, la vela más angosta; con el segundo o más, llena su lugar; en medio crece con el volumen (lo normal queda con el ancho de siempre). Subir el primero, por ejemplo a **1**, angosta todas las velas de volumen flojo y deja anchas solo las de buen volumen: ninguna vela floja queda con un ancho que parezca de buen volumen.
+- **La más ancha** (de fábrica **1** vez su lugar): con más, pasado el segundo valor de la escala la vela sigue creciendo hasta ese tope y se dibuja encima de sus vecinas. Con la escala de fábrica y **1.6**: 3 veces el volumen normal da 1.23, y 5 veces o más, 1.6.
 - **Medido (fase 1, hasta 2023):** lo que se comprobó.
 
 Elementos: la ruptura mira el rango de las **20** velas anteriores (de alto máximo 6 ATR); el retroceso, **8** velas; la prueba, **20**; el frenado, **3**; el clímax, **6**.
@@ -73,6 +75,7 @@ Compara el volumen de las **velas principales** de la tendencia con el de la res
 - **El VPA no lee las primeras velas:** necesita 5 días de esa misma hora antes.
 - **Cambiar un ajuste no se ve:** los dos modales aplican con **Aplicar y cerrar**; **Restablecer** solo llena el modal con los de fábrica.
 - **Esperar una dirección del rombo:** solo avisa de menos continuidad.
+- **El panel del VPA no se va al apagar «Medidor en el panel»:** esa casilla solo quita las barras; el panel entero se quita con **Histograma abajo del gráfico**.
 
 ## Cómo funciona por dentro
 
