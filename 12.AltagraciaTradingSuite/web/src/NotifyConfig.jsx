@@ -16,6 +16,11 @@ const GROUPS = [
   ['auto', 'Automática', 'La automática de la central'],
   ['other', 'Otras alertas', 'Watchlist, Analizador, Order Flow o una posición abierta fuera del bot'],
 ];
+const EVENTS = [
+  ['open', 'Aperturas', 'La orden con la imagen de apertura del journal'],
+  ['close', 'Cierres', 'El resultado (USDT y R), la salida y la duración, con la imagen de cierre'],
+];
+const signed = (v, digits = 2) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(digits)}`;
 const when = (ms) => (ms ? new Date(ms).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
 function Switch({ on, label, onClick, disabled }) {
@@ -72,6 +77,7 @@ export default function NotifyConfig({ active }) {
   };
   if (!data) return <div className="ux-muted">{error ? `No se pudo leer los avisos: ${error}` : 'Leyendo los avisos…'}</div>;
   const { telegram, email, groups } = data.config;
+  const events = data.config.events || { open: true, close: true };
   const status = data.status || {};
   const setT = (k) => (e) => setTg(f => ({ ...f, [k]: e.target.value }));
   const setM = (k) => (e) => setMail(f => ({ ...f, [k]: e.target.value }));
@@ -104,9 +110,9 @@ export default function NotifyConfig({ active }) {
   return (
     <div className="ux-col ux-gap-12">
       <span className="ux-small ux-muted">
-        Cada vez que se abre una posición, el servidor de la suite manda un aviso: a Telegram la orden con la imagen de apertura
-        del journal, y al correo todo lo que se sabe del trade (con la imagen adjunta). Espera la imagen hasta 75 s; con la app cerrada
-        no hay imagen y el aviso sale igual, solo con el texto.
+        Cada vez que se abre o se cierra una posición, el servidor de la suite manda un aviso: a Telegram la orden (o su resultado)
+        con la imagen del journal, y al correo todo lo que se sabe del trade (con la imagen adjunta). Espera la imagen hasta 75 s;
+        con la app cerrada no hay imagen y el aviso sale igual, solo con el texto.
         {status.last_error ? <> · <span className="ux-down">el bot no responde: {status.last_error}</span></> : null}
       </span>
 
@@ -172,7 +178,15 @@ export default function NotifyConfig({ active }) {
       </section>
 
       <section className="ux-card ux-section">
-        <h2 className="ux-h2">Qué aperturas se avisan</h2>
+        <h2 className="ux-h2">Qué se avisa</h2>
+        {EVENTS.map(([id, label, text]) => (
+          <div key={id} className="ux-row ux-gap-8">
+            <Switch on={events[id]} label={`${label}: ${events[id] ? 'se avisan' : 'no se avisan'}`} disabled={busy}
+              onClick={() => save({ events: { [id]: !events[id] } }, `${label}: ${events[id] ? 'sin aviso' : 'con aviso'}.`)} />
+            <div className="ux-col ux-grow"><b>{label}</b><span className="ux-small ux-muted">{text}</span></div>
+          </div>
+        ))}
+        <span className="ux-small ux-muted">De qué origen:</span>
         {GROUPS.map(([id, label, text]) => (
           <div key={id} className="ux-row ux-gap-8">
             <Switch on={groups[id]} label={`${label}: ${groups[id] ? 'se avisa' : 'no se avisa'}`} disabled={busy}
@@ -187,7 +201,9 @@ export default function NotifyConfig({ active }) {
         {!(status.sent || []).length && <span className="ux-small ux-muted">Todavía ninguno.</span>}
         {(status.sent || []).map((s) => (
           <div key={`${s.trade_id}-${s.at}`} className="ux-small">
-            <b>{when(s.at)}</b> · {s.side === 'Buy' ? 'Long' : 'Short'} {s.symbol} · {GROUPS.find(g => g[0] === s.group)?.[1] || s.group}
+            <b>{when(s.at)}</b> · {s.event === 'close' ? 'Cierre' : 'Apertura'} · {s.side === 'Buy' ? 'Long' : 'Short'} {s.symbol}
+            {s.event === 'close' && typeof s.pnl === 'number' ? <> · <span className={s.pnl >= 0 ? 'ux-up' : 'ux-down'}>{signed(s.pnl)} USDT{typeof s.r === 'number' ? ` (${signed(s.r)} R)` : ''}</span></> : null}
+            {' · '}{GROUPS.find(g => g[0] === s.group)?.[1] || s.group}
             {' · '}{s.image ? 'con imagen' : 'sin imagen'}
             {s.telegram ? <> · Telegram: <span className={s.telegram === 'enviado' ? 'ux-up' : 'ux-down'}>{s.telegram}</span></> : null}
             {s.email ? <> · Correo: <span className={s.email === 'enviado' ? 'ux-up' : 'ux-down'}>{s.email}</span></> : null}

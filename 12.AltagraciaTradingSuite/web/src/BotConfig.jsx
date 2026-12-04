@@ -456,7 +456,7 @@ export default function BotConfig({ active = true, section = 'monedas', onSectio
     cuentas: accounts.error ? 'sin respuesta' : `${list.length} · activa: ${activeAccount?.name || '—'}`,
     alpaca: 'Cuenta paper o live, datos en vivo y ejecutor',
     celulares: mobile.error ? 'sin respuesta' : `${devices.length === 1 ? '1 emparejado' : `${devices.length} emparejados`} · puerta ${mobile.data?.gate?.enabled ? 'encendida' : 'apagada'}`,
-    avisos: 'Cada posición abierta, con su imagen',
+    avisos: 'Aperturas y cierres, con su imagen',
     ejecucion: !settings ? '…' : settings.use_integrated_tpsl ? 'Integrado: TP y SL con la orden' : 'Secuencial: orden y luego TP y SL',
   };
   const account = accountInfo(pulse.overview?.status?.account, pulse.overview?.status?.mode);

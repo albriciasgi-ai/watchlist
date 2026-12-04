@@ -86,7 +86,7 @@ Sirve también cuando Bybit cambia el tick de una moneda.
 
 ## Avisos por Telegram y correo
 
-Cada vez que se abre una posición (desde el panel, con un ticket de la central, con la automática o por la alerta de otra app), el servidor de la suite avisa:
+Cada vez que se abre o se cierra una posición (desde el panel, con un ticket de la central, con la automática o por la alerta de otra app), el servidor de la suite avisa:
 
 - **Telegram:** la orden en pocas líneas (lado, moneda, origen, cuenta, entrada, SL, TP, riesgo y R:B) con la **imagen de apertura** del journal. Si esa no llega, va la de la decisión del panel; sin ninguna, solo el texto («sin imagen del journal»).
 - **Correo:** todo lo que se sabe del trade al abrir: la orden, el tamaño y el apalancamiento, el stop y el objetivo con su % y su riesgo en USDT, la orden decidida en el panel, la nota y los niveles elegidos, o la señal de la central con su estrategia y su vela. La imagen va adjunta.
@@ -100,8 +100,9 @@ Cada vez que se abre una posición (desde el panel, con un ticket de la central,
 1. En tu cuenta de Google, con la verificación en dos pasos, crea una **contraseña de aplicación**.
 2. **Avisos › Correo electrónico**: `smtp.gmail.com`, puerto **587**, **STARTTLS**, tu correo como usuario, la contraseña de aplicación y a quién enviar. «Remitente» es opcional: un nombre («Altagracia»), un correo o los dos («Altagracia <tu@gmail.com>»). Con un servicio como **Brevo**, cuyo usuario no es un correo tuyo, pon ahí el remitente que verificaste en Brevo: si no, Gmail suele mandarlo a spam. **Enviar prueba** (guarda antes lo escrito) y enciende el interruptor.
 
-- **Qué aperturas se avisan:** Manual, Semiautomática, Automática y Otras alertas, cada una con su interruptor.
-- **Últimos avisos:** cada aviso con su hora, si llevó imagen y si Telegram y el correo salieron (o por qué fallaron).
+- **Al cerrar**, con el mismo formato: el resultado neto en USDT y en R (✅ o ❌), la salida, por dónde salió (stop, objetivo u otra), la duración, la entrada y el movimiento a favor, con la **imagen de cierre** del journal. El correo trae además el stop y el objetivo iniciales y el riesgo.
+- **Qué se avisa:** Aperturas y Cierres, cada uno con su interruptor; y de qué origen: Manual, Semiautomática, Automática y Otras alertas.
+- **Últimos avisos:** cada aviso con su hora, si es apertura o cierre (con su resultado), si llevó imagen y si Telegram y el correo salieron (o por qué fallaron).
 - El aviso espera la imagen hasta **75 s**. La imagen la toma la página (también la de una moneda que no está a la vista): con la app cerrada no hay imagen y el aviso sale con el texto. Con la suite cerrada no hay aviso: al volver avisa lo abierto en los últimos 15 minutos, no lo anterior.
 - Un canal que falla se reintenta una vez a los 10 s y no frena al otro.
 
@@ -126,4 +127,4 @@ Cada vez que se abre una posición (desde el panel, con un ticket de la central,
 - Precisión: «Leer otra vez» en el editor.
 - Límite diario 0 = sin límite.
 - Central bloqueada = la semiautomática no abre nada.
-- Avisos: Telegram con la imagen de apertura, correo con todo el trade; espera la imagen 75 s.
+- Avisos: al abrir y al cerrar; Telegram con la imagen del journal, correo con todo el trade; espera la imagen 75 s.

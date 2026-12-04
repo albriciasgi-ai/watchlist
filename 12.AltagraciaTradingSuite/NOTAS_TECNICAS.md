@@ -2718,6 +2718,7 @@ la imagen del journal, y al correo con la información del trade.
 - **Ajustes:** `data/notify/config.json` (token y clave en claro en este PC; `GET /api/notify` solo dice si están).
   `POST /api/notify/config` (`GUARDAR_AVISOS`; un secreto vacío deja el guardado) y `POST /api/notify/test`
   (`ENVIAR_AVISO_PRUEBA`, con un trade de ejemplo). Lo enviado, en `data/notify/sent.jsonl` (últimos 20 en la página).
+- **Cierres (04/12, pedido del usuario):** `status == "closed"` nuevo (y `closed_at` de menos de 15 min) da `("close", id)`; espera la imagen `close` y manda `close_summary` (P&L neto y R del bot, salida, «salida por» comparando la salida con el SL y el TP a 0.15 %, duración). Si abrió y cerró entre dos lecturas, el cierre espera el aviso de apertura. `seen.json` pasa a `{"open", "closed"}`; el de antes toma los cierres como base. Interruptores `events.open` y `events.close`.
 - **Página:** Bot › Configuración › «Avisos (Telegram y correo)» (`web/src/NotifyConfig.jsx`).
 - **Pruebas:** `tests/notify_checks.py` (26): base, grupos, imagen, sin imagen, canal caído, secretos, Telegram falso
   (`httpx.MockTransport`) y SMTP falso. `run_checks.py` corre con `SUITE_NOTIFY=0`. La sección se vio en el navegador con
