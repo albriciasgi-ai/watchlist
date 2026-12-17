@@ -1,14 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './RejectionPatternSettings.css';
 import { API_BASE_URL } from '../config.js';
-import { OF_ELEMENTS } from './indicators/ofElements.js';
+import { OF_ELEMENTS, OF_GROUPS } from './indicators/ofElements.js';
 import {
   SETUP_LIBRARY, SETUP_MODES, allRecipes, cleanRecipe, recipeCore, recipeLabel, recipeText, recipeVersion, recipeVersions,
-  reserveDate, reserveMs, saveSetupsConfig, withVersion
+  reserveDate, reserveMs, saveSetupsConfig, withVersion, MAX_SETUP_WINDOW, MAX_ENTRY_BARS, MAX_SLOTS,
+  MIN_EMA_PERIOD, MAX_EMA_PERIOD, DEFAULT_EMA_PERIOD, cleanEmaPeriod, GROUP_DIRS
 } from './indicators/ofSetups.js';
 
 const FILTERS = [['all', 'Todos'], ['active', 'Activos'], ['giro', 'Giro'], ['continuación', 'Continuación'], ['custom', 'Propios']];
-const CODES_HINT = Object.entries(OF_ELEMENTS).map(([code, info]) => `${code} ${info.name}`).join(' · ');
+// Los elementos por familia (zonas, giro, continuación, tabla de la vela), sin los retirados
+const CODES_BY_FAMILY = OF_GROUPS.map(([key, label, description]) => ({
+  key, label, description,
+  items: Object.entries(OF_ELEMENTS).filter(([, info]) => info.group === key && !info.retired).map(([code, info]) => `${code} ${info.name}`)
+}));
+const FAMILY_SHORT = { zones: 'Zonas', turn: 'Giro', trend: 'Continuación', table: 'Tabla' };
+const familiesOf = (text) => [...new Set(text.split('|').map(code => OF_ELEMENTS[code.trim().toUpperCase()]?.group).filter(Boolean))];
+const familyText = (text) => familiesOf(text).map(key => FAMILY_SHORT[key]).join(' / ');
 
 const realDate = (ms) => new Date(ms).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
@@ -43,12 +51,26 @@ function CheckLine({ checks }) {
   );
 }
 
+/** Grupos seguidos 0..n-1, en su orden, y sus mínimos con la misma renumeración (los grupos sin casillas desaparecen) */
+function normalizeGroups(slots, groupMins = {}, groupDirs = {}) {
+  const groupOf = slot => Math.max(0, Math.min(3, Number(slot.group) || 0));
+  const used = [...new Set(slots.map(groupOf))].sort((a, b) => a - b);
+  const index = new Map(used.map((group, n) => [group, n]));
+  const mins = {};
+  const dirs = {};
+  used.forEach((group, n) => {
+    if (groupMins?.[group] !== undefined) mins[n] = groupMins[group];
+    if (groupDirs?.[group] !== undefined) dirs[n] = groupDirs[group];
+  });
+  return { slots: slots.map(slot => ({ ...slot, group: index.get(groupOf(slot)) })), groupMins: mins, groupDirs: dirs };
+}
+
 /** Editor de una receta: casillas, modo, ventana y filtros */
 function RecipeEditor({ recipe, versions, onSave, onSaveAsNew, onCancel }) {
-  const [draft, setDraft] = useState(() => ({
-    ...recipe,
-    slots: recipe.slots.map(slot => ({ text: slot.codes.join('|'), group: slot.group }))
-  }));
+  const [draft, setDraft] = useState(() => {
+    const slots = recipe.slots.map(slot => ({ text: slot.codes.join('|'), group: slot.group }));
+    return { ...recipe, ...normalizeGroups(slots, recipe.groupMins, recipe.groupDirs) };
+  });
   const [error, setError] = useState(null);
   const set = (key, value) => setDraft(previous => ({ ...previous, [key]: value }));
   const setNested = (key, field, value) => setDraft(previous => ({ ...previous, [key]: { ...previous[key], [field]: value } }));
@@ -70,6 +92,16 @@ function RecipeEditor({ recipe, versions, onSave, onSaveAsNew, onCancel }) {
     return recipeOut;
   };
 
+  const grouped = draft.mode === 'groups' || draft.mode === 'sequence';
+  const sequence = draft.mode === 'sequence';
+  const groupIds = [...new Set(draft.slots.map(slot => Number(slot.group) || 0))].sort((a, b) => a - b);
+  const applySlots = slots => setDraft(previous => ({ ...previous, ...normalizeGroups(slots, previous.groupMins, previous.groupDirs) }));
+  const addSlot = group => draft.slots.length < MAX_SLOTS && applySlots([...draft.slots, { text: '', group }]);
+  const removeSlot = index => applySlots(draft.slots.filter((_, j) => j !== index));
+  const removeGroup = group => applySlots(draft.slots.filter(slot => (Number(slot.group) || 0) !== group));
+  const moveSlot = (index, group) => applySlots(draft.slots.map((slot, j) => (j === index ? { ...slot, group } : slot)));
+  const groupName = n => (sequence ? `Paso ${n + 1}${n === groupIds.length - 1 && groupIds.length > 1 ? ' · dispara' : ''}` : `Grupo ${n + 1}`);
+
   return (
     <div className="settings-section" style={{ border: '1px solid #90A4AE', borderRadius: 6, padding: 10 }}>
       <h4>{recipe.builtin ? `Editar ${recipeLabel(recipe)}` : 'Receta propia'}</h4>
@@ -87,26 +119,85 @@ function RecipeEditor({ recipe, versions, onSave, onSaveAsNew, onCancel }) {
         </select>
       </div>
       {draft.mode === 'threshold' && (
-        <div className="setting-row"><label>Mínimo de casillas</label><input type="number" min="1" max="6" value={draft.min} onChange={(e) => set('min', e.target.value)} /></div>
+        <div className="setting-row"><label>Mínimo de casillas</label><input type="number" min="1" max={MAX_SLOTS} value={draft.min} onChange={(e) => set('min', e.target.value)} /></div>
       )}
       <div className="setting-row">
         <label>Ventana (velas)</label>
-        <input type="number" min="1" max="5" value={draft.window} onChange={(e) => set('window', e.target.value)} />
+        <input type="number" min="1" max={MAX_SETUP_WINDOW} value={draft.window} onChange={(e) => set('window', e.target.value)} />
         <span className="hint">1 = misma vela. La vela que dispara siempre aporta un voto.</span>
       </div>
-      <p className="hint" style={{ margin: '6px 0' }}>Casillas: uno o más códigos separados por "|" (cualquiera vale). En grupos o secuencia, el número de grupo ordena los pasos: el último grupo es el que dispara.</p>
-      {draft.slots.map((slot, k) => (
-        <div key={k} style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-          <input type="text" value={slot.text} onChange={(e) => setSlot(k, 'text', e.target.value)} style={{ flex: 1 }} placeholder="SW|BR" />
-          {(draft.mode === 'groups' || draft.mode === 'sequence') && (
-            <input type="number" min="0" max="3" value={slot.group} onChange={(e) => setSlot(k, 'group', e.target.value)} style={{ width: 50 }} title="Grupo" />
+      <p className="hint" style={{ margin: '6px 0' }}>
+        Casillas: cada una acepta uno o más códigos separados por "|" (basta con que aparezca cualquiera) y cuenta como una sola casilla.
+        {' La dirección de los elementos es relativa al setup: a favor = la misma, en contra = la opuesta (en un setup alcista, un giro suele buscarse con elementos bajistas) e indistinto = cualquiera.'}
+        {grouped ? ' Cada grupo es un paso: las casillas de un mismo grupo se buscan juntas y cada grupo tiene su mínimo. Para pedir 2 de 3 elementos, ponlos en casillas separadas dentro del mismo grupo y pon mínimo 2.' : ''}
+      </p>
+      {!grouped && (
+        <>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+            <span className="hint">Elementos</span>
+            <select value={draft.groupDirs?.[0] || 'with'} onChange={(e) => setNested('groupDirs', 0, e.target.value)} title="Dirección de los elementos respecto al setup">
+              {GROUP_DIRS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </div>
+          {draft.slots.map((slot, k) => (
+            <div key={k} style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+              <input type="text" value={slot.text} onChange={(e) => setSlot(k, 'text', e.target.value)} style={{ flex: 1 }} placeholder="SW|BR" />
+              <span className="hint" style={{ fontSize: 10, whiteSpace: 'nowrap', minWidth: 70 }} title="Familia del elemento">{familyText(slot.text)}</span>
+              <button className="btn-secondary" onClick={() => removeSlot(k)}>×</button>
+            </div>
+          ))}
+          {draft.slots.length < MAX_SLOTS && <button className="btn-secondary" onClick={() => addSlot(0)}>+ Casilla</button>}
+        </>
+      )}
+      {grouped && (
+        <>
+          {sequence && <p className="hint" style={{ margin: '4px 0' }}>Los pasos van en orden dentro de la ventana; el último dispara y debe cumplirse en la vela de disparo. Un solo grupo = todo en la misma vela.</p>}
+          {groupIds.map((group, n) => {
+            const members = draft.slots.map((slot, k) => ({ slot, k })).filter(({ slot }) => (Number(slot.group) || 0) === group);
+            const filled = members.filter(({ slot }) => slot.text.trim()).length;
+            const families = new Set(members.flatMap(({ slot }) => familiesOf(slot.text)));
+            const mixed = families.has('turn') && families.has('trend');
+            return (
+              <div key={group} style={{ border: '1px solid #B0BEC5', borderRadius: 6, padding: 8, marginBottom: 8 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
+                  <strong>{groupName(n)}</strong>
+                  <span className="hint">deben cumplirse</span>
+                  <input type="number" min="1" max={Math.max(1, filled)} value={draft.groupMins?.[group] ?? 1} onChange={(e) => setNested('groupMins', group, e.target.value)} style={{ width: 56 }} />
+                  <span className="hint">de {filled} {filled === 1 ? 'casilla' : 'casillas'} · elementos</span>
+                  <select value={draft.groupDirs?.[group] || 'with'} onChange={(e) => setNested('groupDirs', group, e.target.value)} title="Dirección de los elementos de este grupo respecto al setup">
+                    {GROUP_DIRS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                  {mixed && <span className="hint" style={{ color: '#E65100' }}>mezcla giro y continuación (suelen ir en direcciones opuestas: sepáralos en pasos)</span>}
+                  {groupIds.length > 1 && <button className="btn-secondary" style={{ marginLeft: 'auto' }} onClick={() => removeGroup(group)}>Quitar {sequence ? 'paso' : 'grupo'}</button>}
+                </div>
+                {members.map(({ slot, k }) => (
+                  <div key={k} style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+                    <input type="text" value={slot.text} onChange={(e) => setSlot(k, 'text', e.target.value)} style={{ flex: 1 }} placeholder="SW|BR" />
+              <span className="hint" style={{ fontSize: 10, whiteSpace: 'nowrap', minWidth: 70 }} title="Familia del elemento">{familyText(slot.text)}</span>
+                    {groupIds.length > 1 && (
+                      <select value={group} onChange={(e) => moveSlot(k, Number(e.target.value))} title="Mover a otro grupo" style={{ width: 110 }}>
+                        {groupIds.map((id, i) => <option key={id} value={id}>{groupName(i).replace(' · dispara', '')}</option>)}
+                      </select>
+                    )}
+                    <button className="btn-secondary" onClick={() => removeSlot(k)}>×</button>
+                  </div>
+                ))}
+                {draft.slots.length < MAX_SLOTS && <button className="btn-secondary" onClick={() => addSlot(group)}>+ Casilla en este {sequence ? 'paso' : 'grupo'}</button>}
+              </div>
+            );
+          })}
+          {!groupIds.length && draft.slots.length < MAX_SLOTS && <button className="btn-secondary" onClick={() => addSlot(0)}>+ Casilla</button>}
+          {groupIds.length > 0 && groupIds.length < 4 && draft.slots.length < MAX_SLOTS && (
+            <button className="btn-secondary" onClick={() => addSlot(groupIds.length)}>+ {sequence ? 'Paso' : 'Grupo'}</button>
           )}
-          <button className="btn-secondary" onClick={() => set('slots', draft.slots.filter((_, j) => j !== k))}>×</button>
-        </div>
-      ))}
-      {draft.slots.length < 6 && <button className="btn-secondary" onClick={() => set('slots', [...draft.slots, { text: '', group: 0 }])}>+ Casilla</button>}
-      <p className="hint" style={{ margin: '6px 0', fontSize: 10 }}>{CODES_HINT}</p>
-      <div className="setting-row"><label className="checkbox-label"><input type="checkbox" checked={!!draft.momentum} onChange={(e) => set('momentum', e.target.checked)} />Momentum: EMA 14 con pendiente a favor y el precio de su lado</label></div>
+        </>
+      )}
+      <div className="hint" style={{ margin: '6px 0', fontSize: 10 }}>
+        {CODES_BY_FAMILY.map(family => (
+          <p key={family.key} style={{ margin: '2px 0' }} title={family.description}><strong>{family.label}:</strong> {family.items.join(' · ')}</p>
+        ))}
+      </div>
+      <div className="setting-row"><label className="checkbox-label"><input type="checkbox" checked={!!draft.momentum} onChange={(e) => set('momentum', e.target.checked)} />Momentum: EMA con pendiente a favor y el precio de su lado (el periodo se cambia arriba, en «EMA»)</label></div>
       <div className="setting-row">
         <label className="checkbox-label"><input type="checkbox" checked={!!draft.swing?.on} onChange={(e) => setNested('swing', 'on', e.target.checked)} />Swing: mínimo o máximo de</label>
         <input type="number" min="2" max="20" value={draft.swing?.bars ?? 5} onChange={(e) => setNested('swing', 'bars', e.target.value)} style={{ width: 50 }} />
@@ -119,7 +210,7 @@ function RecipeEditor({ recipe, versions, onSave, onSaveAsNew, onCancel }) {
         <label className="checkbox-label"><input type="checkbox" checked={!!draft.entry?.on} onChange={(e) => setNested('entry', 'on', e.target.checked)} />Confirmar la entrada: el precio avanza</label>
         <input type="number" min="0.05" max="3" step="0.05" value={draft.entry?.atr ?? 0.25} onChange={(e) => setNested('entry', 'atr', e.target.value)} style={{ width: 60 }} />
         <span className="hint">ATR a favor dentro de</span>
-        <input type="number" min="1" max="5" value={draft.entry?.bars ?? 2} onChange={(e) => setNested('entry', 'bars', e.target.value)} style={{ width: 50 }} />
+        <input type="number" min="1" max={MAX_ENTRY_BARS} value={draft.entry?.bars ?? 2} onChange={(e) => setNested('entry', 'bars', e.target.value)} style={{ width: 50 }} />
         <span className="hint">velas</span>
       </div>
       {versions?.length > 0 && (
@@ -178,7 +269,7 @@ const OrderFlowSetupsSettings = ({ symbol, indicator, onApply, onClose }) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          interval: String(indicator.tfMinutes), recipe, known_until: Math.round(indicator.clock || Date.now()),
+          interval: String(indicator.tfMinutes), recipe: { ...recipe, emaPeriod: cleanEmaPeriod(config.emaPeriod) }, known_until: Math.round(indicator.clock || Date.now()),
           target: indicator.config.target / 100, vol_filter: indicator.config.volFilter, ...rules,
           reserve_ms: reserveMs(config), validation: final, version: recipeVersion(config, recipe.id)
         })
@@ -260,7 +351,7 @@ const OrderFlowSetupsSettings = ({ symbol, indicator, onApply, onClose }) => {
   });
 
   const handleApply = () => {
-    const clean = { ...config, sortedBy: undefined };
+    const clean = { ...config, emaPeriod: cleanEmaPeriod(config.emaPeriod), sortedBy: undefined };
     saveSetupsConfig(symbol, clean);
     onApply(clean);
     onClose();
@@ -295,6 +386,8 @@ const OrderFlowSetupsSettings = ({ symbol, indicator, onApply, onClose }) => {
               <input type="number" min="4" max="500" value={rules.horizon} onChange={(e) => setRules({ ...rules, horizon: Number(e.target.value) })} style={{ width: 70 }} />
               <span className="hint">Fecha de corte (UTC)</span>
               <input type="date" value={reserveDate(config)} onChange={(e) => e.target.value && setConfig(previous => ({ ...previous, reserve: e.target.value }))} />
+              <span className="hint" title="La EMA que dibuja el indicador y la del momentum de los setups">EMA (periodos)</span>
+              <input type="number" min={MIN_EMA_PERIOD} max={MAX_EMA_PERIOD} value={config.emaPeriod ?? DEFAULT_EMA_PERIOD} onChange={(e) => setConfig(previous => ({ ...previous, emaPeriod: e.target.value }))} style={{ width: 60 }} />
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               {FILTERS.map(([key, label]) => (

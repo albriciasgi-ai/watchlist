@@ -60,8 +60,9 @@ const VPASettings = ({ symbol, indicator, onApply, onClose }) => {
           <div className="settings-section">
             <h4>Qué es</h4>
             <span className="hint" style={{ display: 'block' }}>
-              El Volume Price Analysis de Anna Coulling con reglas propias. Cada vela se compara con lo normal de su misma hora en los días anteriores
-              (volumen y rango); en los elementos, un volumen alto lo es también frente a las 20 velas anteriores, y una vela ancha con volumen alto es
+              El Volume Price Analysis de Anna Coulling con reglas propias. Cada vela se compara con lo normal (volumen y rango), y hay dos formas
+              de medir lo normal que se pueden ver a la vez para compararlas: contra la mediana de las velas anteriores, o contra la de su misma hora en los
+              días anteriores. En los elementos, un volumen alto lo es también frente a las velas anteriores, y una vela ancha con volumen alto es
               esfuerzo con resultado. Cada lectura es un grado de 0 a
               100%: esfuerzo sin resultado (mucho volumen, poco rango), resultado sin esfuerzo
               (mucho rango, poco volumen), estrella, martillo, hanging man, doji y esfuerzo que se agota. Todas suman evidencia a un medidor que se
@@ -71,8 +72,17 @@ const VPASettings = ({ symbol, indicator, onApply, onClose }) => {
 
           <div className="settings-section">
             <h4>Lo normal y el tramo</h4>
-            {number('days', 'Días que se comparan', 1, 'Mediana de esa misma hora en estos días. En 1D, de los días anteriores.')}
-            {number('minDays', 'Días mínimos', 1, 'Antes de tenerlos la vela no se lee.')}
+            <div className="setting-row">
+              <label>Referencia del medidor y del ancho de las velas</label>
+              <select value={values.params.volRef} onChange={(e) => setParam('volRef', e.target.value)}>
+                <option value="hour">Misma hora de los días anteriores</option>
+                <option value="recent">Velas anteriores</option>
+              </select>
+              <span className="hint">Solo elige con cuál se calculan el medidor del panel y el ancho de las velas. Las marcas sobre el precio de las dos formas se activan abajo, en «Qué se dibuja».</span>
+            </div>
+            {number('days', 'Días que se comparan', 1, 'Forma por hora: mediana de esa misma hora en estos días. En 1D, de los días anteriores.')}
+            {number('minDays', 'Días mínimos', 1, 'Forma por hora: antes de tenerlos la vela no se lee.')}
+            {number('nearBars', 'Velas anteriores que se comparan', 1, 'Forma por velas: mediana de estas velas (mínimo 5 en esa forma). En la forma por hora, un volumen alto también debe serlo frente a ellas; con 0 no se pide.')}
             {number('legAtr', 'Giro del tramo (ATR)', 0.5, 'El tramo cambia cuando un cierre se aleja esto de su extremo (como el Volumen de Respuesta).')}
           </div>
 
@@ -101,8 +111,17 @@ const VPASettings = ({ symbol, indicator, onApply, onClose }) => {
             <h4>Qué se dibuja</h4>
             {check('panel', 'Histograma abajo del gráfico (apagado, el panel no ocupa lugar; las marcas y el ancho de las velas siguen)')}
             {check('meter', 'Medidor en el panel')}
-            {check('marks', 'Elementos sobre las velas (verde: fuerza, rojo: debilidad; más opaco, más grado)')}
-            {check('widthByVolume', 'Velas con ancho por volumen (más ancha, más volumen frente a lo normal de su hora; la de siempre es el volumen normal)')}
+            {check('marks', 'Elementos sobre las velas (más opaco, más grado)')}
+            {values.show.marks && (
+              <div style={{ marginLeft: 22 }}>
+                {check('refRecent', 'Detección por velas anteriores (el signo solo: verde fuerza, rojo debilidad)')}
+                {check('refHour', 'Detección por misma hora (el signo dentro de un círculo negro: celeste fuerza, naranja debilidad)')}
+                <span className="hint" style={{ display: 'block', marginBottom: 6 }}>
+                  Con las dos activas se dibujan a la vez, una tras otra en la misma vela, para ver dónde coinciden y dónde no. Cada marca dice en su cuadro con qué referencia salió.
+                </span>
+              </div>
+            )}
+            {check('widthByVolume', 'Velas con ancho por volumen (más ancha, más volumen frente a lo normal según la referencia elegida arriba; la de siempre es el volumen normal)')}
             {values.show.widthByVolume && (<>
               <div className="setting-row">
                 <label>Escala del ancho: de la más angosta a la más ancha</label>
@@ -113,7 +132,7 @@ const VPASettings = ({ symbol, indicator, onApply, onClose }) => {
                   <input type="number" step={0.1} min={0.1} max={50} style={{ width: 70 }} value={values.widthTo ?? ''} onChange={(e) => setValues(previous => ({ ...previous, widthTo: e.target.value }))} />
                   <span>veces lo normal</span>
                 </span>
-                <span className="hint">Con el primero o menos, la vela más angosta; con el segundo, llena su lugar; en medio, crece con el volumen. De fábrica 0.15 y 2 (lo normal, el ancho de siempre). Subir el primero, por ejemplo a 1, angosta las de volumen flojo y deja anchas solo las de buen volumen.</span>
+                <span className="hint">Con el primero o menos, la vela más angosta; con el segundo, llena su lugar; en medio, crece con el volumen. De fábrica 0.15 y 2 (lo normal, el ancho de siempre). Subir el primero, por ejemplo a 1, angosta las de volumen flojo y deja anchas solo las de buen volumen. Si cambias la referencia de arriba, conviene revisar esta escala.</span>
               </div>
               <div className="setting-row">
                 <label>La más ancha</label>

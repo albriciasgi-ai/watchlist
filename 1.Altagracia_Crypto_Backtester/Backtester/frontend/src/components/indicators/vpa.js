@@ -5,10 +5,12 @@
  * Si cambia una regla aquí, hay que cambiarla allá.
  *
  * El libro dice que VPA "es un arte": todo se juzga relativo, por grados y según dónde cae la vela. Aquí:
- * - Relativo: volumen y rango de cada vela contra la mediana de esa misma hora en los `days` días anteriores (en 1D,
- *   los días anteriores). Desde el motor 7 del probador (24/11/2026, galería 2), para los elementos un volumen alto (o
- *   un rango ancho) lo es también frente a la mediana de las `nearBars` velas anteriores: lo que ve el ojo. El medidor
- *   sigue con su hora, salvo en la vela ancha con volumen alto, que lee como los elementos (`wideMeter`).
+ * - Relativo: volumen y rango de cada vela contra una referencia normal. Con `volRef: 'recent'` (07/12/2026) la
+ *   referencia es la mediana de las `nearBars` velas anteriores: lo que ve el ojo, y todo el lector (elementos
+ *   y medidor) se lee con eso. Con `volRef: 'hour'` (el de fábrica) es la de antes: la mediana de esa misma hora en los
+ *   `days` días anteriores (en 1D, los días anteriores), y desde el motor 7 del probador (24/11/2026, galería 2), para los elementos
+ *   un volumen alto (o un rango ancho) lo es también frente a la mediana de las `nearBars` velas anteriores. En ese modo
+ *   el medidor sigue con su hora, salvo en la vela ancha con volumen alto, que lee como los elementos (`wideMeter`).
  * - Por grados: rampas de 0 a 1 (bajo, alto, ultra alto, ancho), no un sí o no.
  * - Esfuerzo contra resultado: q = rango relativo ÷ volumen relativo. Mucho volumen y poco rango, esfuerzo sin
  *   resultado (absorción, contra el color de la vela); mucho rango y poco volumen, resultado sin esfuerzo (trampa).
@@ -57,13 +59,17 @@ export function defaultVpaParams() {
     // media vela ([0.25, 0.4]) y el retroceso con una vela en contra (false). Con volumen alto, la vela ancha tuvo
     // resultado: no es esfuerzo sin resultado, y el esfuerzo con resultado no pide que el rango siga al volumen (false);
     // el medidor la lee igual (false)
-    nearBars: 20, skipAfterWide: true, wideResult: true, wideMeter: true, testBox: true, testAfter: true, stopWick: [0.4, 0.6], pullBack: true
+    nearBars: 20, skipAfterWide: true, wideResult: true, wideMeter: true, testBox: true, testAfter: true, stopWick: [0.4, 0.6], pullBack: true,
+    // Referencia del volumen y del rango (07/12/2026): 'recent' = mediana de las `nearBars` velas anteriores;
+    // 'hour' = mediana de esa misma hora en los `days` días anteriores (de fábrica). Es la del medidor del panel y la del
+    // ancho de las velas; las marcas de las dos formas se dibujan a la vez (VPAIndicator, show.refRecent y show.refHour)
+    volRef: 'hour'
   };
 }
 
 /** Ajustes del indicador: los parámetros de la regla y lo que se dibuja */
 /**
- * Ancho del cuerpo de una vela, en parte de su lugar, según su volumen relativo a su hora (rv): 0.7 con el volumen
+ * Ancho del cuerpo de una vela, en parte de su lugar, según su volumen relativo (rv): 0.7 con el volumen
  * normal (el ancho de siempre), lo doble de volumen llena el lugar y poco volumen la angosta hasta 0.25. Raíz cuadrada:
  * el contraste se ve sin que las velas de poco volumen desaparezcan. Sin volumen relativo todavía, null (ancho de siempre).
  */
@@ -83,12 +89,13 @@ export function defaultVpaConfig() {
   return {
     params: defaultVpaParams(),
     // La prueba de poco volumen sale muy seguido y en la fase 1 perdió: apagada de fábrica, como el cruce del medidor
-    // widthByVolume: el cuerpo de cada vela, más ancho cuanto más volumen tuvo frente a lo normal de su hora (apagado)
+    // widthByVolume: el cuerpo de cada vela, más ancho cuanto más volumen tuvo frente a lo normal (apagado)
     // Los dos del motor 7 (esfuerzo con resultado y el giro del medidor), apagados: el primero sale en 1 de cada 12 velas
     // panel: el histograma de abajo (04/12); apagado, el lector sigue con sus marcas y el ancho de las velas
-    show: { panel: true, meter: true, marks: true, widthByVolume: false, QA: true, QV: false, QB: true, QF: true, QR: true, QT: false, QS: true, QC: true, QE: false, QG: false },
+    // refRecent y refHour (07/12): las marcas de cada forma de detección, para compararlas en el gráfico
+    show: { panel: true, meter: true, marks: true, refRecent: true, refHour: true, widthByVolume: false, QA: true, QV: false, QB: true, QF: true, QR: true, QT: false, QS: true, QC: true, QE: false, QG: false },
     minPx: 3,
-    // Escala del ancho de las velas, en veces lo normal de su hora (04/12): de fábrica, la curva de siempre
+    // Escala del ancho de las velas, en veces lo normal (04/12): de fábrica, la curva de siempre
     widthFrom: 0.15,
     widthTo: 2,
     // La más ancha, en veces su lugar: con 1 llena su lugar y no pasa; más, el volumen muy alto invade a las vecinas
@@ -125,6 +132,7 @@ export function cleanVpaParams(values = {}) {
   for (const key of ['days', 'minDays', 'rangeBars', 'pullBars', 'testLook', 'stopBars', 'climaxBars', 'nearBars']) out[key] = Math.round(out[key]);
   for (const key of ['volLow', 'volHigh', 'volUltra', 'spreadWide', 'stopWick']) out[key] = cleanPair(values[key], base[key]);
   for (const key of VPA_FLAGS) out[key] = typeof values[key] === 'boolean' ? values[key] : base[key];
+  out.volRef = values.volRef === 'hour' || values.volRef === 'recent' ? values.volRef : base.volRef;
   if (out.minDays > out.days) out.minDays = out.days;
   return out;
 }
@@ -319,11 +327,14 @@ export class VpaReader {
     s.atr.push(i ? s.atr[i - 1] + (tr - s.atr[i - 1]) / 14 : tr);
     const r = h[i] - l[i];
     this._rng.push(r);
-    const x = this._relative(this._volSlots, i, this.v[i]);
-    const y = this._relative(this._rngSlots, i, r);
-    s.rv.push(x); s.rr.push(y);
-    const near = cfg.nearBars;
+    // Referencia (07/12/2026): con 'recent', el volumen y el rango relativos son contra la mediana de las `nearBars`
+    // velas anteriores (al menos 5); con 'hour', contra la misma hora de los `days` días anteriores (la regla de antes)
+    const recent = cfg.volRef === 'recent';
+    const near = recent ? Math.max(cfg.nearBars, 5) : cfg.nearBars;
     const xn = this._near(this.v, i, near), yn = this._near(this._rng, i, near);
+    const x = recent ? xn : this._relative(this._volSlots, i, this.v[i]);
+    const y = recent ? yn : this._relative(this._rngSlots, i, r);
+    s.rv.push(x); s.rr.push(y);
     s.rvn.push(xn); s.rrn.push(yn);
     const box = this._boxAt(i);
     s.boxLow.push(box ? box[0] : NaN); s.boxHigh.push(box ? box[1] : NaN);
@@ -349,7 +360,8 @@ export class VpaReader {
     s.star.push(star); s.hammer.push(hammer); s.doji.push(doji);
     let contrib = 0, q = NaN, absorb = NaN, trap = NaN, valid = NaN, fade = NaN, hang = 0, invh = 0, absorbE = NaN, validE = NaN;
     const { volLow: vl, volHigh: vh, spreadWide: sw } = cfg;
-    // Lo alto de los elementos (motor 7): alto para su hora y frente a las velas anteriores. Sin nearBars, su hora
+    // Lo alto de los elementos (motor 7): alto para su hora y frente a las velas anteriores. Sin nearBars, su hora.
+    // Con 'recent', x e y ya son contra las velas anteriores y esto queda igual a ellas
     let xHi = x, yWide = y;
     if (near > 0) {
       xHi = finite(x) && finite(xn) ? Math.min(x, xn) : NaN;
@@ -594,12 +606,14 @@ export function describeVpa(reader, i) {
   if (i < 0 || i >= reader.length) return [];
   const lines = [];
   const x = s.rv[i], y = s.rr[i];
-  if (!finite(x)) return ['Sin volumen normal de esta hora todavía (primeros días)'];
-  // Lo alto, para su hora y frente a las velas anteriores (motor 7); lo bajo, para su hora
+  const recent = reader.cfg.volRef === 'recent';
+  if (!finite(x)) return [recent ? 'Sin velas anteriores suficientes todavía (primeras velas)' : 'Sin volumen normal de esta hora todavía (primeros días)'];
+  // Lo alto, para su referencia y frente a las velas anteriores (motor 7); lo bajo, para su referencia
   const hi = s.rvHi[i];
   const level = hi >= reader.cfg.volUltra[0] ? 'ultra alto' : hi >= reader.cfg.volHigh[0] ? 'alto' : x <= reader.cfg.volLow[1] ? 'bajo' : 'normal';
-  const near = finite(s.rvn[i]) ? ` · ${pct(s.rvn[i])} las ${reader.cfg.nearBars} anteriores` : '';
-  lines.push(`Volumen ${level} (${pct(x)} su hora${near}) · rango ${pct(y)} · resultado por esfuerzo ${pct(s.q[i])}`);
+  const ref = recent ? `las ${Math.max(reader.cfg.nearBars, 5)} anteriores` : 'su hora';
+  const near = !recent && finite(s.rvn[i]) ? ` · ${pct(s.rvn[i])} las ${reader.cfg.nearBars} anteriores` : '';
+  lines.push(`Volumen ${level} (${pct(x)} ${ref}${near}) · rango ${pct(y)} · resultado por esfuerzo ${pct(s.q[i])}`);
   const grade = (g) => `${Math.round(g * 100)}%`;
   if (s.absorbE[i] > 0.05) lines.push(`Esfuerzo sin resultado ${grade(s.absorbE[i])}: ${s.dir[i] > 0 ? 'la compra no avanza (debilidad)' : s.dir[i] < 0 ? 'la venta no avanza (fuerza)' : 'nadie avanza'}`);
   if (s.trap[i] > 0.05) lines.push(`Resultado sin esfuerzo ${grade(s.trap[i])}: movimiento sin volumen, posible trampa`);

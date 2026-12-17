@@ -21,33 +21,33 @@
 
 ### 🥇 TIER 1: ON-CHAIN REAL TRADING (Trading Real Verificable)
 
-#### 1. **Carrot Funding** ⭐⭐⭐⭐⭐
+#### 1. **Carrot Funding** ⭐⭐⭐⭐⭐    -----  10K   x 22 usd  (2 fases)
 - **Exchange:** Hyperliquid DEX (L1 propia)
 - **API:** REST + WebSocket Hyperliquid
 - **Autenticación:** Firma de wallet Ethereum (EIP-712)
 - **Ejecución:** 100% on-chain verificable
 - **Profit Split:** 50-80%
 - **Fee Evaluación:** $200-500
-- **URL:** https://carrot.fund
+- **URL:** https://carrot.fund    https://carrotfunding.io/hyperliquid-prop-firm/
 - **Modificación App:** ~60 horas (nueva integración)
 - **Ventaja:** Trading real, transparencia blockchain
-- **Desventaja:** Requiere reescribir integración API
+- **Desventaja:** Requiere reescribir integración API   --- tienen pocas monedas, como 12
 
-#### 2. **Propr** ⭐⭐⭐⭐⭐
+#### 2. **Propr** ⭐⭐⭐⭐⭐      ------  10K x 50usd   (1 fase)
 - **Exchange:** Hyperliquid DEX
 - **API:** REST + WebSocket Hyperliquid
 - **Autenticación:** Wallet Ethereum
 - **Ejecución:** On-chain real
 - **Profit Split:** 60-85%
 - **Fee:** $250-600
-- **URL:** https://propr.trade
+- **URL:** https://propr.trade      https://www.propr.xyz/
 - **Modificación App:** ~60 horas
-- **Ventaja:** Auditabilidad completa
-- **Desventaja:** Curva de aprendizaje Hyperliquid
+- **Ventaja:** Auditabilidad completa      ----- dice que está hecha para algo trading, por rest api
+- **Desventaja:** Curva de aprendizaje Hyperliquid    ---- tienen muchas monedas, como 82
 
 ### 🥈 TIER 2: BYBIT DEMO API (Simuladores - Fácil Integración)
 
-#### 3. **HyroTrader** ⭐⭐⭐⭐
+#### 3. **HyroTrader** ⭐⭐⭐⭐      ------------   10k x 39 usd
 - **Exchange:** Bybit Demo
 - **API:** api-demo.bybit.com (REST + WebSocket)
 - **Autenticación:** API Key + Secret (HMAC-SHA256)
@@ -60,8 +60,8 @@
 - **Desventaja:** No es trading real
 - **Plataforma adicional:** CLEO (Binance market data)
 
-#### 4. **Mubite** ⭐⭐⭐⭐
-- **Exchange:** Bybit Demo
+#### 4. **Mubite** ⭐⭐⭐⭐      ---- tienen competencias de trading, se puede escalar cada 3 meses, +25%
+- **Exchange:** Bybit Demo           ------ 10k   x 68usd     ----- puede pagar uno un pedazo al comienzo y el resto al pasarlo
 - **API:** api-demo.bybit.com
 - **Autenticación:** API Key + Secret
 - **Ejecución:** Simulada
@@ -73,7 +73,7 @@
 - **Desventaja:** Planes más caros
 - **Nota:** Empresa independiente de HyroTrader (ambos usan CLEO)
 
-#### 5. **Klein Funding** ⭐⭐⭐
+#### 5. **Klein Funding** ⭐⭐⭐         --------- 1 step,   5k x 53usd    ---- 10K x 100usd
 - **Exchange:** Bybit Demo
 - **API:** api-demo.bybit.com (explícito en docs)
 - **Ejecución:** Simulada
@@ -84,7 +84,7 @@
 - **Ventaja:** Transparente sobre modelo demo
 - **Desventaja:** Documentación API menos detallada
 
-#### 6. **Crypto Fund Trader (CFT)** ⭐⭐⭐
+#### 6. **Crypto Fund Trader (CFT)** ⭐⭐⭐   ------- turbo, 10k x 49 usd 
 - **Exchange:** Bybit Demo + Binance (precio)
 - **API:** api-demo.bybit.com
 - **Ejecución:** Simulada
@@ -97,7 +97,7 @@
 
 ### 🥉 TIER 3: BINANCE/MULTI-EXCHANGE (Simuladores - Integración Media)
 
-#### 7. **Tradeify Crypto** ⭐⭐⭐⭐
+#### 7. **Tradeify Crypto** ⭐⭐⭐⭐     ---- 10k x 84 usd
 - **Exchanges:** Binance, Bybit, OKX
 - **API:** Direct API integration (simulada)
 - **Plataforma:** DXTrade
@@ -110,8 +110,8 @@
 - **Ventaja:** Multi-exchange, plataforma moderna
 - **Desventaja:** Muy nuevo (lanzado 2026)
 
-#### 8. **WenCrypto** (Maven Trading) ⭐⭐⭐⭐
-- **Exchanges:** Binance, Bybit, Kraken, OKX
+#### 8. **WenCrypto** (Maven Trading) ⭐⭐⭐⭐    ----- se puede pagar poco ahora y luego se paga al pasarlo.
+- **Exchanges:** Binance, Bybit, Kraken, OKX         ----- con el 100k x 20 usd (luego se paga 589)
 - **API:** Direct API integration (simulada)
 - **Plataforma:** Match Trader
 - **Ejecución:** Simulada

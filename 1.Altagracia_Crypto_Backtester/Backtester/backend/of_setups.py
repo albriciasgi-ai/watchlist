@@ -17,9 +17,13 @@ import math
 
 import of_elements as oe
 
-MAX_SLOTS = 6
-MAX_WINDOW = 5
-EMA_PERIOD = 14
+MAX_SLOTS = 20       # Casillas máximas por receta (antes 6)
+MAX_WINDOW = 30      # Velas máximas de la ventana de una receta (antes 5)
+MAX_ENTRY_BARS = 30  # Velas máximas de la confirmación de entrada (antes 5)
+MAX_COOLDOWN = 5     # Tras una coincidencia, velas sin repetir la misma receta (antes igual a la ventana, hasta 5)
+EMA_PERIOD = 14      # Periodo por defecto de la EMA (la del momentum de los setups)
+MIN_EMA_PERIOD = 10
+MAX_EMA_PERIOD = 200
 SLOPE_BARS = 3
 SLOPE_ATR = 0.25
 TAKER_FEE = 0.00055  # Por lado, como el bot y las órdenes de App 1
@@ -47,23 +51,26 @@ def clean_recipe(raw, extra_codes=(), max_window=MAX_WINDOW):
         "slots": slots,
         "min": max(1, min(len(slots), int(raw.get("min") or len(slots)))),
         "groups": groups,
-        "groupMins": {g: max(1, int(mins.get(str(g), mins.get(g, 1)) or 1)) for g in groups},
+        # El mínimo de un grupo no puede pasar de sus casillas: si no, la receta nunca se cumpliría
+        "groupDirs": {g: _group_dir(raw.get("groupDirs"), g) for g in set(groups) | {0}},
+        "groupMins": {g: max(1, min(sum(1 for s in slots if s["group"] == g), int(mins.get(str(g), mins.get(g, 1)) or 1))) for g in groups},
         "window": max(1, min(max_window, int(raw.get("window") or 1))),
         "swing": {"on": bool(swing.get("on")), "bars": max(2, min(20, int(swing.get("bars") or 5))),
                   "flex": max(0, min(5, int(swing.get("flex") or 0))), "onSwing": bool(swing.get("onSwing"))},
         "momentum": bool(raw.get("momentum")),
+        "emaPeriod": max(MIN_EMA_PERIOD, min(MAX_EMA_PERIOD, int(raw.get("emaPeriod") or EMA_PERIOD))),
         "entry": {"on": bool(entry.get("on")), "atr": max(0.05, min(3.0, float(entry.get("atr") or 0.25))),
-                  "bars": max(1, min(5, int(entry.get("bars") or 2)))},
+                  "bars": max(1, min(MAX_ENTRY_BARS, int(entry.get("bars") or 2)))},
     }
     if mode == "sequence" and raw.get("sameBar"):
         recipe["sameBar"] = True  # Un grupo anterior puede votar en la misma vela que el siguiente
     return recipe
 
 
-def _series(bars):
-    """EMA 14, su pendiente en ATR y el ATR 14 de cada vela."""
+def _series(bars, period=EMA_PERIOD):
+    """EMA del periodo pedido, su pendiente en ATR y el ATR 14 de cada vela."""
     ema, atr, slope, trs = [], [], [], []
-    k = 2 / (EMA_PERIOD + 1)
+    k = 2 / (period + 1)
     for i, b in enumerate(bars):
         ema.append(b["c"] if i == 0 else b["c"] * k + ema[-1] * (1 - k))
         prev = bars[i - 1]["c"] if i else b["c"]
@@ -82,7 +89,16 @@ def _votes(bars, events, tf_ms):
         i = index.get(e["known"] - tf_ms)
         if i is not None and e["dir"] in votes:
             votes[e["dir"]][i].add(e["code"])
+    votes[0] = [a | b for a, b in zip(votes[1], votes[-1])]  # 0 = indistinto: elementos de cualquier lado
     return votes
+
+
+GROUP_DIRS = ("with", "against", "any")  # Dirección de los elementos de un grupo: a favor del setup, en contra (lado opuesto) o indistinto
+
+
+def _group_dir(dirs, g):
+    value = (dirs or {}).get(str(g), (dirs or {}).get(g, "with"))
+    return value if value in GROUP_DIRS else "with"
 
 
 def _hits(slot, votes_side, lo, hi):
@@ -91,37 +107,58 @@ def _hits(slot, votes_side, lo, hi):
     return [j for j in range(lo, hi + 1) if any(c in votes_side[j] for c in codes)]
 
 
-def _consensus(recipe, votes_side, i):
-    """Velas que aportaron votos si la receta se cumple con disparo en la vela i; None si no."""
-    lo = max(0, i - recipe["window"] + 1)
+def _consensus(recipe, slot_votes, i, floor=0):
+    """Velas que aportaron votos si la receta se cumple con disparo en la vela i; None si no.
+    slot_votes: los votos (por vela) que mira cada casilla, según la dirección de su grupo. floor: primera vela que cuenta. Los votos de una coincidencia anterior ya se usaron y no vuelven a sumar.
+    En "al menos N" y "todas" se devuelve la formación mínima: las N casillas con el voto más reciente, cada una
+    con ese voto, así la caja va del primero de esos votos a la vela que cierra el setup."""
     slots = recipe["slots"]
-    hits = [_hits(s, votes_side, lo, i) for s in slots]
-    if not any(i in h for h in hits):
-        return None  # La vela que dispara debe aportar su propio voto
+    if not any(c in sv[i] for s, sv in zip(slots, slot_votes) for c in s["codes"]):
+        return None  # La vela que dispara debe aportar su propio voto (sin armar las ventanas si no vota ninguna casilla)
+    lo = max(0, floor, i - recipe["window"] + 1)
+    hits = [_hits(s, sv, lo, i) for s, sv in zip(slots, slot_votes)]
     mode = recipe["mode"]
     if mode in ("threshold", "strict"):
         need = len(slots) if mode == "strict" else recipe["min"]
-        return hits if sum(1 for h in hits if h) >= need else None
+        ranked = sorted((h[-1], k) for k, h in enumerate(hits) if h)  # (voto más reciente, casilla)
+        if len(ranked) < need:
+            return None
+        keep = {k for _, k in ranked[-need:]}
+        return [[h[-1]] if k in keep else [] for k, h in enumerate(hits)]
     if mode == "groups":
+        # Cada grupo con su mínimo; de cada grupo solo cuentan las casillas con el voto más reciente
+        chosen = {}
         for g in recipe["groups"]:
-            if sum(1 for s, h in zip(slots, hits) if s["group"] == g and h) < recipe["groupMins"][g]:
+            ranked = sorted(((h[-1], k) for k, (s, h) in enumerate(zip(slots, hits)) if s["group"] == g and h), reverse=True)
+            if len(ranked) < recipe["groupMins"][g]:
                 return None
-        return hits
+            for j, k in ranked[:recipe["groupMins"][g]]:
+                chosen[k] = j
+        return [[chosen[k]] if k in chosen else [] for k in range(len(slots))]
     # sequence: el último grupo en la vela que dispara; cada grupo anterior antes que el siguiente
     groups = recipe["groups"]
     last = groups[-1]
-    if sum(1 for s, h in zip(slots, hits) if s["group"] == last and i in h) < recipe["groupMins"][last]:
+    at_trigger = [k for k, (s, h) in enumerate(zip(slots, hits)) if s["group"] == last and i in h]
+    if len(at_trigger) < recipe["groupMins"][last]:
         return None
+    chosen = {k: i for k in at_trigger}
     same = 1 if recipe.get("sameBar") else 0
     limit = i + same
     for g in reversed(groups[:-1]):
-        member = [(s, h) for s, h in zip(slots, hits) if s["group"] == g]
-        latest = [max([j for j in h if j < limit], default=None) for _, h in member]
-        latest = [j for j in latest if j is not None]
+        latest = []
+        for k, (s, h) in enumerate(zip(slots, hits)):
+            if s["group"] != g:
+                continue
+            j = max([j for j in h if j < limit], default=None)
+            if j is not None:
+                latest.append((j, k))
         if len(latest) < recipe["groupMins"][g]:
             return None
-        limit = min(sorted(latest, reverse=True)[:recipe["groupMins"][g]]) + same
-    return hits
+        top = sorted(latest, reverse=True)[:recipe["groupMins"][g]]
+        for j, k in top:
+            chosen[k] = j
+        limit = min(j for j, _ in top) + same
+    return [[chosen[k]] if k in chosen else [] for k in range(len(slots))]
 
 
 def _swing_ok(recipe, bars, votes_side, d, i):
@@ -142,16 +179,23 @@ def match_recipes(bars, events, recipes, tf_minutes):
     if not bars:
         return []
     votes = _votes(bars, events, tf_ms)
-    ema, atr, slope = _series(bars)
+    series = {}  # EMA, ATR y pendiente por periodo de EMA
     matches = []
     for recipe in recipes:
+        if recipe["emaPeriod"] not in series:
+            series[recipe["emaPeriod"]] = _series(bars, recipe["emaPeriod"])
+        ema, atr, slope = series[recipe["emaPeriod"]]
         sides = {"both": (1, -1), "long": (1,), "short": (-1,)}[recipe["side"]]
         for d in sides:
             last = -10 ** 9
+            # Votos que mira cada casilla: los del lado del setup, los del opuesto o los de ambos, según su grupo
+            flat = recipe["mode"] in ("threshold", "strict")
+            slot_votes = [votes[{"with": d, "against": -d, "any": 0}[recipe["groupDirs"][0 if flat else s["group"]]]] for s in recipe["slots"]]
+            cooldown = min(recipe["window"], MAX_COOLDOWN)  # Con ventanas largas no se apaga la receta durante toda la ventana
             for i in range(len(bars)):
-                if i - last < recipe["window"]:
+                if i - last < cooldown:
                     continue
-                hits = _consensus(recipe, votes[d], i)
+                hits = _consensus(recipe, slot_votes, i, last + 1)
                 if hits is None:
                     continue
                 if recipe["momentum"] and not (slope[i] * d >= SLOPE_ATR and (bars[i]["c"] - ema[i]) * d > 0):
@@ -169,8 +213,8 @@ def match_recipes(bars, events, recipes, tf_minutes):
                     if entry_t is None:
                         continue  # Sin confirmación todavía, o nunca: no se muestra
                     known = entry_t + tf_ms
-                voted = sorted({(code, bars[j]["t"]) for slot, h in zip(recipe["slots"], hits) for j in h
-                                for code in slot["codes"] if code in votes[d][j]}, key=lambda x: x[1])
+                voted = sorted({(code, bars[j]["t"]) for slot, sv, h in zip(recipe["slots"], slot_votes, hits) for j in h
+                                for code in slot["codes"] if code in sv[j]}, key=lambda x: x[1])
                 matches.append({"id": recipe["id"], "dir": d, "t": bars[i]["t"], "t0": voted[0][1] if voted else bars[i]["t"],
                                 "known": known, "entry": entry_t, "votes": [list(v) for v in voted]})
                 last = i
@@ -185,7 +229,8 @@ def setups(symbol, interval_minutes, start_ms, end_ms, known_until_ms, recipes, 
     clean = [r for r in (clean_recipe(x) for x in recipes) if r]
     if not clean:
         return {"matches": [], "known_until": known_until_ms}
-    pad = (MAX_WINDOW + 25) * tf * 60000  # Velas previas para ventana, swing y EMA
+    ema_warm = max((2 * r["emaPeriod"] for r in clean if r["momentum"]), default=0)  # La EMA tarda en asentarse
+    pad = (MAX_WINDOW + max(25, ema_warm)) * tf * 60000  # Velas previas para ventana, swing y EMA
     result = (oe.detect(symbol, tf, start_ms - pad, end_ms, known_until_ms, target, 0, vol_filter, live=True) if live
               else oe.detect(symbol, tf, start_ms - pad, end_ms, known_until_ms, target, 0, vol_filter))
     matches = [m for m in match_recipes(result["bars"], result["events"], clean, tf) if m["t"] >= start_ms]

@@ -5,9 +5,27 @@
 //   "A+B@3"   en una ventana de 3 velas; la vela que dispara aporta un voto
 //   "A>B@2"   secuencia: A en una vela anterior y B en la que dispara, dentro de 2 velas
 //   "SW|BR"   una casilla que acepta cualquiera de esos códigos
-//   " m"      exige momentum (EMA 14 con pendiente); " s" exige swing de 5 velas
+//   " m"      exige momentum (EMA con pendiente, 14 periodos de fábrica); " s" exige swing de 5 velas
 
 import { OF_ELEMENTS } from './ofElements.js';
+
+// Ventana máxima (en velas) en la que pueden ocurrir las casillas de un setup. Antes 5.
+export const MAX_SETUP_WINDOW = 30;
+// Velas máximas de la confirmación de entrada (entry.bars), después del disparo. Antes 5.
+export const MAX_ENTRY_BARS = 30;
+// Casillas (elementos) máximas por receta. Antes 6
+export const MAX_SLOTS = 20;
+
+// Periodo de la EMA del indicador: la que se dibuja y la del momentum de los setups. Una sola para todas las recetas
+export const MIN_EMA_PERIOD = 10;
+export const MAX_EMA_PERIOD = 200;
+export const DEFAULT_EMA_PERIOD = 14;
+
+export function cleanEmaPeriod(value) {
+  if (value === '' || value === null || value === undefined) return DEFAULT_EMA_PERIOD;
+  const number = Math.round(Number(value));
+  return Number.isFinite(number) ? Math.min(MAX_EMA_PERIOD, Math.max(MIN_EMA_PERIOD, number)) : DEFAULT_EMA_PERIOD;
+}
 
 const SWEEP = 'SW|BR'; // Market Sweep: el leído del footprint o el barrido real del flujo
 
@@ -106,6 +124,9 @@ const LIBRARY = [
   [91, 'Open POC + Stacked + Exhaustion', 'OP+ST+EX@3', 'g']
 ];
 
+// Dirección de los elementos de un grupo respecto al setup: la misma (a favor), la opuesta (en contra) o cualquiera
+export const GROUP_DIRS = [['with', 'A favor'], ['against', 'En contra'], ['any', 'Indistinto']];
+
 export const SETUP_MODES = [
   ['strict', 'Todas las casillas'],
   ['threshold', 'Al menos N casillas'],
@@ -152,7 +173,13 @@ export function recipeText(recipe) {
     if (!byGroup.has(slot.group)) byGroup.set(slot.group, []);
     byGroup.get(slot.group).push(slot.codes.join('|'));
   }
-  const parts = [...byGroup.values()].map(group => group.join('+'));
+  const byGroupMin = recipe.mode === 'groups' || recipe.mode === 'sequence';
+  const parts = [...byGroup.entries()].map(([group, codes]) => {
+    const min = recipe.groupMins?.[group] || 1;
+    const dir = recipe.groupDirs?.[byGroupMin ? group : 0];
+    const mark = dir === 'against' ? '~' : dir === 'any' ? '*' : ''; // ~ = en contra, * = indistinto
+    return mark + (byGroupMin && min > 1 ? `${min}/(${codes.join('+')})` : codes.join('+')); // 2/(A+B+C) = 2 de esas 3
+  });
   const join = recipe.mode === 'sequence' ? '>' : recipe.mode === 'groups' ? ' · ' : '+';
   let text = parts.join(join);
   if (recipe.mode === 'threshold') text += ` (${recipe.min} de ${recipe.slots.length})`;
@@ -168,12 +195,22 @@ export function cleanRecipe(raw) {
   const slots = (raw.slots || [])
     .map(slot => ({ codes: (slot.codes || []).filter(code => OF_ELEMENTS[code]), group: Math.max(0, Math.min(3, Math.round(Number(slot.group) || 0))) }))
     .filter(slot => slot.codes.length)
-    .slice(0, 6);
+    .slice(0, MAX_SLOTS);
   if (!slots.length) return null;
   const clamp = (value, min, max, fallback) => {
     const number = Number(value);
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
   };
+  // Mínimo de casillas por grupo: de 1 al número de casillas del grupo; los grupos sin casillas se descartan
+  const groupMins = {};
+  for (const group of new Set(slots.map(slot => slot.group))) {
+    const size = slots.filter(slot => slot.group === group).length;
+    groupMins[group] = Math.round(clamp(raw.groupMins?.[group], 1, size, 1));
+  }
+  const groupDirs = {};
+  for (const group of new Set([0, ...slots.map(slot => slot.group)])) {
+    groupDirs[group] = GROUP_DIRS.some(([key]) => key === raw.groupDirs?.[group]) ? raw.groupDirs[group] : 'with';
+  }
   return {
     ...raw,
     id: String(raw.id || `R${Date.now()}`).slice(0, 60),
@@ -182,31 +219,56 @@ export function cleanRecipe(raw) {
     mode: SETUP_MODES.some(([mode]) => mode === raw.mode) ? raw.mode : 'strict',
     slots,
     min: Math.round(clamp(raw.min, 1, slots.length, slots.length)),
-    groupMins: raw.groupMins || {},
-    window: Math.round(clamp(raw.window, 1, 5, 1)),
+    groupMins,
+    groupDirs,
+    window: Math.round(clamp(raw.window, 1, MAX_SETUP_WINDOW, 1)),
     momentum: !!raw.momentum,
+    emaPeriod: cleanEmaPeriod(raw.emaPeriod),
     swing: { on: !!raw.swing?.on, bars: Math.round(clamp(raw.swing?.bars, 2, 20, 5)), flex: Math.round(clamp(raw.swing?.flex, 0, 5, 0)), onSwing: !!raw.swing?.onSwing },
-    entry: { on: !!raw.entry?.on, atr: clamp(raw.entry?.atr, 0.05, 3, 0.25), bars: Math.round(clamp(raw.entry?.bars, 1, 5, 2)) }
+    entry: { on: !!raw.entry?.on, atr: clamp(raw.entry?.atr, 0.05, 3, 0.25), bars: Math.round(clamp(raw.entry?.bars, 1, MAX_ENTRY_BARS, 2)) }
   };
 }
 
-const SETUPS_KEY = 'of_setups_';
+const SETUPS_KEY = 'of_setups_';          // Formato anterior: una configuración por moneda (of_setups_BTCUSDT...)
+const SETUPS_SHARED_KEY = 'of_setups';   // Ahora una sola, igual para todas las monedas
 
 export function defaultSetupsConfig() {
-  return { active: [], custom: [], overrides: {}, showLabels: true };
+  return { active: [], custom: [], overrides: {}, showLabels: true, emaPeriod: DEFAULT_EMA_PERIOD };
 }
 
-export function loadSetupsConfig(symbol) {
+function readStored(key) {
   try {
-    return { ...defaultSetupsConfig(), ...(JSON.parse(localStorage.getItem(SETUPS_KEY + symbol)) || {}) };
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+/** Las recetas valen para todas las monedas: una sola configuración (activos, propias, cambios, versiones).
+ *  Mientras no exista, se recupera la más completa de las que se guardaron por moneda (la de BTC, normalmente). `symbol` ya no se usa */
+export function loadSetupsConfig(symbol) { // eslint-disable-line no-unused-vars
+  try {
+    let stored = readStored(SETUPS_SHARED_KEY);
+    if (!stored) {
+      let bestScore = -1;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith(SETUPS_KEY)) continue;
+        const old = readStored(key);
+        if (!old || typeof old !== 'object') continue;
+        const score = (old.active?.length || 0) + (old.custom?.length || 0) * 2 + Object.keys(old.overrides || {}).length;
+        if (score > bestScore) { stored = old; bestScore = score; }
+      }
+    }
+    return { ...defaultSetupsConfig(), ...(stored || {}) };
   } catch {
     return defaultSetupsConfig();
   }
 }
 
-export function saveSetupsConfig(symbol, config) {
+export function saveSetupsConfig(symbol, config) { // eslint-disable-line no-unused-vars
   try {
-    localStorage.setItem(SETUPS_KEY + symbol, JSON.stringify(config));
+    localStorage.setItem(SETUPS_SHARED_KEY, JSON.stringify(config));
   } catch {
     // Sin almacenamiento la lista sigue vigente hasta recargar
   }
@@ -228,8 +290,9 @@ export function reserveMs(config) {
 
 /** Lo que define una receta, sin lo que solo sirve para mostrarla */
 export function recipeCore(recipe) {
-  const { name, side, mode, min, groupMins, window, slots, momentum, swing, entry } = recipe;
-  return JSON.parse(JSON.stringify({ name, side, mode, min, groupMins, window, slots, momentum, swing, entry }));
+  const { name, side, mode, min, groupMins, groupDirs, window, slots, momentum, swing, entry } = recipe;
+  const custom = Object.values(groupDirs || {}).some(value => value !== 'with'); // Solo cuenta si alguna no es "a favor": las versiones viejas no cambian
+  return JSON.parse(JSON.stringify({ name, side, mode, min, groupMins, window, slots, momentum, swing, entry, ...(custom ? { groupDirs } : {}) }));
 }
 
 /** Versiones guardadas de una receta, de la más vieja a la más nueva. v0 es la del libro o la primera */
@@ -255,8 +318,9 @@ export function withVersion(config, recipe, note = '') {
 
 /** Todas las recetas: la biblioteca, con lo que el usuario cambió en cada una, y las propias */
 export function allRecipes(config) {
-  const library = SETUP_LIBRARY.map(recipe => cleanRecipe({ ...recipe, ...(config.overrides?.[recipe.id] || {}) }));
-  const custom = (config.custom || []).map(cleanRecipe).filter(Boolean);
+  const emaPeriod = cleanEmaPeriod(config.emaPeriod);
+  const library = SETUP_LIBRARY.map(recipe => cleanRecipe({ ...recipe, ...(config.overrides?.[recipe.id] || {}), emaPeriod }));
+  const custom = (config.custom || []).map(recipe => cleanRecipe({ ...recipe, emaPeriod })).filter(Boolean);
   return [...library, ...custom];
 }
 

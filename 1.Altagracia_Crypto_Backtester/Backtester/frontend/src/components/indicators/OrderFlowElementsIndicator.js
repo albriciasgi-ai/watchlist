@@ -4,10 +4,10 @@ import { candleItemId } from './analysisLevels.js';
 import { alignY, crispWidth } from '../chartPixels.js';
 import { THEME, isNewTheme } from '../uiTheme.js';
 import {
-  OF_ELEMENTS, bandEnd, cleanOFElementsConfig, defaultOFElementsConfig, emaSeries, eventKey, firstFrom,
+  OF_ELEMENTS, bandEnd, cleanOFElementsConfig, defaultOFElementsConfig, eventKey, firstFrom,
   knownEvents, loadOFElementsSettings
 } from './ofElements.js';
-import { activeRecipes, allRecipes, loadSetupsConfig, recipeLabel } from './ofSetups.js';
+import { activeRecipes, allRecipes, cleanEmaPeriod, loadSetupsConfig, recipeLabel, MAX_SETUP_WINDOW, MAX_ENTRY_BARS } from './ofSetups.js';
 
 import { maskVolume } from '../backtesting/blindClock.js';
 // 1D, 1W y 1M (la suite, 16/11): el servidor da elementos del día y ninguno de la semana ni del mes
@@ -15,6 +15,8 @@ const MINUTES_BY_INTERVAL = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240, 
 const DAY_MS = 86400000;
 const MAX_VIEW_DAYS = 60; // Con más días a la vista no se piden elementos
 const MAX_PAD_MS = 3 * DAY_MS;
+// Velas que se retroceden al pedir setups: ventana máxima + confirmación de entrada máxima + margen
+const SETUP_LOOKBACK_CANDLES = MAX_SETUP_WINDOW + MAX_ENTRY_BARS + 10;
 const BAND_DAYS = 3; // Franjas nacidas antes de la vista que pueden seguir vivas
 const REQUEST_GAP_MS = 500;
 const ERROR_WAIT_MS = 5000;
@@ -24,6 +26,26 @@ const TABLE_ROWS = [['delta', 'Delta'], ['maxd', 'Máx Δ'], ['mind', 'Mín Δ']
 const SMALL_RGB = '245, 158, 11'; // Máx o Mín Δ casi en cero: ámbar, distinto de compra y venta
 const MIN_GLYPH_PX = 4; // Con velas más angostas no caben los triángulos
 const MIN_CODE_PX = 16; // Desde este ancho van los códigos bajo el triángulo
+const MIN_SETUP_CODE_PX = 20; // Desde este ancho van los códigos de los elementos dentro de la caja del setup
+const SETUP_FILL_ALPHA = 0;   // Relleno de la caja del setup: 0 = solo el contorno (0.06 era el tenue de antes)
+
+/** EMA del periodo pedido y su pendiente (en ATR 14 por 3 velas): las mismas cuentas que el backend usa en el momentum */
+function emaSeriesPeriod(candles, period) {
+  const k = 2 / (period + 1);
+  const ema = [];
+  const slope = [];
+  const trs = [];
+  candles.forEach((candle, i) => {
+    const close = candle.close ?? candle.c;
+    ema.push(i === 0 ? close : close * k + ema[i - 1] * (1 - k));
+    const prev = i ? (candles[i - 1].close ?? candles[i - 1].c) : close;
+    trs.push(Math.max(candle.high - candle.low, Math.abs(candle.high - prev), Math.abs(candle.low - prev)));
+    const recent = trs.slice(-14);
+    const atr = recent.reduce((sum, value) => sum + value, 0) / recent.length;
+    slope.push(i >= 3 && atr > 0 ? (ema[i] - ema[i - 3]) / atr : 0);
+  });
+  return { ema, slope };
+}
 const MIN_TABLE_TEXT_PX = 30;
 const SLOPE_ATR = 0.25; // Pendiente de la EMA, en ATR por 3 velas, para contar como impulso
 // Por adelantado, solo en reproducción (27/11): los elementos y los setups de las velas que vienen se piden antes.
@@ -226,16 +248,16 @@ class OrderFlowElementsIndicator extends IndicatorBase {
     const first = visibleCandles[0].timestamp;
     const last = visibleCandles[visibleCandles.length - 1].timestamp + this.tfMs;
     const closedEnd = Math.floor(knownUntil / this.tfMs) * this.tfMs;
-    const pad = Math.min(MAX_PAD_MS, Math.ceil(visibleCandles.length / 2) * this.tfMs);
+    const pad = Math.min(MAX_PAD_MS, Math.max(SETUP_LOOKBACK_CANDLES, Math.ceil(visibleCandles.length / 2)) * this.tfMs);
     const loaded = this.setupsLoaded;
     const aheadEnd = this._aheadEnd(priceContext, last, closedEnd, loaded?.end, Math.min(last, closedEnd), true);
     if (!loaded || first < loaded.start || first > loaded.end) {
       this._requestSetups(first - pad, last + pad, knownUntil, recipes, true, requestRedraw);
     } else if (aheadEnd !== undefined) {
-      if (aheadEnd !== null) this._requestSetups(loaded.end - 12 * this.tfMs, aheadEnd, aheadEnd, recipes, false, requestRedraw);
+      if (aheadEnd !== null) this._requestSetups(loaded.end - SETUP_LOOKBACK_CANDLES * this.tfMs, aheadEnd, aheadEnd, recipes, false, requestRedraw);
     } else if (loaded.end < Math.min(last, closedEnd)) {
       // Ventana y confirmación de entrada pueden terminar varias velas después del primer voto
-      this._requestSetups(loaded.end - 12 * this.tfMs, last + pad, knownUntil, recipes, false, requestRedraw);
+      this._requestSetups(loaded.end - SETUP_LOOKBACK_CANDLES * this.tfMs, last + pad, knownUntil, recipes, false, requestRedraw);
     }
   }
 
@@ -285,52 +307,126 @@ class OrderFlowElementsIndicator extends IndicatorBase {
       });
   }
 
-  /** Un corchete bajo (alcista) o sobre (bajista) las velas que votaron, con la etiqueta del setup */
+  /** En qué vela votó cada casilla del setup: Map(vela → códigos). Usa la vela del voto si la trae; si no, busca el
+   *  elemento en las velas del tramo (primero con la misma dirección del setup, y si no hay, en cualquiera) */
+  _voteMarks(match, span, byTime) {
+    const marks = new Map();
+    const add = (t, code) => {
+      if (!marks.has(t)) marks.set(t, []);
+      if (!marks.get(t).includes(code)) marks.get(t).push(code);
+    };
+    const times = new Set(span.map(candle => candle.timestamp));
+    for (const vote of match.votes || []) {
+      const code = Array.isArray(vote) ? vote[0] : vote;
+      const at = Array.isArray(vote) ? Number(vote[1]) : NaN;
+      if (times.has(at)) { add(at, code); continue; }
+      for (const strict of [true, false]) {
+        let found = false;
+        for (const candle of span) {
+          const events = byTime.get(candle.timestamp) || [];
+          if (events.some(event => event.code === code && (!strict || event.dir === match.dir))) {
+            add(candle.timestamp, code);
+            found = true;
+          }
+        }
+        if (found) break;
+      }
+    }
+    return marks;
+  }
+
+  /** Una caja discontinua sobre las velas del setup, de la primera a la que lo completa (borde derecho sólido).
+   *  Dentro, en la vela donde votó cada elemento, su código. La etiqueta del setup queda en la esquina derecha */
   _renderSetups(ctx, visibleCandles, priceToY, timeToX, width, knownUntil, bounds) {
     if (!this.matches.size) return;
     const recipes = new Map(allRecipes(this.setupsConfig).map(recipe => [recipe.id, recipe]));
     const active = new Set(this.setupsConfig.active || []);
     const firstT = visibleCandles[0].timestamp;
     const lastT = visibleCandles[visibleCandles.length - 1].timestamp;
-    const stack = new Map(); // Varias coincidencias en la misma vela se apilan
+    // Elementos por vela, estén o no encendidos en la vista: de ahí sale en qué vela votó cada casilla
+    const byTime = new Map();
+    for (const event of this.events.values()) {
+      if (event.t < firstT - SETUP_LOOKBACK_CANDLES * this.tfMs || event.t > lastT || event.known > knownUntil) continue;
+      if (!byTime.has(event.t)) byTime.set(event.t, []);
+      byTime.get(event.t).push(event);
+    }
+    const showChips = width >= MIN_GLYPH_PX;
+    const showCodes = width >= MIN_SETUP_CODE_PX;
+    const stack = new Map(); // Varias coincidencias que terminan en la misma vela se anidan
     ctx.font = this._font(10, isNewTheme() ? '600' : 'bold');
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (const match of this.matches.values()) {
       if (match.known > knownUntil || !active.has(match.id) || match.t < firstT || match.t > lastT) continue;
       const recipe = recipes.get(match.id);
       const span = visibleCandles.filter(candle => candle.timestamp >= match.t0 && candle.timestamp <= match.t);
       if (!span.length) continue;
-      const x0 = timeToX(Math.max(match.t0, firstT));
-      const x1 = timeToX(match.t);
-      if (x0 === null || x1 === null) continue;
+      const xa = timeToX(Math.max(match.t0, firstT));
+      const xb = timeToX(match.t);
+      if (xa === null || xb === null) continue;
       const slot = `${match.t}|${match.dir}`;
       const level = stack.get(slot) || 0;
       stack.set(slot, level + 1);
-      const extreme = match.dir > 0 ? Math.min(...span.map(c => c.low)) : Math.max(...span.map(c => c.high));
-      const offset = 44 + level * 16; // Debajo de los glifos de los elementos
-      const y = match.dir > 0 ? Math.min(bounds.y + bounds.height - 10, priceToY(extreme) + offset)
-        : Math.max(bounds.y + 10, priceToY(extreme) - offset);
+
+      const high = Math.max(...span.map(c => c.high));
+      const low = Math.min(...span.map(c => c.low));
+      const marks = showChips ? this._voteMarks(match, span, byTime) : new Map();
+      const rows = Math.max(0, ...Array.from(marks.values(), codes => codes.length));
+      const strip = !marks.size ? 0 : showCodes ? rows * 13 + 2 : 6; // Franja de códigos, del lado contrario a los triángulos
+      const grow = 3 + level * 3;
+      const left = xa - width / 2 - level * 2;
+      const right = xb + width / 2 + level * 2;
+      const top = priceToY(high) - grow - (match.dir > 0 ? strip : 0);
+      const bottom = priceToY(low) + grow + (match.dir > 0 ? 0 : strip);
       const rgb = this._rgb(match.dir);
-      ctx.strokeStyle = `rgb(${rgb})`;
-      ctx.lineWidth = crispWidth(1.5);
-      const tick = match.dir > 0 ? -4 : 4;
+
+      if (SETUP_FILL_ALPHA > 0) {
+        ctx.fillStyle = `rgba(${rgb}, ${SETUP_FILL_ALPHA})`;
+        ctx.fillRect(left, top, right - left, bottom - top);
+      }
+      ctx.strokeStyle = `rgba(${rgb}, 0.8)`;
+      ctx.lineWidth = crispWidth(1);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(left, top, right - left, bottom - top);
+      ctx.setLineDash([]);
+      ctx.strokeStyle = `rgb(${rgb})`; // El borde sólido es la vela que completa el setup
+      ctx.lineWidth = crispWidth(2);
       ctx.beginPath();
-      ctx.moveTo(x0 - width * 0.35, y + tick);
-      ctx.lineTo(x0 - width * 0.35, y);
-      ctx.lineTo(x1 + width * 0.35, y);
-      ctx.lineTo(x1 + width * 0.35, y + tick);
+      ctx.moveTo(right, top);
+      ctx.lineTo(right, bottom);
       ctx.stroke();
+
+      // Códigos de los elementos, en su vela
+      for (const [t, codes] of marks) {
+        const x = timeToX(t);
+        if (x === null) continue;
+        codes.forEach((code, k) => {
+          const y = match.dir > 0 ? top + 2 + k * 13 : bottom - 2 - 12 - k * 13;
+          if (!showCodes) {
+            ctx.fillStyle = `rgb(${rgb})`;
+            ctx.fillRect(x - 1.5, y, 3, 4);
+            return;
+          }
+          const w = ctx.measureText(code).width + 4;
+          ctx.fillStyle = `rgba(${rgb}, 0.9)`;
+          ctx.fillRect(x - w / 2, y, w, 12);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(code, x, y + 6.5);
+        });
+      }
+
+      // Etiqueta del setup: en la esquina derecha, fuera de la caja y del lado contrario a los triángulos
       const label = recipeLabel(recipe);
       const labelWidth = ctx.measureText(label).width + 8;
+      const labelY = match.dir > 0 ? Math.max(bounds.y + 8, top - 8) : Math.min(bounds.y + bounds.height - 8, bottom + 8);
       ctx.fillStyle = `rgb(${rgb})`;
-      ctx.fillRect(x1 - labelWidth / 2, y - 7, labelWidth, 14);
+      ctx.fillRect(right - labelWidth, labelY - 7, labelWidth, 14);
       ctx.fillStyle = '#FFFFFF';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, x1, y);
+      ctx.fillText(label, right - labelWidth / 2, labelY);
       const votes = (match.votes || []).map(([code]) => code).filter((code, k, all) => all.indexOf(code) === k).join(', ');
       const id = candleItemId('Elementos OF', `Setup ${label}`, match.t, null, this.interval);
       this.targets.push({
-        id, source: 'Elementos OF', mark: true, time: match.t, price: extreme, x: x1, y, r: 9,
+        id, source: 'Elementos OF', mark: true, time: match.t, price: match.dir > 0 ? low : high, x: right - labelWidth / 2, y: labelY, r: 9,
         kind: `Setup ${label}${recipe ? ` (${recipe.name})` : ''} ${match.dir > 0 ? 'alcista' : 'bajista'}: ${votes}`
       });
     }
@@ -512,11 +608,12 @@ class OrderFlowElementsIndicator extends IndicatorBase {
 
   _renderEMA(ctx, known, firstT, lastT, priceToY, timeToX) {
     if (!known?.length) return;
-    const from = Math.max(0, firstFrom(known, firstT) - 80);
+    const period = cleanEmaPeriod(this.setupsConfig?.emaPeriod);
+    const from = Math.max(0, firstFrom(known, firstT) - Math.max(80, 2 * period)); // Con periodos largos, más velas para asentarse
     const to = Math.min(known.length, firstFrom(known, lastT + 1));
     const slice = known.slice(from, to);
     if (slice.length < 2) return;
-    const { ema, slope } = emaSeries(slice);
+    const { ema, slope } = emaSeriesPeriod(slice, period);
     ctx.lineWidth = crispWidth(1.5);
     for (let i = 1; i < slice.length; i++) {
       if (slice[i].timestamp < firstT) continue;

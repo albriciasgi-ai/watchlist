@@ -5,11 +5,14 @@ tests/test_vpa.py). Si cambia una regla aquí, hay que cambiarla allá.
 
 Reglas propias, no del libro (el libro no trae números): la autora dice que VPA "es un arte" porque juzga todo de forma
 relativa, por grados y según dónde cae la vela. Aquí eso va así:
-- Relativo: el volumen y el rango de cada vela se comparan con la mediana de esa misma hora en los `days` días anteriores
-  (en cripto la hora pesa: medido con el Volumen de Respuesta). En 1D, con los días anteriores. Desde el motor 7
-  (24/11/2026, galería 2 del protocolo de pruebas), para los elementos un volumen alto (o un rango ancho) lo es también
-  frente a la mediana de las `nearBars` velas anteriores: lo que ve el ojo. El medidor sigue con su hora, salvo en la
-  vela ancha con volumen alto, que lee como los elementos (`wideMeter`).
+- Relativo: el volumen y el rango de cada vela se comparan con una referencia normal, la de `volRef` (07/12/2026):
+  · 'hour' (de fábrica): la mediana de esa misma hora en los `days` días anteriores (en cripto la hora pesa: medido con
+    el Volumen de Respuesta). En 1D, con los días anteriores. Desde el motor 7 (24/11/2026, galería 2 del protocolo de
+    pruebas), para los elementos un volumen alto (o un rango ancho) lo es también frente a la mediana de las `nearBars`
+    velas anteriores: lo que ve el ojo. El medidor sigue con su hora, salvo en la vela ancha con volumen alto, que lee
+    como los elementos (`wideMeter`).
+  · 'recent': la mediana de las `nearBars` velas anteriores (al menos 5), para todo: los elementos y el medidor. Así
+    no hace falta tener días de historia: arranca tras esas velas.
 - Por grados: cada lectura es un grado de 0 a 1 con rampas (bajo, alto, ultra alto, estrecho, ancho), no un sí o no.
 - Esfuerzo contra resultado (3.ª ley de Wyckoff): q = rango relativo ÷ volumen relativo. Mucho volumen con poco rango es
   esfuerzo sin resultado (absorción); mucho rango con poco volumen, resultado sin esfuerzo (trampa). Desde el motor 7,
@@ -90,7 +93,12 @@ DEFAULTS = {
     "testAfter": True,  # La prueba, solo tras un frenado o un clímax de su lado en las testLook velas anteriores (False)
     "stopWick": [0.4, 0.6],  # Rampa de la mecha del frenado o techo: grado 0.5 con media vela ([0.25, 0.4]: un tercio)
     "pullBack": True,  # El retroceso pide una vela en contra de la ruptura antes de la que confirma (False)
+    # Referencia del volumen y del rango (07/12/2026, como volRef de vpa.js): 'hour' = la mediana de esa misma hora en los
+    # `days` días anteriores (de fábrica, la de antes); 'recent' = la mediana de las `nearBars` velas anteriores (al menos 5)
+    "volRef": "hour",
 }
+
+REFS = ("hour", "recent")
 
 # La caja de la pestaña Régimen ("Eficiencia con caja", regime_detectors.er_box con sus parámetros de
 # regime_detectors.PARAMS): la consolidación de la prueba de poco volumen. tests/test_motor7.py comprueba que es la misma
@@ -236,6 +244,8 @@ def zigzag(h, l, c, atr, k):
 
 def _cfg(cfg):
     out = {**DEFAULTS, **(cfg or {})}
+    if out.get("volRef") not in REFS:  # Como cleanVpaParams de vpa.js: lo que no sirve vuelve al de fábrica
+        out["volRef"] = DEFAULTS["volRef"]
     return out
 
 
@@ -261,10 +271,16 @@ def compute(t, o, h, l, c, v, tf, cfg=None):
     atr = atr_of(h, l, c, 14)
     rng = [h[i] - l[i] for i in range(n)]
     fv = [float(x) for x in v]
-    rv = relative_by_hour(t, fv, tf_ms, int(cfg["days"]), int(cfg["minDays"]))
-    rr = relative_by_hour(t, rng, tf_ms, int(cfg["days"]), int(cfg["minDays"]))
-    near = int(cfg["nearBars"])
+    # Referencia (07/12/2026, como VpaReader.push): con 'recent', el volumen y el rango relativos son contra la mediana
+    # de las `nearBars` velas anteriores (al menos 5); con 'hour', contra la misma hora de los `days` días anteriores
+    recent = cfg["volRef"] == "recent"
+    near = max(int(cfg["nearBars"]), 5) if recent else int(cfg["nearBars"])
     rvn, rrn = relative_to_near(fv, near), relative_to_near(rng, near)
+    if recent:
+        rv, rr = list(rvn), list(rrn)
+    else:
+        rv = relative_by_hour(t, fv, tf_ms, int(cfg["days"]), int(cfg["minDays"]))
+        rr = relative_by_hour(t, rng, tf_ms, int(cfg["days"]), int(cfg["minDays"]))
     leg, leg_start, leg_ext = zigzag(h, l, c, atr, cfg["legAtr"])
     vl, vh, vu, sw = cfg["volLow"], cfg["volHigh"], cfg["volUltra"], cfg["spreadWide"]
     keys = ("q", "absorb", "trap", "valid", "upper", "lower", "body", "closeLoc", "star", "hammer", "doji",
@@ -294,7 +310,8 @@ def compute(t, o, h, l, c, v, tf, cfg=None):
             out["hammer"][i] = min(up(lower, 0.45, 0.6), down(body, 0.2, 0.35), down(upper, 0.1, 0.25))
             out["doji"][i] = min(down(body, 0.05, 0.15), up(min(upper, lower), 0.25, 0.35))
         x, y = rv[i], rr[i]
-        # Lo alto de los elementos (motor 7): alto para su hora y frente a las velas anteriores. Sin nearBars, su hora
+        # Lo alto de los elementos (motor 7): alto para su referencia y frente a las velas anteriores. Sin nearBars, su
+        # referencia. Con 'recent', x e y ya son contra las velas anteriores y esto queda igual a ellas
         if near > 0:
             x_hi = min(x, rvn[i]) if _finite(x) and _finite(rvn[i]) else NAN
             y_wide = min(y, rrn[i]) if _finite(y) and _finite(rrn[i]) else NAN
@@ -310,21 +327,21 @@ def compute(t, o, h, l, c, v, tf, cfg=None):
             valid = min(up(y, sw[0], sw[1]), up(x, vh[0], vh[1]), up(q, 0.6, 0.9))
             out["absorb"][i], out["trap"][i], out["valid"][i] = absorb, trap, valid
             # Las de los elementos: el mismo grado medido también contra las velas anteriores, el menor de los dos.
-            # El medidor sigue con el de su hora (absorb y valid), salvo en la vela ancha (abajo)
+            # El medidor sigue con el de su referencia (absorb y valid), salvo en la vela ancha (abajo)
             if near > 0:
                 a2, v2 = _absorb_grade(rvn[i], rrn[i], vh), _valid_grade(rvn[i], rrn[i], vh, sw)
                 out["absorbE"][i] = min(absorb, a2) if _finite(a2) else 0.0
                 out["validE"][i] = min(valid, v2) if _finite(v2) else 0.0
             else:
                 out["absorbE"][i], out["validE"][i] = absorb, valid
-            # La vela ancha (contra su hora y las velas anteriores) con volumen alto tuvo resultado: el caso 2 de la
+            # La vela ancha (contra su referencia y las velas anteriores) con volumen alto tuvo resultado: el caso 2 de la
             # galería 2, de 10 veces su rango con 20 veces su volumen, era esfuerzo con resultado
             w = out["wide"][i]
             if cfg["wideResult"] and _finite(w):
                 out["absorbE"][i] = min(out["absorbE"][i], 1.0 - w)
                 out["validE"][i] = min(w, up(x_hi, vh[0], vh[1]))
             # El medidor la lee igual (lo pidió el usuario): no le suma como esfuerzo sin resultado y le suma como
-            # esfuerzo con resultado, con el grado del elemento. Lo demás del medidor sigue con su hora
+            # esfuerzo con resultado, con el grado del elemento. Lo demás del medidor sigue con su referencia
             if cfg["wideMeter"] and _finite(w):
                 absorb = min(absorb, 1.0 - w)
                 valid = max(valid, min(w, up(x_hi, vh[0], vh[1])))
