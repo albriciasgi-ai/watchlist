@@ -207,6 +207,11 @@ EVENT_PARAMS = {
 # solo para ese elemento (ver FlowBook)
 OF_FACTORY = (oe.DEFAULT_TARGET, oe.DEFAULT_VOL_FILTER, oe.ABSORB_BARS)
 OF_PERCENT = ("target", "cell")
+# Filtro por el volumen de la vela del elemento (17/12, pedido del usuario): `vr`, cuántas veces la mediana de las `vn`
+# velas anteriores pide como mínimo (0 = sin filtro). Se aplica a los elementos ya detectados: no está en EVENT_PARAMS
+# para que cambiarlo no pida otra lectura de los trades
+OF_VR = (0.0, 0.0, 20.0)     # De fábrica, mínimo y máximo
+OF_VN = (20, 2, 200)
 for _code in OF_CODES:
     _own = []
     for _field, (_default, _low, _high) in oe.OWN_FIELDS.get(_code, {}).items():
@@ -355,6 +360,10 @@ def clean_block(raw, place):
                 p[key] = int(round(value)) if isinstance(spec[0], int) else value
     for _, key, default, low, high, options in event_fields(bid):
         p[key] = _field_value(given.get(key), default, low, high, options)
+    if bid in OF_CODES:
+        vr = _num(given.get("vr"), *OF_VR)
+        if vr > 0:   # Apagado no se guarda: las estrategias de antes quedan iguales (y su huella)
+            p["vr"], p["vn"] = vr, int(round(_num(given.get("vn"), *OF_VN)))
     if bid not in NEUTRAL:
         # El volumen o el interés abierto suben o bajan sin importar el lado del trade: su sentido puede ser fijo
         fixed = bid in PAGE_IDS and given.get("dir") in ABS_DIRS
@@ -742,6 +751,7 @@ class Facts:
         self.Vol = np.array(self.ctx["V"], dtype=float)
         self.lock = threading.RLock()
         self._lines, self._events, self._truth = {}, {}, {}
+        self._vol_base = {}                    # vn -> mediana del volumen de las vn velas anteriores a cada vela
         self._family_locks = {}                # Una familia de eventos a la vez: si dos hilos la piden, el segundo espera
         self._family_guard = threading.Lock()  # Solo para ese diccionario (no es self.lock, que una corrida tiene tomado)
         self._bw = None
@@ -1840,11 +1850,29 @@ class Facts:
                         out[at] = True
             else:
                 out = np.zeros(self.n, dtype=bool)
-                for _, known, way in self.events_of(bid, p):
+                heavy = self.volume_ok(p) if bid in OF_CODES else None
+                for at, known, way in self.events_of(bid, p):
+                    if heavy is not None and not heavy[at]:
+                        continue   # Se mide la vela del elemento, no la de confirmación
                     if bid in NEUTRAL or not way or way == d:
                         out[known] = True
             self._truth[key] = out
         return self._truth[key]
+
+    def volume_ok(self, p):
+        """En qué velas el volumen llega a `vr` veces la mediana de las `vn` anteriores. None sin filtro. Las primeras
+        `vn` velas, sin historia suficiente, no pasan. Solo mira hacia atrás."""
+        ratio = p.get("vr") or 0
+        if ratio <= 0:
+            return None
+        count = int(p.get("vn") or OF_VN[0])
+        base = self._vol_base.get(count)
+        if base is None:
+            base = np.full(self.n, np.nan)
+            if self.n > count:
+                base[count:] = np.median(np.lib.stride_tricks.sliding_window_view(self.Vol[:-1], count), axis=1)
+            self._vol_base[count] = base
+        return (base > 0) & (self.Vol >= ratio * base)   # NaN no pasa
 
     # ---------- La estrategia de un lado
     def side(self, doc, sd):

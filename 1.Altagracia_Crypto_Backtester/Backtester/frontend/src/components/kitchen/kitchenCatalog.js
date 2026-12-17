@@ -509,6 +509,11 @@ for (const code of OF_ELEMENTS) {
     item.p.usd = 0;
     item.fields.push(['usd', 'Tamaño mínimo de la orden (USD; 0 = solo el umbral relativo)', 0, 1e12, 50000]);
   }
+  // Filtro por el volumen de la vela del elemento (17/12): se aplica a lo ya detectado, sin releer los trades
+  item.p.vr = 0;
+  item.fields.push(['vr', 'Volumen de su vela, al menos (veces la mediana de las anteriores; 0 = sin filtro)', 0, 20, 0.1]);
+  item.p.vn = 20;
+  item.fields.push(['vn', 'Velas anteriores para esa mediana', 2, 200, 1]);
   ELEMENTS[code] = item;
 }
 
@@ -530,24 +535,27 @@ const SPECIAL = {
   CP: () => 'Compresión: se forma una caja'
 };
 
+const VOLUME_FILTER_KEYS = ['vr', 'vn'];
 // Las familias con modal propio en App 1: un campo que sigue en su valor de fábrica deja mandar al ajuste de ese modal
 const MODAL_FAMILIES = ['vpa', 'williams'];
 for (const [code, item] of Object.entries(ELEMENTS)) {
   const name = elementLabel(code);
   const sided = item.sided !== false;
   const plain = SPECIAL[code] || ((p, side) => (sided ? name + word(p, side, ', alcista', ', bajista', ', a favor', ', en contra') : name));
-  const own = (item.fields?.length || 0) + (item.selects?.length || 0) + (item.selectsAfter?.length || 0) > 0;
+  const volumeKeys = item.flow ? VOLUME_FILTER_KEYS : [];   // No piden otra lectura de los trades
+  const own = (item.fields || []).filter(field => !volumeKeys.includes(field[0])).length + (item.selects?.length || 0) + (item.selectsAfter?.length || 0) > 0;
   const fromModal = MODAL_FAMILIES.includes(item.fam) || item.shown === 'Estructura SMC';
   const def = {
     id: code, code, kind: EVENT, fam: item.fam, name, shown: item.shown, sided, flow: !!item.flow,
     p: { ...(item.p || {}), ...(sided ? { dir: 'favor' } : {}) },
     fields: item.fields?.length ? item.fields : undefined, selects: item.selects, selectsAfter: item.selectsAfter,
     help: item.help || (item.flow
-      ? `Elemento de order flow del backtesting global, detectado en los trades reales. Solo en las monedas con almacén de trades.${own ? ' Con sus valores de fábrica comparte la lectura con los demás; al cambiarle un valor se leen los trades de nuevo para él, y mientras tanto dice «detectando…».' : ' No tiene nada que cambiar.'}`
+      ? `Elemento de order flow del backtesting global, detectado en los trades reales. Solo en las monedas con almacén de trades.${own ? ' Con sus valores de fábrica comparte la lectura con los demás; al cambiarle un valor se leen los trades de nuevo para él, y mientras tanto dice «detectando…».' : ' No tiene nada más que cambiar.'} El filtro por el volumen de su vela no los vuelve a leer.`
       : `Elemento del backtesting global de App 1, detectado con las mismas reglas.${own && fromModal ? ' Un campo que dejes en su valor de fábrica usa el ajuste del modal del indicador, si lo cambiaste ahí; uno que cambies aquí manda.' : ''}`)
   };
   // El bloque dice que tiene valores propios: la frase de la estrategia no los calla
-  def.text = (p, side) => `${plain(p, side)}${changedFields(def, p).length ? ' (con ajustes propios)' : ''}`;
+  def.text = (p, side) => `${plain(p, side)}${changedFields(def, p).some(key => !volumeKeys.includes(key)) ? ' (con ajustes propios)' : ''}`
+    + (item.flow && Number(p.vr) > 0 ? `, en vela con volumen de al menos ${num(Number(p.vr))} veces la mediana de las ${num(Number(p.vn ?? 20))} anteriores` : '');
   BLOCKS.push(def);
 }
 
